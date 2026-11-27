@@ -1,6 +1,6 @@
 // vitest.config.ts
-// Vitest configuration for unit and component tests.
-// Uses Vite's native resolve.tsconfigPaths for @/* alias resolution matching tsconfig.json.
+// Vitest configuration for unit and React component tests.
+// Keeps `node` as the fast default; component tests opt into `jsdom` via @vitest-environment.
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
@@ -12,7 +12,13 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
-    include: ["tests/unit/**/*.test.ts", "tests/unit/**/*.test.tsx"],
+    setupFiles: ["./tests/setup.ts"],
+    include: [
+      "tests/unit/**/*.test.ts",
+      "tests/unit/**/*.test.tsx",
+      "tests/components/**/*.test.ts",
+      "tests/components/**/*.test.tsx",
+    ],
     exclude: ["tests/integration/**", "tests/e2e/**", "node_modules/**"],
     coverage: {
       provider: "v8",

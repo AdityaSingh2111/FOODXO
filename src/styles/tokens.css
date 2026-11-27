@@ -1,0 +1,273 @@
+/* src/styles/tokens.css
+ * Authoritative three-layer CSS design token pipeline.
+ * All colour hex equivalents and contrast ratios are verified in docs/architecture/DESIGN_SYSTEM.md.
+ * Layer 1 (Primitive) -> Layer 2 (Semantic: Light active, Dark pre-wired) -> Layer 3 (Component).
+ */
+
+/* ============================================================================
+ * LAYER 1: PRIMITIVE TOKENS (Never referenced directly inside components)
+ * ============================================================================ */
+:root {
+  /* Brand terracotta/orange primitives (WCAG AA verified; #D1492B rejected at 4.47:1 on white) */
+  --primitive-orange-50: oklch(97.14% 0.0111 31.07); /* #FDF3F1 */
+  --primitive-orange-100: oklch(93.45% 0.0288 33.68); /* #FCE3DD */
+  --primitive-orange-200: oklch(86.62% 0.0621 33.24); /* #F9C5B9 */
+  --primitive-orange-300: oklch(78.11% 0.1097 35.53); /* #F59E87 */
+  --primitive-orange-400: oklch(71.06% 0.1506 35.02); /* #F07B5E */
+  --primitive-orange-600: oklch(52.83% 0.168 33.57); /* #B8391E */
+  --primitive-orange-700: oklch(46% 0.1476 33.55); /* #992D16 */
+  --primitive-orange-800: oklch(39.83% 0.1264 33.6); /* #7D2411 */
+  --primitive-orange-900: oklch(32.86% 0.1005 33.52); /* #5E1B0D */
+  --primitive-orange-950: oklch(24.39% 0.0703 33.84); /* #3B1007 */
+
+  /* Neutral primitives */
+  --primitive-neutral-0: oklch(100% 0 0); /* #FFFFFF */
+  --primitive-neutral-50: oklch(98.51% 0 0); /* #FAFAFA */
+  --primitive-neutral-100: oklch(96.74% 0.0013 286.38); /* #F4F4F5 */
+  --primitive-neutral-200: oklch(91.97% 0.004 286.32); /* #E4E4E7 */
+  --primitive-neutral-300: oklch(87.11% 0.0055 286.29); /* #D4D4D8 */
+  --primitive-neutral-400: oklch(71.18% 0.0129 286.07); /* #A1A1AA */
+  --primitive-neutral-450: oklch(63.97% 0.0133 286.02); /* #8B8B94 — 3:1+ UI control borders */
+  --primitive-neutral-500: oklch(54.13% 0.0139 285.93); /* #6E6E77 */
+  --primitive-neutral-600: oklch(44.19% 0.0146 285.79); /* #52525B */
+  --primitive-neutral-700: oklch(37.03% 0.0119 285.81); /* #3F3F46 */
+  --primitive-neutral-800: oklch(27.39% 0.0055 286.03); /* #27272A */
+  --primitive-neutral-900: oklch(21.03% 0.0059 285.89); /* #18181B */
+  --primitive-neutral-950: oklch(14.08% 0.0044 285.82); /* #09090B */
+
+  /* Semantic status primitives */
+  --primitive-green-50: oklch(98.19% 0.0181 155.83); /* #F0FDF4 */
+  --primitive-green-400: oklch(80.03% 0.1821 151.71); /* #4ADE80 */
+  --primitive-green-600: oklch(49.22% 0.1095 156.98); /* #157347 */
+  --primitive-amber-50: oklch(98.69% 0.0214 95.28); /* #FFFBEB */
+  --primitive-amber-400: oklch(83.69% 0.1644 84.43); /* #FBBF24 */
+  --primitive-amber-700: oklch(53.1% 0.119 65.12); /* #9A5B00 */
+  --primitive-red-50: oklch(97.05% 0.0129 17.38); /* #FEF2F2 */
+  --primitive-red-400: oklch(71.06% 0.1661 22.22); /* #F87171 */
+  --primitive-red-600: oklch(53.19% 0.1948 24.73); /* #C4232C */
+
+  /* Spacing primitives (4px base grid) */
+  --primitive-space-0: 0;
+  --primitive-space-1: 0.25rem; /* 4px */
+  --primitive-space-2: 0.5rem; /* 8px */
+  --primitive-space-3: 0.75rem; /* 12px */
+  --primitive-space-4: 1rem; /* 16px */
+  --primitive-space-5: 1.25rem; /* 20px */
+  --primitive-space-6: 1.5rem; /* 24px */
+  --primitive-space-8: 2rem; /* 32px */
+  --primitive-space-10: 2.5rem; /* 40px */
+  --primitive-space-12: 3rem; /* 48px */
+  --primitive-space-16: 4rem; /* 64px */
+  --primitive-space-20: 5rem; /* 80px */
+  --primitive-space-24: 6rem; /* 96px */
+
+  /* Radius primitives */
+  --primitive-radius-none: 0;
+  --primitive-radius-xs: 0.125rem; /* 2px */
+  --primitive-radius-sm: 0.25rem; /* 4px */
+  --primitive-radius-md: 0.375rem; /* 6px */
+  --primitive-radius-lg: 0.5rem; /* 8px */
+  --primitive-radius-xl: 0.75rem; /* 12px */
+  --primitive-radius-2xl: 1rem; /* 16px */
+  --primitive-radius-full: 9999px;
+
+  /* Shadow primitives */
+  --primitive-shadow-none: none;
+  --primitive-shadow-xs: 0 1px 2px 0 rgb(9 9 11 / 0.04);
+  --primitive-shadow-sm: 0 1px 3px 0 rgb(9 9 11 / 0.06), 0 1px 2px -1px rgb(9 9 11 / 0.06);
+  --primitive-shadow-md: 0 4px 6px -1px rgb(9 9 11 / 0.07), 0 2px 4px -2px rgb(9 9 11 / 0.05);
+  --primitive-shadow-lg: 0 10px 15px -3px rgb(9 9 11 / 0.08), 0 4px 6px -4px rgb(9 9 11 / 0.04);
+
+  /* Z-index primitives */
+  --primitive-z-base: 0;
+  --primitive-z-raised: 1;
+  --primitive-z-dropdown: 100;
+  --primitive-z-sticky: 200;
+  --primitive-z-overlay: 300;
+  --primitive-z-modal: 400;
+  --primitive-z-toast: 500;
+  --primitive-z-tooltip: 600;
+
+  /* Motion duration & easing primitives */
+  --primitive-duration-instant: 0ms;
+  --primitive-duration-fast: 150ms;
+  --primitive-duration-base: 200ms;
+  --primitive-duration-slow: 300ms;
+  --primitive-duration-pulse: 1800ms;
+  --primitive-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* ============================================================================
+ * LAYER 2: SEMANTIC TOKENS (Light Mode active on :root)
+ * ============================================================================ */
+:root {
+  /* Primary brand intent */
+  --color-primary: var(--primitive-orange-600);
+  --color-primary-hover: var(--primitive-orange-700);
+  --color-primary-active: var(--primitive-orange-800);
+  --color-primary-subtle: var(--primitive-orange-50);
+  --color-primary-fg: var(--primitive-neutral-0);
+
+  /* Surfaces */
+  --color-bg: var(--primitive-neutral-0);
+  --color-surface: var(--primitive-neutral-50);
+  --color-surface-muted: var(--primitive-neutral-100);
+  --color-surface-raised: var(--primitive-neutral-0);
+  --color-surface-overlay: var(--primitive-neutral-0);
+
+  /* Text inks */
+  --color-text-primary: var(--primitive-neutral-900);
+  --color-text-secondary: var(--primitive-neutral-600);
+  --color-text-tertiary: var(--primitive-neutral-500);
+  --color-text-disabled: var(--primitive-neutral-400);
+  --color-text-link: var(--primitive-orange-600);
+
+  /* Borders */
+  --color-border-subtle: var(--primitive-neutral-200);
+  --color-border-control: var(--primitive-neutral-450);
+  --color-border-focus: var(--primitive-orange-600);
+
+  /* Semantic statuses */
+  --color-success: var(--primitive-green-600);
+  --color-success-bg: var(--primitive-green-50);
+  --color-warning: var(--primitive-amber-700);
+  --color-warning-bg: var(--primitive-amber-50);
+  --color-error: var(--primitive-red-600);
+  --color-error-bg: var(--primitive-red-50);
+  /* Info maps to verified neutral tokens (16.12:1 on #F4F4F5) without inventing unverified hexes */
+  --color-info: var(--primitive-neutral-900);
+  --color-info-bg: var(--primitive-neutral-100);
+
+  /* Focus ring */
+  --color-focus-ring: var(--primitive-orange-600);
+  --color-focus-ring-offset: var(--primitive-neutral-0);
+
+  /* Semantic spacing, radius, shadows, z-index, and motion aliases */
+  --space-1: var(--primitive-space-1);
+  --space-2: var(--primitive-space-2);
+  --space-3: var(--primitive-space-3);
+  --space-4: var(--primitive-space-4);
+  --space-6: var(--primitive-space-6);
+  --space-8: var(--primitive-space-8);
+  --space-12: var(--primitive-space-12);
+  --space-16: var(--primitive-space-16);
+
+  --radius-sm: var(--primitive-radius-sm);
+  --radius-md: var(--primitive-radius-md);
+  --radius-lg: var(--primitive-radius-lg);
+  --radius-xl: var(--primitive-radius-xl);
+  --radius-2xl: var(--primitive-radius-2xl);
+  --radius-full: var(--primitive-radius-full);
+
+  --shadow-xs: var(--primitive-shadow-xs);
+  --shadow-sm: var(--primitive-shadow-sm);
+  --shadow-md: var(--primitive-shadow-md);
+  --shadow-lg: var(--primitive-shadow-lg);
+
+  --z-base: var(--primitive-z-base);
+  --z-raised: var(--primitive-z-raised);
+  --z-dropdown: var(--primitive-z-dropdown);
+  --z-sticky: var(--primitive-z-sticky);
+  --z-overlay: var(--primitive-z-overlay);
+  --z-modal: var(--primitive-z-modal);
+  --z-toast: var(--primitive-z-toast);
+  --z-tooltip: var(--primitive-z-tooltip);
+
+  --duration-fast: var(--primitive-duration-fast);
+  --duration-base: var(--primitive-duration-base);
+  --duration-slow: var(--primitive-duration-slow);
+  --duration-pulse: var(--primitive-duration-pulse);
+  --ease-standard: var(--primitive-ease-standard);
+}
+
+/* Pre-wired Dark Mode tokens (activation deferred to a later prompt) */
+[data-theme="dark"] {
+  --color-primary: var(--primitive-orange-400);
+  --color-primary-hover: var(--primitive-orange-300);
+  --color-primary-active: var(--primitive-orange-200);
+  --color-primary-subtle: var(--primitive-orange-950);
+  --color-primary-fg: var(--primitive-neutral-950);
+
+  --color-bg: var(--primitive-neutral-950);
+  --color-surface: var(--primitive-neutral-900);
+  --color-surface-muted: var(--primitive-neutral-800);
+  --color-surface-raised: var(--primitive-neutral-900);
+  --color-surface-overlay: var(--primitive-neutral-800);
+
+  --color-text-primary: var(--primitive-neutral-50);
+  --color-text-secondary: var(--primitive-neutral-300);
+  --color-text-tertiary: var(--primitive-neutral-400);
+  --color-text-disabled: var(--primitive-neutral-600);
+  --color-text-link: var(--primitive-orange-400);
+
+  --color-border-subtle: var(--primitive-neutral-800);
+  --color-border-control: var(--primitive-neutral-450);
+  --color-border-focus: var(--primitive-orange-400);
+
+  --color-success: var(--primitive-green-400);
+  --color-success-bg: var(--primitive-neutral-800);
+  --color-warning: var(--primitive-amber-400);
+  --color-warning-bg: var(--primitive-neutral-800);
+  --color-error: var(--primitive-red-400);
+  --color-error-bg: var(--primitive-neutral-800);
+  --color-info: var(--primitive-neutral-50);
+  --color-info-bg: var(--primitive-neutral-800);
+
+  --color-focus-ring: var(--primitive-orange-400);
+  --color-focus-ring-offset: var(--primitive-neutral-950);
+}
+
+/* ============================================================================
+ * LAYER 3: COMPONENT TOKENS (Scoped component defaults referencing Layer 2)
+ * ============================================================================ */
+:root {
+  --focus-ring: var(--color-focus-ring);
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  --btn-radius: var(--radius-md);
+  --btn-height-sm: 2.25rem; /* 36px — desktop compact */
+  --btn-height-md: 2.75rem; /* 44px — mobile touch minimum */
+  --btn-height-lg: 3rem; /* 48px — Chef / primary CTA touch target */
+
+  --input-radius: var(--radius-md);
+  --input-height: 2.75rem; /* 44px — mobile touch minimum */
+  --input-bg: var(--color-bg);
+  --input-border: var(--color-border-control);
+  --input-border-error: var(--color-error);
+
+  --textarea-radius: var(--radius-md);
+  --textarea-min-height: 6rem; /* 96px */
+
+  --card-radius: var(--radius-xl);
+  --card-border: var(--color-border-subtle);
+  --card-bg: var(--color-surface-raised);
+  --card-padding: var(--space-4);
+  --card-shadow: var(--shadow-xs);
+
+  --badge-radius: var(--radius-full);
+
+  --control-hit-size: 2.75rem; /* 44px touch wrapper */
+  --switch-width: 2.75rem; /* 44px */
+  --switch-height: 1.5rem; /* 24px track inside 44px hit wrapper */
+
+  --skeleton-bg: var(--color-surface-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: var(--primitive-duration-instant);
+    --duration-base: var(--primitive-duration-instant);
+    --duration-slow: var(--primitive-duration-instant);
+    --duration-pulse: var(--primitive-duration-instant);
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
