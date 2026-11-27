@@ -1,0 +1,63 @@
+// src/lib/validation/index.ts
+// Authoritative barrel export for all shared Zod validation schemas and inferred types.
+export {
+  indianPhoneSchema,
+  indianPincodeSchema,
+  istDateSchema,
+  istTimeSchema,
+  normalizeIndianPhone,
+  paginationSchema,
+  paiseSchema,
+  positivePaiseSchema,
+  slugSchema,
+  uuidSchema,
+} from "./common.schema";
+export type { PaginationInput } from "./common.schema";
+
+export {
+  accountDeletionRequestSchema,
+  addressInputSchema,
+  updateProfileSchema,
+} from "./identity.schema";
+export type {
+  AccountDeletionRequestInput,
+  AddressInput,
+  UpdateProfileInput,
+} from "./identity.schema";
+
+export {
+  DIETARY_TYPES,
+  MEAL_CATEGORIES,
+  menuItemInputSchema,
+  publishScheduleSchema,
+  scheduleItemInputSchema,
+} from "./catalog.schema";
+export type {
+  DietaryType,
+  MenuItemInput,
+  PublishScheduleInput,
+  ScheduleItemInput,
+} from "./catalog.schema";
+
+export { adminVerifyManualUpiSchema, submitManualUpiUtrSchema } from "./payment.schema";
+export type { AdminVerifyManualUpiInput, SubmitManualUpiUtrInput } from "./payment.schema";
+
+export {
+  MANUAL_REFUND_REASON_CODES,
+  adminProcessManualRefundSchema,
+  adminRejectManualRefundSchema,
+  createManualRefundRequestSchema,
+} from "./refund.schema";
+export type {
+  AdminProcessManualRefundInput,
+  AdminRejectManualRefundInput,
+  CreateManualRefundRequestInput,
+  ManualRefundReasonCode,
+} from "./refund.schema";
+
+export {
+  RUNTIME_CONFIG_KEYS,
+  runtimeConfigValueSchemas,
+  updateRuntimeConfigSchema,
+} from "./config.schema";
+export type { RuntimeConfigKey, UpdateRuntimeConfigInput } from "./config.schema";

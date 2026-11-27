@@ -1,0 +1,127 @@
+// src/lib/seo/structured-data.ts
+// Pure Schema.org JSON-LD builders and XSS-safe JSON script serialiser.
+import { appConfig } from "@/config/app";
+import { assertPaise } from "@/lib/utils/money";
+
+import type { DietaryType } from "@/lib/validation/catalog.schema";
+
+export interface KitchenJsonLdInput {
+  readonly name: string;
+  readonly description: string;
+  readonly url: string;
+  readonly localityName?: string | undefined;
+  readonly fssaiLicenseNumber?: string | undefined;
+  readonly imageUrl?: string | undefined;
+  readonly servesCuisine?: readonly string[] | undefined;
+}
+
+export interface MealJsonLdInput {
+  readonly name: string;
+  readonly description: string;
+  readonly url: string;
+  readonly pricePaise: number;
+  readonly isAvailable: boolean;
+  readonly dietaryType?: DietaryType | undefined;
+  readonly imageUrl?: string | undefined;
+}
+
+export interface BreadcrumbJsonLdItem {
+  readonly name: string;
+  readonly url: string;
+}
+
+const DIET_SCHEMA_MAP: Record<DietaryType, string> = {
+  veg: "https://schema.org/VegetarianDiet",
+  egg: "https://schema.org/VegetarianDiet",
+  non_veg: "https://schema.org/OmnivoreDiet",
+};
+
+/**
+ * Escapes `<`, `>`, and `&` as Unicode sequences so embedded `<script type="application/ld+json">`
+ * payloads cannot break out of script tags via untrusted user strings.
+ */
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026");
+}
+
+/**
+ * Builds a Schema.org `FoodEstablishment` JSON-LD object with optional FSSAI identifier.
+ */
+export function buildKitchenJsonLd(input: KitchenJsonLdInput): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FoodEstablishment",
+    name: input.name,
+    description: input.description,
+    url: input.url,
+    ...(input.imageUrl ? { image: input.imageUrl } : {}),
+    ...(input.servesCuisine && input.servesCuisine.length > 0
+      ? { servesCuisine: [...input.servesCuisine] }
+      : {}),
+    ...(input.localityName
+      ? {
+          address: {
+            "@type": "PostalAddress",
+            addressLocality: input.localityName,
+            addressCountry: "IN",
+          },
+        }
+      : {}),
+    ...(input.fssaiLicenseNumber
+      ? {
+          identifier: {
+            "@type": "PropertyValue",
+            propertyID: "FSSAI",
+            value: input.fssaiLicenseNumber,
+          },
+        }
+      : {}),
+  };
+}
+
+/**
+ * Builds a Schema.org `MenuItem` JSON-LD object converting integer paise to `INR` decimal price.
+ */
+export function buildMealJsonLd(input: MealJsonLdInput): Record<string, unknown> {
+  const validatedPaise = assertPaise(input.pricePaise, "pricePaise");
+  const priceInr = (validatedPaise / 100).toFixed(2);
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "MenuItem",
+    name: input.name,
+    description: input.description,
+    url: input.url,
+    ...(input.imageUrl ? { image: input.imageUrl } : {}),
+    ...(input.dietaryType ? { suitableForDiet: DIET_SCHEMA_MAP[input.dietaryType] } : {}),
+    offers: {
+      "@type": "Offer",
+      priceCurrency: appConfig.currency,
+      price: priceInr,
+      availability: input.isAvailable
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock",
+    },
+  };
+}
+
+/**
+ * Builds a Schema.org `BreadcrumbList` JSON-LD object with 1-based item positions.
+ */
+export function buildBreadcrumbJsonLd(
+  items: readonly BreadcrumbJsonLdItem[]
+): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      item: item.url,
+    })),
+  };
+}
