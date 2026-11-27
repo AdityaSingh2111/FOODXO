@@ -1,0 +1,32 @@
+# .prettierignore
+# Prettier must not format generated files, build outputs, lockfiles or dependencies.
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+.next/
+out/
+dist/
+build/
+
+# Test coverage artifacts
+coverage/
+playwright-report/
+test-results/
+
+# Lockfiles
+pnpm-lock.yaml
+package-lock.json
+yarn.lock
+
+# TypeScript build info (auto-generated)
+*.tsbuildinfo
+
+# Auto-generated Next.js type declarations
+next-env.d.ts
+
+# OS / IDE junk
+.DS_Store
+Thumbs.db
