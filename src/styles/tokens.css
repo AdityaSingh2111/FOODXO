@@ -85,6 +85,7 @@
   --primitive-z-sticky: 200;
   --primitive-z-overlay: 300;
   --primitive-z-modal: 400;
+  --primitive-z-drawer: 400;
   --primitive-z-toast: 500;
   --primitive-z-tooltip: 600;
 
@@ -170,6 +171,7 @@
   --z-sticky: var(--primitive-z-sticky);
   --z-overlay: var(--primitive-z-overlay);
   --z-modal: var(--primitive-z-modal);
+  --z-drawer: var(--primitive-z-drawer);
   --z-toast: var(--primitive-z-toast);
   --z-tooltip: var(--primitive-z-tooltip);
 
@@ -252,6 +254,10 @@
   --switch-height: 1.5rem; /* 24px track inside 44px hit wrapper */
 
   --skeleton-bg: var(--color-surface-muted);
+
+  --sheet-z: var(--z-drawer);
+  --sheet-radius-top: var(--radius-2xl);
+  --sheet-bg: var(--color-surface-overlay);
 }
 
 @media (prefers-reduced-motion: reduce) {

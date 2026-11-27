@@ -1,7 +1,21 @@
 // src/components/ui/index.ts
-// Authoritative barrel export for Batch 1 core shared UI primitives.
+// Authoritative barrel export for all 19 core shared UI primitives (Batch 1 + Batch 2).
 export { Badge, badgeVariants } from "./badge";
 export type { BadgeProps } from "./badge";
+
+export {
+  BottomSheet,
+  BottomSheetClose,
+  BottomSheetContent,
+  BottomSheetDescription,
+  BottomSheetFooter,
+  BottomSheetHeader,
+  BottomSheetOverlay,
+  BottomSheetPortal,
+  BottomSheetTitle,
+  BottomSheetTrigger,
+} from "./bottom-sheet";
+export type { BottomSheetContentProps } from "./bottom-sheet";
 
 export { Button, buttonVariants } from "./button";
 export type { ButtonProps } from "./button";
@@ -19,6 +33,23 @@ export type {
 export { Checkbox } from "./checkbox";
 export type { CheckboxProps } from "./checkbox";
 
+export { ConfirmDialog } from "./confirm-dialog";
+export type { ConfirmDialogProps } from "./confirm-dialog";
+
+export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+  DialogTrigger,
+} from "./dialog";
+export type { DialogContentProps } from "./dialog";
+
 export { EmptyState } from "./empty-state";
 export type { EmptyStateProps } from "./empty-state";
 
@@ -28,11 +59,37 @@ export type { ErrorStateProps } from "./error-state";
 export { Input } from "./input";
 export type { InputProps } from "./input";
 
+export { NavigationShell } from "./navigation-shell";
+export type { NavigationItem, NavigationShellProps } from "./navigation-shell";
+
+export { ResponsiveModal } from "./responsive-modal";
+export type { ResponsiveModalProps } from "./responsive-modal";
+
+export {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "./select";
+export type { SelectTriggerProps } from "./select";
+
 export { Skeleton } from "./skeleton";
 export type { SkeletonProps } from "./skeleton";
+
+export { StatusIndicator, statusIndicatorVariants } from "./status-indicator";
+export type { StatusIndicatorProps } from "./status-indicator";
 
 export { Switch } from "./switch";
 export type { SwitchProps } from "./switch";
 
+export { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
+
 export { Textarea } from "./textarea";
 export type { TextareaProps } from "./textarea";
+
+export { Toaster, toast } from "./toast";
+export type { ToasterProps } from "./toast";

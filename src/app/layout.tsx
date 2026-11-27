@@ -3,6 +3,8 @@
 // Loads Plus Jakarta Sans (--font-display) and Inter (--font-sans) via next/font/google.
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 
+import { Toaster } from "@/components/ui";
+
 import "./globals.css";
 
 import type { Metadata } from "next";
@@ -39,7 +41,10 @@ interface RootLayoutProps {
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="en" className={`${plusJakartaSans.variable} ${inter.variable}`}>
-      <body className="bg-bg text-text-primary min-h-screen font-sans antialiased">{children}</body>
+      <body className="bg-bg text-text-primary min-h-screen font-sans antialiased">
+        {children}
+        <Toaster />
+      </body>
     </html>
   );
 }

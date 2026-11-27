@@ -1,0 +1,146 @@
+// src/components/ui/navigation-shell.tsx
+// Domain-agnostic role-aware shell rendering a mobile bottom bar (<1024px) and desktop sidebar (>=1024px).
+"use client";
+
+import { cn } from "@/lib/utils/cn";
+
+export interface NavigationItem {
+  /** Stable identifier for React keys. */
+  id: string;
+  /** Visible navigation label. */
+  label: string;
+  /** Target link href supplied by the calling feature or route config. */
+  href: string;
+  /** Decorative icon rendered beside or above the label. */
+  icon: React.ReactNode;
+  /** Optional unread/pending count badge shown when greater than zero. */
+  badgeCount?: number | undefined;
+  /** Marks the item as the active route (`aria-current="page"`). */
+  isActive?: boolean | undefined;
+}
+
+export interface NavigationShellProps {
+  /** Ordered list of navigation destinations. */
+  navItems: readonly NavigationItem[];
+  /** Optional branding or role switcher rendered at the top of the shell. */
+  headerSlot?: React.ReactNode | undefined;
+  /** Optional floating banner/bar rendered above the mobile bottom navigation bar. */
+  floatingSlot?: React.ReactNode | undefined;
+  /** Accessible landmark label prefix for navigation regions. */
+  navAriaLabel?: string | undefined;
+  /** Main page content. */
+  children: React.ReactNode;
+  /** Optional class override on the outer layout wrapper. */
+  className?: string | undefined;
+}
+
+/**
+ * Shared responsive shell adapting between a fixed mobile bottom navigation bar (`< 1024px`)
+ * and a persistent desktop left sidebar (`>= 1024px`).
+ */
+export function NavigationShell({
+  navItems,
+  headerSlot,
+  floatingSlot,
+  navAriaLabel = "Primary navigation",
+  children,
+  className,
+}: NavigationShellProps) {
+  return (
+    <div
+      className={cn(
+        "bg-bg text-text-primary flex min-h-screen w-full flex-col lg:flex-row",
+        className
+      )}
+    >
+      {/* Desktop sidebar (>= 1024px) */}
+      <aside className="lg:border-border-subtle lg:bg-surface hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r">
+        {headerSlot ? (
+          <div className="border-border-subtle border-b px-4 py-4">{headerSlot}</div>
+        ) : null}
+        <nav aria-label={`${navAriaLabel} sidebar`} className="flex flex-1 flex-col gap-1 p-3">
+          {navItems.map((item) => (
+            <a
+              key={item.id}
+              href={item.href}
+              aria-current={item.isActive ? "page" : undefined}
+              className={cn(
+                "flex min-h-[var(--btn-height-md)] items-center justify-between gap-3 rounded-[var(--radius-md)] px-3 py-2 font-sans text-sm font-medium",
+                "transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
+                "focus-visible:outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2",
+                item.isActive
+                  ? "bg-primary-subtle text-primary"
+                  : "text-text-secondary hover:bg-surface-muted hover:text-text-primary"
+              )}
+            >
+              <span className="flex items-center gap-3">
+                <span aria-hidden="true" className="shrink-0">
+                  {item.icon}
+                </span>
+                <span>{item.label}</span>
+              </span>
+              {item.badgeCount !== undefined && item.badgeCount > 0 ? (
+                <span
+                  aria-label={`${item.badgeCount} pending`}
+                  className="bg-primary text-primary-fg inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums"
+                >
+                  {item.badgeCount}
+                </span>
+              ) : null}
+            </a>
+          ))}
+        </nav>
+      </aside>
+
+      {/* Mobile optional header (< 1024px) */}
+      {headerSlot ? (
+        <header className="border-border-subtle bg-bg border-b px-4 py-3 lg:hidden">
+          {headerSlot}
+        </header>
+      ) : null}
+
+      {/* Main viewport region */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <main className="flex-1 pb-24 lg:pb-6">{children}</main>
+
+        {floatingSlot ? (
+          <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] px-4 lg:static lg:px-0">
+            {floatingSlot}
+          </div>
+        ) : null}
+      </div>
+
+      {/* Mobile bottom navigation bar (< 1024px) */}
+      <nav
+        aria-label={`${navAriaLabel} bottom bar`}
+        className="border-border-subtle bg-bg fixed inset-x-0 bottom-0 z-[var(--z-sticky)] border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        <ul className="flex items-stretch justify-around px-1">
+          {navItems.map((item) => (
+            <li key={item.id} className="flex flex-1">
+              <a
+                href={item.href}
+                aria-current={item.isActive ? "page" : undefined}
+                className={cn(
+                  "relative flex min-h-[var(--btn-height-md)] min-w-[var(--btn-height-md)] flex-1 flex-col items-center justify-center gap-0.5 px-2 py-1.5 font-sans text-xs font-medium",
+                  "focus-visible:outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2",
+                  item.isActive ? "text-primary" : "text-text-secondary hover:text-text-primary"
+                )}
+              >
+                <span aria-hidden="true" className="relative flex items-center justify-center">
+                  {item.icon}
+                  {item.badgeCount !== undefined && item.badgeCount > 0 ? (
+                    <span className="bg-primary text-primary-fg absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-4 font-bold tabular-nums">
+                      {item.badgeCount}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="truncate">{item.label}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+  );
+}
