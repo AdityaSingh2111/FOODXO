@@ -99,6 +99,7 @@ const config = [
         { type: "server-integrations", pattern: "src/server/integrations/**" },
         { type: "server-actions", pattern: "src/server/actions/**" },
       ],
+      "boundaries/files": [{ pattern: "src/config/env.server.ts", category: "server-env" }],
       "boundaries/ignore": [".next/**", "node_modules/**", "tests/**", "scripts/**"],
     },
     rules: {
@@ -191,6 +192,17 @@ const config = [
                 },
               },
               message: "Shared client-safe src/lib modules must not depend on server modules.",
+            },
+            // Client layers and shared libs cannot import server-only env secrets.
+            {
+              from: {
+                element: {
+                  types: ["ui", "patterns", "shells", "lib-domain", "lib-other", "features"],
+                },
+              },
+              disallow: { to: { file: { categories: "server-env" } } },
+              message:
+                "Client modules and shared libraries must not import server-only environment configuration.",
             },
             // src/app/** and src/features/** cannot directly import src/server/data/**.
             {

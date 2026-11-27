@@ -1,0 +1,64 @@
+// src/config/routes.ts
+// Single source of truth for all application routes and typed URL builders.
+// Never hardcode route strings outside this module.
+
+function safeSegment(value: string): string {
+  return encodeURIComponent(value.trim());
+}
+
+/**
+ * Canonical application routes grouped by access boundary.
+ */
+export const routes = {
+  public: {
+    home: "/",
+    kitchens: "/kitchens",
+    kitchen: (slug: string): string => `/kitchens/${safeSegment(slug)}`,
+    menu: "/menu",
+    about: "/about",
+    privacy: "/privacy",
+    terms: "/terms",
+  },
+  auth: {
+    login: "/login",
+    signup: "/signup",
+    callback: "/auth/callback",
+    mfaChallenge: "/auth/mfa",
+    signOut: "/auth/signout",
+  },
+  customer: {
+    account: "/account",
+    addresses: "/account/addresses",
+    checkout: "/checkout",
+    orders: "/orders",
+    orderDetail: (orderId: string): string => `/orders/${safeSegment(orderId)}`,
+    orderPayment: (orderId: string): string => `/orders/${safeSegment(orderId)}/payment`,
+  },
+  chef: {
+    dashboard: "/chef",
+    onboarding: "/chef/onboarding",
+    dishes: "/chef/dishes",
+    schedule: "/chef/schedule",
+    orders: "/chef/orders",
+    orderDetail: (orderId: string): string => `/chef/orders/${safeSegment(orderId)}`,
+    payouts: "/chef/payouts",
+  },
+  admin: {
+    dashboard: "/admin",
+    payments: "/admin/payments",
+    paymentDetail: (paymentId: string): string => `/admin/payments/${safeSegment(paymentId)}`,
+    refunds: "/admin/refunds",
+    kitchens: "/admin/kitchens",
+    localities: "/admin/localities",
+    configs: "/admin/configs",
+    auditLogs: "/admin/audit-logs",
+    payouts: "/admin/payouts",
+  },
+  api: {
+    health: "/api/health",
+    cronExpiry: "/api/cron/expiry",
+    paymentWebhook: (provider: string): string => `/api/webhooks/payments/${safeSegment(provider)}`,
+  },
+} as const;
+
+export type AppRoutes = typeof routes;

@@ -1,0 +1,73 @@
+// src/config/env.server.ts
+// Server-only Zod-validated secret environment variable accessor.
+// Guarded by `import "server-only"` so accidental client bundling fails immediately.
+import "server-only";
+
+import { z } from "zod";
+
+const optionalSecretSchema = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z.string().min(1).optional()
+);
+
+const optionalEmailSchema = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z.email().optional()
+);
+
+export const serverEnvSchema = z.object({
+  SUPABASE_SERVICE_ROLE_KEY: optionalSecretSchema,
+  SUPABASE_JWT_SECRET: optionalSecretSchema,
+  CLOUDFLARE_R2_ACCOUNT_ID: optionalSecretSchema,
+  CLOUDFLARE_R2_ACCESS_KEY_ID: optionalSecretSchema,
+  CLOUDFLARE_R2_SECRET_ACCESS_KEY: optionalSecretSchema,
+  CLOUDFLARE_R2_BUCKET_NAME: optionalSecretSchema,
+  RESEND_API_KEY: optionalSecretSchema,
+  RESEND_FROM_EMAIL: optionalEmailSchema,
+  TELEGRAM_BOT_TOKEN: optionalSecretSchema,
+  TELEGRAM_ADMIN_CHAT_ID: optionalSecretSchema,
+  TELEGRAM_CHEF_GROUP_CHAT_ID: optionalSecretSchema,
+  CRON_SECRET: optionalSecretSchema,
+});
+
+export type ServerEnv = z.infer<typeof serverEnvSchema>;
+
+/**
+ * Parses and validates server-only environment variables from an explicit record.
+ */
+export function parseServerEnv(raw: Record<string, string | undefined>): ServerEnv {
+  return serverEnvSchema.parse(raw);
+}
+
+/**
+ * Lazily reads and validates server-only secrets from `process.env`.
+ * Deferred execution prevents Next.js build failures when runtime secrets are injected at deploy time.
+ */
+export function getServerEnv(): ServerEnv {
+  return parseServerEnv({
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    SUPABASE_JWT_SECRET: process.env.SUPABASE_JWT_SECRET,
+    CLOUDFLARE_R2_ACCOUNT_ID: process.env.CLOUDFLARE_R2_ACCOUNT_ID,
+    CLOUDFLARE_R2_ACCESS_KEY_ID: process.env.CLOUDFLARE_R2_ACCESS_KEY_ID,
+    CLOUDFLARE_R2_SECRET_ACCESS_KEY: process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY,
+    CLOUDFLARE_R2_BUCKET_NAME: process.env.CLOUDFLARE_R2_BUCKET_NAME,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL,
+    TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
+    TELEGRAM_ADMIN_CHAT_ID: process.env.TELEGRAM_ADMIN_CHAT_ID,
+    TELEGRAM_CHEF_GROUP_CHAT_ID: process.env.TELEGRAM_CHEF_GROUP_CHAT_ID,
+    CRON_SECRET: process.env.CRON_SECRET,
+  });
+}
+
+/**
+ * Returns a required server secret or throws an explicit configuration error if missing.
+ */
+export function requireServerSecret<K extends keyof ServerEnv>(key: K): string {
+  const env = getServerEnv();
+  const value = env[key];
+  if (!value) {
+    throw new Error(`Missing required server environment variable: ${String(key)}`);
+  }
+  return value;
+}
