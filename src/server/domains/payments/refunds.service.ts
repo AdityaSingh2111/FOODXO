@@ -1,0 +1,158 @@
+// src/server/domains/payments/refunds.service.ts
+// Strictly manual four-state refund workflow service with cumulative over-refund pre-checks and aal2 gates.
+import "server-only";
+
+import { z } from "zod";
+
+import { evaluateRefundCapacity } from "@/lib/domain/policy.engine";
+import { AppError } from "@/lib/errors/app-error";
+import {
+  adminProcessManualRefundSchema,
+  adminRejectManualRefundSchema,
+  createManualRefundRequestSchema,
+  uuidSchema,
+} from "@/lib/validation";
+import { authorize } from "@/server/auth/authorize";
+import {
+  getOrderByIdWithItems,
+  getPaymentByOrderId,
+  listPendingManualRefunds,
+  listRefundsByOrderId,
+  manageManualRefund,
+} from "@/server/data/repositories";
+import { createServerSupabaseClient } from "@/server/data/supabase/server";
+
+import type { Tables } from "@/server/data/database.types";
+import type { ManageManualRefundResult } from "@/server/data/repositories";
+import type { TypedSupabaseClient } from "@/server/data/supabase/types";
+
+const approveNoteSchema = z.string().trim().max(500).optional();
+
+/**
+ * Validates customer refund request against `evaluateRefundCapacity()` and submits `requested` state.
+ */
+export async function requestCustomerManualRefund(
+  input: unknown,
+  client?: TypedSupabaseClient
+): Promise<ManageManualRefundResult> {
+  const db = client ?? (await createServerSupabaseClient());
+  const actor = await authorize({ client: db });
+
+  const parsed = createManualRefundRequestSchema.parse(input);
+  const order = await getOrderByIdWithItems(db, parsed.orderId);
+  if (!order) {
+    throw new AppError("NOT_FOUND", "Order not found.");
+  }
+
+  const isAdminAal2 = actor.roles.includes("admin") && actor.aal === "aal2";
+  if (order.customer_id !== actor.userId && !isAdminAal2) {
+    throw new AppError("FORBIDDEN", "Only the order owner or an aal2 admin may request a refund.");
+  }
+
+  const [payment, existingRefunds] = await Promise.all([
+    getPaymentByOrderId(db, parsed.orderId),
+    listRefundsByOrderId(db, parsed.orderId),
+  ]);
+
+  if (!payment || payment.id !== parsed.paymentId) {
+    throw new AppError("NOT_FOUND", "Matching payment record not found for order.");
+  }
+
+  if (payment.status !== "verified") {
+    throw new AppError(
+      "INVALID_STATE_TRANSITION",
+      "Refunds can only be requested against a verified payment."
+    );
+  }
+
+  const capacity = evaluateRefundCapacity(
+    payment.amount_paise,
+    existingRefunds.map((refund) => ({
+      status: refund.status,
+      amountPaise: refund.amount_paise,
+    })),
+    parsed.amountPaise
+  );
+
+  if (!capacity.ok) {
+    throw new AppError(capacity.error.code, capacity.error.message, capacity.error.details);
+  }
+
+  return manageManualRefund(db, {
+    action: "request",
+    orderId: parsed.orderId,
+    amountPaise: parsed.amountPaise,
+    reasonCode: parsed.reasonCode,
+    reasonNote: parsed.reasonNote,
+    idempotencyKey: parsed.idempotencyKey,
+  });
+}
+
+/**
+ * Lists `requested` and `approved` manual refunds for `aal2` admin operations.
+ */
+export async function listPendingManualRefundsForAdmin(
+  client?: TypedSupabaseClient
+): Promise<Tables<"refunds">[]> {
+  const db = client ?? (await createServerSupabaseClient());
+  await authorize({ requiredRole: "admin", client: db });
+  return listPendingManualRefunds(db);
+}
+
+/**
+ * Transitions a `requested` refund to `approved` (`aal2` admin required).
+ */
+export async function approveManualRefundAsAdmin(
+  refundId: string,
+  note?: string,
+  client?: TypedSupabaseClient
+): Promise<ManageManualRefundResult> {
+  const db = client ?? (await createServerSupabaseClient());
+  await authorize({ requiredRole: "admin", client: db });
+
+  const validatedId = uuidSchema.parse(refundId);
+  const validatedNote = approveNoteSchema.parse(note);
+
+  return manageManualRefund(db, {
+    action: "approve",
+    refundId: validatedId,
+    ...(validatedNote ? { adminNotes: validatedNote } : {}),
+  });
+}
+
+/**
+ * Records manual bank execution of an `approved` refund (`approved -> processed`) with required external reference.
+ */
+export async function processManualRefundAsAdmin(
+  input: unknown,
+  client?: TypedSupabaseClient
+): Promise<ManageManualRefundResult> {
+  const db = client ?? (await createServerSupabaseClient());
+  await authorize({ requiredRole: "admin", client: db });
+
+  const parsed = adminProcessManualRefundSchema.parse(input);
+  return manageManualRefund(db, {
+    action: "process",
+    refundId: parsed.refundId,
+    externalRefundReference: parsed.externalRefundReference,
+    adminNotes: parsed.adminNotes,
+  });
+}
+
+/**
+ * Rejects a `requested` refund (`requested -> rejected`), freeing cumulative capacity.
+ */
+export async function rejectManualRefundAsAdmin(
+  input: unknown,
+  client?: TypedSupabaseClient
+): Promise<ManageManualRefundResult> {
+  const db = client ?? (await createServerSupabaseClient());
+  await authorize({ requiredRole: "admin", client: db });
+
+  const parsed = adminRejectManualRefundSchema.parse(input);
+  return manageManualRefund(db, {
+    action: "reject",
+    refundId: parsed.refundId,
+    adminNotes: parsed.adminNotes,
+  });
+}

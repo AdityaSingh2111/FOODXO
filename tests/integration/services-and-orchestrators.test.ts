@@ -1,0 +1,513 @@
+// tests/integration/services-and-orchestrators.test.ts
+// Live Local Supabase integration tests exercising checkout orchestration, manual UPI verification,
+// order transitions + customer cancellation policy, and the 4-state manual refund workflow.
+
+import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+
+import { createClient } from "@supabase/supabase-js";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+vi.mock("server-only", () => ({}));
+
+import { cancelCustomerOrder, transitionOrderStatus } from "@/server/domains/orders/orders.service";
+import {
+  submitCustomerManualUpiUtr,
+  verifyManualUpiPaymentAsAdmin,
+} from "@/server/domains/payments/payments.service";
+import {
+  approveManualRefundAsAdmin,
+  processManualRefundAsAdmin,
+  requestCustomerManualRefund,
+} from "@/server/domains/payments/refunds.service";
+import { getAdminVerificationOverview } from "@/server/orchestrators/admin-ops.orchestrator";
+import { placeManualUpiOrder } from "@/server/orchestrators/checkout.orchestrator";
+
+import type { Database } from "@/server/data/database.types";
+import type { TypedSupabaseClient } from "@/server/data/supabase/types";
+
+interface LocalSupabaseEnv {
+  readonly url: string;
+  readonly anonKey: string;
+  readonly serviceRoleKey: string;
+}
+
+function parseEnvFile(filePath: string): Record<string, string> {
+  if (!fs.existsSync(filePath)) return {};
+  const entries: Record<string, string> = {};
+  const lines = fs.readFileSync(filePath, "utf8").split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eqIdx = line.indexOf("=");
+    if (eqIdx <= 0) continue;
+    const key = line.slice(0, eqIdx).trim();
+    let val = line.slice(eqIdx + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    entries[key] = val;
+  }
+  return entries;
+}
+
+function readSupabaseCliStatus(): Partial<LocalSupabaseEnv> | null {
+  const candidates = ["supabase"];
+  if (process.platform === "win32" && process.env.USERPROFILE) {
+    candidates.push(path.join(process.env.USERPROFILE, "scoop", "shims", "supabase.exe"));
+  }
+
+  for (const bin of candidates) {
+    try {
+      const output = execFileSync(bin, ["status", "-o", "json"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+        timeout: 20000,
+      });
+      const jsonStart = output.indexOf("{");
+      if (jsonStart === -1) continue;
+      const parsed = z
+        .object({
+          API_URL: z.string().optional(),
+          ANON_KEY: z.string().optional(),
+          SERVICE_ROLE_KEY: z.string().optional(),
+        })
+        .parse(JSON.parse(output.slice(jsonStart)));
+      return {
+        ...(parsed.API_URL ? { url: parsed.API_URL } : {}),
+        ...(parsed.ANON_KEY ? { anonKey: parsed.ANON_KEY } : {}),
+        ...(parsed.SERVICE_ROLE_KEY ? { serviceRoleKey: parsed.SERVICE_ROLE_KEY } : {}),
+      };
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+async function resolveLocalSupabaseEnv(): Promise<LocalSupabaseEnv | null> {
+  const envFile = parseEnvFile(path.resolve(process.cwd(), ".env.local"));
+  let url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? envFile.NEXT_PUBLIC_SUPABASE_URL;
+  let anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? envFile.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  let serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? envFile.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!url || !anonKey || !serviceRoleKey) {
+    const cliEnv = readSupabaseCliStatus();
+    url = url ?? cliEnv?.url;
+    anonKey = anonKey ?? cliEnv?.anonKey;
+    serviceRoleKey = serviceRoleKey ?? cliEnv?.serviceRoleKey;
+  }
+
+  if (!url || !anonKey || !serviceRoleKey) {
+    return null;
+  }
+
+  try {
+    const response = await fetch(`${url}/rest/v1/`, {
+      method: "GET",
+      headers: { apikey: anonKey },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) return null;
+  } catch {
+    return null;
+  }
+
+  return { url, anonKey, serviceRoleKey };
+}
+
+function decodeBase32(base32: string): Buffer {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const cleaned = base32.toUpperCase().replace(/=+$/g, "").replace(/\s+/g, "");
+  let bits = 0;
+  let value = 0;
+  const bytes: number[] = [];
+
+  for (const ch of cleaned) {
+    const idx = alphabet.indexOf(ch);
+    if (idx === -1) {
+      throw new Error(`Invalid base32 character: ${ch}`);
+    }
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(bytes);
+}
+
+function generateTotpCode(secretBase32: string): string {
+  const key = decodeBase32(secretBase32);
+  const step = Math.floor(Date.now() / 1000 / 30);
+  const counterBuf = Buffer.alloc(8);
+  counterBuf.writeBigUInt64BE(BigInt(step));
+
+  const digest = crypto.createHmac("sha1", key).update(counterBuf).digest();
+  const lastByte = digest[digest.length - 1] ?? 0;
+  const offset = lastByte & 0x0f;
+  const b0 = (digest[offset] ?? 0) & 0x7f;
+  const b1 = digest[offset + 1] ?? 0;
+  const b2 = digest[offset + 2] ?? 0;
+  const b3 = digest[offset + 3] ?? 0;
+  const binary = (b0 << 24) | (b1 << 16) | (b2 << 8) | b3;
+  return String(binary % 1_000_000).padStart(6, "0");
+}
+
+function randomTwelveDigitUtr(): string {
+  return String(crypto.randomInt(100_000_000_000, 999_999_999_999));
+}
+
+function createScopedClient(url: string, key: string): TypedSupabaseClient {
+  return createClient<Database>(url, key, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
+
+const localSupabase = await resolveLocalSupabaseEnv();
+
+describe.skipIf(!localSupabase)(
+  localSupabase
+    ? "Domain Services & Cross-Domain Orchestrators (Local Supabase)"
+    : "Domain Services & Cross-Domain Orchestrators [SKIPPED: Local Supabase unreachable]",
+  () => {
+    const runTag = crypto.randomUUID().replace(/-/g, "").slice(0, 10);
+    const password = `OrchPass!${runTag}`;
+
+    let custClient: TypedSupabaseClient | undefined;
+    let chefClient: TypedSupabaseClient | undefined;
+    let adminAal1Client: TypedSupabaseClient | undefined;
+    let adminAal2Client: TypedSupabaseClient | undefined;
+
+    let custAddressId = "";
+    let kitchenId = "";
+    let scheduleId = "";
+    let scheduleItemId = "";
+
+    function requireClients() {
+      if (!custClient || !chefClient || !adminAal1Client || !adminAal2Client) {
+        throw new Error("Test clients were not initialized.");
+      }
+      return { custClient, chefClient, adminAal1Client, adminAal2Client };
+    }
+
+    beforeAll(async () => {
+      if (!localSupabase) return;
+
+      const svc = createScopedClient(localSupabase.url, localSupabase.serviceRoleKey);
+
+      const createAndSignIn = async (prefix: string) => {
+        const email = `${prefix}-${runTag}@orch-integration.test`;
+        const { data: created, error: createErr } = await svc.auth.admin.createUser({
+          email,
+          password,
+          email_confirm: true,
+          user_metadata: { full_name: `${prefix} ${runTag}` },
+        });
+        if (createErr || !created.user) {
+          throw new Error(`Failed creating user ${prefix}: ${createErr?.message ?? "unknown"}`);
+        }
+
+        const client = createScopedClient(localSupabase.url, localSupabase.anonKey);
+        const { error: signInErr } = await client.auth.signInWithPassword({ email, password });
+        if (signInErr) {
+          throw new Error(`Failed signing in ${prefix}: ${signInErr.message}`);
+        }
+        return { userId: created.user.id, email, client };
+      };
+
+      const cust = await createAndSignIn("orch-cust");
+      const chef = await createAndSignIn("orch-chef");
+
+      const adminEmail = `orch-admin-${runTag}@orch-integration.test`;
+      const { data: createdAdmin, error: createAdminErr } = await svc.auth.admin.createUser({
+        email: adminEmail,
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: `orch-admin ${runTag}` },
+      });
+      if (createAdminErr || !createdAdmin.user) {
+        throw new Error(`Failed creating admin: ${createAdminErr?.message ?? "unknown"}`);
+      }
+
+      custClient = cust.client;
+      chefClient = chef.client;
+
+      const { error: roleErr } = await svc.from("user_roles").insert([
+        { profile_id: chef.userId, role: "chef" },
+        { profile_id: createdAdmin.user.id, role: "admin" },
+      ]);
+      if (roleErr) throw new Error(`Failed assigning roles: ${roleErr.message}`);
+
+      // Enroll/verify TOTP on aal2 admin session first, then open password-only aal1 session.
+      const aal2 = createScopedClient(localSupabase.url, localSupabase.anonKey);
+      adminAal2Client = aal2;
+      const { error: aal2SignInErr } = await aal2.auth.signInWithPassword({
+        email: adminEmail,
+        password,
+      });
+      if (aal2SignInErr) throw new Error(`Admin aal2 signIn failed: ${aal2SignInErr.message}`);
+
+      const { data: enrolled, error: enrollErr } = await aal2.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: `orch-test-${runTag}`,
+      });
+      if (enrollErr || !enrolled || enrolled.type !== "totp") {
+        throw new Error(`MFA enroll failed: ${enrollErr?.message ?? "unknown"}`);
+      }
+
+      const { error: verifyMfaErr } = await aal2.auth.mfa.challengeAndVerify({
+        factorId: enrolled.id,
+        code: generateTotpCode(enrolled.totp.secret),
+      });
+      if (verifyMfaErr) throw new Error(`MFA verify failed: ${verifyMfaErr.message}`);
+
+      const aal1 = createScopedClient(localSupabase.url, localSupabase.anonKey);
+      const { error: aal1SignInErr } = await aal1.auth.signInWithPassword({
+        email: adminEmail,
+        password,
+      });
+      if (aal1SignInErr) throw new Error(`Admin aal1 signIn failed: ${aal1SignInErr.message}`);
+      adminAal1Client = aal1;
+
+      const { data: loc, error: locErr } = await svc
+        .from("localities")
+        .insert({
+          slug: `orch-zone-${runTag}`,
+          name: `Orch Zone ${runTag}`,
+          city: "Test City",
+          pincodes: ["110001"],
+          is_active: true,
+        })
+        .select()
+        .single();
+      if (locErr || !loc) throw new Error(`Locality insert failed: ${locErr?.message}`);
+
+      const { data: addr, error: addrErr } = await svc
+        .from("addresses")
+        .insert({
+          profile_id: cust.userId,
+          locality_id: loc.id,
+          label: "Home",
+          recipient_name: "Orch Customer",
+          recipient_phone: "+919876543210",
+          line1: "Flat 401, Orch Residency",
+          landmark: "Near Central Gate",
+          pincode: "110001",
+          is_default: true,
+        })
+        .select()
+        .single();
+      if (addrErr || !addr) throw new Error(`Address insert failed: ${addrErr?.message}`);
+      custAddressId = addr.id;
+
+      const { data: kit, error: kitErr } = await svc
+        .from("kitchens")
+        .insert({
+          owner_profile_id: chef.userId,
+          locality_id: loc.id,
+          slug: `orch-kitchen-${runTag}`,
+          display_name: `Orch Kitchen ${runTag}`,
+          status: "approved",
+          is_accepting_orders: true,
+          commission_bps: 1500,
+        })
+        .select()
+        .single();
+      if (kitErr || !kit) throw new Error(`Kitchen insert failed: ${kitErr?.message}`);
+      kitchenId = kit.id;
+
+      const { data: dish, error: dishErr } = await svc
+        .from("menu_items")
+        .insert({
+          kitchen_id: kitchenId,
+          name: "Orchestrator Special Thali",
+          description: "Balanced lunch thali verifying end-to-end service flows.",
+          portion_description: "Serves 1 adult",
+          category: "lunch",
+          dietary_type: "veg",
+          base_price_paise: 20000,
+          packaging_fee_paise: 1000,
+          is_active: true,
+        })
+        .select()
+        .single();
+      if (dishErr || !dish) throw new Error(`Menu item insert failed: ${dishErr?.message}`);
+
+      const nowMs = Date.now();
+      const istDate = new Date(nowMs + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+      const { data: sched, error: schedErr } = await svc
+        .from("menu_schedules")
+        .insert({
+          kitchen_id: kitchenId,
+          service_date: istDate,
+          meal_slot: "lunch",
+          order_cutoff_at: new Date(nowMs + 2 * 3600 * 1000).toISOString(),
+          delivery_window_start: new Date(nowMs + 4 * 3600 * 1000).toISOString(),
+          delivery_window_end: new Date(nowMs + 5 * 3600 * 1000).toISOString(),
+          status: "published",
+        })
+        .select()
+        .single();
+      if (schedErr || !sched) throw new Error(`Schedule insert failed: ${schedErr?.message}`);
+      scheduleId = sched.id;
+
+      const { data: schedItem, error: siErr } = await svc
+        .from("menu_schedule_items")
+        .insert({
+          schedule_id: scheduleId,
+          menu_item_id: dish.id,
+          total_portions: 5,
+          max_per_order: 3,
+        })
+        .select()
+        .single();
+      if (siErr || !schedItem) throw new Error(`Schedule item insert failed: ${siErr?.message}`);
+      scheduleItemId = schedItem.id;
+    }, 30000);
+
+    afterAll(async () => {
+      await Promise.allSettled([
+        custClient?.auth.signOut(),
+        chefClient?.auth.signOut(),
+        adminAal1Client?.auth.signOut(),
+        adminAal2Client?.auth.signOut(),
+      ]);
+    });
+
+    it("executes checkout -> manual UPI UTR -> aal2 verification -> chef accept -> policy cancel block -> 4-state refund", async () => {
+      const {
+        custClient: cust,
+        chefClient: chef,
+        adminAal1Client: aal1,
+        adminAal2Client: aal2,
+      } = requireClients();
+
+      // 1. Checkout orchestrator creates awaiting_payment order + initiated payment + pricing preview.
+      const order = await placeManualUpiOrder(
+        {
+          kitchenId,
+          scheduleId,
+          addressId: custAddressId,
+          items: [{ menuScheduleItemId: scheduleItemId, quantity: 1 }],
+          idempotencyKey: `orch-order-${runTag}`,
+        },
+        cust
+      );
+      expect(order.status).toBe("awaiting_payment");
+      expect(order.payment_status).toBe("initiated");
+      expect(order.grand_total_paise).toBe(order.pricingPreview.grandTotalPaise);
+
+      // 2. Customer UTR validation rejects non-12-digit UTR and accepts valid 12-digit UTR.
+      await expect(
+        submitCustomerManualUpiUtr(
+          {
+            orderId: order.order_id,
+            paymentId: order.payment_id,
+            utr: "12345",
+          },
+          cust
+        )
+      ).rejects.toThrow();
+
+      const submitted = await submitCustomerManualUpiUtr(
+        {
+          orderId: order.order_id,
+          paymentId: order.payment_id,
+          utr: randomTwelveDigitUtr(),
+        },
+        cust
+      );
+      expect(submitted.payment_status).toBe("submitted");
+      expect(submitted.order_status).toBe("awaiting_payment");
+
+      // Admin overview is strictly protected behind aal2 and shows the pending payment.
+      await expect(getAdminVerificationOverview(aal1)).rejects.toMatchObject({
+        code: "MFA_REQUIRED",
+      });
+      const overview = await getAdminVerificationOverview(aal2);
+      expect(overview.pendingPayments.some((p) => p.id === order.payment_id)).toBe(true);
+
+      // 3. Verification rejects aal1 admin (MFA_REQUIRED) and succeeds for genuine aal2 admin.
+      await expect(
+        verifyManualUpiPaymentAsAdmin(
+          {
+            paymentId: order.payment_id,
+            decision: "verified",
+            verificationNote: "Should fail without aal2",
+          },
+          aal1
+        )
+      ).rejects.toMatchObject({ code: "MFA_REQUIRED" });
+
+      const verified = await verifyManualUpiPaymentAsAdmin(
+        {
+          paymentId: order.payment_id,
+          decision: "verified",
+          verificationNote: "Confirmed bank statement entry",
+        },
+        aal2
+      );
+      expect(verified.payment_status).toBe("verified");
+      expect(verified.order_status).toBe("placed");
+
+      // 4. Chef accepts placed -> accepted, blocking subsequent customer self-cancellation via policy.engine.
+      const accepted = await transitionOrderStatus(
+        {
+          orderId: order.order_id,
+          toStatus: "accepted",
+          reason: "Chef started meal prep",
+        },
+        chef
+      );
+      expect(accepted.status).toBe("accepted");
+
+      await expect(
+        cancelCustomerOrder(order.order_id, "Changed mind too late", cust)
+      ).rejects.toMatchObject({
+        code: "INVALID_STATE_TRANSITION",
+      });
+
+      // 5. Manual 4-state refund lifecycle: request -> approve -> process.
+      const requested = await requestCustomerManualRefund(
+        {
+          orderId: order.order_id,
+          paymentId: order.payment_id,
+          amountPaise: order.grand_total_paise,
+          reasonCode: "quality_issue",
+          reasonNote: "End-to-end manual refund test",
+          idempotencyKey: `orch-refund-${runTag}`,
+        },
+        cust
+      );
+      expect(requested.status).toBe("requested");
+
+      const approved = await approveManualRefundAsAdmin(
+        requested.refund_id,
+        "Approved by aal2 admin",
+        aal2
+      );
+      expect(approved.status).toBe("approved");
+
+      const processed = await processManualRefundAsAdmin(
+        {
+          refundId: requested.refund_id,
+          externalRefundReference: `ORCH-BANK-${runTag}`,
+          adminNotes: "Manual bank transfer executed",
+        },
+        aal2
+      );
+      expect(processed.status).toBe("processed");
+      expect(processed.external_refund_reference).toBe(`ORCH-BANK-${runTag}`);
+      expect(processed.journal_id).not.toBeNull();
+    }, 30000);
+  }
+);

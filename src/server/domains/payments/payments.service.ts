@@ -1,0 +1,79 @@
+// src/server/domains/payments/payments.service.ts
+// Stage-1 manual UPI payment workflows: customer 12-digit UTR capture and aal2 admin verification.
+import "server-only";
+
+import { AppError } from "@/lib/errors/app-error";
+import { adminVerifyManualUpiSchema, submitManualUpiUtrSchema } from "@/lib/validation";
+import { authorize } from "@/server/auth/authorize";
+import {
+  getPaymentByOrderId,
+  listPendingManualUpiPayments,
+  submitManualUpiUtr,
+  verifyManualUpiPayment,
+} from "@/server/data/repositories";
+import { createServerSupabaseClient } from "@/server/data/supabase/server";
+
+import type { Tables } from "@/server/data/database.types";
+import type {
+  SubmitManualUpiUtrResult,
+  VerifyManualUpiPaymentResult,
+} from "@/server/data/repositories";
+import type { TypedSupabaseClient } from "@/server/data/supabase/types";
+
+/**
+ * Validates and submits a customer's 12-digit UTR for a manual UPI payment.
+ * Records a pending `submitted` reference only; never confirms payment.
+ */
+export async function submitCustomerManualUpiUtr(
+  input: unknown,
+  client?: TypedSupabaseClient
+): Promise<SubmitManualUpiUtrResult> {
+  const db = client ?? (await createServerSupabaseClient());
+  await authorize({ client: db });
+
+  const parsed = submitManualUpiUtrSchema.parse(input);
+  const orderPayment = await getPaymentByOrderId(db, parsed.orderId);
+  if (!orderPayment) {
+    throw new AppError("NOT_FOUND", "Payment record not found for the specified order.");
+  }
+  if (orderPayment.id !== parsed.paymentId) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Payment identifier does not match the specified order."
+    );
+  }
+
+  return submitManualUpiUtr(db, {
+    paymentId: parsed.paymentId,
+    utr: parsed.utr,
+  });
+}
+
+/**
+ * Lists submitted and under-review manual UPI payments awaiting `aal2` admin verification.
+ */
+export async function listPendingManualUpiPaymentsForAdmin(
+  client?: TypedSupabaseClient
+): Promise<Tables<"payments">[]> {
+  const db = client ?? (await createServerSupabaseClient());
+  await authorize({ requiredRole: "admin", client: db });
+  return listPendingManualUpiPayments(db);
+}
+
+/**
+ * Confirms (`verified`) or rejects (`rejected`) a manual UPI submission as an `aal2` admin.
+ */
+export async function verifyManualUpiPaymentAsAdmin(
+  input: unknown,
+  client?: TypedSupabaseClient
+): Promise<VerifyManualUpiPaymentResult> {
+  const db = client ?? (await createServerSupabaseClient());
+  await authorize({ requiredRole: "admin", client: db });
+
+  const parsed = adminVerifyManualUpiSchema.parse(input);
+  return verifyManualUpiPayment(db, {
+    paymentId: parsed.paymentId,
+    decision: parsed.decision,
+    note: parsed.verificationNote,
+  });
+}

@@ -1,0 +1,110 @@
+// src/server/domains/operations/operations.service.ts
+// Manages centralised runtime configuration resolution and aal2-authenticated admin updates.
+import "server-only";
+
+import { z } from "zod";
+
+import { runtimeFallbackDefaults } from "@/config/defaults";
+import { AppError } from "@/lib/errors/app-error";
+import { runtimeConfigValueSchemas, updateRuntimeConfigSchema } from "@/lib/validation";
+import { authorize } from "@/server/auth/authorize";
+import {
+  getAllRuntimeConfigs,
+  getPublicRuntimeConfigs,
+  upsertRuntimeConfig,
+} from "@/server/data/repositories";
+import { createServerSupabaseClient } from "@/server/data/supabase/server";
+
+import type { RuntimeFallbackDefaults } from "@/config/defaults";
+import type { RuntimeConfigKey } from "@/lib/validation";
+import type { Json, Tables } from "@/server/data/database.types";
+import type { TypedSupabaseClient } from "@/server/data/supabase/types";
+
+const nonNullJsonSchema: z.ZodType<NonNullable<Json>> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.array(z.union([nonNullJsonSchema, z.null()])),
+    z.record(z.string(), z.union([nonNullJsonSchema, z.null()])),
+  ])
+);
+
+const PUBLIC_RUNTIME_KEYS = new Set<string>([
+  "minOrderPaise",
+  "deliveryFeePaise",
+  "freeDeliveryThresholdPaise",
+  "enabledMealCategories",
+]);
+
+function applyConfigOverride(
+  target: Record<RuntimeConfigKey, unknown>,
+  key: string,
+  rawValue: Json
+): void {
+  if (!(key in runtimeConfigValueSchemas)) {
+    return;
+  }
+
+  const typedKey = key as RuntimeConfigKey; // Safe: runtime check confirms key is in runtimeConfigValueSchemas.
+  const schema = runtimeConfigValueSchemas[typedKey];
+  const parsed = schema.safeParse(rawValue);
+  if (parsed.success) {
+    target[typedKey] = parsed.data;
+  }
+}
+
+/**
+ * Resolves effective runtime thresholds by merging `is_public = true` DB overrides
+ * on top of compile-time safe defaults from `src/config/defaults.ts`.
+ */
+export async function getEffectiveRuntimeConfig(
+  client?: TypedSupabaseClient
+): Promise<RuntimeFallbackDefaults> {
+  const db = client ?? (await createServerSupabaseClient());
+  const rows = await getPublicRuntimeConfigs(db);
+
+  const merged: Record<RuntimeConfigKey, unknown> = { ...runtimeFallbackDefaults };
+  for (const row of rows) {
+    applyConfigOverride(merged, row.key, row.value);
+  }
+
+  // Safe: every key in `merged` started from `runtimeFallbackDefaults` and was validated against `runtimeConfigValueSchemas`.
+  return merged as RuntimeFallbackDefaults;
+}
+
+/**
+ * Lists all centralised `runtime_configs` rows (restricted to `aal2`-verified admin).
+ */
+export async function getAdminRuntimeConfigs(
+  client?: TypedSupabaseClient
+): Promise<Tables<"runtime_configs">[]> {
+  const db = client ?? (await createServerSupabaseClient());
+  await authorize({ requiredRole: "admin", client: db });
+  return getAllRuntimeConfigs(db);
+}
+
+/**
+ * Validates and updates a centralised `runtime_configs` entry as an `aal2` admin.
+ */
+export async function updateRuntimeConfig(
+  input: unknown,
+  client?: TypedSupabaseClient
+): Promise<Tables<"runtime_configs">> {
+  const db = client ?? (await createServerSupabaseClient());
+  const actor = await authorize({ requiredRole: "admin", client: db });
+
+  const parsed = updateRuntimeConfigSchema.parse(input);
+  const safeJson = nonNullJsonSchema.safeParse(parsed.value);
+  if (!safeJson.success) {
+    throw new AppError("VALIDATION_ERROR", "Configuration value must be non-null valid JSON.");
+  }
+
+  return upsertRuntimeConfig(db, {
+    key: parsed.key,
+    value: safeJson.data,
+    isPublic: PUBLIC_RUNTIME_KEYS.has(parsed.key),
+    updatedBy: actor.userId,
+    changeReason: parsed.changeReason,
+  });
+}
