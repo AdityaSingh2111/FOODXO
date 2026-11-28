@@ -18,8 +18,9 @@ export default defineConfig({
       "tests/unit/**/*.test.tsx",
       "tests/components/**/*.test.ts",
       "tests/components/**/*.test.tsx",
+      "tests/integration/**/*.test.ts",
     ],
-    exclude: ["tests/integration/**", "tests/e2e/**", "node_modules/**"],
+    exclude: ["tests/e2e/**", "node_modules/**"],
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html"],
