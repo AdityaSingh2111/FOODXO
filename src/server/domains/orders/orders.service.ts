@@ -10,6 +10,7 @@ import { AppError } from "@/lib/errors/app-error";
 import { uuidSchema } from "@/lib/validation";
 import { authorize } from "@/server/auth/authorize";
 import {
+  expireUnpaidOrdersRpc,
   getKitchenByOwnerId,
   getOrderByIdWithItems,
   getScheduleWithItems,
@@ -21,6 +22,7 @@ import {
   transitionOrderStatus as transitionOrderStatusRepo,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
+import { createServiceRoleClient } from "@/server/data/supabase/service";
 import { getChefOwnKitchen } from "@/server/domains/kitchens/kitchens.service";
 import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
 
@@ -29,6 +31,7 @@ import type { AuthorizedActor } from "@/server/auth/authorize";
 import type { Tables } from "@/server/data/database.types";
 import type {
   CustomerOrderSummaryRow,
+  ExpireUnpaidOrdersResult,
   KitchenOrderSummaryRow,
   OrderWithItems,
   TransitionOrderStatusResult,
@@ -261,4 +264,16 @@ export async function cancelCustomerOrder(
     toStatus: "cancelled",
     reason: validatedReason,
   });
+}
+
+/**
+ * Expires stale `awaiting_payment` orders whose UPI payment remains unsubmitted/rejected,
+ * running exclusively with a privileged service-role client inside scheduled jobs.
+ */
+export async function expireUnpaidOrders(
+  batchLimit = 50,
+  client?: TypedSupabaseClient
+): Promise<ExpireUnpaidOrdersResult> {
+  const db = client ?? createServiceRoleClient();
+  return expireUnpaidOrdersRpc(db, batchLimit);
 }

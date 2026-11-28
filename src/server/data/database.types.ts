@@ -1478,6 +1478,31 @@ export type Database = {
       is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_admin_aal2: { Args: Record<PropertyKey, never>; Returns: boolean };
       next_invoice_number: { Args: { p_fy: string }; Returns: string };
+      rpc_claim_outbox_notifications: {
+        Args: { p_batch_limit?: number };
+        Returns: {
+          attempts: number;
+          channel: string;
+          created_at: string;
+          id: string;
+          idempotency_key: string;
+          last_error: string | null;
+          next_attempt_at: string;
+          payload: NonNullable<Json>;
+          recipient: string;
+          sent_at: string | null;
+          status: string;
+          template_key: string;
+          updated_at: string;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "notification_outbox";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      rpc_expire_unpaid_orders: { Args: { p_batch_limit?: number }; Returns: Json };
       rpc_manage_manual_refund: {
         Args: {
           p_action: string;

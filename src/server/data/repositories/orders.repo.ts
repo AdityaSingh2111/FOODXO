@@ -59,6 +59,13 @@ const transitionOrderStatusSchema = z.object({
 
 export type TransitionOrderStatusResult = z.infer<typeof transitionOrderStatusSchema>;
 
+const expireUnpaidOrdersSchema = z.object({
+  expired_count: z.number(),
+  expired_order_ids: z.array(z.string()),
+});
+
+export type ExpireUnpaidOrdersResult = z.infer<typeof expireUnpaidOrdersSchema>;
+
 export type OrderWithItems = Tables<"orders"> & {
   readonly order_items: readonly Tables<"order_items">[];
 };
@@ -253,4 +260,23 @@ export async function listOrderStatusHistory(
   }
 
   return data ?? [];
+}
+
+/**
+ * Invokes `rpc_expire_unpaid_orders` (service-role exclusive) to expire stale awaiting_payment orders
+ * and release reserved schedule inventory idempotently.
+ */
+export async function expireUnpaidOrdersRpc(
+  client: TypedSupabaseClient,
+  batchLimit = 50
+): Promise<ExpireUnpaidOrdersResult> {
+  const { data, error } = await client.rpc("rpc_expire_unpaid_orders", {
+    p_batch_limit: batchLimit,
+  });
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to expire stale unpaid orders.");
+  }
+
+  return expireUnpaidOrdersSchema.parse(data);
 }

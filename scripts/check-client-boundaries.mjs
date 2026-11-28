@@ -19,6 +19,7 @@ const SERVER_ONLY_PATTERNS = [
   /^server\/data\//,
   /^server\/domains\//,
   /^server\/auth\//,
+  /^server\/adapters\//,
   /^server\/integrations\//,
   /^server\/orchestrators\//,
 ];

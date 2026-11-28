@@ -108,7 +108,7 @@ export async function upsertRuntimeConfig(
 }
 
 /**
- * Queries due pending or failed notification_outbox entries ready for delivery dispatch.
+ * Queries due pending, retry, or failed notification_outbox entries ready for dispatch.
  */
 export async function getPendingOutboxNotifications(
   client: TypedSupabaseClient,
@@ -118,7 +118,7 @@ export async function getPendingOutboxNotifications(
   const { data, error } = await client
     .from("notification_outbox")
     .select("*")
-    .in("status", ["pending", "failed"])
+    .in("status", ["pending", "retry", "failed"])
     .lte("next_attempt_at", nowIso)
     .order("next_attempt_at", { ascending: true })
     .limit(limit);
@@ -128,6 +128,90 @@ export async function getPendingOutboxNotifications(
   }
 
   return data ?? [];
+}
+
+/**
+ * Atomically claims due `notification_outbox` rows using `rpc_claim_outbox_notifications`
+ * (`FOR UPDATE SKIP LOCKED`, incrementing `attempts` and marking `status = 'processing'`).
+ */
+export async function claimOutboxNotifications(
+  client: TypedSupabaseClient,
+  batchLimit = 25
+): Promise<Tables<"notification_outbox">[]> {
+  const { data, error } = await client.rpc("rpc_claim_outbox_notifications", {
+    p_batch_limit: batchLimit,
+  });
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to claim pending outbox notifications.");
+  }
+
+  return data ?? [];
+}
+
+/**
+ * Marks a claimed outbox notification as delivered (`status = 'sent'`).
+ */
+export async function markOutboxNotificationSent(
+  client: TypedSupabaseClient,
+  notificationId: string
+): Promise<void> {
+  const { error } = await client
+    .from("notification_outbox")
+    .update({
+      status: "sent",
+      sent_at: new Date().toISOString(),
+      last_error: null,
+    })
+    .eq("id", notificationId);
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to update sent outbox notification.");
+  }
+}
+
+/**
+ * Schedules a claimed outbox notification for retry (`status = 'retry'`) with backoff timestamp.
+ */
+export async function markOutboxNotificationRetry(
+  client: TypedSupabaseClient,
+  notificationId: string,
+  nextAttemptAtIso: string,
+  errorMessage: string
+): Promise<void> {
+  const { error } = await client
+    .from("notification_outbox")
+    .update({
+      status: "retry",
+      next_attempt_at: nextAttemptAtIso,
+      last_error: errorMessage.slice(0, 500),
+    })
+    .eq("id", notificationId);
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to schedule outbox notification retry.");
+  }
+}
+
+/**
+ * Marks a claimed outbox notification as permanently failed (`status = 'failed'`).
+ */
+export async function markOutboxNotificationFailed(
+  client: TypedSupabaseClient,
+  notificationId: string,
+  errorMessage: string
+): Promise<void> {
+  const { error } = await client
+    .from("notification_outbox")
+    .update({
+      status: "failed",
+      last_error: errorMessage.slice(0, 500),
+    })
+    .eq("id", notificationId);
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to mark outbox notification as failed.");
+  }
 }
 
 /**

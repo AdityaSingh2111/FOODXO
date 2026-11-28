@@ -1,7 +1,93 @@
 // next.config.ts
 // Next.js configuration for the Homemade Food Marketplace PWA.
-// Security headers are applied globally; output is standalone for containerised deployment.
+// Applies defense-in-depth HTTP security headers across all routes with standalone deploy output.
 import type { NextConfig } from "next";
+
+function extractOrigin(rawUrl: string | undefined): string | null {
+  if (!rawUrl || !rawUrl.trim()) {
+    return null;
+  }
+  try {
+    return new URL(rawUrl.trim()).origin;
+  } catch {
+    return null;
+  }
+}
+
+function buildContentSecurityPolicy(isProduction: boolean): string {
+  const supabaseOrigin = extractOrigin(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const supabaseWsOrigin = supabaseOrigin
+    ? supabaseOrigin.replace(/^http:/i, "ws:").replace(/^https:/i, "wss:")
+    : null;
+  const r2PublicOrigin = extractOrigin(
+    process.env.R2_PUBLIC_BASE_URL ?? process.env.NEXT_PUBLIC_R2_PUBLIC_URL
+  );
+  const r2AccountId = (process.env.R2_ACCOUNT_ID ?? process.env.CLOUDFLARE_R2_ACCOUNT_ID)?.trim();
+  const r2UploadOrigin = r2AccountId ? `https://${r2AccountId}.r2.cloudflarestorage.com` : null;
+
+  const imgSources = new Set<string>([
+    "'self'",
+    "data:",
+    "blob:",
+    "https://*.supabase.co",
+    "https://*.r2.dev",
+    "https://*.r2.cloudflarestorage.com",
+  ]);
+  const connectSources = new Set<string>([
+    "'self'",
+    "https://*.supabase.co",
+    "wss://*.supabase.co",
+    "https://*.r2.cloudflarestorage.com",
+    "https://*.r2.dev",
+    "https://*.ingest.sentry.io",
+  ]);
+
+  if (supabaseOrigin) {
+    imgSources.add(supabaseOrigin);
+    connectSources.add(supabaseOrigin);
+  }
+  if (supabaseWsOrigin) {
+    connectSources.add(supabaseWsOrigin);
+  }
+  if (r2PublicOrigin) {
+    imgSources.add(r2PublicOrigin);
+    connectSources.add(r2PublicOrigin);
+  }
+  if (r2UploadOrigin) {
+    connectSources.add(r2UploadOrigin);
+  }
+  if (!isProduction) {
+    imgSources.add("http://127.0.0.1:54321");
+    imgSources.add("http://localhost:54321");
+    connectSources.add("http://127.0.0.1:54321");
+    connectSources.add("ws://127.0.0.1:54321");
+    connectSources.add("http://localhost:54321");
+    connectSources.add("ws://localhost:54321");
+  }
+
+  const directives = [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    isProduction
+      ? "script-src 'self' 'unsafe-inline'"
+      : "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
+    `img-src ${Array.from(imgSources).join(" ")}`,
+    `connect-src ${Array.from(connectSources).join(" ")}`,
+  ];
+
+  if (isProduction) {
+    directives.push("upgrade-insecure-requests");
+  }
+
+  return directives.join("; ");
+}
+
+const isProduction = process.env.NODE_ENV === "production";
 
 const securityHeaders = [
   {
@@ -16,6 +102,22 @@ const securityHeaders = [
     key: "Referrer-Policy",
     value: "strict-origin-when-cross-origin",
   },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(self)",
+  },
+  {
+    key: "Content-Security-Policy",
+    value: buildContentSecurityPolicy(isProduction),
+  },
+  ...(isProduction
+    ? [
+        {
+          key: "Strict-Transport-Security",
+          value: "max-age=63072000; includeSubDomains; preload",
+        },
+      ]
+    : []),
 ];
 
 const nextConfig: NextConfig = {
@@ -23,7 +125,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // Apply security headers to all routes.
+        // Apply hardened security headers across all application and API routes.
         source: "/(.*)",
         headers: securityHeaders,
       },

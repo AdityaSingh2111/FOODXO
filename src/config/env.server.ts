@@ -15,6 +15,11 @@ const optionalEmailSchema = z.preprocess(
   z.email().optional()
 );
 
+const optionalUrlSchema = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z.url().optional()
+);
+
 export const serverEnvSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: optionalSecretSchema,
   SUPABASE_JWT_SECRET: optionalSecretSchema,
@@ -22,6 +27,11 @@ export const serverEnvSchema = z.object({
   CLOUDFLARE_R2_ACCESS_KEY_ID: optionalSecretSchema,
   CLOUDFLARE_R2_SECRET_ACCESS_KEY: optionalSecretSchema,
   CLOUDFLARE_R2_BUCKET_NAME: optionalSecretSchema,
+  R2_ACCOUNT_ID: optionalSecretSchema,
+  R2_ACCESS_KEY_ID: optionalSecretSchema,
+  R2_SECRET_ACCESS_KEY: optionalSecretSchema,
+  R2_BUCKET_NAME: optionalSecretSchema,
+  R2_PUBLIC_BASE_URL: optionalUrlSchema,
   RESEND_API_KEY: optionalSecretSchema,
   RESEND_FROM_EMAIL: optionalEmailSchema,
   TELEGRAM_BOT_TOKEN: optionalSecretSchema,
@@ -51,6 +61,11 @@ export function getServerEnv(): ServerEnv {
     CLOUDFLARE_R2_ACCESS_KEY_ID: process.env.CLOUDFLARE_R2_ACCESS_KEY_ID,
     CLOUDFLARE_R2_SECRET_ACCESS_KEY: process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY,
     CLOUDFLARE_R2_BUCKET_NAME: process.env.CLOUDFLARE_R2_BUCKET_NAME,
+    R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID,
+    R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
+    R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
+    R2_BUCKET_NAME: process.env.R2_BUCKET_NAME,
+    R2_PUBLIC_BASE_URL: process.env.R2_PUBLIC_BASE_URL,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL,
     TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,

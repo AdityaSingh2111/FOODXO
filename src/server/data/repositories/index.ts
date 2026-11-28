@@ -46,15 +46,20 @@ export {
 export { getLocalityById, getLocalityBySlug, listActiveLocalities } from "./localities.repo";
 
 export {
+  claimOutboxNotifications,
   getAllRuntimeConfigs,
   getPendingOutboxNotifications,
   getPublicRuntimeConfigs,
   insertAuditLog,
+  markOutboxNotificationFailed,
+  markOutboxNotificationRetry,
+  markOutboxNotificationSent,
   upsertRuntimeConfig,
 } from "./operations.repo";
 export type { InsertAuditLogInput, UpsertRuntimeConfigInput } from "./operations.repo";
 
 export {
+  expireUnpaidOrdersRpc,
   getOrderByIdWithItems,
   listCustomerOrders,
   listCustomerOrderSummaries,
@@ -66,6 +71,7 @@ export {
 } from "./orders.repo";
 export type {
   CustomerOrderSummaryRow,
+  ExpireUnpaidOrdersResult,
   KitchenOrderSummaryRow,
   OrderWithItems,
   ReserveAndCreateOrderInput,
