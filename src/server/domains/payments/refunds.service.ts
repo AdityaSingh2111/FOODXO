@@ -17,6 +17,7 @@ import {
   getOrderByIdWithItems,
   getPaymentByOrderId,
   listPendingManualRefunds,
+  listPendingManualRefundsWithOrders,
   listRefundsByOrderId,
   manageManualRefund,
 } from "@/server/data/repositories";
@@ -24,7 +25,10 @@ import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { getAuthorizedOrderDetail } from "@/server/domains/orders/orders.service";
 
 import type { Tables } from "@/server/data/database.types";
-import type { ManageManualRefundResult } from "@/server/data/repositories";
+import type {
+  ManageManualRefundResult,
+  PendingManualRefundWithOrder,
+} from "@/server/data/repositories";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
 const approveNoteSchema = z.string().trim().max(500).optional();
@@ -98,6 +102,17 @@ export async function listPendingManualRefundsForAdmin(
   const db = client ?? (await createServerSupabaseClient());
   await authorize({ requiredRole: "admin", client: db });
   return listPendingManualRefunds(db);
+}
+
+/**
+ * Lists `requested` and `approved` manual refunds with order/payment references for `aal2` admin operations.
+ */
+export async function listPendingManualRefundQueueForAdmin(
+  client?: TypedSupabaseClient
+): Promise<PendingManualRefundWithOrder[]> {
+  const db = client ?? (await createServerSupabaseClient());
+  await authorize({ requiredRole: "admin", client: db });
+  return listPendingManualRefundsWithOrders(db);
 }
 
 /**

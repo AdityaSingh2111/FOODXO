@@ -16,6 +16,7 @@ import {
   listCustomerOrders as listCustomerOrdersRepo,
   listCustomerOrderSummaries as listCustomerOrderSummariesRepo,
   listKitchenOrders as listKitchenOrdersRepo,
+  listKitchenOrderSummaries as listKitchenOrderSummariesRepo,
   listOrderStatusHistory as listOrderStatusHistoryRepo,
   transitionOrderStatus as transitionOrderStatusRepo,
 } from "@/server/data/repositories";
@@ -28,6 +29,7 @@ import type { AuthorizedActor } from "@/server/auth/authorize";
 import type { Tables } from "@/server/data/database.types";
 import type {
   CustomerOrderSummaryRow,
+  KitchenOrderSummaryRow,
   OrderWithItems,
   TransitionOrderStatusResult,
 } from "@/server/data/repositories";
@@ -134,6 +136,19 @@ export async function listChefKitchenOrders(
   const db = client ?? (await createServerSupabaseClient());
   const kitchen = await getChefOwnKitchen(db);
   return listKitchenOrdersRepo(db, kitchen.id);
+}
+
+/**
+ * Lists orders for the authenticated chef's kitchen projected with item summaries.
+ */
+export async function listChefOrderSummaries(client?: TypedSupabaseClient): Promise<{
+  readonly kitchenName: string;
+  readonly orders: KitchenOrderSummaryRow[];
+}> {
+  const db = client ?? (await createServerSupabaseClient());
+  const kitchen = await getChefOwnKitchen(db);
+  const orders = await listKitchenOrderSummariesRepo(db, kitchen.id);
+  return { kitchenName: kitchen.display_name, orders };
 }
 
 /**

@@ -71,6 +71,13 @@ export type CustomerOrderSummaryRow = Tables<"orders"> & {
   }[];
 };
 
+export type KitchenOrderSummaryRow = Tables<"orders"> & {
+  readonly order_items: readonly {
+    readonly item_name_snapshot: string;
+    readonly quantity: number;
+  }[];
+};
+
 /**
  * Invokes `rpc_reserve_and_create_order` to atomically reserve stock, compute server totals,
  * issue gap-free identifiers, and create the initial order + manual UPI payment record.
@@ -179,6 +186,28 @@ export async function listKitchenOrders(
 
   if (error) {
     throw mapPostgresError(error, "Unable to list kitchen orders.");
+  }
+
+  return data ?? [];
+}
+
+/**
+ * Lists kitchen orders projected with line-item summaries for the chef order queue.
+ */
+export async function listKitchenOrderSummaries(
+  client: TypedSupabaseClient,
+  kitchenId: string,
+  limit = 50
+): Promise<KitchenOrderSummaryRow[]> {
+  const { data, error } = await client
+    .from("orders")
+    .select("*, order_items(item_name_snapshot, quantity)")
+    .eq("kitchen_id", kitchenId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to list kitchen order summaries.");
   }
 
   return data ?? [];

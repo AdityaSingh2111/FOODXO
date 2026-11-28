@@ -1,0 +1,155 @@
+// src/features/chef/chef-menu-manager.tsx
+// Chef reusable dish list manager with dietary badges, MoneyDisplay prices, and modal editor.
+"use client";
+
+import { Pencil, Plus, Utensils } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { DietaryMark, MoneyDisplay } from "@/components/patterns";
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  StatusIndicator,
+} from "@/components/ui";
+import { ChefMenuModal } from "@/features/chef/chef-menu-modal";
+
+import type { ChefMenuItemView } from "@/features/chef/chef-menu-modal";
+
+export interface ChefMenuManagerProps {
+  readonly initialItems: readonly ChefMenuItemView[];
+}
+
+/**
+ * Displays all kitchen menu dishes and coordinates create/edit flows via `ChefMenuModal`.
+ */
+export function ChefMenuManager({ initialItems }: ChefMenuManagerProps) {
+  const router = useRouter();
+  const [items, setItems] = useState<readonly ChefMenuItemView[]>(initialItems);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<ChefMenuItemView | null>(null);
+
+  function openCreate() {
+    setEditingItem(null);
+    setModalOpen(true);
+  }
+
+  function openEdit(item: ChefMenuItemView) {
+    setEditingItem(item);
+    setModalOpen(true);
+  }
+
+  function handleSaved(saved: ChefMenuItemView) {
+    setItems((prev) => {
+      const exists = prev.some((entry) => entry.id === saved.id);
+      if (exists) {
+        return prev.map((entry) => (entry.id === saved.id ? saved : entry));
+      }
+      return [saved, ...prev];
+    });
+    router.refresh();
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+            Kitchen dish catalog
+          </h1>
+          <p className="text-text-secondary text-sm">
+            Create reusable dishes with clear portion notes, dietary marks, and allergens.
+          </p>
+        </div>
+
+        <Button type="button" size="lg" onClick={openCreate}>
+          <Plus aria-hidden="true" className="size-4" />
+          <span>Add dish</span>
+        </Button>
+      </div>
+
+      <section aria-labelledby="chef-menu-items-heading">
+        <h2 id="chef-menu-items-heading" className="sr-only">
+          Your kitchen dishes
+        </h2>
+
+        {items.length === 0 ? (
+          <EmptyState
+            icon={<Utensils className="size-5" />}
+            title="No dishes in your menu yet"
+            description="Add your signature home-cooked dishes before publishing a daily schedule."
+            action={
+              <Button type="button" size="lg" onClick={openCreate}>
+                Add your first dish
+              </Button>
+            }
+          />
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {items.map((item) => (
+              <Card key={item.id} className="flex flex-col justify-between">
+                <CardHeader className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <DietaryMark dietaryType={item.dietaryType} />
+                    <StatusIndicator
+                      label={item.isActive ? "Active" : "Inactive"}
+                      tone={item.isActive ? "success" : "neutral"}
+                    />
+                  </div>
+                  <CardTitle className="text-base">{item.name}</CardTitle>
+                  <CardDescription>{item.description}</CardDescription>
+                </CardHeader>
+
+                <CardContent className="space-y-2.5 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge variant="neutral">{item.category}</Badge>
+                    <MoneyDisplay amountPaise={item.basePricePaise} size="md" />
+                  </div>
+                  <p className="text-text-secondary text-xs">
+                    Portion: {item.portionDescription}
+                    {item.packagingFeePaise > 0
+                      ? ` · Packaging ₹${(item.packagingFeePaise / 100).toFixed(0)}`
+                      : ""}
+                  </p>
+                  {item.allergenTags.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {item.allergenTags.map((tag) => (
+                        <Badge key={tag} variant="warning">
+                          Contains {tag}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : null}
+                </CardContent>
+
+                <CardFooter className="border-border-subtle bg-surface justify-end border-t pt-3">
+                  <Button type="button" variant="outline" size="md" onClick={() => openEdit(item)}>
+                    <Pencil aria-hidden="true" className="size-4" />
+                    <span>Edit dish</span>
+                  </Button>
+                </CardFooter>
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {modalOpen ? (
+        <ChefMenuModal
+          key={editingItem?.id ?? "new-dish"}
+          open={modalOpen}
+          onOpenChange={setModalOpen}
+          initialItem={editingItem}
+          onSaved={handleSaved}
+        />
+      ) : null}
+    </div>
+  );
+}

@@ -1,0 +1,72 @@
+// src/app/chef/page.tsx
+// Non-indexed Chef portal overview page with live order-acceptance toggle and operational counts.
+import { ChefHat } from "lucide-react";
+
+import { EmptyState } from "@/components/ui";
+import { routes } from "@/config/routes";
+import { KitchenStatusCard } from "@/features/chef/kitchen-status-card";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+import { listPublishedKitchenSchedules } from "@/server/domains/catalog/catalog.service";
+import { getChefOwnKitchen } from "@/server/domains/kitchens/kitchens.service";
+import { listChefKitchenOrders } from "@/server/domains/orders/orders.service";
+
+import type { Metadata } from "next";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "Chef Overview",
+  description: "Monitor incoming orders, active schedules, and live kitchen availability.",
+  canonicalPath: routes.chef.dashboard,
+  noIndex: true,
+});
+
+/**
+ * Chef workspace home (`/chef`).
+ */
+export default async function ChefOverviewPage() {
+  let kitchen: Awaited<ReturnType<typeof getChefOwnKitchen>> | null = null;
+  try {
+    kitchen = await getChefOwnKitchen();
+  } catch {
+    kitchen = null;
+  }
+
+  if (!kitchen) {
+    return (
+      <EmptyState
+        icon={<ChefHat className="size-5" />}
+        title="No kitchen profile registered yet"
+        description="Contact marketplace operations to complete onboarding for your home kitchen."
+      />
+    );
+  }
+
+  const [schedules, orders] = await Promise.all([
+    listPublishedKitchenSchedules(kitchen.id),
+    listChefKitchenOrders(),
+  ]);
+
+  const placedCount = orders.filter((order) => order.status === "placed").length;
+
+  return (
+    <div className="space-y-6">
+      <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+        Kitchen overview
+      </h1>
+
+      <section aria-labelledby="chef-overview-status-heading">
+        <h2 id="chef-overview-status-heading" className="sr-only">
+          Operational metrics and availability toggle
+        </h2>
+        <KitchenStatusCard
+          displayName={kitchen.display_name}
+          slug={kitchen.slug}
+          approvalStatus={kitchen.status}
+          fssaiNumber={kitchen.fssai_number}
+          initialAcceptingOrders={kitchen.is_accepting_orders}
+          activeSchedulesCount={schedules.length}
+          pendingPlacedOrdersCount={placedCount}
+        />
+      </section>
+    </div>
+  );
+}

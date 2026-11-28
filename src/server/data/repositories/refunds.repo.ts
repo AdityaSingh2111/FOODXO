@@ -138,3 +138,35 @@ export async function listPendingManualRefunds(
 
   return data ?? [];
 }
+
+export type PendingManualRefundWithOrder = Tables<"refunds"> & {
+  readonly orders: {
+    readonly order_number: string;
+    readonly status: string;
+  } | null;
+  readonly payments: {
+    readonly submitted_utr: string | null;
+    readonly amount_paise: number;
+  } | null;
+};
+
+/**
+ * Lists `requested` and `approved` manual refunds joined with order/payment references for admin review.
+ */
+export async function listPendingManualRefundsWithOrders(
+  client: TypedSupabaseClient,
+  limit = 50
+): Promise<PendingManualRefundWithOrder[]> {
+  const { data, error } = await client
+    .from("refunds")
+    .select("*, orders(order_number, status), payments(submitted_utr, amount_paise)")
+    .in("status", ["requested", "approved"])
+    .order("created_at", { ascending: true })
+    .limit(limit);
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to list pending manual refund queue.");
+  }
+
+  return data ?? [];
+}

@@ -123,3 +123,32 @@ export async function listPendingManualUpiPayments(
 
   return data ?? [];
 }
+
+export type PendingManualUpiPaymentWithOrder = Tables<"payments"> & {
+  readonly orders: {
+    readonly order_number: string;
+    readonly status: string;
+    readonly grand_total_paise: number;
+  } | null;
+};
+
+/**
+ * Lists submitted and under-review manual UPI payments joined with order numbers FIFO for admin verification.
+ */
+export async function listPendingManualUpiPaymentsWithOrders(
+  client: TypedSupabaseClient,
+  limit = 50
+): Promise<PendingManualUpiPaymentWithOrder[]> {
+  const { data, error } = await client
+    .from("payments")
+    .select("*, orders(order_number, status, grand_total_paise)")
+    .in("status", ["submitted", "under_review"])
+    .order("utr_submitted_at", { ascending: true })
+    .limit(limit);
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to list pending manual UPI queue.");
+  }
+
+  return data ?? [];
+}

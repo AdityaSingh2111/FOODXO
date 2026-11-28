@@ -8,6 +8,7 @@ import { authorize } from "@/server/auth/authorize";
 import {
   getPaymentByOrderId,
   listPendingManualUpiPayments,
+  listPendingManualUpiPaymentsWithOrders,
   submitManualUpiUtr,
   verifyManualUpiPayment,
 } from "@/server/data/repositories";
@@ -16,6 +17,7 @@ import { getAuthorizedOrderDetail } from "@/server/domains/orders/orders.service
 
 import type { Tables } from "@/server/data/database.types";
 import type {
+  PendingManualUpiPaymentWithOrder,
   SubmitManualUpiUtrResult,
   VerifyManualUpiPaymentResult,
 } from "@/server/data/repositories";
@@ -59,6 +61,17 @@ export async function listPendingManualUpiPaymentsForAdmin(
   const db = client ?? (await createServerSupabaseClient());
   await authorize({ requiredRole: "admin", client: db });
   return listPendingManualUpiPayments(db);
+}
+
+/**
+ * Lists submitted and under-review manual UPI payments with order numbers for `aal2` admin verification.
+ */
+export async function listPendingManualUpiQueueForAdmin(
+  client?: TypedSupabaseClient
+): Promise<PendingManualUpiPaymentWithOrder[]> {
+  const db = client ?? (await createServerSupabaseClient());
+  await authorize({ requiredRole: "admin", client: db });
+  return listPendingManualUpiPaymentsWithOrders(db);
 }
 
 /**

@@ -1,0 +1,97 @@
+// src/app/admin/layout.tsx
+// Strict AAL2 MFA-enforced Admin portal layout verifying live-DB 'admin' role and AAL2 session assurance.
+import Link from "next/link";
+import { redirect } from "next/navigation";
+
+import { Button, ErrorState } from "@/components/ui";
+import { routes } from "@/config/routes";
+import { PortalShell } from "@/features/navigation/portal-shell";
+import { AppError } from "@/lib/errors/app-error";
+import { signOutAction } from "@/server/actions/auth.actions";
+import { authorize } from "@/server/auth/authorize";
+
+import type { PortalNavDescriptor } from "@/features/navigation/portal-shell";
+
+export const dynamic = "force-dynamic";
+
+const ADMIN_NAV_ITEMS: readonly PortalNavDescriptor[] = [
+  { id: "admin-overview", label: "Overview", href: routes.admin.dashboard, iconKey: "overview" },
+  {
+    id: "admin-payments",
+    label: "Manual UPI Queue",
+    href: routes.admin.payments,
+    iconKey: "payments",
+  },
+  {
+    id: "admin-refunds",
+    label: "Manual Refunds",
+    href: routes.admin.refunds,
+    iconKey: "refunds",
+  },
+  { id: "admin-config", label: "Runtime Config", href: routes.admin.config, iconKey: "config" },
+];
+
+/**
+ * Enforces `'admin'` role + `'aal2'` TOTP assurance server-side on every `/admin/*` route.
+ */
+export default async function AdminPortalLayout({ children }: { children: React.ReactNode }) {
+  let outcome: "ok" | "unauthorized" | "mfa_required" | "forbidden" = "ok";
+
+  try {
+    await authorize({ requiredRole: "admin", requireAdminAal2: true });
+  } catch (error: unknown) {
+    if (error instanceof AppError) {
+      if (error.code === "UNAUTHORIZED") {
+        outcome = "unauthorized";
+      } else if (error.code === "MFA_REQUIRED") {
+        outcome = "mfa_required";
+      } else {
+        outcome = "forbidden";
+      }
+    } else {
+      outcome = "forbidden";
+    }
+  }
+
+  if (outcome === "unauthorized") {
+    redirect(`${routes.auth.login}?next=${encodeURIComponent(routes.admin.dashboard)}`);
+  }
+
+  if (outcome === "mfa_required") {
+    redirect(`${routes.auth.mfaChallenge}?next=${encodeURIComponent(routes.admin.dashboard)}`);
+  }
+
+  if (outcome === "forbidden") {
+    return (
+      <main className="bg-bg mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-4 py-10">
+        <ErrorState
+          title="Admin access required"
+          description="Only verified platform operations administrators may view verification and refund queues."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button asChild variant="outline" size="md">
+                <Link href={routes.public.home}>Return to marketplace</Link>
+              </Button>
+              <form action={signOutAction}>
+                <Button type="submit" variant="ghost" size="md">
+                  Sign out
+                </Button>
+              </form>
+            </div>
+          }
+        />
+      </main>
+    );
+  }
+
+  return (
+    <PortalShell
+      portalTitle="Operations Admin"
+      homeHref={routes.admin.dashboard}
+      navItems={ADMIN_NAV_ITEMS}
+      navAriaLabel="Admin navigation"
+    >
+      {children}
+    </PortalShell>
+  );
+}
