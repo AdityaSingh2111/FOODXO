@@ -20,8 +20,8 @@ export const routes = {
     terms: "/terms",
   },
   auth: {
-    login: "/login",
-    signup: "/signup",
+    login: "/auth/login",
+    signup: "/auth/signup",
     callback: "/auth/callback",
     mfaChallenge: "/auth/mfa",
     signOut: "/auth/signout",

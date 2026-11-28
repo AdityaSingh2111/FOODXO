@@ -1,0 +1,19 @@
+// src/components/patterns/index.ts
+// Authoritative barrel export for Tier-2 shared marketplace UI patterns.
+export { CutoffCountdownBanner } from "./cutoff-countdown-banner";
+export type { CutoffCountdownBannerProps } from "./cutoff-countdown-banner";
+
+export { DietaryMark } from "./dietary-mark";
+export type { DietaryMarkProps, DietaryMarkSize } from "./dietary-mark";
+
+export { MoneyDisplay } from "./money-display";
+export type { MoneyDisplayProps, MoneyDisplaySize, MoneyDisplayTone } from "./money-display";
+
+export { OfflineGuardBanner } from "./offline-guard-banner";
+export type { OfflineGuardBannerProps } from "./offline-guard-banner";
+
+export { ORDER_STATUS_META, OrderSummaryCard } from "./order-summary-card";
+export type { OrderSummaryCardProps } from "./order-summary-card";
+
+export { OrderTimeline } from "./order-timeline";
+export type { OrderTimelineEntry, OrderTimelineProps } from "./order-timeline";
