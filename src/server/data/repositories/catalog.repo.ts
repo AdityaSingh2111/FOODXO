@@ -186,6 +186,28 @@ export async function getScheduleWithItems(
 }
 
 /**
+ * Lists published meal schedules with joined scheduled items and dishes for `kitchenId`.
+ */
+export async function listPublishedSchedulesWithItemsByKitchen(
+  client: TypedSupabaseClient,
+  kitchenId: string
+): Promise<ScheduleWithItems[]> {
+  const { data, error } = await client
+    .from("menu_schedules")
+    .select("*, menu_schedule_items(*, menu_items(*))")
+    .eq("kitchen_id", kitchenId)
+    .eq("status", "published")
+    .order("service_date", { ascending: true })
+    .order("order_cutoff_at", { ascending: true });
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to fetch kitchen menu schedules.");
+  }
+
+  return data ?? [];
+}
+
+/**
  * Inserts a meal schedule header along with its allocated menu_schedule_items.
  */
 export async function createMenuScheduleWithItems(

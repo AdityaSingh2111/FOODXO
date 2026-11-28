@@ -14,7 +14,9 @@ import {
   getOrderByIdWithItems,
   getScheduleWithItems,
   listCustomerOrders as listCustomerOrdersRepo,
+  listCustomerOrderSummaries as listCustomerOrderSummariesRepo,
   listKitchenOrders as listKitchenOrdersRepo,
+  listOrderStatusHistory as listOrderStatusHistoryRepo,
   transitionOrderStatus as transitionOrderStatusRepo,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
@@ -24,7 +26,11 @@ import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operation
 import type { StateMachineActor } from "@/lib/domain/state-machines";
 import type { AuthorizedActor } from "@/server/auth/authorize";
 import type { Tables } from "@/server/data/database.types";
-import type { OrderWithItems, TransitionOrderStatusResult } from "@/server/data/repositories";
+import type {
+  CustomerOrderSummaryRow,
+  OrderWithItems,
+  TransitionOrderStatusResult,
+} from "@/server/data/repositories";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
 const transitionOrderInputSchema = z.object({
@@ -94,6 +100,29 @@ export async function listCustomerOrders(
   const db = client ?? (await createServerSupabaseClient());
   const actor = await authorize({ client: db });
   return listCustomerOrdersRepo(db, actor.userId);
+}
+
+/**
+ * Lists recent orders belonging to the authenticated customer with kitchen and dish summaries.
+ */
+export async function listCustomerOrderSummaries(
+  client?: TypedSupabaseClient
+): Promise<CustomerOrderSummaryRow[]> {
+  const db = client ?? (await createServerSupabaseClient());
+  const actor = await authorize({ client: db });
+  return listCustomerOrderSummariesRepo(db, actor.userId);
+}
+
+/**
+ * Lists chronological append-only status transitions after verifying order ownership/role access.
+ */
+export async function listAuthorizedOrderHistory(
+  orderId: string,
+  client?: TypedSupabaseClient
+): Promise<Tables<"order_status_history">[]> {
+  const db = client ?? (await createServerSupabaseClient());
+  const order = await getAuthorizedOrderDetail(orderId, db);
+  return listOrderStatusHistoryRepo(db, order.id);
 }
 
 /**

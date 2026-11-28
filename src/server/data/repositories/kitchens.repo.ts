@@ -106,3 +106,48 @@ export async function listChefDocuments(
 
   return data ?? [];
 }
+
+/**
+ * Lists approved kitchens visible under public RLS, optionally filtered by `localityId`.
+ */
+export async function listApprovedKitchens(
+  client: TypedSupabaseClient,
+  localityId?: string | undefined
+): Promise<Tables<"kitchens">[]> {
+  let query = client.from("kitchens").select("*").eq("status", "approved");
+
+  if (localityId) {
+    query = query.eq("locality_id", localityId);
+  }
+
+  const { data, error } = await query
+    .order("is_accepting_orders", { ascending: false })
+    .order("display_name", { ascending: true });
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to list approved kitchens.");
+  }
+
+  return data ?? [];
+}
+
+/**
+ * Fetches an approved kitchen by primary UUID, or `null` when absent or inaccessible.
+ */
+export async function getApprovedKitchenById(
+  client: TypedSupabaseClient,
+  kitchenId: string
+): Promise<Tables<"kitchens"> | null> {
+  const { data, error } = await client
+    .from("kitchens")
+    .select("*")
+    .eq("id", kitchenId)
+    .eq("status", "approved")
+    .maybeSingle();
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to fetch kitchen.");
+  }
+
+  return data;
+}

@@ -108,3 +108,41 @@ export async function updateRuntimeConfig(
     changeReason: parsed.changeReason,
   });
 }
+
+export interface PublicManualUpiInstructions {
+  readonly merchantVpa: string | null;
+  readonly merchantPayeeName: string | null;
+}
+
+function readPublicStringConfig(
+  rows: readonly Tables<"runtime_configs">[],
+  keys: readonly string[]
+): string | null {
+  for (const key of keys) {
+    const match = rows.find((row) => row.key === key);
+    if (match && typeof match.value === "string" && match.value.trim().length > 0) {
+      return match.value.trim();
+    }
+  }
+  return null;
+}
+
+/**
+ * Reads optional public manual UPI merchant VPA and payee display name from `runtime_configs`
+ * without inventing or hardcoding fallback merchant credentials.
+ */
+export async function getPublicManualUpiInstructions(
+  client?: TypedSupabaseClient
+): Promise<PublicManualUpiInstructions> {
+  const db = client ?? (await createServerSupabaseClient());
+  const rows = await getPublicRuntimeConfigs(db);
+
+  return {
+    merchantVpa: readPublicStringConfig(rows, ["upi.merchantVpa", "merchantUpiVpa"]),
+    merchantPayeeName: readPublicStringConfig(rows, [
+      "upi.payeeName",
+      "merchantUpiPayeeName",
+      "app.name",
+    ]),
+  };
+}

@@ -12,6 +12,7 @@ import {
   verifyManualUpiPayment,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
+import { getAuthorizedOrderDetail } from "@/server/domains/orders/orders.service";
 
 import type { Tables } from "@/server/data/database.types";
 import type {
@@ -76,4 +77,16 @@ export async function verifyManualUpiPaymentAsAdmin(
     decision: parsed.decision,
     note: parsed.verificationNote,
   });
+}
+
+/**
+ * Fetches the latest payment record associated with `orderId` after verifying order access.
+ */
+export async function getAuthorizedOrderPayment(
+  orderId: string,
+  client?: TypedSupabaseClient
+): Promise<Tables<"payments"> | null> {
+  const db = client ?? (await createServerSupabaseClient());
+  const order = await getAuthorizedOrderDetail(orderId, db);
+  return getPaymentByOrderId(db, order.id);
 }

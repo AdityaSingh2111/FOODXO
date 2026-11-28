@@ -1,8 +1,12 @@
 // src/server/auth/session.ts
-// Server-only authentication session helpers for PKCE callback exchange and MFA status inspection.
-// Keeps Next.js App Router handlers cleanly decoupled from src/server/data/** imports.
+// Server-only authentication session helpers for PKCE callback exchange, page auth gates, and MFA inspection.
+// Keeps Next.js App Router modules cleanly decoupled from src/server/data/** imports.
 import "server-only";
 
+import { redirect } from "next/navigation";
+
+import { routes } from "@/config/routes";
+import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 
 export type PkceExchangeOutcome =
@@ -15,6 +19,11 @@ export type ServerMfaStatus =
       readonly isAlreadyAal2: boolean;
       readonly verifiedTotpFactorId: string | null;
     };
+
+export interface SessionUserSummary {
+  readonly userId: string;
+  readonly email: string | null;
+}
 
 /**
  * Exchanges a one-time PKCE callback `code` for an SSR session cookie and determines
@@ -65,4 +74,40 @@ export async function getServerMfaStatus(): Promise<ServerMfaStatus> {
     isAlreadyAal2,
     verifiedTotpFactorId: verifiedTotp?.id ?? null,
   };
+}
+
+/**
+ * Reads the authenticated user from SSR cookies cleanly, returning `null` if unauthenticated
+ * or when public Supabase env vars are unavailable.
+ */
+export async function getOptionalSessionUser(): Promise<SessionUserSummary | null> {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+    if (error || !user) {
+      return null;
+    }
+    return {
+      userId: user.id,
+      email: user.email ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Enforces an authenticated SSR session on protected customer pages, redirecting cleanly
+ * to `routes.auth.login?next=...` using open-redirect sanitization when unauthenticated.
+ */
+export async function requireAuthenticatedUser(loginNextPath: string): Promise<SessionUserSummary> {
+  const user = await getOptionalSessionUser();
+  if (!user) {
+    const safeNext = sanitizeRedirectPath(loginNextPath, routes.public.home);
+    redirect(`${routes.auth.login}?next=${encodeURIComponent(safeNext)}`);
+  }
+  return user;
 }

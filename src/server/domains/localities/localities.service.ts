@@ -8,6 +8,7 @@ import {
   listActiveLocalities as listActiveLocalitiesRepo,
   getLocalityBySlug,
 } from "@/server/data/repositories";
+import { createPublicSupabaseClient } from "@/server/data/supabase/public";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 
 import type { Tables } from "@/server/data/database.types";
@@ -39,4 +40,20 @@ export async function getActiveLocalityBySlug(
   }
 
   return locality;
+}
+
+/**
+ * Lists active localities using the cookie-free anonymous client, falling back to `[]`
+ * cleanly during unconfigured static/build execution.
+ */
+export async function listPublicSitemapLocalities(): Promise<Tables<"localities">[]> {
+  try {
+    const db = createPublicSupabaseClient();
+    if (!db) {
+      return [];
+    }
+    return await listActiveLocalitiesRepo(db);
+  } catch {
+    return [];
+  }
 }

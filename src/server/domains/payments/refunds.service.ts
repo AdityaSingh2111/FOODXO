@@ -21,6 +21,7 @@ import {
   manageManualRefund,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
+import { getAuthorizedOrderDetail } from "@/server/domains/orders/orders.service";
 
 import type { Tables } from "@/server/data/database.types";
 import type { ManageManualRefundResult } from "@/server/data/repositories";
@@ -155,4 +156,16 @@ export async function rejectManualRefundAsAdmin(
     refundId: parsed.refundId,
     adminNotes: parsed.adminNotes,
   });
+}
+
+/**
+ * Lists all manual refund rows for `orderId` after verifying caller order ownership/role access.
+ */
+export async function listAuthorizedOrderRefunds(
+  orderId: string,
+  client?: TypedSupabaseClient
+): Promise<Tables<"refunds">[]> {
+  const db = client ?? (await createServerSupabaseClient());
+  const order = await getAuthorizedOrderDetail(orderId, db);
+  return listRefundsByOrderId(db, order.id);
 }

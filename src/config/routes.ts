@@ -28,7 +28,7 @@ export const routes = {
   },
   customer: {
     account: "/account",
-    addresses: "/account/addresses",
+    addresses: "/addresses",
     checkout: "/checkout",
     orders: "/orders",
     orderDetail: (orderId: string): string => `/orders/${safeSegment(orderId)}`,

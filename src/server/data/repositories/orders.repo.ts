@@ -63,6 +63,14 @@ export type OrderWithItems = Tables<"orders"> & {
   readonly order_items: readonly Tables<"order_items">[];
 };
 
+export type CustomerOrderSummaryRow = Tables<"orders"> & {
+  readonly kitchens: { readonly display_name: string; readonly slug: string } | null;
+  readonly order_items: readonly {
+    readonly item_name_snapshot: string;
+    readonly quantity: number;
+  }[];
+};
+
 /**
  * Invokes `rpc_reserve_and_create_order` to atomically reserve stock, compute server totals,
  * issue gap-free identifiers, and create the initial order + manual UPI payment record.
@@ -171,6 +179,48 @@ export async function listKitchenOrders(
 
   if (error) {
     throw mapPostgresError(error, "Unable to list kitchen orders.");
+  }
+
+  return data ?? [];
+}
+
+/**
+ * Lists customer orders with kitchen identity and line-item summary projections.
+ */
+export async function listCustomerOrderSummaries(
+  client: TypedSupabaseClient,
+  customerId: string,
+  limit = 20
+): Promise<CustomerOrderSummaryRow[]> {
+  const { data, error } = await client
+    .from("orders")
+    .select("*, kitchens(display_name, slug), order_items(item_name_snapshot, quantity)")
+    .eq("customer_id", customerId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to list customer order summaries.");
+  }
+
+  return data ?? [];
+}
+
+/**
+ * Lists chronological append-only status transitions for `orderId`.
+ */
+export async function listOrderStatusHistory(
+  client: TypedSupabaseClient,
+  orderId: string
+): Promise<Tables<"order_status_history">[]> {
+  const { data, error } = await client
+    .from("order_status_history")
+    .select("*")
+    .eq("order_id", orderId)
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to list order status history.");
   }
 
   return data ?? [];

@@ -7,6 +7,7 @@ export {
   getPublishedSchedulesByKitchen,
   getScheduleWithItems,
   listKitchenMenuItems,
+  listPublishedSchedulesWithItemsByKitchen,
   upsertMenuItem,
 } from "./catalog.repo";
 export type {
@@ -33,9 +34,11 @@ export type {
 } from "./identity.repo";
 
 export {
+  getApprovedKitchenById,
   getKitchenByOwnerId,
   getKitchenBySlug,
   listActiveKitchensByLocality,
+  listApprovedKitchens,
   listChefDocuments,
   updateKitchenOperationalStatus,
 } from "./kitchens.repo";
@@ -54,11 +57,14 @@ export type { InsertAuditLogInput, UpsertRuntimeConfigInput } from "./operations
 export {
   getOrderByIdWithItems,
   listCustomerOrders,
+  listCustomerOrderSummaries,
   listKitchenOrders,
+  listOrderStatusHistory,
   reserveAndCreateOrder,
   transitionOrderStatus,
 } from "./orders.repo";
 export type {
+  CustomerOrderSummaryRow,
   OrderWithItems,
   ReserveAndCreateOrderInput,
   ReserveAndCreateOrderResult,

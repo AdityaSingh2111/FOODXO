@@ -9,14 +9,16 @@ import { menuItemInputSchema, publishScheduleSchema, uuidSchema } from "@/lib/va
 import {
   createMenuScheduleWithItems,
   getPublishedSchedulesByKitchen,
+  getScheduleWithItems,
   listKitchenMenuItems,
+  listPublishedSchedulesWithItemsByKitchen,
   upsertMenuItem,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { getChefOwnKitchen } from "@/server/domains/kitchens/kitchens.service";
 
 import type { Tables } from "@/server/data/database.types";
-import type { CreatedScheduleWithItems } from "@/server/data/repositories";
+import type { CreatedScheduleWithItems, ScheduleWithItems } from "@/server/data/repositories";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
 const chefMenuItemPayloadSchema = menuItemInputSchema.extend({
@@ -120,4 +122,46 @@ export async function publishChefSchedule(
         : {}),
     })),
   });
+}
+
+/**
+ * Lists published meal schedules with dishes and remaining portions for a kitchen detail page.
+ */
+export async function listPublishedKitchenSchedulesWithItems(
+  kitchenId: string,
+  client?: TypedSupabaseClient
+): Promise<ScheduleWithItems[]> {
+  const db = client ?? (await createServerSupabaseClient());
+  const validatedId = uuidSchema.parse(kitchenId);
+  return listPublishedSchedulesWithItemsByKitchen(db, validatedId);
+}
+
+/**
+ * Fetches a single published schedule with items for checkout preview, or throws `NOT_FOUND`.
+ */
+export async function getPublishedScheduleWithItems(
+  scheduleId: string,
+  client?: TypedSupabaseClient
+): Promise<ScheduleWithItems> {
+  const db = client ?? (await createServerSupabaseClient());
+  const validatedId = uuidSchema.parse(scheduleId);
+  const schedule = await getScheduleWithItems(db, validatedId);
+
+  if (!schedule || schedule.status !== "published") {
+    throw new AppError("NOT_FOUND", "Published meal schedule not found.");
+  }
+
+  return schedule;
+}
+
+/**
+ * Fetches schedule metadata for an existing customer/chef/admin order without requiring active `published` status.
+ */
+export async function getOrderScheduleSummary(
+  scheduleId: string,
+  client?: TypedSupabaseClient
+): Promise<ScheduleWithItems | null> {
+  const db = client ?? (await createServerSupabaseClient());
+  const validatedId = uuidSchema.parse(scheduleId);
+  return getScheduleWithItems(db, validatedId);
 }
