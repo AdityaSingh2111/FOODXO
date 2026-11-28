@@ -1,0 +1,108 @@
+// src/server/data/repositories/kitchens.repo.ts
+// Thin typed repository for kitchens and chef KYC document metadata queries.
+import "server-only";
+
+import { mapPostgresError } from "@/server/data/pg-error";
+
+import type { Tables } from "@/server/data/database.types";
+import type { TypedSupabaseClient } from "@/server/data/supabase/types";
+
+/**
+ * Lists approved kitchens currently accepting orders inside `localityId`.
+ */
+export async function listActiveKitchensByLocality(
+  client: TypedSupabaseClient,
+  localityId: string
+): Promise<Tables<"kitchens">[]> {
+  const { data, error } = await client
+    .from("kitchens")
+    .select("*")
+    .eq("locality_id", localityId)
+    .eq("status", "approved")
+    .eq("is_accepting_orders", true)
+    .order("display_name", { ascending: true });
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to fetch active kitchens.");
+  }
+
+  return data ?? [];
+}
+
+/**
+ * Fetches a single kitchen by public URL slug, or `null` when absent/unapproved under RLS.
+ */
+export async function getKitchenBySlug(
+  client: TypedSupabaseClient,
+  slug: string
+): Promise<Tables<"kitchens"> | null> {
+  const { data, error } = await client.from("kitchens").select("*").eq("slug", slug).maybeSingle();
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to fetch kitchen.");
+  }
+
+  return data;
+}
+
+/**
+ * Fetches the kitchen owned by `ownerProfileId`, or `null` if none exists.
+ */
+export async function getKitchenByOwnerId(
+  client: TypedSupabaseClient,
+  ownerProfileId: string
+): Promise<Tables<"kitchens"> | null> {
+  const { data, error } = await client
+    .from("kitchens")
+    .select("*")
+    .eq("owner_profile_id", ownerProfileId)
+    .maybeSingle();
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to fetch chef kitchen.");
+  }
+
+  return data;
+}
+
+/**
+ * Toggles `is_accepting_orders` on an approved kitchen (sensitive status/commission columns remain guarded by DB trigger).
+ */
+export async function updateKitchenOperationalStatus(
+  client: TypedSupabaseClient,
+  kitchenId: string,
+  isAcceptingOrders: boolean
+): Promise<Tables<"kitchens">> {
+  const { data, error } = await client
+    .from("kitchens")
+    .update({ is_accepting_orders: isAcceptingOrders })
+    .eq("id", kitchenId)
+    .select("*")
+    .single();
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to update kitchen order acceptance status.");
+  }
+
+  return data;
+}
+
+/**
+ * Lists private KYC compliance document metadata rows for `kitchenId`.
+ */
+export async function listChefDocuments(
+  client: TypedSupabaseClient,
+  kitchenId: string
+): Promise<Tables<"chef_documents">[]> {
+  const { data, error } = await client
+    .from("chef_documents")
+    .select("*")
+    .eq("kitchen_id", kitchenId)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to list chef compliance documents.");
+  }
+
+  return data ?? [];
+}

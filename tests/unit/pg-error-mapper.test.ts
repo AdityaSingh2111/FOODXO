@@ -1,0 +1,114 @@
+// tests/unit/pg-error-mapper.test.ts
+// Unit tests verifying safe mapping of PostgreSQL/PostgREST errors to typed AppError codes.
+
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+import { AppError } from "@/lib/errors/app-error";
+import { mapPostgresError } from "@/server/data/pg-error";
+
+describe("mapPostgresError()", () => {
+  it("maps PGRST116 to NOT_FOUND without leaking internal query text", () => {
+    const mapped = mapPostgresError({
+      code: "PGRST116",
+      message: "JSON object requested, multiple (or no) rows returned",
+      details: "Results contain 0 rows on public.orders",
+    });
+
+    expect(mapped).toBeInstanceOf(AppError);
+    expect(mapped.code).toBe("NOT_FOUND");
+    expect(mapped.message).not.toContain("public.orders");
+  });
+
+  it("maps 23505 unique violations to DUPLICATE_UTR vs generic CONFLICT safely", () => {
+    const utrDup = mapPostgresError({
+      code: "23505",
+      message: 'duplicate key value violates unique constraint "uq_payments_submitted_utr_active"',
+      details: "Key (submitted_utr)=(123456789012) already exists.",
+    });
+
+    expect(utrDup.code).toBe("DUPLICATE_UTR");
+    expect(utrDup.message).not.toContain("uq_payments_submitted_utr_active");
+    expect(utrDup.message).not.toContain("123456789012");
+
+    const genericDup = mapPostgresError({
+      code: "23505",
+      message: 'duplicate key value violates unique constraint "orders_idempotency_key_key"',
+      details: "Key (idempotency_key)=(abc) already exists.",
+    });
+
+    expect(genericDup.code).toBe("CONFLICT");
+    expect(genericDup.message).not.toContain("orders_idempotency_key_key");
+  });
+
+  it("maps 42501 privilege errors to MFA_REQUIRED or FORBIDDEN", () => {
+    const mfaRequired = mapPostgresError({
+      code: "42501",
+      message: "Manual UPI verification requires an active admin with aal2 MFA",
+    });
+    expect(mfaRequired.code).toBe("MFA_REQUIRED");
+
+    const forbidden = mapPostgresError({
+      code: "42501",
+      message: "new row violates row-level security policy for table orders",
+    });
+    expect(forbidden.code).toBe("FORBIDDEN");
+    expect(forbidden.message).not.toContain("row-level security");
+  });
+
+  it("maps P0001/23514 custom RPC domain failures accurately without exposing SQL", () => {
+    expect(
+      mapPostgresError({
+        code: "23514",
+        message: "Insufficient stock for item Thali (requested 2, remaining 1)",
+      }).code
+    ).toBe("OUT_OF_STOCK");
+
+    expect(
+      mapPostgresError({
+        code: "P0001",
+        message: "CUTOFF_PASSED: Order cutoff time has passed",
+      }).code
+    ).toBe("CUTOFF_PASSED");
+
+    expect(
+      mapPostgresError({
+        code: "23514",
+        message: "Invalid order status transition from awaiting_payment to completed",
+      }).code
+    ).toBe("INVALID_STATE_TRANSITION");
+
+    expect(
+      mapPostgresError({
+        code: "23514",
+        message: "Cumulative refunds (10000 + 15000) exceed verified payment amount (24000)",
+      }).code
+    ).toBe("REFUND_EXCEEDS_CAPTURED");
+
+    expect(
+      mapPostgresError({
+        code: "P0001",
+        message: "MFA_REQUIRED: admin session is not aal2",
+      }).code
+    ).toBe("MFA_REQUIRED");
+
+    const genericCheck = mapPostgresError({
+      code: "23514",
+      message:
+        'new row for relation "orders" violates check constraint "chk_orders_grand_total_math"',
+    });
+    expect(genericCheck.code).toBe("VALIDATION_ERROR");
+    expect(genericCheck.message).not.toContain("chk_orders_grand_total_math");
+  });
+
+  it("passes through existing AppError and masks unknown/primitive errors", () => {
+    const original = new AppError("CONFLICT", "Already exists");
+    expect(mapPostgresError(original)).toBe(original);
+
+    const unknownMapped = mapPostgresError("SELECT * FROM profiles WHERE id=1", "Safe fallback");
+    expect(unknownMapped.code).toBe("INTERNAL_ERROR");
+    expect(unknownMapped.message).toBe("Safe fallback");
+    expect(unknownMapped.message).not.toContain("SELECT *");
+  });
+});
