@@ -12,6 +12,7 @@ import {
   Switch,
   Textarea,
 } from "@/components/ui";
+import { DishPhotoUploader } from "@/features/chef/dish-photo-uploader";
 import { DIETARY_TYPES, MEAL_CATEGORIES } from "@/lib/validation";
 
 import type { MealCategory } from "@/config/defaults";
@@ -27,6 +28,7 @@ export interface ChefMenuFormFieldsProps {
   readonly basePriceRupees: string;
   readonly packagingRupees: string;
   readonly allergensText: string;
+  readonly photoUrl?: string | null | undefined;
   readonly isActive: boolean;
   readonly onNameChange: (val: string) => void;
   readonly onDescriptionChange: (val: string) => void;
@@ -36,6 +38,7 @@ export interface ChefMenuFormFieldsProps {
   readonly onBasePriceChange: (val: string) => void;
   readonly onPackagingChange: (val: string) => void;
   readonly onAllergensChange: (val: string) => void;
+  readonly onPhotoUrlChange?: ((url: string | null) => void) | undefined;
   readonly onActiveChange: (val: boolean) => void;
 }
 
@@ -52,6 +55,7 @@ export function ChefMenuFormFields({
   basePriceRupees,
   packagingRupees,
   allergensText,
+  photoUrl,
   isActive,
   onNameChange,
   onDescriptionChange,
@@ -61,6 +65,7 @@ export function ChefMenuFormFields({
   onBasePriceChange,
   onPackagingChange,
   onAllergensChange,
+  onPhotoUrlChange,
   onActiveChange,
 }: ChefMenuFormFieldsProps) {
   return (
@@ -179,6 +184,10 @@ export function ChefMenuFormFields({
           placeholder="dairy, gluten, nuts"
         />
       </div>
+
+      {onPhotoUrlChange ? (
+        <DishPhotoUploader initialUrl={photoUrl} onUploaded={onPhotoUrlChange} />
+      ) : null}
 
       {isEditing ? (
         <div className="flex items-center justify-between pt-1">

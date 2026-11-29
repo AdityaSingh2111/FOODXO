@@ -1,8 +1,10 @@
 // src/features/discovery/schedule-dish-card.tsx
-// Focused scheduled dish card with FSSAI dietary mark, allergens, stock badge, and 44px steppers.
+// Storefront scheduled dish card with aspect-[4/3] media frame, scarcity badge, and 44px steppers.
 "use client";
 
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus, UtensilsCrossed } from "lucide-react";
+import Image from "next/image";
+import { useState } from "react";
 
 import { DietaryMark, MoneyDisplay } from "@/components/patterns";
 import {
@@ -14,6 +16,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui";
+import { cn } from "@/lib/utils/cn";
 
 import type { DietaryType } from "@/lib/validation/catalog.schema";
 
@@ -28,6 +31,7 @@ export interface ScheduleMenuItemView {
   readonly packagingFeePaise: number;
   readonly remainingPortions: number;
   readonly maxPerOrder: number;
+  readonly imageUrl?: string | null | undefined;
 }
 
 export interface ScheduleDishCardProps {
@@ -41,9 +45,15 @@ export interface ScheduleDishCardProps {
   readonly onAdjustQuantity: (delta: number) => void;
 }
 
+const PLACEHOLDER_GRADIENT_BY_DIET: Readonly<Record<DietaryType, string>> = {
+  veg: "from-success-bg via-surface to-surface-muted",
+  egg: "from-warning-bg via-surface to-surface-muted",
+  non_veg: "from-primary-subtle via-surface to-surface-muted",
+};
+
 /**
- * Displays dish details, dietary classification, allergen warnings, live remaining stock,
- * and accessible 44px minimum touch-target quantity controls.
+ * Displays dish media frame (or token fallback), dietary mark, low-stock scarcity badge,
+ * allergens, tabular INR pricing, and 44px minimum touch-target quantity controls.
  */
 export function ScheduleDishCard({
   item,
@@ -51,21 +61,68 @@ export function ScheduleDishCard({
   slotDisabled,
   onAdjustQuantity,
 }: ScheduleDishCardProps) {
+  const [imageFailed, setImageFailed] = useState(false);
+
   const cap = Math.max(0, Math.min(item.remainingPortions, item.maxPerOrder));
   const soldOut = item.remainingPortions <= 0;
+  const lowStock = !soldOut && item.remainingPortions <= 5;
+  const showPhoto = Boolean(item.imageUrl) && !imageFailed;
 
   return (
-    <Card className="flex flex-col justify-between">
-      <CardHeader className="space-y-2">
-        <div className="flex items-start justify-between gap-2">
-          <DietaryMark dietaryType={item.dietaryType} />
-          <Badge variant={soldOut ? "danger" : "neutral"}>
-            {soldOut ? "Sold out" : `${item.remainingPortions} left`}
-          </Badge>
+    <Card className="flex flex-col justify-between overflow-hidden">
+      <div>
+        <div
+          className={cn(
+            "border-border-subtle relative aspect-[4/3] w-full overflow-hidden border-b bg-gradient-to-br",
+            PLACEHOLDER_GRADIENT_BY_DIET[item.dietaryType]
+          )}
+        >
+          {showPhoto && item.imageUrl ? (
+            <Image
+              unoptimized
+              fill
+              src={item.imageUrl}
+              alt={item.name}
+              sizes="(max-width: 640px) 100vw, 50vw"
+              className="object-cover"
+              onError={() => setImageFailed(true)}
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="text-primary/40 flex h-full w-full flex-col items-center justify-center gap-1"
+            >
+              <UtensilsCrossed className="size-9" />
+            </div>
+          )}
+
+          <div className="bg-surface-overlay/90 border-border-subtle absolute top-2.5 left-2.5 rounded-[var(--badge-radius)] border px-2 py-1">
+            <DietaryMark dietaryType={item.dietaryType} />
+          </div>
+
+          <div className="absolute top-2.5 right-2.5">
+            {soldOut ? (
+              <Badge variant="danger" className="bg-surface-overlay/95">
+                Sold out
+              </Badge>
+            ) : lowStock ? (
+              <Badge variant="warning" className="bg-surface-overlay/95">
+                Only {item.remainingPortions}{" "}
+                {item.remainingPortions === 1 ? "portion" : "portions"} left
+              </Badge>
+            ) : (
+              <Badge variant="neutral" className="bg-surface-overlay/95">
+                {item.remainingPortions} left
+              </Badge>
+            )}
+          </div>
         </div>
-        <CardTitle className="text-base">{item.name}</CardTitle>
-        <CardDescription>{item.description}</CardDescription>
-      </CardHeader>
+
+        <CardHeader className="space-y-1.5 pt-4">
+          <CardTitle className="text-base">{item.name}</CardTitle>
+          <CardDescription>{item.description}</CardDescription>
+        </CardHeader>
+      </div>
 
       <CardContent className="space-y-3">
         <p className="text-text-secondary text-xs font-medium">

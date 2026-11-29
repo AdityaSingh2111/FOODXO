@@ -22,6 +22,7 @@ export interface ChefMenuItemView {
   readonly allergenTags: readonly string[];
   readonly basePricePaise: number;
   readonly packagingFeePaise: number;
+  readonly photoUrl?: string | null | undefined;
   readonly isActive: boolean;
 }
 
@@ -57,6 +58,7 @@ export function ChefMenuModal({ open, onOpenChange, initialItem, onSaved }: Chef
     initialItem ? toRupeesInput(initialItem.packagingFeePaise) : "15"
   );
   const [allergensText, setAllergensText] = useState(initialItem?.allergenTags.join(", ") ?? "");
+  const [photoUrl, setPhotoUrl] = useState<string | null>(initialItem?.photoUrl ?? null);
   const [isActive, setIsActive] = useState(initialItem?.isActive ?? true);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -92,8 +94,13 @@ export function ChefMenuModal({ open, onOpenChange, initialItem, onSaved }: Chef
 
     setIsSaving(true);
     try {
+      const hadInitialPhoto = Boolean(initialItem?.photoUrl);
+      const photoUpdate =
+        photoUrl !== null ? { photoUrl } : hadInitialPhoto ? { photoUrl: null } : {};
+
       const result = await upsertMenuItemAction({
         ...parsed.data,
+        ...photoUpdate,
         ...(initialItem ? { id: initialItem.id, isActive } : {}),
       });
 
@@ -114,6 +121,7 @@ export function ChefMenuModal({ open, onOpenChange, initialItem, onSaved }: Chef
         allergenTags: result.data.allergen_tags,
         basePricePaise: result.data.base_price_paise,
         packagingFeePaise: result.data.packaging_fee_paise,
+        photoUrl: result.data.photo_url,
         isActive: result.data.is_active,
       });
       onOpenChange(false);
@@ -153,6 +161,7 @@ export function ChefMenuModal({ open, onOpenChange, initialItem, onSaved }: Chef
           basePriceRupees={basePriceRupees}
           packagingRupees={packagingRupees}
           allergensText={allergensText}
+          photoUrl={photoUrl}
           isActive={isActive}
           onNameChange={setName}
           onDescriptionChange={setDescription}
@@ -162,6 +171,7 @@ export function ChefMenuModal({ open, onOpenChange, initialItem, onSaved }: Chef
           onBasePriceChange={setBasePriceRupees}
           onPackagingChange={setPackagingRupees}
           onAllergensChange={setAllergensText}
+          onPhotoUrlChange={setPhotoUrl}
           onActiveChange={setIsActive}
         />
 

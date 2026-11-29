@@ -1,6 +1,6 @@
 // src/features/discovery/kitchen-card.tsx
-// Reusable public kitchen discovery card presenting FSSAI status, acceptance state, and menu CTA.
-import { ShieldCheck } from "lucide-react";
+// Upgraded kitchen discovery card with editorial banner, FSSAI badge, locality pill, and 44px+ CTA.
+import { MapPin, ShieldCheck, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 
 import {
@@ -32,39 +32,67 @@ export interface KitchenCardProps {
 }
 
 /**
- * Displays an approved neighbourhood kitchen with clear FSSAI verification and live order status.
+ * Displays an approved neighbourhood kitchen with warm culinary header banner,
+ * FSSAI credential badge, availability indicator, and 44px+ menu CTA.
  */
 export function KitchenCard({ kitchen }: KitchenCardProps) {
   return (
     <Card className="flex flex-col justify-between overflow-hidden">
-      <CardHeader className="gap-2">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 space-y-1">
-            {kitchen.localityName ? (
-              <p className="text-text-secondary text-xs font-medium">{kitchen.localityName}</p>
-            ) : null}
-            <CardTitle className="truncate">{kitchen.displayName}</CardTitle>
-          </div>
-          <StatusIndicator
-            label={kitchen.isAcceptingOrders ? "Accepting orders" : "Paused"}
-            tone={kitchen.isAcceptingOrders ? "success" : "neutral"}
-          />
+      <div className="from-primary-subtle via-surface-muted to-surface border-border-subtle relative aspect-[16/9] w-full overflow-hidden border-b bg-gradient-to-br p-4">
+        <div
+          aria-hidden="true"
+          className="text-primary/25 pointer-events-none absolute inset-0 flex items-center justify-center"
+        >
+          <UtensilsCrossed className="size-16" />
         </div>
-        <CardDescription className="line-clamp-3">{kitchen.description}</CardDescription>
+
+        <div className="relative z-[1] flex h-full flex-col justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {kitchen.localityName ? (
+              <Badge variant="neutral" className="bg-surface-overlay/90 gap-1">
+                <MapPin aria-hidden="true" className="size-3" />
+                <span>{kitchen.localityName}</span>
+              </Badge>
+            ) : (
+              <span />
+            )}
+            <span className="bg-surface-overlay/90 border-border-subtle rounded-[var(--badge-radius)] border px-2 py-0.5">
+              <StatusIndicator
+                label={kitchen.isAcceptingOrders ? "Accepting orders" : "Paused"}
+                tone={kitchen.isAcceptingOrders ? "success" : "neutral"}
+              />
+            </span>
+          </div>
+
+          {kitchen.fssaiNumber ? (
+            <div>
+              <Badge variant="success" className="bg-surface-overlay/95 gap-1.5">
+                <ShieldCheck aria-hidden="true" className="size-3.5" />
+                <span>FSSAI verified</span>
+              </Badge>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      <CardHeader className="gap-1.5 pb-2">
+        <CardTitle className="truncate">{kitchen.displayName}</CardTitle>
+        <CardDescription className="line-clamp-3 leading-relaxed">
+          {kitchen.description}
+        </CardDescription>
       </CardHeader>
 
       <CardContent className="pt-0">
         {kitchen.fssaiNumber ? (
-          <Badge variant="success" className="gap-1.5">
-            <ShieldCheck aria-hidden="true" className="size-3.5" />
-            <span>FSSAI verified</span>
-          </Badge>
+          <p className="tabular-nums-currency text-text-tertiary text-xs">
+            FSSAI Reg: {kitchen.fssaiNumber}
+          </p>
         ) : null}
       </CardContent>
 
       <CardFooter className="border-border-subtle bg-surface border-t pt-3">
         <Button asChild size="md" className="w-full">
-          <Link href={routes.public.kitchen(kitchen.slug)}>View daily menu</Link>
+          <Link href={routes.public.kitchen(kitchen.slug)}>View Menu &amp; Meal Slots</Link>
         </Button>
       </CardFooter>
     </Card>

@@ -61,6 +61,7 @@ export default async function ChefMenuPage() {
         allergenTags: item.allergen_tags,
         basePricePaise: item.base_price_paise,
         packagingFeePaise: item.packaging_fee_paise,
+        photoUrl: item.photo_url,
         isActive: item.is_active,
       }))}
     />

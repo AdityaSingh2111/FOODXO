@@ -3,15 +3,14 @@
 "use client";
 
 import { ShoppingBag } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { CutoffCountdownBanner, MoneyDisplay } from "@/components/patterns";
-import { Button, EmptyState, toast } from "@/components/ui";
+import { CutoffCountdownBanner } from "@/components/patterns";
+import { EmptyState, toast } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { ScheduleDishCard } from "@/features/discovery/schedule-dish-card";
+import { ScheduleStickyBar } from "@/features/discovery/schedule-sticky-bar";
 import { formatIstServiceDate, formatIstTimeRange } from "@/lib/utils/ist-format";
-import { formatInrFromPaise } from "@/lib/utils/money";
 import { isBeforeCutoff } from "@/lib/utils/time";
 
 import type { ScheduleMenuItemView } from "@/features/discovery/schedule-dish-card";
@@ -213,39 +212,13 @@ export function ScheduleCartBuilder({
         );
       })}
 
-      {selectedCount > 0 ? (
-        <div
-          role="region"
-          aria-label="Order summary bar"
-          className="border-border-subtle bg-surface-overlay sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] flex flex-wrap items-center justify-between gap-3 rounded-[var(--card-radius)] border p-4 shadow-md lg:bottom-4"
-        >
-          <div className="space-y-0.5">
-            <p className="text-text-primary text-sm font-semibold">
-              {selectedCount === 1 ? "1 item selected" : `${selectedCount} items selected`} ·{" "}
-              <MoneyDisplay amountPaise={subtotalPaise} size="md" />
-            </p>
-            {subtotalPaise < minOrderPaise ? (
-              <p className="text-warning text-xs font-medium">
-                Minimum food order is {formatInrFromPaise(minOrderPaise)}
-              </p>
-            ) : (
-              <p className="text-text-secondary text-xs">
-                Packaging, delivery fee &amp; verified totals calculated at checkout.
-              </p>
-            )}
-          </div>
-
-          {canProceed ? (
-            <Button asChild size="lg">
-              <Link href={checkoutHref}>Proceed to checkout</Link>
-            </Button>
-          ) : (
-            <Button type="button" size="lg" disabled>
-              Proceed to checkout
-            </Button>
-          )}
-        </div>
-      ) : null}
+      <ScheduleStickyBar
+        selectedCount={selectedCount}
+        subtotalPaise={subtotalPaise}
+        minOrderPaise={minOrderPaise}
+        canProceed={canProceed}
+        checkoutHref={checkoutHref}
+      />
     </div>
   );
 }

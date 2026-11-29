@@ -116,6 +116,7 @@ export default async function KitchenDetailPage({ params }: KitchenDetailPagePro
             item.total_portions - item.reserved_portions - item.sold_portions
           ),
           maxPerOrder: item.max_per_order,
+          imageUrl: dish?.photo_url ?? null,
         };
       }),
   }));

@@ -68,6 +68,11 @@ vi.mock("@/server/actions/admin-config.actions", () => ({
   updateRuntimeConfigAction: updateRuntimeConfigActionMock,
 }));
 
+vi.mock("@/server/actions/storage.actions", () => ({
+  requestDishPhotoUploadUrlAction: vi.fn(),
+  requestChefDocumentUploadUrlAction: vi.fn(),
+}));
+
 import { ManualRefundQueue } from "@/features/admin/manual-refund-queue";
 import { ManualUpiQueue } from "@/features/admin/manual-upi-queue";
 import { RuntimeConfigManager } from "@/features/admin/runtime-config-manager";

@@ -1,5 +1,5 @@
 // src/app/page.tsx
-// Public marketplace landing page discovering active localities and approved neighbourhood home kitchens.
+// Public marketplace landing page wired to brandConfig, live localities, and verified kitchens.
 import { MapPin, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 
@@ -12,9 +12,12 @@ import {
   CardTitle,
   EmptyState,
 } from "@/components/ui";
-import { appConfig } from "@/config/app";
+import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { KitchenCard } from "@/features/discovery/kitchen-card";
+import { LandingHero } from "@/features/discovery/landing-hero";
+import { LandingHowItWorks } from "@/features/discovery/landing-how-it-works";
+import { LandingTrustStrip } from "@/features/discovery/landing-trust-strip";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { listPublicKitchens } from "@/server/domains/kitchens/kitchens.service";
@@ -25,8 +28,8 @@ import type { Metadata } from "next";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: appConfig.name,
-  description: appConfig.tagline,
+  title: brandConfig.name,
+  description: brandConfig.description,
   canonicalPath: routes.public.home,
 });
 
@@ -43,35 +46,29 @@ async function loadLandingDiscoveryData() {
 }
 
 /**
- * Public discovery entry displaying active localities and featured approved home kitchens.
+ * Public discovery entry showcasing editorial hero, trust strip, workflow, localities, and kitchens.
  */
 export default async function HomePage() {
   const { localities, kitchens } = await loadLandingDiscoveryData();
   const localityById = new Map(localities.map((loc) => [loc.id, loc.name] as const));
+  const kitchenCountByLocality = new Map<string, number>();
+  for (const kitchen of kitchens) {
+    kitchenCountByLocality.set(
+      kitchen.locality_id,
+      (kitchenCountByLocality.get(kitchen.locality_id) ?? 0) + 1
+    );
+  }
   const featuredKitchens = kitchens.slice(0, 6);
 
   return (
     <AuthenticatedMarketplaceShell>
-      <section className="border-border-subtle bg-surface rounded-[var(--card-radius)] border p-6 sm:p-8">
-        <div className="max-w-2xl space-y-4">
-          <Badge variant="accent">Fresh daily batches</Badge>
-          <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-4xl">
-            {appConfig.tagline}
-          </h1>
-          <p className="text-text-secondary text-sm leading-relaxed sm:text-base">
-            Pre-order small-batch home-cooked meals before kitchen cut-off windows close. Every
-            kitchen operates in an active neighbourhood locality with transparent pricing.
-          </p>
-          <div className="flex flex-wrap gap-3 pt-1">
-            <Button asChild size="lg">
-              <Link href={routes.public.kitchens}>Browse kitchens</Link>
-            </Button>
-            <Button asChild variant="outline" size="lg">
-              <Link href={routes.customer.orders}>Track my orders</Link>
-            </Button>
-          </div>
-        </div>
-      </section>
+      <LandingHero
+        localities={localities.map((loc) => ({ id: loc.id, slug: loc.slug, name: loc.name }))}
+      />
+
+      <LandingTrustStrip />
+
+      <LandingHowItWorks />
 
       <section aria-labelledby="localities-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -88,25 +85,33 @@ export default async function HomePage() {
           />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {localities.map((locality) => (
-              <Card key={locality.id}>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-base">{locality.name}</CardTitle>
-                </CardHeader>
-                <CardContent className="flex items-center justify-between gap-3">
-                  <span className="text-text-secondary text-sm">
-                    {locality.city}, {locality.state_name}
-                  </span>
-                  <Button asChild variant="outline" size="md">
-                    <Link
-                      href={`${routes.public.kitchens}?locality=${encodeURIComponent(locality.slug)}`}
-                    >
-                      Explore
-                    </Link>
-                  </Button>
-                </CardContent>
-              </Card>
-            ))}
+            {localities.map((locality) => {
+              const count = kitchenCountByLocality.get(locality.id) ?? 0;
+              return (
+                <Card key={locality.id}>
+                  <CardHeader className="pb-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <CardTitle className="text-base">{locality.name}</CardTitle>
+                      <Badge variant="neutral" className="tabular-nums-currency">
+                        {count} {count === 1 ? "kitchen" : "kitchens"}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="flex items-center justify-between gap-3">
+                    <span className="text-text-secondary text-sm">
+                      {locality.city}, {locality.state_name}
+                    </span>
+                    <Button asChild variant="outline" size="md">
+                      <Link
+                        href={`${routes.public.kitchens}?locality=${encodeURIComponent(locality.slug)}`}
+                      >
+                        Explore
+                      </Link>
+                    </Button>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         )}
       </section>
@@ -117,7 +122,7 @@ export default async function HomePage() {
             id="featured-kitchens-heading"
             className="font-display text-text-primary text-xl font-bold"
           >
-            Neighbourhood home kitchens
+            Verified neighbourhood kitchens
           </h2>
           {kitchens.length > 0 ? (
             <Button asChild variant="ghost" size="md">

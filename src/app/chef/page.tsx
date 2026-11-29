@@ -4,6 +4,7 @@ import { ChefHat } from "lucide-react";
 
 import { EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { ChefKycUploader } from "@/features/chef/chef-kyc-uploader";
 import { KitchenStatusCard } from "@/features/chef/kitchen-status-card";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { listPublishedKitchenSchedules } from "@/server/domains/catalog/catalog.service";
@@ -66,6 +67,13 @@ export default async function ChefOverviewPage() {
           activeSchedulesCount={schedules.length}
           pendingPlacedOrdersCount={placedCount}
         />
+      </section>
+
+      <section aria-labelledby="chef-kyc-heading">
+        <h2 id="chef-kyc-heading" className="sr-only">
+          Compliance and KYC document uploads
+        </h2>
+        <ChefKycUploader kitchenName={kitchen.display_name} />
       </section>
     </div>
   );
