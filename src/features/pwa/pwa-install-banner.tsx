@@ -5,6 +5,7 @@
 import { Download, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { Button } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 
@@ -140,18 +141,19 @@ export function PwaInstallBanner() {
 
   return (
     <aside
-      aria-label={`Install ${brandConfig.shortName}`}
+      aria-label={`Install ${brandConfig.pwa.shortName}`}
       className="border-border-subtle bg-surface-raised fixed right-3 bottom-20 left-3 z-40 rounded-[var(--card-radius)] border p-3 shadow-lg sm:right-4 sm:bottom-4 sm:left-auto sm:max-w-sm"
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-2.5">
+        <BrandLogo variant="icon" size="sm" decorative className="mt-0.5" />
         <div className="min-w-0 flex-1">
           <p className="font-display text-text-primary text-sm font-semibold">
-            Install {brandConfig.shortName}
+            Install {brandConfig.pwa.shortName}
           </p>
           <p className="text-text-secondary mt-0.5 text-sm leading-snug">
             {deferredPrompt
-              ? `Add ${brandConfig.shortName} to your home screen for quick meal ordering.`
-              : `Tap Share then "Add to Home Screen" for quick access to ${brandConfig.shortName}.`}
+              ? `Add ${brandConfig.pwa.shortName} to your home screen for quick meal ordering.`
+              : `Tap Share then "Add to Home Screen" for quick access to ${brandConfig.pwa.shortName}.`}
           </p>
         </div>
 

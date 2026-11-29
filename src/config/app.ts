@@ -1,16 +1,18 @@
 // src/config/app.ts
-// Static application-wide identity defaults, localisation constants, and build-time feature flags.
-// Uses a neutral internal identifier; production branding is driven by runtime_configs.
+// Static application-wide localisation constants and feature flags; identity delegates to brandConfig.
+import { brandConfig } from "@/config/brand";
 
-const DEFAULT_APP_NAME = "Homemade Food Marketplace";
-const DEFAULT_APP_TAGLINE = "Home-cooked meals, cooked fresh nearby";
+export { brandConfig };
+export type { BrandConfig } from "@/config/brand";
 
 /**
  * Core application settings shared across server and client layers.
  */
 export const appConfig = {
-  name: process.env.NEXT_PUBLIC_APP_NAME?.trim() || DEFAULT_APP_NAME,
-  tagline: process.env.NEXT_PUBLIC_APP_TAGLINE?.trim() || DEFAULT_APP_TAGLINE,
+  name: brandConfig.name,
+  shortName: brandConfig.shortName,
+  tagline: brandConfig.tagline,
+  description: brandConfig.description,
   currency: "INR",
   locale: "en-IN",
   timezone: "Asia/Kolkata",

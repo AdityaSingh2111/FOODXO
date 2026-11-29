@@ -17,6 +17,7 @@ const __dirname = dirname(__filename);
 const ALL_DOMAINS = [
   "domain-operations",
   "domain-localities",
+  "domain-location",
   "domain-identity",
   "domain-kitchens",
   "domain-catalog",
@@ -89,6 +90,7 @@ const config = [
         { type: "server-data", pattern: "src/server/data/**" },
         { type: "domain-operations", pattern: "src/server/domains/operations/**" },
         { type: "domain-localities", pattern: "src/server/domains/localities/**" },
+        { type: "domain-location", pattern: "src/server/domains/location/**" },
         { type: "domain-identity", pattern: "src/server/domains/identity/**" },
         { type: "domain-kitchens", pattern: "src/server/domains/kitchens/**" },
         { type: "domain-catalog", pattern: "src/server/domains/catalog/**" },
@@ -406,6 +408,29 @@ const config = [
                 },
               },
               message: "engagement domain may only depend on operations.",
+            },
+            {
+              from: { element: { type: "domain-location" } },
+              disallow: {
+                to: {
+                  element: {
+                    types: [
+                      "domain-identity",
+                      "domain-kitchens",
+                      "domain-catalog",
+                      "domain-orders",
+                      "domain-payments",
+                      "domain-settlements",
+                      "domain-engagement",
+                      "server-orchestrators",
+                      "server-actions",
+                      "features",
+                      "app",
+                    ],
+                  },
+                },
+              },
+              message: "location domain may only depend on localities and operations.",
             },
           ],
         },

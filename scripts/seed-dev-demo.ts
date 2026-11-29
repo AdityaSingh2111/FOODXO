@@ -77,6 +77,9 @@ export const DEMO_KITCHENS = [
       "Slow-simmered homestyle lunches and evening tiffins packed fresh daily (~30 min prep).",
     fssaiNumber: "13326011000421",
     commissionBps: 1500,
+    latitude: 28.6139,
+    longitude: 77.209,
+    deliveryRadiusKm: 5.0,
     dishes: [
       {
         name: "Rajma Chawal Comfort Bowl",
@@ -144,6 +147,9 @@ export const DEMO_KITCHENS = [
       "Small-batch regional thalis and home-baked delicacies prepared fresh (~35 min prep).",
     fssaiNumber: "13326011000892",
     commissionBps: 1500,
+    latitude: 28.5597,
+    longitude: 77.2068,
+    deliveryRadiusKm: 5.0,
     dishes: [
       {
         name: "Paneer Bhurji Millet Wraps",
@@ -619,6 +625,8 @@ async function ensureCustomerAddresses(
       line2: "Block C, Central Sector",
       landmark: "Near Central Metro Gate 2",
       pincode: "110011",
+      latitude: 28.6185,
+      longitude: 77.2135,
       is_default: true,
     },
     {
@@ -629,6 +637,8 @@ async function ensureCustomerAddresses(
       line2: "Lane 4, Commercial Enclave",
       landmark: "Opposite Community Park",
       pincode: "110012",
+      latitude: 28.6289,
+      longitude: 77.2195,
       is_default: false,
     },
   ] as const;
@@ -658,6 +668,8 @@ async function ensureCustomerAddresses(
           line2: addr.line2,
           landmark: addr.landmark,
           pincode: addr.pincode,
+          latitude: addr.latitude,
+          longitude: addr.longitude,
         })
         .eq("id", match.id);
       if (updateErr) {
@@ -677,6 +689,8 @@ async function ensureCustomerAddresses(
           line2: addr.line2,
           landmark: addr.landmark,
           pincode: addr.pincode,
+          latitude: addr.latitude,
+          longitude: addr.longitude,
           is_default: addr.is_default && !hasExistingDefault,
         })
         .select("id")
@@ -743,6 +757,9 @@ async function ensureKitchensMenusAndSchedules(
           status: "approved",
           is_accepting_orders: true,
           commission_bps: spec.commissionBps,
+          latitude: spec.latitude,
+          longitude: spec.longitude,
+          delivery_radius_km: spec.deliveryRadiusKm,
           approved_by: adminUserId,
           approved_at: new Date().toISOString(),
         },

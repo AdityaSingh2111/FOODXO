@@ -24,6 +24,8 @@ export interface NavigationShellProps {
   navItems: readonly NavigationItem[];
   /** Optional branding or role switcher rendered at the top of the shell. */
   headerSlot?: React.ReactNode | undefined;
+  /** Optional top-level footer landmark rendered beneath `<main>` outside `<aside>`. */
+  footerSlot?: React.ReactNode | undefined;
   /** Optional floating banner/bar rendered above the mobile bottom navigation bar. */
   floatingSlot?: React.ReactNode | undefined;
   /** Accessible landmark label prefix for navigation regions. */
@@ -41,6 +43,7 @@ export interface NavigationShellProps {
 export function NavigationShell({
   navItems,
   headerSlot,
+  footerSlot,
   floatingSlot,
   navAriaLabel = "Primary navigation",
   children,
@@ -101,7 +104,8 @@ export function NavigationShell({
 
       {/* Main viewport region */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <main className="flex-1 pb-24 lg:pb-6">{children}</main>
+        <main className={cn("flex-1", footerSlot ? "pb-6" : "pb-24 lg:pb-6")}>{children}</main>
+        {footerSlot}
 
         {floatingSlot ? (
           <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] px-4 lg:static lg:px-0">

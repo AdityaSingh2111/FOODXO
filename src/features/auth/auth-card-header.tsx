@@ -2,9 +2,9 @@
 // Shared auth brand mark, Google OAuth entry, and hairline divider for login and signup cards.
 "use client";
 
-import { UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { CardDescription, CardHeader, CardTitle } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
@@ -31,15 +31,10 @@ export function AuthCardHeader({
       <CardHeader className="space-y-3 pb-4">
         <Link
           href={routes.public.home}
-          className="text-text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] w-fit items-center gap-2 rounded-[var(--radius-md)] pr-2 text-sm font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2"
+          aria-label={brandConfig.name}
+          className="text-text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] w-fit items-center rounded-[var(--radius-md)] pr-2 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          <span
-            aria-hidden="true"
-            className="bg-primary text-primary-fg inline-flex size-8 items-center justify-center rounded-[var(--radius-md)] shadow-xs"
-          >
-            <UtensilsCrossed className="size-4" />
-          </span>
-          <span className="font-display text-base font-bold">{brandConfig.shortName}</span>
+          <BrandLogo variant="full" size="md" showTagline decorative />
         </Link>
 
         <div className="space-y-1">

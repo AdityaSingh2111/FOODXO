@@ -16,8 +16,11 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { BrandFooter } from "@/components/brand/brand-footer";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { OfflineGuardBanner } from "@/components/patterns";
 import { Button, NavigationShell } from "@/components/ui";
+import { brandConfig } from "@/config/brand";
 import { signOutAction } from "@/server/actions/auth.actions";
 
 import type { NavigationItem } from "@/components/ui";
@@ -88,9 +91,13 @@ export function PortalShell({
     <div className="flex items-center justify-between gap-2">
       <Link
         href={homeHref}
-        className="font-display text-text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center gap-2 text-base font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2"
+        aria-label={`${brandConfig.name} ${portalTitle}`}
+        className="text-text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] min-w-0 items-center gap-2 rounded-[var(--radius-md)] focus-visible:outline-2 focus-visible:outline-offset-2"
       >
-        <span className="truncate">{portalTitle}</span>
+        <BrandLogo variant="full" size="sm" decorative />
+        <span className="border-border-subtle bg-surface-muted text-text-secondary truncate rounded-[var(--badge-radius)] border px-2 py-0.5 text-xs font-semibold">
+          {portalTitle}
+        </span>
       </Link>
 
       <form action={signOutAction} className="shrink-0">
@@ -103,7 +110,12 @@ export function PortalShell({
   );
 
   return (
-    <NavigationShell navItems={items} headerSlot={headerSlot} navAriaLabel={navAriaLabel}>
+    <NavigationShell
+      navItems={items}
+      headerSlot={headerSlot}
+      footerSlot={<BrandFooter />}
+      navAriaLabel={navAriaLabel}
+    >
       <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
         <OfflineGuardBanner />
         {children}

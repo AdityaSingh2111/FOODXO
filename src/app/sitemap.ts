@@ -1,6 +1,6 @@
 // src/app/sitemap.ts
 // Dynamic XML sitemap emitting public marketplace hubs and active approved kitchen URLs.
-import { getClientEnv } from "@/config/env.client";
+import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { listPublicSitemapKitchenSlugs } from "@/server/domains/kitchens/kitchens.service";
 
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  * falling back to core discovery routes when DB credentials are absent during build.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = getClientEnv().NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
+  const baseUrl = brandConfig.urls.siteUrl;
   const kitchens = await listPublicSitemapKitchenSlugs();
 
   const staticEntries: MetadataRoute.Sitemap = [

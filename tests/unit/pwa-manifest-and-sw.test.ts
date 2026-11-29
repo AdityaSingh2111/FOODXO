@@ -25,18 +25,18 @@ function readPngDimensions(filePath: string): { readonly width: number; readonly
 }
 
 describe("PWA Manifest & Icons", () => {
-  it("reads manifest name, short_name, description, and theme colours from brandConfig without hardcoded brands", () => {
+  it("reads manifest name, short_name, description, icons, and theme colours from brandConfig without hardcoded brands", () => {
     const data = manifest();
 
-    expect(data.name).toBe(brandConfig.name);
-    expect(data.short_name).toBe(brandConfig.shortName);
-    expect(data.description).toBe(brandConfig.description);
+    expect(data.name).toBe(brandConfig.pwa.name);
+    expect(data.short_name).toBe(brandConfig.pwa.shortName);
+    expect(data.description).toBe(brandConfig.pwa.description);
     expect(data.start_url).toBe("/");
     expect(data.scope).toBe("/");
     expect(data.display).toBe("standalone");
     expect(data.orientation).toBe("portrait");
-    expect(data.theme_color).toBe(brandConfig.themeColor);
-    expect(data.background_color).toBe(brandConfig.backgroundColor);
+    expect(data.theme_color).toBe(brandConfig.theme.themeColor);
+    expect(data.background_color).toBe(brandConfig.theme.backgroundColor);
 
     const serialized = JSON.stringify(data);
     expect(serialized).not.toMatch(/HomePlate|NIVALA|HomeFood/i);

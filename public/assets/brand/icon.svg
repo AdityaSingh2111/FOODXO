@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="FOODXO mark">
+  <rect width="64" height="64" rx="16" fill="#B8391E" />
+  <rect x="25" y="16" width="3.5" height="10" rx="1.75" fill="#FDF3F1" />
+  <rect x="30.25" y="13" width="3.5" height="12" rx="1.75" fill="#FDF3F1" />
+  <rect x="35.5" y="16" width="3.5" height="10" rx="1.75" fill="#FDF3F1" />
+  <rect x="14" y="30" width="36" height="4" rx="2" fill="#FDF3F1" />
+  <path d="M18 34h28c0 9.941-6.268 15-14 15s-14-5.059-14-15Z" fill="#FDF3F1" />
+  <rect x="24" y="50" width="16" height="3.5" rx="1.75" fill="#FDF3F1" />
+</svg>

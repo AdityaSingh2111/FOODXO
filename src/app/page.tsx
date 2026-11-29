@@ -1,5 +1,5 @@
 // src/app/page.tsx
-// Public marketplace landing page wired to brandConfig, live localities, and verified kitchens.
+// Public marketplace landing page wired to brandConfig, PostGIS radius discovery, and active localities.
 import { MapPin, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 
@@ -18,62 +18,69 @@ import { KitchenCard } from "@/features/discovery/kitchen-card";
 import { LandingHero } from "@/features/discovery/landing-hero";
 import { LandingHowItWorks } from "@/features/discovery/landing-how-it-works";
 import { LandingTrustStrip } from "@/features/discovery/landing-trust-strip";
+import { UnserviceableAreaCard } from "@/features/location/unserviceable-area-card";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { buildPageMetadata } from "@/lib/seo/metadata";
-import { listPublicKitchenNextSlots } from "@/server/domains/catalog/catalog.service";
+import { buildOrganizationJsonLd, serializeJsonLd } from "@/lib/seo/structured-data";
+import { getOptionalNavigationSession } from "@/server/auth/session";
 import { listPublicKitchens } from "@/server/domains/kitchens/kitchens.service";
 import { listActiveLocalities } from "@/server/domains/localities/localities.service";
+import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
+import { loadLocationAwareKitchens } from "@/server/orchestrators/discovery.orchestrator";
 
-import type { PublicKitchenNextSlot } from "@/server/domains/catalog/catalog.service";
 import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = buildPageMetadata({
-  title: brandConfig.name,
-  description: brandConfig.description,
-  canonicalPath: routes.public.home,
-});
-
-async function loadLandingDiscoveryData(): Promise<{
-  localities: Awaited<ReturnType<typeof listActiveLocalities>>;
-  kitchens: Awaited<ReturnType<typeof listPublicKitchens>>;
-  nextSlots: Record<string, PublicKitchenNextSlot>;
-}> {
-  try {
-    const [localities, kitchens] = await Promise.all([
-      listActiveLocalities(),
-      listPublicKitchens(),
-    ]);
-    const nextSlots = await listPublicKitchenNextSlots(kitchens.map((k) => k.id)).catch(
-      (): Record<string, PublicKitchenNextSlot> => ({})
-    );
-    return { localities, kitchens, nextSlots };
-  } catch {
-    return { localities: [], kitchens: [], nextSlots: {} };
-  }
+/**
+ * Builds canonical landing metadata from `brandConfig.seo`.
+ */
+export function generateMetadata(): Metadata {
+  return buildPageMetadata({
+    title: brandConfig.seo.defaultTitle,
+    description: brandConfig.seo.defaultDescription,
+    canonicalPath: routes.public.home,
+  });
 }
 
 /**
- * Public discovery entry showcasing editorial hero, trust strip, workflow, localities, and kitchens.
+ * Public discovery entry showcasing editorial hero, trust strip, localities, and radius-sorted kitchens.
  */
 export default async function HomePage() {
-  const { localities, kitchens, nextSlots } = await loadLandingDiscoveryData();
+  const [resolvedLocation, session, localities, allKitchens] = await Promise.all([
+    resolveDiscoveryLocation().catch(() => null),
+    getOptionalNavigationSession(),
+    listActiveLocalities().catch(() => []),
+    listPublicKitchens().catch(() => []),
+  ]);
+
   const localityById = new Map(localities.map((loc) => [loc.id, loc.name] as const));
   const kitchenCountByLocality = new Map<string, number>();
-  for (const kitchen of kitchens) {
+  for (const kitchen of allKitchens) {
     kitchenCountByLocality.set(
       kitchen.locality_id,
       (kitchenCountByLocality.get(kitchen.locality_id) ?? 0) + 1
     );
   }
-  const featuredKitchens = kitchens.slice(0, 6);
+
+  const discovery = await loadLocationAwareKitchens({
+    location: resolvedLocation,
+    localityNameById: localityById,
+    limit: 6,
+  }).catch(() => ({ items: [], isRadiusFiltered: false, isUnserviceable: false }));
+
+  const featuredKitchens = discovery.items.slice(0, 6);
+  const organizationJsonLd = buildOrganizationJsonLd();
 
   return (
-    <AuthenticatedMarketplaceShell>
+    <AuthenticatedMarketplaceShell locationLabel={resolvedLocation?.areaLabel}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationJsonLd) }}
+      />
       <LandingHero
         localities={localities.map((loc) => ({ id: loc.id, slug: loc.slug, name: loc.name }))}
-        activeKitchenCount={kitchens.length}
+        activeKitchenCount={allKitchens.length}
       />
 
       <LandingTrustStrip />
@@ -132,16 +139,24 @@ export default async function HomePage() {
             id="featured-kitchens-heading"
             className="font-display text-text-primary text-xl font-bold"
           >
-            Featured kitchens
+            {resolvedLocation ? `Kitchens near ${resolvedLocation.areaLabel}` : "Featured kitchens"}
           </h2>
-          {kitchens.length > 0 ? (
+          {allKitchens.length > 0 ? (
             <Button asChild variant="ghost" size="md">
               <Link href={routes.public.kitchens}>View all kitchens</Link>
             </Button>
           ) : null}
         </div>
 
-        {featuredKitchens.length === 0 ? (
+        {resolvedLocation && discovery.isUnserviceable ? (
+          <UnserviceableAreaCard
+            latitude={resolvedLocation.lat}
+            longitude={resolvedLocation.lng}
+            areaLabel={resolvedLocation.areaLabel}
+            postalCode={resolvedLocation.postalCode}
+            userEmail={session?.email ?? null}
+          />
+        ) : featuredKitchens.length === 0 ? (
           <EmptyState
             icon={<UtensilsCrossed className="size-5" />}
             title="No kitchens live yet"
@@ -149,25 +164,9 @@ export default async function HomePage() {
           />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {featuredKitchens.map((kitchen) => {
-              const nextSlot = nextSlots[kitchen.id];
-              return (
-                <KitchenCard
-                  key={kitchen.id}
-                  kitchen={{
-                    id: kitchen.id,
-                    slug: kitchen.slug,
-                    displayName: kitchen.display_name,
-                    description: kitchen.description,
-                    isAcceptingOrders: kitchen.is_accepting_orders,
-                    fssaiNumber: kitchen.fssai_number,
-                    localityName: localityById.get(kitchen.locality_id),
-                    nextSlotLabel: nextSlot?.mealSlot ?? null,
-                    nextCutoffAt: nextSlot?.orderCutoffAt ?? null,
-                  }}
-                />
-              );
-            })}
+            {featuredKitchens.map((kitchen) => (
+              <KitchenCard key={kitchen.id} kitchen={kitchen} />
+            ))}
           </div>
         )}
       </section>

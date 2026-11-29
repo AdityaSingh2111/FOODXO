@@ -1,20 +1,179 @@
 // src/config/brand.ts
-// Centralized PWA & UI brand metadata derived solely from appConfig and semantic CSS tokens.
-// Never hardcodes unapproved production brand names; colour values match src/styles/tokens.css.
-import { appConfig } from "@/config/app";
+// Authoritative single source of truth for platform brand identity, assets, SEO, PWA, and comms.
+// Client-safe configuration only; colour values match src/styles/tokens.css semantic palette.
+import { getClientEnv } from "@/config/env.client";
 
-const DEFAULT_SHORT_NAME = "Homemade";
+export interface BrandLogoAssets {
+  readonly primary: string;
+  readonly light: string;
+  readonly dark: string;
+  readonly icon: string;
+}
+
+export interface BrandIconAssets {
+  readonly favicon: string;
+  readonly appleTouch: string;
+  readonly pwa192: string;
+  readonly pwa512: string;
+  readonly pwaMaskable512: string;
+}
+
+export interface BrandSocialLinks {
+  readonly instagram?: string | undefined;
+  readonly x?: string | undefined;
+  readonly facebook?: string | undefined;
+}
+
+export interface BrandOpenGraphImage {
+  readonly url: string;
+  readonly width: number;
+  readonly height: number;
+  readonly alt: string;
+}
+
+export interface BrandConfig {
+  readonly name: string;
+  readonly shortName: string;
+  readonly tagline: string;
+  readonly supportingMessage: string;
+  readonly description: string;
+  readonly positioning: string;
+  readonly identity: {
+    readonly logo: BrandLogoAssets;
+    readonly icons: BrandIconAssets;
+  };
+  readonly theme: {
+    // Verified WCAG AA primary terracotta (--primitive-orange-600) and warm cream (--primitive-orange-50).
+    readonly themeColor: string;
+    readonly backgroundColor: string;
+  };
+  readonly urls: {
+    readonly siteUrl: string;
+    readonly canonicalUrl: string;
+    readonly socials: BrandSocialLinks;
+  };
+  readonly seo: {
+    readonly defaultTitle: string;
+    readonly titleTemplate: string;
+    readonly defaultDescription: string;
+    readonly openGraph: {
+      readonly type: "website";
+      readonly locale: string;
+      readonly siteName: string;
+      readonly images: readonly BrandOpenGraphImage[];
+    };
+  };
+  readonly pwa: {
+    readonly name: string;
+    readonly shortName: string;
+    readonly description: string;
+  };
+  readonly communications: {
+    readonly emailSenderName: string;
+    readonly supportEmail: string | null;
+    readonly supportLabel: string;
+  };
+}
+
+const DEFAULT_BRAND_NAME = "FOODXO";
+const DEFAULT_TAGLINE = "Good Food. Good Feelings.";
+const DEFAULT_SUPPORTING_MESSAGE = "From Their Kitchen to Yours.";
+const DEFAULT_DESCRIPTION = "Discover homemade food from independent home chefs and kitchens.";
+const DEFAULT_POSITIONING =
+  "A modern food marketplace connecting customers with independent home cooks and small cloud kitchens.";
+
+function resolveBrandName(): string {
+  return process.env.NEXT_PUBLIC_APP_NAME?.trim() || DEFAULT_BRAND_NAME;
+}
+
+function resolveBrandShortName(fallbackName: string): string {
+  return process.env.NEXT_PUBLIC_APP_SHORT_NAME?.trim() || fallbackName;
+}
+
+function resolveBrandTagline(): string {
+  return process.env.NEXT_PUBLIC_APP_TAGLINE?.trim() || DEFAULT_TAGLINE;
+}
+
+function resolveSiteUrl(): string {
+  const clientEnv = getClientEnv();
+  const raw = clientEnv.NEXT_PUBLIC_SITE_URL ?? clientEnv.NEXT_PUBLIC_APP_URL;
+  return raw.replace(/\/+$/, "");
+}
+
+function resolveSupportEmail(): string | null {
+  return getClientEnv().NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || null;
+}
+
+const brandName = resolveBrandName();
+const brandShortName = resolveBrandShortName(brandName);
+const brandTagline = resolveBrandTagline();
 
 /**
- * Authoritative brand display, manifest identity, and semantic theme colour constants.
+ * Authoritative centralised platform brand configuration consumed across UI, SEO, PWA, and alerts.
  */
-export const brandConfig = {
-  name: appConfig.name,
-  shortName: process.env.NEXT_PUBLIC_APP_SHORT_NAME?.trim() || DEFAULT_SHORT_NAME,
-  description: appConfig.tagline,
-  // Verified WCAG AA primary terracotta (--primitive-orange-600) and warm cream (--primitive-orange-50).
-  themeColor: "#B8391E",
-  backgroundColor: "#FDF3F1",
-} as const;
-
-export type BrandConfig = typeof brandConfig;
+export const brandConfig: BrandConfig = {
+  name: brandName,
+  shortName: brandShortName,
+  tagline: brandTagline,
+  supportingMessage: DEFAULT_SUPPORTING_MESSAGE,
+  description: DEFAULT_DESCRIPTION,
+  positioning: DEFAULT_POSITIONING,
+  identity: {
+    logo: {
+      primary: "/assets/brand/logo.svg",
+      light: "/assets/brand/logo-light.svg",
+      dark: "/assets/brand/logo-dark.svg",
+      icon: "/assets/brand/icon.svg",
+    },
+    icons: {
+      favicon: "/favicon.ico",
+      appleTouch: "/apple-touch-icon.png",
+      pwa192: "/icons/icon-192.png",
+      pwa512: "/icons/icon-512.png",
+      pwaMaskable512: "/icons/icon-maskable-512.png",
+    },
+  },
+  theme: {
+    themeColor: "#B8391E",
+    backgroundColor: "#FDF3F1",
+  },
+  urls: {
+    get siteUrl(): string {
+      return resolveSiteUrl();
+    },
+    get canonicalUrl(): string {
+      return resolveSiteUrl();
+    },
+    socials: {},
+  },
+  seo: {
+    defaultTitle: `${brandName} — ${brandTagline}`,
+    titleTemplate: `%s | ${brandName}`,
+    defaultDescription: DEFAULT_DESCRIPTION,
+    openGraph: {
+      type: "website",
+      locale: "en_IN",
+      siteName: brandName,
+      images: [
+        {
+          url: "/icons/icon-512.png",
+          width: 512,
+          height: 512,
+          alt: `${brandName} — ${brandTagline}`,
+        },
+      ],
+    },
+  },
+  pwa: {
+    name: brandName,
+    shortName: brandShortName,
+    description: DEFAULT_DESCRIPTION,
+  },
+  communications: {
+    emailSenderName: brandName,
+    get supportEmail(): string | null {
+      return resolveSupportEmail();
+    },
+    supportLabel: `${brandName} Support`,
+  },
+};

@@ -18,6 +18,11 @@ export const clientEnvSchema = z.object({
     (value) => (typeof value === "string" && value.trim() === "" ? "http://localhost:3000" : value),
     z.url().default("http://localhost:3000")
   ),
+  NEXT_PUBLIC_SITE_URL: optionalUrlSchema,
+  NEXT_PUBLIC_SUPPORT_EMAIL: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.email().optional()
+  ),
   NEXT_PUBLIC_SUPABASE_URL: optionalUrlSchema,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: optionalNonEmptyStringSchema,
   NEXT_PUBLIC_R2_PUBLIC_URL: optionalUrlSchema,
@@ -40,6 +45,8 @@ export function parseClientEnv(raw: Record<string, string | undefined>): ClientE
 export function getClientEnv(): ClientEnv {
   return parseClientEnv({
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+    NEXT_PUBLIC_SUPPORT_EMAIL: process.env.NEXT_PUBLIC_SUPPORT_EMAIL,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     NEXT_PUBLIC_R2_PUBLIC_URL: process.env.NEXT_PUBLIC_R2_PUBLIC_URL,

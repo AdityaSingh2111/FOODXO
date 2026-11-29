@@ -3,7 +3,6 @@
 import "server-only";
 
 import { getServerEnv } from "@/config/env.server";
-import { formatInrFromPaise } from "@/lib/utils/money";
 import { uuidSchema } from "@/lib/validation";
 import {
   claimOutboxNotifications,
@@ -15,6 +14,7 @@ import { createServiceRoleClient } from "@/server/data/supabase/service";
 
 import { sendResendEmail } from "./resend.adapter";
 import { sendTelegramMessage } from "./telegram.adapter";
+import { buildEmailContent, buildTelegramMessage } from "./templates";
 
 import type { NotificationDeliveryResult } from "./resend.adapter";
 import type { Json, Tables } from "@/server/data/database.types";
@@ -33,15 +33,6 @@ export interface DispatchOutboxOptions {
 
 const MAX_OUTBOX_ATTEMPTS = 5;
 
-function escapeHtml(raw: string): string {
-  return raw
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
 function asRecord(payload: NonNullable<Json>): Record<string, unknown> {
   if (typeof payload === "object" && !Array.isArray(payload)) {
     return payload as Record<string, unknown>;
@@ -52,111 +43,6 @@ function asRecord(payload: NonNullable<Json>): Record<string, unknown> {
 function readString(data: Record<string, unknown>, key: string): string | null {
   const value = data[key];
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
-}
-
-function readNumber(data: Record<string, unknown>, key: string): number | null {
-  const value = data[key];
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-function buildEmailContent(
-  templateKey: string,
-  payload: NonNullable<Json>
-): { readonly subject: string; readonly html: string; readonly text: string } {
-  const data = asRecord(payload);
-  const orderRef = readString(data, "order_number") ?? readString(data, "order_id") ?? "your order";
-  const amountPaise = readNumber(data, "amount_paise");
-  const formattedAmount = amountPaise !== null ? formatInrFromPaise(amountPaise) : null;
-
-  let subject = `Order Notification (${orderRef})`;
-  let headline = `Update for order ${orderRef}`;
-  let detail = `Status update recorded for order ${orderRef}.`;
-
-  switch (templateKey) {
-    case "order_expired": {
-      subject = `Order ${orderRef} Expired`;
-      headline = `Payment window expired for ${orderRef}`;
-      detail = `Your order ${orderRef} was automatically expired because the UPI payment window elapsed before confirmation. Reserved portions have been released.`;
-      break;
-    }
-    case "customer_order_payment_verified": {
-      subject = `Payment Verified — Order ${orderRef}`;
-      headline = `Your payment for ${orderRef} is verified`;
-      detail = `Your manual UPI payment for order ${orderRef} has been confirmed and the kitchen has been notified.`;
-      break;
-    }
-    case "customer_manual_upi_rejected": {
-      const note = readString(data, "note");
-      subject = `Action Needed: Payment Verification Issue (${orderRef})`;
-      headline = `Payment could not be verified for ${orderRef}`;
-      detail = note
-        ? `Your UPI submission for order ${orderRef} was rejected: ${note}`
-        : `Your UPI submission for order ${orderRef} could not be verified. Please submit a valid 12-digit UTR or contact support.`;
-      break;
-    }
-    case "order_status_updated": {
-      const toStatus = readString(data, "to_status") ?? "updated";
-      subject = `Order ${orderRef} is now ${toStatus.replaceAll("_", " ")}`;
-      headline = `Order ${orderRef} status updated`;
-      detail = `Order ${orderRef} transitioned to "${toStatus.replaceAll("_", " ")}".`;
-      break;
-    }
-    case "customer_refund_approved": {
-      subject = `Refund Approved — Order ${orderRef}`;
-      headline = `Refund request approved`;
-      detail = formattedAmount
-        ? `Your refund of ${formattedAmount} for order ${orderRef} has been approved.`
-        : `Your refund for order ${orderRef} has been approved.`;
-      break;
-    }
-    case "customer_refund_processed": {
-      const ref = readString(data, "external_refund_reference");
-      subject = `Refund Processed — Order ${orderRef}`;
-      headline = `Refund completed`;
-      detail = formattedAmount
-        ? `Your refund of ${formattedAmount} for order ${orderRef} has been processed${ref ? ` (Ref: ${ref})` : ""}.`
-        : `Your refund for order ${orderRef} has been processed${ref ? ` (Ref: ${ref})` : ""}.`;
-      break;
-    }
-    case "customer_refund_rejected": {
-      const reason = readString(data, "reason");
-      subject = `Refund Request Update — Order ${orderRef}`;
-      headline = `Refund request was declined`;
-      detail = reason
-        ? `Your refund request for order ${orderRef} was rejected: ${reason}`
-        : `Your refund request for order ${orderRef} was declined.`;
-      break;
-    }
-    default:
-      break;
-  }
-
-  const html = [
-    `<div style="font-family:sans-serif;line-height:1.5;color:#111827">`,
-    `<h2 style="margin:0 0 12px">${escapeHtml(headline)}</h2>`,
-    `<p style="margin:0 0 12px">${escapeHtml(detail)}</p>`,
-    `</div>`,
-  ].join("");
-
-  return { subject, html, text: `${headline}\n\n${detail}` };
-}
-
-function buildTelegramMessage(templateKey: string, payload: NonNullable<Json>): string {
-  const data = asRecord(payload);
-  const orderRef = readString(data, "order_number") ?? readString(data, "order_id") ?? "unknown";
-  const amountPaise = readNumber(data, "amount_paise");
-  const amountLine = amountPaise !== null ? `\nAmount: ${formatInrFromPaise(amountPaise)}` : "";
-
-  switch (templateKey) {
-    case "admin_manual_upi_verification_needed":
-      return `Manual UPI Verification Needed\nOrder: ${orderRef}${amountLine}`;
-    case "chef_new_order_placed":
-      return `New Confirmed Order Ready for Kitchen Review\nOrder: ${orderRef}`;
-    case "admin_manual_refund_requested":
-      return `Manual Refund Requested\nOrder: ${orderRef}${amountLine}`;
-    default:
-      return `Alert (${templateKey})\nOrder: ${orderRef}${amountLine}`;
-  }
 }
 
 async function resolveEmailAddress(

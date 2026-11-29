@@ -2,6 +2,7 @@
 // Non-indexed AAL2 TOTP MFA enrollment and challenge route verifying session status server-side.
 import { redirect } from "next/navigation";
 
+import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { MfaChallenge } from "@/features/auth/mfa-challenge";
 import { readSingleQueryParam, sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Two-factor verification",
-  description: "Verify or enrol your TOTP authenticator code to complete AAL2 sign-in.",
+  description: `Verify or enrol your TOTP authenticator code to complete ${brandConfig.name} AAL2 sign-in.`,
   canonicalPath: routes.auth.mfaChallenge,
   noIndex: true,
 });

@@ -6,6 +6,8 @@ import { Home, LogIn, LogOut, MapPin, Receipt, UtensilsCrossed } from "lucide-re
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { BrandFooter } from "@/components/brand/brand-footer";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { OfflineGuardBanner } from "@/components/patterns";
 import { Button, NavigationShell } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
@@ -29,8 +31,10 @@ export interface MarketplaceShellProps {
   roles?: readonly MarketplaceAccountRole[] | undefined;
   /** Active database localities rendered in the header locality selector. */
   localities?: readonly HeaderLocalityOption[] | undefined;
-  /** Active locality slug pre-selected in the locality dropdown. */
+  /** Active locality slug pre-selected in the location picker. */
   activeLocalitySlug?: string | undefined;
+  /** Optional SSR-resolved location label shown prior to client hydration. */
+  initialLocationLabel?: string | undefined;
   /** Navigation chrome mode; public/customer routes default to the editorial topbar. */
   layout?: "topbar" | "sidebar" | undefined;
   /** Optional floating slot rendered safely within the layout. */
@@ -58,6 +62,7 @@ export function MarketplaceShell({
   roles = [],
   localities = [],
   activeLocalitySlug,
+  initialLocationLabel,
   layout = "topbar",
   floatingSlot,
   activeOrder,
@@ -101,9 +106,10 @@ export function MarketplaceShell({
       <div className="flex items-center justify-between gap-3">
         <Link
           href={routes.public.home}
-          className="font-display text-text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center gap-2 text-base font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2"
+          aria-label={brandConfig.name}
+          className="text-text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center gap-2 rounded-[var(--radius-md)] focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          <span className="truncate">{brandConfig.shortName}</span>
+          <BrandLogo variant="full" size="sm" decorative />
         </Link>
         {isAuthenticated ? (
           <form action={signOutAction} className="shrink-0">
@@ -123,7 +129,12 @@ export function MarketplaceShell({
     );
 
     return (
-      <NavigationShell navItems={navItems} headerSlot={headerSlot} floatingSlot={floatingSlot}>
+      <NavigationShell
+        navItems={navItems}
+        headerSlot={headerSlot}
+        footerSlot={<BrandFooter />}
+        floatingSlot={floatingSlot}
+      >
         <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
           <OfflineGuardBanner />
           {children}
@@ -137,6 +148,7 @@ export function MarketplaceShell({
       <MarketplaceHeader
         localities={localities}
         activeLocalitySlug={activeLocalitySlug}
+        initialLocationLabel={initialLocationLabel}
         isAuthenticated={isAuthenticated}
         userEmail={userEmail}
         roles={roles}
@@ -144,7 +156,7 @@ export function MarketplaceShell({
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 pt-6 pb-32 sm:px-6 sm:pt-8 lg:px-8 lg:pb-8"
+        className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 pt-6 pb-10 sm:px-6 sm:pt-8 lg:px-8 lg:pb-12"
       >
         <OfflineGuardBanner />
         {children}
@@ -155,6 +167,8 @@ export function MarketplaceShell({
       ) : (
         <ActiveOrderPill order={activeOrder} />
       )}
+
+      <BrandFooter />
 
       <MobileBottomNav isAuthenticated={isAuthenticated} userEmail={userEmail} roles={roles} />
     </div>

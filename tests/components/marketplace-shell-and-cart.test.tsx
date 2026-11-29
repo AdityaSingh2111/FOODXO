@@ -165,10 +165,10 @@ describe("Prompt 12-A MarketplaceHeader & Dual Shell", () => {
       expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", href);
     }
 
-    const combobox = screen.getByRole("combobox", { name: "Select locality" });
-    expect(combobox).toHaveTextContent("Indiranagar");
-    fireEvent.keyDown(combobox, { key: "ArrowDown" });
-    fireEvent.click(await screen.findByRole("option", { name: "Koramangala" }));
+    const locationPill = screen.getByTestId("header-location-pill");
+    expect(locationPill).toHaveTextContent("Indiranagar");
+    fireEvent.click(locationPill);
+    fireEvent.click(await screen.findByRole("button", { name: "Koramangala" }));
     expect(onLocalityChangeMock).toHaveBeenCalledWith("koramangala");
     expect(pushMock).toHaveBeenCalledWith("/kitchens?locality=koramangala");
 

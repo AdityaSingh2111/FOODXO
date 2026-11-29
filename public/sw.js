@@ -6,10 +6,13 @@ const CACHE_NAME = "marketplace-static-v1";
 const OFFLINE_URL = "/offline";
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
+  "/assets/brand/icon.svg",
+  "/assets/brand/logo.svg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/icon-maskable-512.png",
   "/apple-touch-icon.png",
+  "/favicon.ico",
 ];
 
 const BYPASSED_EXACT_AND_PREFIXES = [
@@ -40,9 +43,11 @@ function isBypassedPath(pathname) {
 function isStaticAssetPath(pathname) {
   return (
     pathname.startsWith("/_next/static/") ||
+    pathname.startsWith("/assets/brand/") ||
     pathname.startsWith("/icons/") ||
     pathname === "/manifest.webmanifest" ||
-    pathname === "/apple-touch-icon.png"
+    pathname === "/apple-touch-icon.png" ||
+    pathname === "/favicon.ico"
   );
 }
 

@@ -61,6 +61,8 @@ export const routes = {
   api: {
     health: "/api/health",
     cronExpiry: "/api/cron/expiry",
+    locationReverse: "/api/location/reverse",
+    locationSearch: "/api/location/search",
     paymentWebhook: (provider: string): string => `/api/webhooks/payments/${safeSegment(provider)}`,
   },
 } as const;

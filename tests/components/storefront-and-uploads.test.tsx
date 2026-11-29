@@ -61,7 +61,9 @@ describe("Storefront Editorial Landing & Upgraded Cards", () => {
       </main>
     );
 
-    expect(screen.getByRole("heading", { level: 1, name: brandConfig.description })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1, name: brandConfig.tagline })).toBeVisible();
+    expect(screen.getByText(brandConfig.supportingMessage)).toBeVisible();
+    expect(screen.getByText(brandConfig.description)).toBeVisible();
     for (const [label, href] of [
       ["Order Fresh Meals", "/kitchens"],
       ["Join as a Home Chef", "/chef"],

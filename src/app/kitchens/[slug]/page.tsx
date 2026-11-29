@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Badge, Button, StatusIndicator } from "@/components/ui";
-import { getClientEnv } from "@/config/env.client";
+import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { ScheduleCartBuilder } from "@/features/discovery/schedule-cart-builder";
 import { ShareKitchenButton } from "@/features/discovery/share-kitchen-button";
@@ -76,7 +76,7 @@ export default async function KitchenDetailPage({ params }: KitchenDetailPagePro
   ]);
 
   const locality = localities.find((loc) => loc.id === kitchen.locality_id);
-  const baseUrl = getClientEnv().NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
+  const baseUrl = brandConfig.urls.siteUrl;
 
   const kitchenJsonLd = buildKitchenJsonLd({
     name: kitchen.display_name,

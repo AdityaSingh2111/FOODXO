@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48" fill="none" role="img" aria-label="FOODXO">
+  <style>
+    .fx-badge { fill: #B8391E; }
+    .fx-bowl { fill: #FDF3F1; }
+    .fx-word { fill: #18181B; }
+    .fx-accent { fill: #B8391E; }
+    @media (prefers-color-scheme: dark) {
+      .fx-badge { fill: #F07B5E; }
+      .fx-bowl { fill: #18181B; }
+      .fx-word { fill: #FAFAFA; }
+      .fx-accent { fill: #F07B5E; }
+    }
+  </style>
+  <rect class="fx-badge" x="2" y="2" width="44" height="44" rx="11" />
+  <rect class="fx-bowl" x="18.25" y="11" width="2.5" height="7.5" rx="1.25" />
+  <rect class="fx-bowl" x="22.75" y="9" width="2.5" height="9" rx="1.25" />
+  <rect class="fx-bowl" x="27.25" y="11" width="2.5" height="7.5" rx="1.25" />
+  <rect class="fx-bowl" x="11.5" y="21.5" width="25" height="3" rx="1.5" />
+  <path class="fx-bowl" d="M14.25 24.5h19.5c0 7-4.365 10.75-9.75 10.75s-9.75-3.75-9.75-10.75Z" />
+  <rect class="fx-bowl" x="18.5" y="36" width="11" height="2.75" rx="1.375" />
+  <text
+    x="58"
+    y="32"
+    class="fx-word"
+    font-family="'Plus Jakarta Sans', Inter, system-ui, -apple-system, sans-serif"
+    font-size="24"
+    font-weight="800"
+    letter-spacing="-0.03em"
+  >
+    FOOD<tspan class="fx-accent">XO</tspan>
+  </text>
+</svg>

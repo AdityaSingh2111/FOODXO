@@ -1,6 +1,7 @@
 // src/lib/seo/structured-data.ts
 // Pure Schema.org JSON-LD builders and XSS-safe JSON script serialiser.
 import { appConfig } from "@/config/app";
+import { brandConfig } from "@/config/brand";
 import { assertPaise } from "@/lib/utils/money";
 
 import type { DietaryType } from "@/lib/validation/catalog.schema";
@@ -123,5 +124,38 @@ export function buildBreadcrumbJsonLd(
       name: item.name,
       item: item.url,
     })),
+  };
+}
+
+/**
+ * Builds Schema.org `Organization` JSON-LD for the marketplace platform using `brandConfig`.
+ */
+export function buildOrganizationJsonLd(options?: {
+  readonly siteUrl?: string | undefined;
+}): Record<string, unknown> {
+  const baseUrl = (options?.siteUrl ?? brandConfig.urls.siteUrl).replace(/\/+$/, "");
+  const logoUrl = new URL(brandConfig.identity.logo.primary, `${baseUrl}/`).toString();
+  const sameAs = Object.values(brandConfig.urls.socials).filter(
+    (value): value is string => typeof value === "string" && value.trim().length > 0
+  );
+  const supportEmail = brandConfig.communications.supportEmail;
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: brandConfig.name,
+    description: brandConfig.positioning,
+    url: `${baseUrl}/`,
+    logo: logoUrl,
+    ...(sameAs.length > 0 ? { sameAs } : {}),
+    ...(supportEmail
+      ? {
+          contactPoint: {
+            "@type": "ContactPoint",
+            contactType: "customer support",
+            email: supportEmail,
+          },
+        }
+      : {}),
   };
 }

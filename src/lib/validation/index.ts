@@ -61,3 +61,20 @@ export {
   updateRuntimeConfigSchema,
 } from "./config.schema";
 export type { RuntimeConfigKey, UpdateRuntimeConfigInput } from "./config.schema";
+
+export {
+  DEVICE_LOCATION_SOURCES,
+  coordinatesSchema,
+  deviceLocationSchema,
+  deviceLocationSourceSchema,
+  latitudeSchema,
+  locationSearchQuerySchema,
+  longitudeSchema,
+  reverseGeocodeQuerySchema,
+  submitLocationWaitlistSchema,
+} from "./location.schema";
+export type {
+  CoordinatesInput,
+  DeviceLocationPayload,
+  SubmitLocationWaitlistInput,
+} from "./location.schema";

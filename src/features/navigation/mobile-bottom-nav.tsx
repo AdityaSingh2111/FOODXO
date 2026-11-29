@@ -16,6 +16,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
+import { BrandLogo } from "@/components/brand/brand-logo";
 import {
   Badge,
   BottomSheet,
@@ -25,6 +26,7 @@ import {
   BottomSheetTitle,
   Button,
 } from "@/components/ui";
+import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/utils/cn";
 import { signOutAction } from "@/server/actions/auth.actions";
@@ -137,7 +139,8 @@ export function MobileBottomNav({ isAuthenticated, userEmail, roles = [] }: Mobi
         <BottomSheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <BottomSheetContent>
             <BottomSheetHeader>
-              <BottomSheetTitle>Your account</BottomSheetTitle>
+              <BrandLogo variant="full" size="sm" decorative className="mb-1" />
+              <BottomSheetTitle>Your {brandConfig.name} account</BottomSheetTitle>
               <BottomSheetDescription>
                 {userEmail ?? "Manage delivery addresses, orders, and portals."}
               </BottomSheetDescription>

@@ -1,13 +1,14 @@
 // src/features/discovery/kitchen-directory-filters.tsx
-// Interactive URL-synced directory filters for /kitchens (locality pills, accepting-now toggle, search).
+// Interactive URL-synced directory filters for /kitchens (locality pills, coordinates, accepting-now, search).
 "use client";
 
 import { RotateCcw, Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Badge, Button, Input } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { clearDeviceLocation } from "@/lib/location/device-location";
 
 export interface DirectoryLocalityOption {
   readonly id: string;
@@ -26,6 +27,10 @@ export interface KitchenDirectoryFiltersProps {
   readonly acceptingOnly: boolean;
   /** Number of matching kitchens currently rendered in the directory grid. */
   readonly matchedCount: number;
+  /** Optional active latitude preserved across search & open-now filter updates. */
+  readonly activeLat?: number | null | undefined;
+  /** Optional active longitude preserved across search & open-now filter updates. */
+  readonly activeLng?: number | null | undefined;
   /** Optional navigation callback useful in isolated component tests alongside router.push. */
   readonly onFiltersNavigate?: ((nextUrl: string) => void) | undefined;
 }
@@ -34,9 +39,16 @@ function buildDirectoryUrl(params: {
   locality: string | null;
   q: string;
   accepting: boolean;
+  lat?: number | null | undefined;
+  lng?: number | null | undefined;
 }): string {
   const qs = new URLSearchParams();
-  if (params.locality) qs.set("locality", params.locality);
+  if (params.locality) {
+    qs.set("locality", params.locality);
+  } else if (typeof params.lat === "number" && typeof params.lng === "number") {
+    qs.set("lat", params.lat.toFixed(6));
+    qs.set("lng", params.lng.toFixed(6));
+  }
   if (params.q.trim().length > 0) qs.set("q", params.q.trim());
   if (params.accepting) qs.set("accepting", "1");
   const query = qs.toString();
@@ -53,49 +65,54 @@ export function KitchenDirectoryFilters({
   searchQuery,
   acceptingOnly,
   matchedCount,
+  activeLat,
+  activeLng,
   onFiltersNavigate,
 }: KitchenDirectoryFiltersProps) {
   const router = useRouter();
   const [draftQuery, setDraftQuery] = useState(searchQuery);
+  const debounceTimerRef = useRef<number | null>(null);
 
   const activeFilterCount =
     (activeLocalitySlug ? 1 : 0) + (acceptingOnly ? 1 : 0) + (searchQuery.trim() ? 1 : 0);
 
-  function pushUrl(nextParams: { locality: string | null; q: string; accepting: boolean }) {
-    const targetUrl = buildDirectoryUrl(nextParams);
-    onFiltersNavigate?.(targetUrl);
-    router.push(targetUrl);
-  }
-
-  useEffect(() => {
-    if (draftQuery.trim() === searchQuery.trim()) {
-      return;
+  const clearDebounce = useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
     }
-    const timer = window.setTimeout(() => {
+  }, []);
+
+  useEffect(() => clearDebounce, [clearDebounce]);
+
+  const pushUrl = useCallback(
+    (locality: string | null, q: string, accepting: boolean, preserveCoords: boolean) => {
+      clearDebounce();
       const targetUrl = buildDirectoryUrl({
-        locality: activeLocalitySlug,
-        q: draftQuery,
-        accepting: acceptingOnly,
+        locality,
+        q,
+        accepting,
+        lat: preserveCoords ? activeLat : null,
+        lng: preserveCoords ? activeLng : null,
       });
       onFiltersNavigate?.(targetUrl);
       router.push(targetUrl);
+    },
+    [activeLat, activeLng, clearDebounce, onFiltersNavigate, router]
+  );
+
+  function handleQueryInputChange(nextValue: string) {
+    setDraftQuery(nextValue);
+    clearDebounce();
+    if (nextValue.trim() === searchQuery.trim()) return;
+    debounceTimerRef.current = window.setTimeout(() => {
+      pushUrl(activeLocalitySlug, nextValue, acceptingOnly, true);
     }, 250);
-    return () => window.clearTimeout(timer);
-  }, [acceptingOnly, activeLocalitySlug, draftQuery, onFiltersNavigate, router, searchQuery]);
+  }
 
   function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    pushUrl({ locality: activeLocalitySlug, q: draftQuery, accepting: acceptingOnly });
-  }
-
-  function handleClearSearch() {
-    setDraftQuery("");
-    pushUrl({ locality: activeLocalitySlug, q: "", accepting: acceptingOnly });
-  }
-
-  function handleResetAll() {
-    setDraftQuery("");
-    pushUrl({ locality: null, q: "", accepting: false });
+    pushUrl(activeLocalitySlug, draftQuery, acceptingOnly, true);
   }
 
   return (
@@ -115,7 +132,7 @@ export function KitchenDirectoryFilters({
               name="q"
               type="search"
               value={draftQuery}
-              onChange={(event) => setDraftQuery(event.target.value)}
+              onChange={(event) => handleQueryInputChange(event.target.value)}
               placeholder="Search kitchens or dishes..."
               className={draftQuery ? "pr-11" : undefined}
             />
@@ -125,7 +142,10 @@ export function KitchenDirectoryFilters({
                 variant="ghost"
                 size="md"
                 aria-label="Clear search"
-                onClick={handleClearSearch}
+                onClick={() => {
+                  setDraftQuery("");
+                  pushUrl(activeLocalitySlug, "", acceptingOnly, true);
+                }}
                 className="text-text-secondary hover:text-text-primary absolute top-0 right-0 min-w-[var(--control-hit-size)] px-0"
               >
                 <X aria-hidden="true" className="size-4" />
@@ -144,13 +164,7 @@ export function KitchenDirectoryFilters({
             variant={acceptingOnly ? "primary" : "outline"}
             size="md"
             aria-pressed={acceptingOnly}
-            onClick={() =>
-              pushUrl({
-                locality: activeLocalitySlug,
-                q: draftQuery,
-                accepting: !acceptingOnly,
-              })
-            }
+            onClick={() => pushUrl(activeLocalitySlug, draftQuery, !acceptingOnly, true)}
             className="rounded-[var(--badge-radius)]"
           >
             Accepting Orders Now
@@ -161,7 +175,11 @@ export function KitchenDirectoryFilters({
               type="button"
               variant="ghost"
               size="md"
-              onClick={handleResetAll}
+              onClick={() => {
+                clearDeviceLocation();
+                setDraftQuery("");
+                pushUrl(null, "", false, false);
+              }}
               className="text-text-secondary gap-1.5"
             >
               <RotateCcw aria-hidden="true" className="size-3.5" />
@@ -181,7 +199,10 @@ export function KitchenDirectoryFilters({
             variant={!activeLocalitySlug ? "primary" : "outline"}
             size="md"
             aria-pressed={!activeLocalitySlug}
-            onClick={() => pushUrl({ locality: null, q: draftQuery, accepting: acceptingOnly })}
+            onClick={() => {
+              clearDeviceLocation();
+              pushUrl(null, draftQuery, acceptingOnly, false);
+            }}
             className="rounded-[var(--badge-radius)]"
           >
             All Localities
@@ -195,9 +216,10 @@ export function KitchenDirectoryFilters({
                 variant={active ? "primary" : "outline"}
                 size="md"
                 aria-pressed={active}
-                onClick={() =>
-                  pushUrl({ locality: loc.slug, q: draftQuery, accepting: acceptingOnly })
-                }
+                onClick={() => {
+                  clearDeviceLocation();
+                  pushUrl(loc.slug, draftQuery, acceptingOnly, false);
+                }}
                 className="rounded-[var(--badge-radius)]"
               >
                 {loc.name}

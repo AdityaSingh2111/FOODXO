@@ -63,7 +63,9 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
       </main>
     );
 
-    expect(screen.getByRole("heading", { level: 1, name: brandConfig.description })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1, name: brandConfig.tagline })).toBeVisible();
+    expect(screen.getByText(brandConfig.supportingMessage)).toBeVisible();
+    expect(screen.getByText(brandConfig.description)).toBeVisible();
     expect(screen.getByRole("link", { name: "Order Fresh Meals" })).toHaveAttribute(
       "href",
       "/kitchens"

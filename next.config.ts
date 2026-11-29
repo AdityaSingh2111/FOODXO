@@ -32,6 +32,8 @@ function buildContentSecurityPolicy(isProduction: boolean): string {
     "https://*.supabase.co",
     "https://*.r2.dev",
     "https://*.r2.cloudflarestorage.com",
+    "https://tile.openstreetmap.org",
+    "https://*.tile.openstreetmap.org",
   ]);
   const connectSources = new Set<string>([
     "'self'",

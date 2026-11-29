@@ -1,13 +1,12 @@
 // src/lib/seo/metadata.ts
-// Central Next.js Metadata builder enforcing neutral brand identity, canonical URLs,
+// Central Next.js Metadata builder enforcing central brand identity, canonical URLs,
 // OpenGraph/Twitter tags, and private-route noIndex controls.
-import { appConfig } from "@/config/app";
-import { getClientEnv } from "@/config/env.client";
+import { brandConfig } from "@/config/brand";
 
 import type { Metadata } from "next";
 
 export interface PageMetadataInput {
-  /** Page-specific title; formatted cleanly using the configurable application name. */
+  /** Page-specific title; formatted cleanly using `brandConfig.seo.titleTemplate`. */
   readonly title: string;
   /** Concise meta description for search engines and social shares. */
   readonly description: string;
@@ -19,23 +18,28 @@ export interface PageMetadataInput {
   readonly noIndex?: boolean | undefined;
 }
 
-function getNormalizedBaseUrl(): string {
-  const { NEXT_PUBLIC_APP_URL } = getClientEnv();
-  return NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
+function formatFullTitle(pageTitle: string): string {
+  const trimmed = pageTitle.trim();
+  if (!trimmed || trimmed === brandConfig.name || trimmed === brandConfig.seo.defaultTitle) {
+    return brandConfig.seo.defaultTitle;
+  }
+  return brandConfig.seo.titleTemplate.replace("%s", trimmed);
 }
 
 /**
- * Builds Next.js `Metadata` from central `appConfig` and `NEXT_PUBLIC_APP_URL`.
+ * Builds Next.js `Metadata` from central `brandConfig.seo` and `brandConfig.urls`.
  */
 export function buildPageMetadata(input: PageMetadataInput): Metadata {
-  const baseUrl = getNormalizedBaseUrl();
+  const baseUrl = brandConfig.urls.canonicalUrl;
   const normalizedPath = input.canonicalPath.startsWith("/")
     ? input.canonicalPath
     : `/${input.canonicalPath}`;
   const canonicalUrl = new URL(normalizedPath, `${baseUrl}/`).toString();
-  const fullTitle = `${input.title} | ${appConfig.name}`;
-  const resolvedImageUrl = input.imageUrl
-    ? new URL(input.imageUrl, `${baseUrl}/`).toString()
+  const fullTitle = formatFullTitle(input.title);
+  const fallbackImage = brandConfig.seo.openGraph.images[0];
+  const candidateImagePath = input.imageUrl ?? fallbackImage?.url;
+  const resolvedImageUrl = candidateImagePath
+    ? new URL(candidateImagePath, `${baseUrl}/`).toString()
     : undefined;
 
   return {
@@ -48,13 +52,28 @@ export function buildPageMetadata(input: PageMetadataInput): Metadata {
       title: fullTitle,
       description: input.description,
       url: canonicalUrl,
-      siteName: appConfig.name,
-      locale: "en_IN",
-      type: "website",
-      ...(resolvedImageUrl ? { images: [{ url: resolvedImageUrl }] } : {}),
+      siteName: brandConfig.seo.openGraph.siteName,
+      locale: brandConfig.seo.openGraph.locale,
+      type: brandConfig.seo.openGraph.type,
+      ...(resolvedImageUrl
+        ? {
+            images: [
+              {
+                url: resolvedImageUrl,
+                ...(!input.imageUrl && fallbackImage
+                  ? {
+                      width: fallbackImage.width,
+                      height: fallbackImage.height,
+                      alt: fallbackImage.alt,
+                    }
+                  : {}),
+              },
+            ],
+          }
+        : {}),
     },
     twitter: {
-      card: resolvedImageUrl ? "summary_large_image" : "summary",
+      card: input.imageUrl ? "summary_large_image" : "summary",
       title: fullTitle,
       description: input.description,
       ...(resolvedImageUrl ? { images: [resolvedImageUrl] } : {}),

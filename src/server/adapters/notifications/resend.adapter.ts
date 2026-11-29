@@ -4,6 +4,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { brandConfig } from "@/config/brand";
 import { getServerEnv } from "@/config/env.server";
 
 export interface ResendEmailRequest {
@@ -62,6 +63,10 @@ export async function sendResendEmail(
     };
   }
 
+  const formattedFrom = fromEmail.includes("<")
+    ? fromEmail
+    : `${brandConfig.communications.emailSenderName} <${fromEmail}>`;
+
   try {
     const response = await fetch(RESEND_API_URL, {
       method: "POST",
@@ -70,7 +75,7 @@ export async function sendResendEmail(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: fromEmail,
+        from: formattedFrom,
         to: [input.to],
         subject: input.subject,
         html: input.html,

@@ -1,0 +1,149 @@
+// tests/unit/brand-config.test.ts
+// Unit tests verifying centralized FOODXO brandConfig, appConfig delegation, on-disk assets,
+// and an anti-hardcoding source scan across src/.
+
+import fs from "node:fs";
+import path from "node:path";
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { appConfig } from "@/config/app";
+import { brandConfig } from "@/config/brand";
+
+const FORBIDDEN_BRAND_LITERALS = [
+  "FOODXO",
+  "Good Food. Good Feelings.",
+  "From Their Kitchen to Yours.",
+  "Homemade Food Marketplace",
+  "HomePlate",
+  "NIVALA",
+] as const;
+
+const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
+
+function collectSrcFiles(dir: string): string[] {
+  const results: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectSrcFiles(fullPath));
+    } else if (entry.isFile() && SOURCE_EXTENSIONS.has(path.extname(entry.name))) {
+      results.push(fullPath);
+    }
+  }
+  return results;
+}
+
+describe("Centralized FOODXO brandConfig & appConfig delegation", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("exposes all required identity, theme, urls, SEO, PWA, and communications fields", () => {
+    expect(brandConfig.name).toBe("FOODXO");
+    expect(brandConfig.shortName).toBe("FOODXO");
+    expect(brandConfig.tagline).toBe("Good Food. Good Feelings.");
+    expect(brandConfig.supportingMessage).toBe("From Their Kitchen to Yours.");
+    expect(brandConfig.description).toBe(
+      "Discover homemade food from independent home chefs and kitchens."
+    );
+    expect(brandConfig.positioning).toBe(
+      "A modern food marketplace connecting customers with independent home cooks and small cloud kitchens."
+    );
+
+    expect(brandConfig.identity.logo).toEqual({
+      primary: "/assets/brand/logo.svg",
+      light: "/assets/brand/logo-light.svg",
+      dark: "/assets/brand/logo-dark.svg",
+      icon: "/assets/brand/icon.svg",
+    });
+
+    expect(brandConfig.identity.icons).toEqual({
+      favicon: "/favicon.ico",
+      appleTouch: "/apple-touch-icon.png",
+      pwa192: "/icons/icon-192.png",
+      pwa512: "/icons/icon-512.png",
+      pwaMaskable512: "/icons/icon-maskable-512.png",
+    });
+
+    expect(brandConfig.theme).toEqual({
+      themeColor: "#B8391E",
+      backgroundColor: "#FDF3F1",
+    });
+
+    expect(brandConfig.seo.defaultTitle).toBe(`${brandConfig.name} — ${brandConfig.tagline}`);
+    expect(brandConfig.seo.titleTemplate).toBe(`%s | ${brandConfig.name}`);
+    expect(brandConfig.seo.defaultDescription).toBe(brandConfig.description);
+    expect(brandConfig.seo.openGraph.siteName).toBe(brandConfig.name);
+    expect(brandConfig.seo.openGraph.images.length).toBeGreaterThan(0);
+
+    expect(brandConfig.pwa).toEqual({
+      name: brandConfig.name,
+      shortName: brandConfig.shortName,
+      description: brandConfig.description,
+    });
+
+    expect(brandConfig.communications.emailSenderName).toBe(brandConfig.name);
+    expect(brandConfig.communications.supportLabel).toBe(`${brandConfig.name} Support`);
+    expect(brandConfig.communications.supportEmail).toBeNull();
+  });
+
+  it("delegates appConfig identity fields directly to brandConfig", () => {
+    expect(appConfig.name).toBe(brandConfig.name);
+    expect(appConfig.shortName).toBe(brandConfig.shortName);
+    expect(appConfig.tagline).toBe(brandConfig.tagline);
+    expect(appConfig.description).toBe(brandConfig.description);
+  });
+
+  it("resolves NEXT_PUBLIC_SITE_URL and NEXT_PUBLIC_SUPPORT_EMAIL cleanly from env", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://foodxo.example.test/");
+    vi.stubEnv("NEXT_PUBLIC_SUPPORT_EMAIL", "care@example.test");
+
+    expect(brandConfig.urls.siteUrl).toBe("https://foodxo.example.test");
+    expect(brandConfig.urls.canonicalUrl).toBe("https://foodxo.example.test");
+    expect(brandConfig.communications.supportEmail).toBe("care@example.test");
+  });
+
+  it("verifies every brandConfig logo, icon, and OG image asset exists on disk under public/", () => {
+    const publicRoot = path.resolve("public");
+    const assetPaths: readonly string[] = [
+      brandConfig.identity.logo.primary,
+      brandConfig.identity.logo.light,
+      brandConfig.identity.logo.dark,
+      brandConfig.identity.logo.icon,
+      brandConfig.identity.icons.favicon,
+      brandConfig.identity.icons.appleTouch,
+      brandConfig.identity.icons.pwa192,
+      brandConfig.identity.icons.pwa512,
+      brandConfig.identity.icons.pwaMaskable512,
+      ...brandConfig.seo.openGraph.images.map((img) => img.url),
+    ];
+
+    for (const assetPath of assetPaths) {
+      expect(assetPath.startsWith("/")).toBe(true);
+      const diskPath = path.join(publicRoot, assetPath.slice(1));
+      expect(fs.existsSync(diskPath), `Missing brand asset: ${diskPath}`).toBe(true);
+      expect(fs.statSync(diskPath).size).toBeGreaterThan(0);
+    }
+  });
+
+  it("enforces zero hardcoded brand strings anywhere inside src/ outside src/config/brand.ts", () => {
+    const srcRoot = path.resolve("src");
+    const authoritativeFile = path.resolve("src/config/brand.ts");
+    const files = collectSrcFiles(srcRoot).filter(
+      (file) => path.resolve(file) !== authoritativeFile
+    );
+
+    const violations: string[] = [];
+    for (const file of files) {
+      const content = fs.readFileSync(file, "utf8");
+      for (const literal of FORBIDDEN_BRAND_LITERALS) {
+        if (content.toLowerCase().includes(literal.toLowerCase())) {
+          violations.push(`${path.relative(srcRoot, file)} contains "${literal}"`);
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+});

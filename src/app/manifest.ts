@@ -10,30 +10,30 @@ import type { MetadataRoute } from "next";
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: brandConfig.name,
-    short_name: brandConfig.shortName,
-    description: brandConfig.description,
+    name: brandConfig.pwa.name,
+    short_name: brandConfig.pwa.shortName,
+    description: brandConfig.pwa.description,
     start_url: routes.public.home,
     scope: routes.public.home,
     display: "standalone",
     orientation: "portrait",
-    theme_color: brandConfig.themeColor,
-    background_color: brandConfig.backgroundColor,
+    theme_color: brandConfig.theme.themeColor,
+    background_color: brandConfig.theme.backgroundColor,
     icons: [
       {
-        src: "/icons/icon-192.png",
+        src: brandConfig.identity.icons.pwa192,
         sizes: "192x192",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icons/icon-512.png",
+        src: brandConfig.identity.icons.pwa512,
         sizes: "512x512",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icons/icon-maskable-512.png",
+        src: brandConfig.identity.icons.pwaMaskable512,
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

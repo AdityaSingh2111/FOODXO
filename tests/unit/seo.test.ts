@@ -4,11 +4,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import robots from "@/app/robots";
+import { brandConfig } from "@/config/brand";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import {
   buildBreadcrumbJsonLd,
   buildKitchenJsonLd,
   buildMealJsonLd,
+  buildOrganizationJsonLd,
   serializeJsonLd,
 } from "@/lib/seo/structured-data";
 
@@ -17,7 +19,7 @@ describe("Central SEO metadata and robots", () => {
     vi.unstubAllEnvs();
   });
 
-  it("builds canonical URLs, neutral brand titles, and respects noIndex", () => {
+  it("builds canonical URLs, centralized brand titles, and respects noIndex", () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://example.homefood.test/");
 
     const publicMeta = buildPageMetadata({
@@ -27,10 +29,17 @@ describe("Central SEO metadata and robots", () => {
       imageUrl: "/og-kitchens.png",
     });
 
-    expect(publicMeta.title).toBe("Local Kitchens | Homemade Food Marketplace");
+    expect(publicMeta.title).toBe(`Local Kitchens | ${brandConfig.name}`);
     expect(String(publicMeta.title)).not.toMatch(/HomePlate|NIVALA/i);
     expect(publicMeta.alternates?.canonical).toBe("https://example.homefood.test/kitchens");
     expect(publicMeta.robots).toBeUndefined();
+
+    const homeMeta = buildPageMetadata({
+      title: brandConfig.seo.defaultTitle,
+      description: brandConfig.seo.defaultDescription,
+      canonicalPath: "/",
+    });
+    expect(homeMeta.title).toBe(brandConfig.seo.defaultTitle);
 
     const privateMeta = buildPageMetadata({
       title: "Admin Payment Queue",
@@ -99,6 +108,11 @@ describe("JSON-LD structured data & XSS safety", () => {
       { name: "Kitchens", url: "https://example.homefood.test/kitchens" },
     ]);
     expect(breadcrumbs["@type"]).toBe("BreadcrumbList");
+
+    const organization = buildOrganizationJsonLd({ siteUrl: "https://example.homefood.test" });
+    expect(organization["@type"]).toBe("Organization");
+    expect(organization["name"]).toBe(brandConfig.name);
+    expect(organization["url"]).toBe("https://example.homefood.test/");
   });
 
   it("escapes <, >, and & inside JSON-LD serialization to block script-tag XSS", () => {

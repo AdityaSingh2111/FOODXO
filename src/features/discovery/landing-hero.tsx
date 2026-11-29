@@ -43,9 +43,11 @@ export function LandingHero({ localities, activeKitchenCount }: LandingHeroProps
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="accent" className="gap-1.5">
               <UtensilsCrossed aria-hidden="true" className="size-3.5" />
-              <span>Fresh home kitchens</span>
+              <span>{brandConfig.name}</span>
             </Badge>
-            <span className="text-text-secondary text-xs font-medium">{brandConfig.name}</span>
+            <span className="text-text-secondary text-xs font-medium">
+              {brandConfig.supportingMessage}
+            </span>
           </div>
 
           <div className="space-y-2">
@@ -53,10 +55,10 @@ export function LandingHero({ localities, activeKitchenCount }: LandingHeroProps
               id="landing-hero-heading"
               className="font-display text-text-primary text-[length:var(--text-hero)] leading-[var(--text-hero--line-height)] font-extrabold tracking-[var(--text-hero--letter-spacing)]"
             >
-              {brandConfig.description}
+              {brandConfig.tagline}
             </h1>
             <p className="text-text-secondary max-w-xl text-sm leading-relaxed sm:text-base lg:text-lg">
-              Pre-order daily lunches and dinners before cut-off. No surge fees.
+              {brandConfig.description}
             </p>
           </div>
 

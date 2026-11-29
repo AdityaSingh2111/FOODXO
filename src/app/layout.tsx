@@ -1,6 +1,6 @@
 // src/app/layout.tsx
 // Root layout — framework-required Next.js App Router entry point.
-// Loads Plus Jakarta Sans (--font-display) and Inter (--font-sans) and wires global PWA chrome.
+// Loads Plus Jakarta Sans (--font-display) and Inter (--font-sans) and wires central brand metadata & PWA chrome.
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 
 import { Toaster } from "@/components/ui";
@@ -26,29 +26,56 @@ const inter = Inter({
   variable: "--font-sans",
 });
 
-export const metadata: Metadata = {
-  title: {
-    template: `%s | ${brandConfig.name}`,
-    default: brandConfig.name,
-  },
-  description: brandConfig.description,
-  manifest: "/manifest.webmanifest",
-  icons: {
-    icon: [
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-    ],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
-  },
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "default",
-    title: brandConfig.shortName,
-  },
-};
+/**
+ * Generates root HTML metadata dynamically from `brandConfig` (SEO, OpenGraph, favicon, and PWA icons).
+ */
+export function generateMetadata(): Metadata {
+  return {
+    metadataBase: new URL(brandConfig.urls.siteUrl),
+    title: {
+      template: brandConfig.seo.titleTemplate,
+      default: brandConfig.seo.defaultTitle,
+    },
+    description: brandConfig.seo.defaultDescription,
+    manifest: "/manifest.webmanifest",
+    icons: {
+      icon: [
+        { url: brandConfig.identity.icons.favicon, type: "image/x-icon" },
+        { url: brandConfig.identity.logo.icon, type: "image/svg+xml" },
+        { url: brandConfig.identity.icons.pwa192, sizes: "192x192", type: "image/png" },
+        { url: brandConfig.identity.icons.pwa512, sizes: "512x512", type: "image/png" },
+      ],
+      apple: [
+        {
+          url: brandConfig.identity.icons.appleTouch,
+          sizes: "180x180",
+          type: "image/png",
+        },
+      ],
+    },
+    openGraph: {
+      type: brandConfig.seo.openGraph.type,
+      locale: brandConfig.seo.openGraph.locale,
+      siteName: brandConfig.seo.openGraph.siteName,
+      title: brandConfig.seo.defaultTitle,
+      description: brandConfig.seo.defaultDescription,
+      images: brandConfig.seo.openGraph.images.map((img) => ({
+        url: img.url,
+        width: img.width,
+        height: img.height,
+        alt: img.alt,
+      })),
+    },
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: "default",
+      title: brandConfig.pwa.shortName,
+    },
+  };
+}
 
 export const viewport: Viewport = {
-  themeColor: brandConfig.themeColor,
+  themeColor: brandConfig.theme.themeColor,
 };
 
 interface RootLayoutProps {

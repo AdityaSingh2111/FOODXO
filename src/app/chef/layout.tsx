@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { Button, ErrorState } from "@/components/ui";
+import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { PortalShell } from "@/features/navigation/portal-shell";
 import { AppError } from "@/lib/errors/app-error";
@@ -48,14 +50,17 @@ export default async function ChefPortalLayout({ children }: { children: React.R
 
   if (outcome === "forbidden") {
     return (
-      <main className="bg-bg mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-4 py-10">
+      <main className="bg-bg mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center gap-6 px-4 py-10">
+        <div className="flex justify-center">
+          <BrandLogo variant="full" size="md" />
+        </div>
         <ErrorState
           title="Chef access required"
-          description="Your account does not currently hold an active chef role for kitchen management."
+          description={`Your ${brandConfig.name} account does not currently hold an active chef role for kitchen management.`}
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Button asChild variant="outline" size="md">
-                <Link href={routes.public.home}>Return to marketplace</Link>
+                <Link href={routes.public.home}>Return to {brandConfig.name}</Link>
               </Button>
               <form action={signOutAction}>
                 <Button type="submit" variant="ghost" size="md">

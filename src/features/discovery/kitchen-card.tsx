@@ -1,6 +1,6 @@
 // src/features/discovery/kitchen-card.tsx
 // Editorial kitchen discovery card with CulinaryArtwork banner, FSSAI badge, locality pill, and CTA.
-import { MapPin, ShieldCheck } from "lucide-react";
+import { MapPin, Navigation, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
 import { CulinaryArtwork } from "@/components/patterns";
@@ -17,6 +17,7 @@ import {
 } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { SlotCountdownBadge } from "@/features/discovery/slot-countdown-badge";
+import { formatDistanceKm } from "@/lib/location/location-cookie";
 
 export interface PublicKitchenCardData {
   readonly id: string;
@@ -26,6 +27,7 @@ export interface PublicKitchenCardData {
   readonly isAcceptingOrders: boolean;
   readonly fssaiNumber: string | null;
   readonly localityName?: string | undefined;
+  readonly distanceKm?: number | null | undefined;
   readonly nextSlotLabel?: string | null | undefined;
   readonly nextCutoffAt?: string | null | undefined;
 }
@@ -52,14 +54,24 @@ export function KitchenCard({ kitchen }: KitchenCardProps) {
 
         <div className="relative z-[1] flex h-full flex-col justify-between">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {kitchen.localityName ? (
-              <Badge variant="neutral" className="bg-surface-overlay/90 gap-1">
-                <MapPin aria-hidden="true" className="size-3" />
-                <span>{kitchen.localityName}</span>
-              </Badge>
-            ) : (
-              <span />
-            )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {kitchen.localityName ? (
+                <Badge variant="neutral" className="bg-surface-overlay/90 gap-1">
+                  <MapPin aria-hidden="true" className="size-3" />
+                  <span>{kitchen.localityName}</span>
+                </Badge>
+              ) : null}
+              {typeof kitchen.distanceKm === "number" && Number.isFinite(kitchen.distanceKm) ? (
+                <Badge
+                  variant="accent"
+                  data-testid="kitchen-distance-badge"
+                  className="bg-surface-overlay/95 gap-1 tabular-nums"
+                >
+                  <Navigation aria-hidden="true" className="size-3" />
+                  <span>{formatDistanceKm(kitchen.distanceKm)}</span>
+                </Badge>
+              ) : null}
+            </div>
             <span className="bg-surface-overlay/90 border-border-subtle rounded-[var(--badge-radius)] border px-2 py-0.5">
               <StatusIndicator
                 label={kitchen.isAcceptingOrders ? "Accepting orders" : "Paused"}

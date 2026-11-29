@@ -47,6 +47,9 @@ export {
 
 export { getLocalityById, getLocalityBySlug, listActiveLocalities } from "./localities.repo";
 
+export { insertLocationDemandWaitlist, listNearbyActiveKitchens } from "./location.repo";
+export type { InsertLocationWaitlistInput, NearbyActiveKitchenRow } from "./location.repo";
+
 export {
   claimOutboxNotifications,
   getAllRuntimeConfigs,

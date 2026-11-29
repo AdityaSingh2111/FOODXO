@@ -18,8 +18,12 @@ test.describe("Marketplace public discovery, mobile nav & auth UI", () => {
 
     await page.goto("/");
 
-    const heroHeading = page.getByRole("heading", { level: 1, name: brandConfig.description });
+    await expect(page.getByRole("link", { name: brandConfig.name, exact: true })).toBeVisible();
+    const heroHeading = page.getByRole("heading", { level: 1, name: brandConfig.tagline });
     await expect(heroHeading).toBeVisible();
+    await expect(page.getByText(brandConfig.supportingMessage).first()).toBeVisible();
+    await expect(page.getByText(brandConfig.description).first()).toBeVisible();
+    await expect(page.getByRole("contentinfo")).toBeVisible();
     const orderCta = page.getByRole("link", { name: "Order Fresh Meals" });
     await expect(orderCta).toBeVisible();
     await expect(page.getByTestId("slot-countdown-badge").first()).toBeVisible();
@@ -64,11 +68,14 @@ test.describe("Marketplace public discovery, mobile nav & auth UI", () => {
 
     await page.goto("/");
 
-    // Header locality switcher navigates directly into filtered directory
-    const localitySelect = page.getByRole("combobox", { name: "Select locality" });
-    await expect(localitySelect).toBeVisible();
-    await localitySelect.click();
-    await page.getByRole("option", { name: "Central Sector Demo" }).click();
+    // Header location picker navigates directly into filtered directory via Browse Active Areas
+    const locationPill = page.getByTestId("header-location-pill");
+    await expect(locationPill).toBeVisible();
+    await locationPill.click();
+    await page
+      .getByRole("navigation", { name: "Browse active areas" })
+      .getByRole("button", { name: "Central Sector Demo" })
+      .click();
 
     await expect(page).toHaveURL(/\/kitchens\?locality=central-sector-demo/);
     await expect(

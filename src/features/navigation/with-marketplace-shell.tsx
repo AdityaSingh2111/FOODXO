@@ -3,29 +3,35 @@
 import { MarketplaceShell } from "@/features/navigation/marketplace-shell";
 import { getOptionalNavigationSession } from "@/server/auth/session";
 import { listActiveLocalities } from "@/server/domains/localities/localities.service";
+import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
 import { getOptionalCustomerActiveOrder } from "@/server/domains/orders/customer-order-tracker.service";
 
 export interface AuthenticatedMarketplaceShellProps {
   /** Active locality slug pre-selected in the header selector on filtered discovery pages. */
   activeLocalitySlug?: string | undefined;
+  /** Optional pre-resolved location label passed by SSR discovery routes. */
+  locationLabel?: string | undefined;
   /** Page body rendered inside the shared editorial marketplace shell. */
   children: React.ReactNode;
 }
 
 /**
- * Async Server Component helper wiring live localities and optional session roles
- * into `MarketplaceShell` without exposing server modules to client routes.
+ * Async Server Component helper wiring live localities, resolved cookie location, and optional
+ * session roles into `MarketplaceShell` without exposing server modules to client routes.
  */
 export async function AuthenticatedMarketplaceShell({
   activeLocalitySlug,
+  locationLabel,
   children,
 }: AuthenticatedMarketplaceShellProps) {
-  const [session, localitiesRaw] = await Promise.all([
+  const [session, localitiesRaw, resolvedCookieLocation] = await Promise.all([
     getOptionalNavigationSession(),
     listActiveLocalities().catch(() => []),
+    locationLabel ? Promise.resolve(null) : resolveDiscoveryLocation().catch(() => null),
   ]);
 
   const activeOrder = session ? await getOptionalCustomerActiveOrder().catch(() => null) : null;
+  const initialLocationLabel = locationLabel ?? resolvedCookieLocation?.areaLabel;
 
   const localities = localitiesRaw.map((loc) => ({
     id: loc.id,
@@ -40,6 +46,7 @@ export async function AuthenticatedMarketplaceShell({
       roles={session?.roles ?? []}
       localities={localities}
       activeLocalitySlug={activeLocalitySlug}
+      initialLocationLabel={initialLocationLabel}
       activeOrder={activeOrder}
     >
       {children}

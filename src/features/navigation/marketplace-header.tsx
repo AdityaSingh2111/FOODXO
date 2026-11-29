@@ -2,29 +2,36 @@
 // Full-bleed frosted-glass sticky top header streamlined for single-row mobile and full desktop nav.
 "use client";
 
-import { Search, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import { ChevronDown, MapPin, Search, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { Button } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
+import { LocationPickerSheet } from "@/features/location/location-picker-sheet";
 import { HeaderAccountMenu } from "@/features/navigation/header-account-menu";
-import { HeaderLocalitySelect } from "@/features/navigation/header-locality-select";
 import { useSessionCartSummary } from "@/lib/cart/session-cart";
+import { useDeviceLocation } from "@/lib/location/device-location";
 import { cn } from "@/lib/utils/cn";
 
 import type { MarketplaceAccountRole } from "@/features/navigation/header-account-menu";
-import type { HeaderLocalityOption } from "@/features/navigation/header-locality-select";
 
-export type { HeaderLocalityOption };
+export interface HeaderLocalityOption {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+}
 
 export interface MarketplaceHeaderProps {
-  /** Active database-driven service localities shown in the top locality selector. */
+  /** Active database-driven service localities shown in the location picker sheet. */
   readonly localities?: readonly HeaderLocalityOption[] | undefined;
-  /** Active locality slug (`"all"` or slug) highlighted in the locality selector. */
+  /** Active locality slug (`"all"` or slug) highlighted in the location picker. */
   readonly activeLocalitySlug?: string | undefined;
+  /** Optional SSR-resolved location label shown prior to client hydration. */
+  readonly initialLocationLabel?: string | undefined;
   /** Optional callback fired alongside router navigation when the visitor switches locality. */
   readonly onLocalityChange?: ((localitySlug: string) => void) | undefined;
   /** Whether the visitor holds an authenticated SSR session. */
@@ -53,12 +60,13 @@ function isRouteActive(pathname: string, href: string): boolean {
 }
 
 /**
- * Sticky frosted-glass top navigation header keeping mobile (`< lg`) strictly to Brand, Locality
+ * Sticky frosted-glass top navigation header keeping mobile (`< lg`) strictly to Brand, Location
  * Pill, and Cart badge in one clean row while revealing full links + account menu on desktop.
  */
 export function MarketplaceHeader({
   localities = [],
   activeLocalitySlug,
+  initialLocationLabel,
   onLocalityChange,
   isAuthenticated,
   userEmail,
@@ -69,9 +77,14 @@ export function MarketplaceHeader({
   const pathname = usePathname() ?? routes.public.home;
   const router = useRouter();
   const sessionCart = useSessionCartSummary();
+  const deviceLocation = useDeviceLocation();
   const [selectedLocality, setSelectedLocality] = useState(activeLocalitySlug ?? "all");
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const effectiveLocality = activeLocalitySlug ?? selectedLocality;
+  const activeLocalityName = localities.find((loc) => loc.slug === effectiveLocality)?.name;
+  const locationPillLabel =
+    activeLocalityName ?? deviceLocation?.label ?? initialLocationLabel ?? "Set Location";
   const effectiveCartCount = cartCount ?? sessionCart.itemCount;
   const resolvedCartHref = cartHref ?? sessionCart.checkoutHref ?? routes.public.kitchens;
 
@@ -91,24 +104,33 @@ export function MarketplaceHeader({
         <Link
           href={routes.public.home}
           aria-label={brandConfig.name}
-          className="text-text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] shrink-0 items-center gap-2 rounded-[var(--radius-md)] pr-0.5 focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="text-text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] shrink-0 items-center rounded-[var(--radius-md)] pr-0.5 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          <span
-            aria-hidden="true"
-            className="bg-primary text-primary-fg inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] shadow-xs sm:size-9"
-          >
-            <UtensilsCrossed className="size-4" />
-          </span>
-          <span className="font-display text-sm font-bold tracking-tight sm:text-lg">
-            <span className="xl:hidden">{brandConfig.shortName}</span>
-            <span className="hidden xl:inline">{brandConfig.name}</span>
-          </span>
+          <BrandLogo variant="full" size="sm" decorative />
         </Link>
 
-        <HeaderLocalitySelect
+        <button
+          type="button"
+          onClick={() => setPickerOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={pickerOpen}
+          aria-label={`Select delivery location (${locationPillLabel})`}
+          data-testid="header-location-pill"
+          className="border-border bg-bg/90 text-text-primary hover:bg-surface-muted focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] max-w-full min-w-0 flex-1 items-center justify-between gap-1.5 rounded-[var(--badge-radius)] border px-3 text-xs font-medium shadow-xs transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:max-w-56 sm:flex-none sm:text-sm"
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
+            <MapPin aria-hidden="true" className="text-primary size-4 shrink-0" />
+            <span className="truncate">{locationPillLabel}</span>
+          </span>
+          <ChevronDown aria-hidden="true" className="text-text-secondary size-4 shrink-0" />
+        </button>
+
+        <LocationPickerSheet
+          open={pickerOpen}
+          onOpenChange={setPickerOpen}
           localities={localities}
-          value={effectiveLocality}
-          onValueChange={handleLocalitySelection}
+          activeLocalitySlug={effectiveLocality}
+          onLocalityChange={handleLocalitySelection}
         />
 
         <nav
