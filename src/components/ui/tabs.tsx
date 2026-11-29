@@ -15,7 +15,7 @@ export function TabsList({ className, ...props }: React.ComponentProps<typeof Ta
   return (
     <TabsPrimitive.List
       className={cn(
-        "border-border-subtle bg-surface text-text-secondary inline-flex w-full items-center gap-1 rounded-[var(--radius-lg)] border p-1",
+        "border-border-subtle bg-surface text-text-secondary inline-flex w-full max-w-full flex-wrap items-center gap-1 rounded-[var(--radius-lg)] border p-1",
         className
       )}
       {...props}

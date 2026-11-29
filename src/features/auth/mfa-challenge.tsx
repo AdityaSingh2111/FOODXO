@@ -4,7 +4,7 @@
 
 import { ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { OfflineGuardBanner } from "@/components/patterns";
 import {
@@ -44,7 +44,21 @@ function normalizeQrCodeUri(rawQrCode: string): string {
 
 async function requestTotpEnrollment() {
   const supabase = createBrowserSupabaseClient();
-  return supabase.auth.mfa.enroll({ factorType: "totp" });
+  const { mfa } = supabase.auth;
+
+  // Clear orphaned unverified TOTP factors left by page reloads before calling enroll() so
+  // GoTrue never rejects duplicate empty friendly_name setups.
+  if (typeof mfa.listFactors === "function" && typeof mfa.unenroll === "function") {
+    const listed = await mfa.listFactors();
+    const unverifiedTotp = (listed.data?.all ?? []).filter(
+      (factor) => factor.factor_type === "totp" && factor.status === "unverified"
+    );
+    for (const stale of unverifiedTotp) {
+      await mfa.unenroll({ factorId: stale.id });
+    }
+  }
+
+  return mfa.enroll({ factorType: "totp" });
 }
 
 /**
@@ -64,6 +78,8 @@ export function MfaChallenge({ initialMode, existingFactorId, nextPath }: MfaCha
   const [isEnrolling, setIsEnrolling] = useState(initialMode === "enroll" && !existingFactorId);
   const [isVerifying, setIsVerifying] = useState(false);
   const [copiedSecret, setCopiedSecret] = useState(false);
+  // Deduplicates React StrictMode double-mount effects so only one TOTP enroll() executes per mount.
+  const enrollmentPromiseRef = useRef<ReturnType<typeof requestTotpEnrollment> | null>(null);
 
   const applyEnrollmentOutcome = useCallback(
     (result: Awaited<ReturnType<typeof requestTotpEnrollment>>) => {
@@ -88,8 +104,9 @@ export function MfaChallenge({ initialMode, existingFactorId, nextPath }: MfaCha
     }
 
     let cancelled = false;
+    enrollmentPromiseRef.current ??= requestTotpEnrollment();
 
-    void requestTotpEnrollment()
+    void enrollmentPromiseRef.current
       .then((result) => {
         if (!cancelled) {
           applyEnrollmentOutcome(result);
@@ -115,7 +132,9 @@ export function MfaChallenge({ initialMode, existingFactorId, nextPath }: MfaCha
     setIsEnrolling(true);
     setFormError(null);
     try {
-      const result = await requestTotpEnrollment();
+      const nextPromise = requestTotpEnrollment();
+      enrollmentPromiseRef.current = nextPromise;
+      const result = await nextPromise;
       applyEnrollmentOutcome(result);
     } catch {
       setFormError("Unable to load authenticator QR setup. Please retry.");

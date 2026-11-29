@@ -13,7 +13,7 @@ export type ToasterProps = React.ComponentProps<typeof SonnerToaster>;
  */
 export function Toaster({
   className,
-  position = "bottom-center",
+  position = "top-center",
   visibleToasts = 3,
   duration = 4000,
   toastOptions,

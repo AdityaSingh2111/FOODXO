@@ -380,7 +380,7 @@ function decodeBase32(base32: string): Buffer {
   return Buffer.from(bytes);
 }
 
-function generateTotpCode(secretBase32: string): string {
+export function generateTotpCode(secretBase32: string): string {
   const key = decodeBase32(secretBase32);
   const step = Math.floor(Date.now() / 1000 / 30);
   const counterBuf = Buffer.alloc(8);
