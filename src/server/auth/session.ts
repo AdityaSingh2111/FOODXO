@@ -9,6 +9,8 @@ import { routes } from "@/config/routes";
 import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 
+import type { UserRole } from "@/server/auth/authorize";
+
 export type PkceExchangeOutcome =
   { readonly ok: true; readonly requiresMfa: boolean } | { readonly ok: false };
 
@@ -23,6 +25,10 @@ export type ServerMfaStatus =
 export interface SessionUserSummary {
   readonly userId: string;
   readonly email: string | null;
+}
+
+export interface NavigationSessionSummary extends SessionUserSummary {
+  readonly roles: readonly UserRole[];
 }
 
 /**
@@ -93,6 +99,39 @@ export async function getOptionalSessionUser(): Promise<SessionUserSummary | nul
     return {
       userId: user.id,
       email: user.email ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reads optional authenticated user identity along with active live-DB roles
+ * (`customer`, `chef`, `admin`) so top navigation can surface portal switchers cleanly.
+ */
+export async function getOptionalNavigationSession(): Promise<NavigationSessionSummary | null> {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+    if (error || !user) {
+      return null;
+    }
+
+    const { data: roleRows } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("profile_id", user.id)
+      .is("revoked_at", null);
+
+    const roles = (roleRows ?? []).map((row) => row.role);
+
+    return {
+      userId: user.id,
+      email: user.email ?? null,
+      roles,
     };
   } catch {
     return null;

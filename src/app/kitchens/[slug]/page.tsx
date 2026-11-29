@@ -122,7 +122,7 @@ export default async function KitchenDetailPage({ params }: KitchenDetailPagePro
   }));
 
   return (
-    <AuthenticatedMarketplaceShell>
+    <AuthenticatedMarketplaceShell activeLocalitySlug={locality?.slug}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(kitchenJsonLd) }}
@@ -149,7 +149,7 @@ export default async function KitchenDetailPage({ params }: KitchenDetailPagePro
         ) : null}
       </nav>
 
-      <header className="border-border-subtle bg-surface space-y-3 rounded-[var(--card-radius)] border p-5 sm:p-6">
+      <header className="border-border-subtle bg-surface space-y-3 rounded-[var(--card-radius)] border p-5 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             {locality ? (
@@ -157,7 +157,7 @@ export default async function KitchenDetailPage({ params }: KitchenDetailPagePro
                 {locality.name} · {locality.city}
               </p>
             ) : null}
-            <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+            <h1 className="font-display text-text-primary text-[length:var(--text-editorial)] leading-[var(--text-editorial--line-height)] font-bold tracking-[var(--text-editorial--letter-spacing)]">
               {kitchen.display_name}
             </h1>
           </div>
@@ -168,7 +168,7 @@ export default async function KitchenDetailPage({ params }: KitchenDetailPagePro
           />
         </div>
 
-        <p className="text-text-secondary text-sm leading-relaxed sm:text-base">
+        <p className="text-text-secondary max-w-3xl text-sm leading-relaxed sm:text-base">
           {kitchen.description}
         </p>
 
@@ -186,6 +186,7 @@ export default async function KitchenDetailPage({ params }: KitchenDetailPagePro
         isAcceptingOrders={kitchen.is_accepting_orders}
         schedules={schedules}
         minOrderPaise={effectiveConfig.minOrderPaise}
+        freeDeliveryThresholdPaise={effectiveConfig.freeDeliveryThresholdPaise}
       />
     </AuthenticatedMarketplaceShell>
   );

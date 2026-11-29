@@ -29,8 +29,18 @@
   --color-text-link: var(--color-text-link);
 
   --color-border-subtle: var(--color-border-subtle);
+  --color-border: var(--color-border-subtle);
   --color-border-control: var(--color-border-control);
   --color-border-focus: var(--color-border-focus);
+
+  /* Editorial wide-screen container & typographic scale tokens */
+  --container-editorial: 80rem;
+  --text-hero: clamp(2.125rem, 3.2vw + 1rem, 3.5rem);
+  --text-hero--line-height: 1.08;
+  --text-hero--letter-spacing: -0.025em;
+  --text-editorial: clamp(1.5rem, 1.8vw + 0.85rem, 2.25rem);
+  --text-editorial--line-height: 1.18;
+  --text-editorial--letter-spacing: -0.02em;
 
   --color-success: var(--color-success);
   --color-success-bg: var(--color-success-bg);

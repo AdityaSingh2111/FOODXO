@@ -1,5 +1,5 @@
 // src/features/navigation/marketplace-shell.tsx
-// Responsive customer navigation layout shell wrapping mobile bottom navigation and desktop sidebar.
+// Dual-shell customer layout switching public/discovery routes to MarketplaceHeader top navigation.
 "use client";
 
 import { Home, LogIn, LogOut, MapPin, Receipt, UtensilsCrossed } from "lucide-react";
@@ -8,16 +8,29 @@ import { usePathname } from "next/navigation";
 
 import { OfflineGuardBanner } from "@/components/patterns";
 import { Button, NavigationShell } from "@/components/ui";
-import { appConfig } from "@/config/app";
+import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
+import { MarketplaceHeader } from "@/features/navigation/marketplace-header";
 import { signOutAction } from "@/server/actions/auth.actions";
 
 import type { NavigationItem } from "@/components/ui";
+import type { MarketplaceAccountRole } from "@/features/navigation/header-account-menu";
+import type { HeaderLocalityOption } from "@/features/navigation/marketplace-header";
 
 export interface MarketplaceShellProps {
   /** Whether the visitor holds an authenticated Supabase SSR session. */
   isAuthenticated: boolean;
-  /** Optional floating slot forwarded to `NavigationShell`. */
+  /** Optional signed-in email rendered in the account menu. */
+  userEmail?: string | null | undefined;
+  /** Live active roles determining Chef/Admin quick switchers. */
+  roles?: readonly MarketplaceAccountRole[] | undefined;
+  /** Active database localities rendered in the header locality selector. */
+  localities?: readonly HeaderLocalityOption[] | undefined;
+  /** Active locality slug pre-selected in the locality dropdown. */
+  activeLocalitySlug?: string | undefined;
+  /** Navigation chrome mode; public/customer routes default to the editorial topbar. */
+  layout?: "topbar" | "sidebar" | undefined;
+  /** Optional floating slot rendered safely within the layout. */
   floatingSlot?: React.ReactNode | undefined;
   /** Main scrollable page content. */
   children: React.ReactNode;
@@ -31,80 +44,109 @@ function isRouteActive(pathname: string, href: string): boolean {
 }
 
 /**
- * Shared customer-facing navigation chrome built atop `NavigationShell`, mounting
- * `OfflineGuardBanner` globally and exposing Sign In / Sign Out actions cleanly.
+ * Shared marketplace navigation shell using a full-bleed frosted-glass header for
+ * public discovery & customer routes while keeping sidebar layouts isolated cleanly.
  */
 export function MarketplaceShell({
   isAuthenticated,
+  userEmail,
+  roles = [],
+  localities = [],
+  activeLocalitySlug,
+  layout = "topbar",
   floatingSlot,
   children,
 }: MarketplaceShellProps) {
   const pathname = usePathname() ?? routes.public.home;
 
-  const navItems: readonly NavigationItem[] = [
-    {
-      id: "home",
-      label: "Explore",
-      href: routes.public.home,
-      icon: <Home className="size-4" />,
-      isActive: isRouteActive(pathname, routes.public.home),
-    },
-    {
-      id: "kitchens",
-      label: "Kitchens",
-      href: routes.public.kitchens,
-      icon: <UtensilsCrossed className="size-4" />,
-      isActive: isRouteActive(pathname, routes.public.kitchens),
-    },
-    {
-      id: "orders",
-      label: "Orders",
-      href: routes.customer.orders,
-      icon: <Receipt className="size-4" />,
-      isActive: isRouteActive(pathname, routes.customer.orders),
-    },
-    {
-      id: "addresses",
-      label: "Addresses",
-      href: routes.customer.addresses,
-      icon: <MapPin className="size-4" />,
-      isActive: isRouteActive(pathname, routes.customer.addresses),
-    },
-  ];
+  if (layout === "sidebar") {
+    const navItems: readonly NavigationItem[] = [
+      {
+        id: "home",
+        label: "Explore",
+        href: routes.public.home,
+        icon: <Home className="size-4" />,
+        isActive: isRouteActive(pathname, routes.public.home),
+      },
+      {
+        id: "kitchens",
+        label: "Kitchens",
+        href: routes.public.kitchens,
+        icon: <UtensilsCrossed className="size-4" />,
+        isActive: isRouteActive(pathname, routes.public.kitchens),
+      },
+      {
+        id: "orders",
+        label: "Orders",
+        href: routes.customer.orders,
+        icon: <Receipt className="size-4" />,
+        isActive: isRouteActive(pathname, routes.customer.orders),
+      },
+      {
+        id: "addresses",
+        label: "Addresses",
+        href: routes.customer.addresses,
+        icon: <MapPin className="size-4" />,
+        isActive: isRouteActive(pathname, routes.customer.addresses),
+      },
+    ];
 
-  const headerSlot = (
-    <div className="flex items-center justify-between gap-3">
-      <Link
-        href={routes.public.home}
-        className="font-display text-text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center gap-2 text-base font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2"
-      >
-        <span className="truncate">{appConfig.name}</span>
-      </Link>
-
-      {isAuthenticated ? (
-        <form action={signOutAction} className="shrink-0">
-          <Button type="submit" variant="ghost" size="md" aria-label="Sign out">
-            <LogOut aria-hidden="true" className="size-4" />
-            <span className="lg:hidden">Sign out</span>
+    const headerSlot = (
+      <div className="flex items-center justify-between gap-3">
+        <Link
+          href={routes.public.home}
+          className="font-display text-text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center gap-2 text-base font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <span className="truncate">{brandConfig.shortName}</span>
+        </Link>
+        {isAuthenticated ? (
+          <form action={signOutAction} className="shrink-0">
+            <Button type="submit" variant="ghost" size="md" aria-label="Sign out">
+              <LogOut aria-hidden="true" className="size-4" />
+            </Button>
+          </form>
+        ) : (
+          <Button asChild variant="outline" size="md" className="shrink-0">
+            <Link href={routes.auth.login}>
+              <LogIn aria-hidden="true" className="size-4" />
+              <span>Sign in</span>
+            </Link>
           </Button>
-        </form>
-      ) : (
-        <Button asChild variant="outline" size="md" className="shrink-0">
-          <Link href={routes.auth.login}>
-            <LogIn aria-hidden="true" className="size-4" />
-            <span>Sign in</span>
-          </Link>
-        </Button>
-      )}
-    </div>
-  );
+        )}
+      </div>
+    );
+
+    return (
+      <NavigationShell navItems={navItems} headerSlot={headerSlot} floatingSlot={floatingSlot}>
+        <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+          <OfflineGuardBanner />
+          {children}
+        </div>
+      </NavigationShell>
+    );
+  }
 
   return (
-    <NavigationShell navItems={navItems} headerSlot={headerSlot} floatingSlot={floatingSlot}>
-      <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-5 sm:px-6 sm:py-8">
+    <div className="bg-bg text-text-primary flex min-h-screen w-full flex-col">
+      <MarketplaceHeader
+        localities={localities}
+        activeLocalitySlug={activeLocalitySlug}
+        isAuthenticated={isAuthenticated}
+        userEmail={userEmail}
+        roles={roles}
+      />
+
+      <main
+        id="main-content"
+        className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 py-8 sm:px-6 lg:px-8"
+      >
         <OfflineGuardBanner />
         {children}
-      </div>
-    </NavigationShell>
+      </main>
+
+      {floatingSlot ? (
+        <div className="sticky bottom-3 z-[var(--z-sticky)] px-4">{floatingSlot}</div>
+      ) : null}
+    </div>
   );
 }

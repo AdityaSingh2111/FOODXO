@@ -1,71 +1,91 @@
 // src/features/discovery/schedule-sticky-bar.tsx
-// Elevated sticky bottom cart summary bar for published meal schedules with 44px+ checkout CTA.
+// High-contrast floating mobile bottom action bar with integrated slide-up BottomSheet order bag drawer.
 "use client";
 
-import Link from "next/link";
+import { ChevronUp, ShoppingBag } from "lucide-react";
+import { useState } from "react";
 
-import { MoneyDisplay } from "@/components/patterns";
-import { Button } from "@/components/ui";
+import {
+  BottomSheet,
+  BottomSheetContent,
+  BottomSheetDescription,
+  BottomSheetHeader,
+  BottomSheetTitle,
+  Button,
+} from "@/components/ui";
+import { LiveOrderBagPanel } from "@/features/discovery/live-order-bag-panel";
 import { formatInrFromPaise } from "@/lib/utils/money";
 
-export interface ScheduleStickyBarProps {
-  /** Total portions chosen in the currently selected meal schedule. */
-  readonly selectedCount: number;
-  /** Food subtotal in integer paise. */
-  readonly subtotalPaise: number;
-  /** Minimum order subtotal threshold from runtime_configs. */
-  readonly minOrderPaise: number;
-  /** True when slot cutoff is active, kitchen is accepting, and subtotal meets minimum. */
-  readonly canProceed: boolean;
-  /** Serialised checkout route URL carrying kitchen, schedule, and item quantities. */
-  readonly checkoutHref: string;
-}
+import type { LiveOrderBagPanelProps } from "@/features/discovery/live-order-bag-panel";
+
+export type ScheduleStickyBarProps = Omit<LiveOrderBagPanelProps, "showHeader">;
 
 /**
- * Sticky order bar surfacing selected count, tabular INR total, and checkout handoff CTA.
+ * Floating high-contrast mobile action bar that opens a smooth slide-up `BottomSheet`
+ * drawer containing the full live order bag summary and checkout CTA.
  */
-export function ScheduleStickyBar({
-  selectedCount,
-  subtotalPaise,
-  minOrderPaise,
-  canProceed,
-  checkoutHref,
-}: ScheduleStickyBarProps) {
+export function ScheduleStickyBar(props: ScheduleStickyBarProps) {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const { kitchenName, selectedCount, subtotalPaise, minOrderPaise, freeDeliveryThresholdPaise } =
+    props;
+
   if (selectedCount <= 0) {
     return null;
   }
 
+  const remainingForFreeDelivery =
+    freeDeliveryThresholdPaise > 0 ? Math.max(0, freeDeliveryThresholdPaise - subtotalPaise) : 0;
+
+  let helperCopy = "Tap to review bag & checkout";
+  if (subtotalPaise < minOrderPaise) {
+    helperCopy = `Minimum food order is ${formatInrFromPaise(minOrderPaise)}`;
+  } else if (freeDeliveryThresholdPaise > 0 && remainingForFreeDelivery > 0) {
+    helperCopy = `Add ${formatInrFromPaise(remainingForFreeDelivery)} more for free delivery`;
+  } else if (freeDeliveryThresholdPaise > 0) {
+    helperCopy = "Free delivery unlocked";
+  }
+
   return (
-    <div
-      role="region"
-      aria-label="Order summary bar"
-      className="border-border-subtle bg-surface-overlay/95 sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] flex flex-wrap items-center justify-between gap-3 rounded-[var(--card-radius)] border p-4 shadow-lg backdrop-blur-sm lg:bottom-4"
-    >
-      <div className="space-y-0.5">
-        <p className="text-text-primary text-sm font-semibold">
-          {selectedCount === 1 ? "1 item selected" : `${selectedCount} items selected`} ·{" "}
-          <MoneyDisplay amountPaise={subtotalPaise} size="md" />
-        </p>
-        {subtotalPaise < minOrderPaise ? (
-          <p className="text-warning text-xs font-medium">
-            Minimum food order is {formatInrFromPaise(minOrderPaise)}
+    <>
+      <div
+        role="region"
+        aria-label="Mobile order bag bar"
+        className="bg-text-primary text-bg border-text-primary/15 fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] flex items-center justify-between gap-3 rounded-[var(--card-radius)] border px-4 py-3 shadow-lg"
+      >
+        <div className="min-w-0 space-y-0.5">
+          <p className="text-sm font-semibold">
+            {selectedCount === 1 ? "1 item selected" : `${selectedCount} items selected`} ·{" "}
+            <span className="tabular-nums-currency font-bold">
+              {formatInrFromPaise(subtotalPaise)}
+            </span>
           </p>
-        ) : (
-          <p className="text-text-secondary text-xs">
-            Packaging, delivery fee &amp; verified totals calculated at checkout.
-          </p>
-        )}
+          <p className="truncate text-xs opacity-90">{helperCopy}</p>
+        </div>
+
+        <Button
+          type="button"
+          variant="primary"
+          size="md"
+          onClick={() => setDrawerOpen(true)}
+          className="shrink-0"
+        >
+          <ShoppingBag aria-hidden="true" className="size-4" />
+          <span>View bag</span>
+          <ChevronUp aria-hidden="true" className="size-4" />
+        </Button>
       </div>
 
-      {canProceed ? (
-        <Button asChild size="lg">
-          <Link href={checkoutHref}>Proceed to checkout</Link>
-        </Button>
-      ) : (
-        <Button type="button" size="lg" disabled>
-          Proceed to checkout
-        </Button>
-      )}
-    </div>
+      <BottomSheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+        <BottomSheetContent>
+          <BottomSheetHeader>
+            <BottomSheetTitle>{kitchenName} bag</BottomSheetTitle>
+            <BottomSheetDescription>
+              Review selected portions, free-delivery progress, and proceed to UPI checkout.
+            </BottomSheetDescription>
+          </BottomSheetHeader>
+          <LiveOrderBagPanel {...props} showHeader={false} />
+        </BottomSheetContent>
+      </BottomSheet>
+    </>
   );
 }

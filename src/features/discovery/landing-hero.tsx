@@ -26,7 +26,7 @@ export function LandingHero({ localities }: LandingHeroProps) {
   return (
     <section
       aria-labelledby="landing-hero-heading"
-      className="border-border-subtle from-primary-subtle via-surface to-bg relative overflow-hidden rounded-[var(--card-radius)] border bg-gradient-to-br p-6 sm:p-10"
+      className="border-border-subtle from-primary-subtle via-surface to-bg relative overflow-hidden rounded-[var(--card-radius)] border bg-gradient-to-br p-6 sm:p-10 lg:p-12"
     >
       <div className="max-w-3xl space-y-5">
         <div className="flex flex-wrap items-center gap-2">
@@ -40,11 +40,11 @@ export function LandingHero({ localities }: LandingHeroProps) {
         <div className="space-y-3">
           <h1
             id="landing-hero-heading"
-            className="font-display text-text-primary text-3xl font-extrabold tracking-tight sm:text-5xl"
+            className="font-display text-text-primary text-[length:var(--text-hero)] leading-[var(--text-hero--line-height)] font-extrabold tracking-[var(--text-hero--letter-spacing)]"
           >
             {brandConfig.description}
           </h1>
-          <p className="text-text-secondary max-w-2xl text-sm leading-relaxed sm:text-base">
+          <p className="text-text-secondary max-w-2xl text-sm leading-relaxed sm:text-base lg:text-lg">
             Pre-order honest, home-cooked lunches and dinners directly from FSSAI-verified home
             chefs in your neighbourhood before daily slot cut-offs close.
           </p>

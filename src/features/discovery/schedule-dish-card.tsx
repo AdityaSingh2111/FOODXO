@@ -69,7 +69,7 @@ export function ScheduleDishCard({
   const showPhoto = Boolean(item.imageUrl) && !imageFailed;
 
   return (
-    <Card className="flex flex-col justify-between overflow-hidden">
+    <Card className="hover:border-border-control/70 flex flex-col justify-between overflow-hidden transition-shadow duration-[var(--duration-fast)] hover:shadow-md">
       <div>
         <div
           className={cn(
