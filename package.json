@@ -17,6 +17,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "check:boundaries": "node scripts/check-client-boundaries.mjs",
+    "seed:demo": "node --no-warnings --experimental-strip-types scripts/seed-dev-demo.ts",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm check:boundaries"
   },
   "dependencies": {
