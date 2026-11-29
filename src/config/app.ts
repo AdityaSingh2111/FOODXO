@@ -3,7 +3,7 @@
 // Uses a neutral internal identifier; production branding is driven by runtime_configs.
 
 const DEFAULT_APP_NAME = "Homemade Food Marketplace";
-const DEFAULT_APP_TAGLINE = "Fresh home-cooked meals from verified neighbourhood kitchens";
+const DEFAULT_APP_TAGLINE = "Home-cooked meals, cooked fresh nearby";
 
 /**
  * Core application settings shared across server and client layers.

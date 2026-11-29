@@ -63,8 +63,8 @@ describe("Storefront Editorial Landing & Upgraded Cards", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: brandConfig.description })).toBeVisible();
     for (const [label, href] of [
-      ["Explore Home Kitchens", "/kitchens"],
-      ["Partner as a Home Chef", "/chef"],
+      ["Order Fresh Meals", "/kitchens"],
+      ["Join as a Home Chef", "/chef"],
       ["Central Sector Demo", "/kitchens?locality=central-sector-demo"],
       ["View Menu & Meal Slots", "/kitchens/tiffin-ghar-demo"],
     ] as const) {
@@ -72,9 +72,9 @@ describe("Storefront Editorial Landing & Upgraded Cards", () => {
     }
     for (const label of [
       "FSSAI-Verified Home Kitchens",
-      "Small-Batch Pre-Order Cut-Offs",
-      "Direct & Transparent Pricing",
-      "Pick Your Locality & Meal Slot",
+      "Cooked Fresh After You Order",
+      "Zero Surge Fees — Direct UPI",
+      "Pick Area & Meal Slot",
     ]) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }

@@ -64,18 +64,20 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
     );
 
     expect(screen.getByRole("heading", { level: 1, name: brandConfig.description })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Explore Home Kitchens" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Order Fresh Meals" })).toHaveAttribute(
       "href",
       "/kitchens"
     );
-    expect(screen.getByRole("link", { name: "Partner as a Home Chef" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Join as a Home Chef" })).toHaveAttribute(
       "href",
       "/chef"
     );
     expect(screen.getByText("4 Verified kitchens")).toBeInTheDocument();
-    expect(screen.getByText("1 Locality live")).toBeInTheDocument();
+    expect(screen.getByText("1 Area live")).toBeInTheDocument();
 
-    expect(screen.getByText(/dedicated IST cut-off time/i)).toBeVisible();
+    expect(
+      screen.getByText(/fresh groceries are prepped only for confirmed orders/i)
+    ).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: /How are home kitchens verified/i }));
     expect(screen.getByText(/active FSSAI registration/i)).toBeVisible();
     expect(await axe(container)).toHaveNoViolations();

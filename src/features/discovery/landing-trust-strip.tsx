@@ -1,5 +1,5 @@
 // src/features/discovery/landing-trust-strip.tsx
-// Quality pillars and interactive FAQ Accordion explaining cut-offs, FSSAI checks, and UPI verification.
+// Concise everyday trust pillars and interactive FAQ Accordion for cut-offs, FSSAI, and UPI.
 import { Clock, ReceiptIndianRupee, ShieldCheck } from "lucide-react";
 
 import {
@@ -19,55 +19,52 @@ const TRUST_PILLARS = [
     id: "fssai",
     icon: ShieldCheck,
     title: "FSSAI-Verified Home Kitchens",
-    description:
-      "Every participating home kitchen submits verified FSSAI registration and compliance documents before going live.",
+    description: "Every home chef passes FSSAI and hygiene checks before going live.",
   },
   {
     id: "cutoffs",
     icon: Clock,
-    title: "Small-Batch Pre-Order Cut-Offs",
-    description:
-      "Chefs cook fixed portion counts per meal window using fresh ingredients—no stale leftovers or mass assembly.",
+    title: "Cooked Fresh After You Order",
+    description: "Small daily batches cooked strictly for confirmed orders—never stale leftovers.",
   },
   {
     id: "pricing",
     icon: ReceiptIndianRupee,
-    title: "Direct & Transparent Pricing",
-    description:
-      "Itemised meal prices, honest packaging fees, and clear UPI checkout with zero surge multipliers.",
+    title: "Zero Surge Fees — Direct UPI",
+    description: "Clear menu prices, honest packaging fees, and simple UPI checkout.",
   },
 ] as const;
 
 const FAQ_ENTRIES = [
   {
     id: "cutoffs",
-    question: "How do pre-order cut-off windows work?",
+    question: "How do cut-off times work?",
     answer:
-      "Each home chef sets a dedicated IST cut-off time per lunch or dinner slot so groceries are sourced fresh for confirmed portion counts only. Once a slot cut-off passes, ordering locks automatically.",
+      "Chefs lock slot orders before cooking begins so fresh groceries are prepped only for confirmed orders.",
   },
   {
     id: "fssai",
-    question: "How are home kitchens verified before going live?",
+    question: "How are home kitchens verified?",
     answer:
-      "Every kitchen undergoes document verification including active FSSAI registration, locality compliance checks, and hygiene review before publishing daily menus.",
+      "We verify active FSSAI registration, area compliance, and kitchen hygiene before any menu goes live.",
   },
   {
     id: "upi",
-    question: "How does direct UPI payment and UTR verification work?",
+    question: "How does UPI payment work?",
     answer:
-      "Scan the UPI QR or copy the verified merchant UPI ID shown on your order page, complete the exact transfer in your UPI app, and submit the 12-digit UTR reference. Operations reviewers verify settlement before kitchen prep begins.",
+      "Scan the UPI QR or copy the UPI ID shown on your order page, pay in any UPI app, and submit the 12-digit UTR reference.",
   },
 ] as const;
 
 /**
- * Displays three scannable quality/pricing commitments plus an interactive FAQ accordion.
+ * Displays three scannable everyday trust benefits plus an interactive FAQ accordion.
  */
 export function LandingTrustStrip() {
   return (
     <section aria-labelledby="trust-pillars-heading" className="space-y-6">
       <div className="space-y-4">
         <h2 id="trust-pillars-heading" className="font-display text-text-primary text-xl font-bold">
-          Why neighbours pre-order here
+          Why neighbours order here
         </h2>
 
         <div className="grid gap-4 md:grid-cols-3">
@@ -102,7 +99,7 @@ export function LandingTrustStrip() {
           id="faq-heading"
           className="font-display text-text-primary text-lg font-bold sm:text-xl"
         >
-          Common pre-ordering questions
+          Quick answers
         </h2>
         <Accordion type="single" defaultValue="cutoffs">
           {FAQ_ENTRIES.map((entry) => (

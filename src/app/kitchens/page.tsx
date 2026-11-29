@@ -76,13 +76,12 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
 
   return (
     <AuthenticatedMarketplaceShell activeLocalitySlug={matchedLocality?.slug}>
-      <header className="space-y-3">
+      <header className="space-y-2">
         <h1 className="font-display text-text-primary text-[length:var(--text-editorial)] leading-[var(--text-editorial--line-height)] font-bold tracking-[var(--text-editorial--letter-spacing)]">
           Home kitchens directory
         </h1>
-        <p className="text-text-secondary max-w-3xl text-sm leading-relaxed sm:text-base">
-          Choose an approved neighbourhood kitchen to inspect today&apos;s published meal slots and
-          order cut-off countdowns.
+        <p className="text-text-secondary max-w-2xl text-sm leading-relaxed sm:text-base">
+          Pick a verified kitchen near you and order fresh slots before cut-off.
         </p>
       </header>
 

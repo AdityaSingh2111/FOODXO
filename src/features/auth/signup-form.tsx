@@ -1,5 +1,5 @@
 // src/features/auth/signup-form.tsx
-// Accessible registration form creating a customer account with PKCE email callback support.
+// Mobile-first registration + Google OAuth card with show/hide password and PKCE email callback.
 "use client";
 
 import Link from "next/link";
@@ -19,24 +19,22 @@ import {
   toast,
 } from "@/components/ui";
 import { routes } from "@/config/routes";
-import { signupFormSchema } from "@/features/auth/auth-schemas";
+import { AuthCardHeader, AuthFormErrorAlert } from "@/features/auth/auth-card-header";
+import { extractAuthFieldErrors, signupFormSchema } from "@/features/auth/auth-schemas";
+import { PasswordInput } from "@/features/auth/password-input";
 import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 
 export interface SignupFormProps {
-  /** Candidate relative destination URL propagated through the PKCE email callback. */
+  /** Candidate relative destination URL propagated through PKCE / OAuth callbacks. */
   nextPath?: string | undefined;
 }
 
-interface SignupFieldErrors {
-  fullName?: string | undefined;
-  email?: string | undefined;
-  password?: string | undefined;
-}
+type SignupFieldErrors = Partial<Record<"fullName" | "email" | "password", string | undefined>>;
 
 /**
- * Collects full name, email, and password to register a new account via Supabase Auth,
- * directing confirmation links back to `/auth/callback` with sanitized `next`.
+ * Collects full name, email, and password—or initiates Google OAuth—to create a customer account
+ * while preserving sanitized `?next=` redirects.
  */
 export function SignupForm({ nextPath }: SignupFormProps) {
   const router = useRouter();
@@ -61,18 +59,7 @@ export function SignupForm({ nextPath }: SignupFormProps) {
 
     const parsed = signupFormSchema.safeParse({ fullName, email, password });
     if (!parsed.success) {
-      const nextErrors: SignupFieldErrors = {};
-      for (const issue of parsed.error.issues) {
-        const key = issue.path[0];
-        if (key === "fullName" && !nextErrors.fullName) {
-          nextErrors.fullName = issue.message;
-        } else if (key === "email" && !nextErrors.email) {
-          nextErrors.email = issue.message;
-        } else if (key === "password" && !nextErrors.password) {
-          nextErrors.password = issue.message;
-        }
-      }
-      setFieldErrors(nextErrors);
+      setFieldErrors(extractAuthFieldErrors(parsed.error, ["fullName", "email", "password"]));
       return;
     }
 
@@ -88,12 +75,7 @@ export function SignupForm({ nextPath }: SignupFormProps) {
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: parsed.data.email,
         password: parsed.data.password,
-        options: {
-          data: {
-            full_name: parsed.data.fullName,
-          },
-          emailRedirectTo,
-        },
+        options: { data: { full_name: parsed.data.fullName }, emailRedirectTo },
       });
 
       if (signUpError) {
@@ -123,7 +105,7 @@ export function SignupForm({ nextPath }: SignupFormProps) {
 
   if (confirmationEmail) {
     return (
-      <Card>
+      <Card className="mx-auto w-full max-w-md shadow-sm">
         <CardHeader>
           <CardTitle className="text-xl sm:text-2xl">Check your email</CardTitle>
           <CardDescription>
@@ -132,10 +114,7 @@ export function SignupForm({ nextPath }: SignupFormProps) {
           </CardDescription>
         </CardHeader>
         <CardContent className="text-text-secondary space-y-4 text-sm">
-          <p>
-            Open the link from that message to verify your account and return directly to the
-            marketplace.
-          </p>
+          <p>Open the verification link in that email to sign in automatically.</p>
           <Button asChild size="lg" className="w-full">
             <Link href={loginHref}>Return to sign in</Link>
           </Button>
@@ -145,27 +124,20 @@ export function SignupForm({ nextPath }: SignupFormProps) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto w-full max-w-md space-y-4">
       <OfflineGuardBanner />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl sm:text-2xl">Create account</CardTitle>
-          <CardDescription>
-            Join to order fresh home-cooked meals from kitchens in your neighbourhood.
-          </CardDescription>
-        </CardHeader>
+      <Card className="shadow-sm">
+        <AuthCardHeader
+          title="Create your account"
+          description="Order fresh home-cooked meals from kitchens nearby."
+          nextPath={safeNext}
+          onOAuthError={setFormError}
+        />
 
         <form noValidate onSubmit={handleSubmit}>
-          <CardContent className="space-y-4">
-            {formError ? (
-              <div
-                role="alert"
-                className="border-error/30 bg-error-bg text-error rounded-[var(--radius-md)] border px-3 py-2.5 text-sm font-medium"
-              >
-                {formError}
-              </div>
-            ) : null}
+          <CardContent className="space-y-4 pt-4">
+            <AuthFormErrorAlert message={formError} />
 
             <div className="space-y-1.5">
               <label htmlFor="signup-name" className="text-text-primary block text-sm font-medium">
@@ -206,9 +178,7 @@ export function SignupForm({ nextPath }: SignupFormProps) {
                 value={email}
                 onChange={(event) => {
                   setEmail(event.target.value);
-                  if (fieldErrors.email) {
-                    setFieldErrors((prev) => ({ ...prev, email: undefined }));
-                  }
+                  if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
                 }}
                 error={Boolean(fieldErrors.email)}
                 aria-describedby={fieldErrors.email ? "signup-email-error" : undefined}
@@ -228,10 +198,9 @@ export function SignupForm({ nextPath }: SignupFormProps) {
               >
                 Password
               </label>
-              <Input
+              <PasswordInput
                 id="signup-password"
                 name="password"
-                type="password"
                 autoComplete="new-password"
                 value={password}
                 onChange={(event) => {

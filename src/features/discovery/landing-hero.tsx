@@ -1,5 +1,5 @@
 // src/features/discovery/landing-hero.tsx
-// Asymmetric editorial split hero driven by brandConfig with CulinaryArtwork showcase and locality bar.
+// Asymmetric editorial split hero driven by brandConfig with above-the-fold mobile CTA and CulinaryArtwork.
 import { ChefHat, Clock, MapPin, ShieldCheck, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 
@@ -22,53 +22,52 @@ export interface LandingHeroProps {
 }
 
 /**
- * Asymmetric editorial split hero (`7/5` on desktop) combining `brandConfig` display copy,
- * CTAs, interactive locality quick-jump bar, and layered `CulinaryArtwork` preview card.
+ * Compact, mobile-first editorial split hero keeping the brand headline, subtitle, and primary
+ * `Order Fresh Meals` CTA above the fold on 390x844 viewports.
  */
 export function LandingHero({ localities, activeKitchenCount }: LandingHeroProps) {
   const localityCount = localities.length;
   const kitchenStat =
     activeKitchenCount !== undefined && activeKitchenCount > 0
       ? `${activeKitchenCount} ${activeKitchenCount === 1 ? "Verified kitchen" : "Verified kitchens"}`
-      : "FSSAI-Verified kitchens";
+      : "FSSAI-verified kitchens";
 
   return (
     <section
       aria-labelledby="landing-hero-heading"
-      className="border-border-subtle from-primary-subtle via-surface to-bg relative overflow-hidden rounded-[var(--card-radius)] border bg-gradient-to-br p-6 sm:p-10 lg:p-12"
+      className="border-border-subtle from-primary-subtle via-surface to-bg relative overflow-hidden rounded-[var(--card-radius)] border bg-gradient-to-br p-4 sm:p-8 lg:p-12"
     >
-      <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
-        {/* Left column: display headline, CTAs & locality quick-jump bar */}
-        <div className="space-y-5 lg:col-span-7">
+      <div className="grid gap-5 sm:gap-7 lg:grid-cols-12 lg:items-center lg:gap-8">
+        {/* Left column: display headline, subtitle, above-the-fold CTA & area shortcuts */}
+        <div className="space-y-4 lg:col-span-7">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="accent" className="gap-1.5">
               <UtensilsCrossed aria-hidden="true" className="size-3.5" />
-              <span>Fresh small-batch kitchens</span>
+              <span>Fresh home kitchens</span>
             </Badge>
             <span className="text-text-secondary text-xs font-medium">{brandConfig.name}</span>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2">
             <h1
               id="landing-hero-heading"
               className="font-display text-text-primary text-[length:var(--text-hero)] leading-[var(--text-hero--line-height)] font-extrabold tracking-[var(--text-hero--letter-spacing)]"
             >
               {brandConfig.description}
             </h1>
-            <p className="text-text-secondary max-w-2xl text-sm leading-relaxed sm:text-base lg:text-lg">
-              Pre-order wholesome home-cooked lunches and dinners directly from verified kitchen
-              artisans in your neighbourhood before daily cut-offs close.
+            <p className="text-text-secondary max-w-xl text-sm leading-relaxed sm:text-base lg:text-lg">
+              Pre-order daily lunches and dinners before cut-off. No surge fees.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-3 pt-1">
+          <div className="flex flex-wrap gap-2.5 pt-0.5 sm:gap-3">
             <Button asChild size="lg">
-              <Link href={routes.public.kitchens}>Explore Home Kitchens</Link>
+              <Link href={routes.public.kitchens}>Order Fresh Meals</Link>
             </Button>
             <Button asChild variant="outline" size="lg">
               <Link href={routes.chef.dashboard}>
                 <ChefHat aria-hidden="true" className="size-4" />
-                <span>Partner as a Home Chef</span>
+                <span>Join as a Home Chef</span>
               </Link>
             </Button>
           </div>
@@ -76,11 +75,11 @@ export function LandingHero({ localities, activeKitchenCount }: LandingHeroProps
           {localities.length > 0 ? (
             <nav
               aria-label="Quick locality selector"
-              className="border-border-subtle/80 space-y-2 border-t pt-4"
+              className="border-border-subtle/80 space-y-2 border-t pt-3 sm:pt-4"
             >
               <p className="text-text-secondary flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase">
                 <MapPin aria-hidden="true" className="size-3.5" />
-                <span>Jump to active locality</span>
+                <span>Your areas</span>
               </p>
               <div className="flex flex-wrap gap-2">
                 {localities.map((locality) => (
@@ -109,30 +108,29 @@ export function LandingHero({ localities, activeKitchenCount }: LandingHeroProps
                 </Badge>
                 {localityCount > 0 ? (
                   <Badge variant="neutral" className="bg-surface-overlay/95 tabular-nums-currency">
-                    {localityCount} {localityCount === 1 ? "Locality" : "Localities"} live
+                    {localityCount} {localityCount === 1 ? "Area" : "Areas"} live
                   </Badge>
                 ) : null}
               </div>
             </div>
 
-            <CardContent className="space-y-3 p-4 sm:p-5">
+            <CardContent className="space-y-2.5 p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-display text-text-primary text-sm font-semibold">
-                  Daily Batch Pre-Orders (IST)
+                  Today&apos;s Meal Slots (IST)
                 </p>
-                <Badge variant="accent">Small-batch</Badge>
+                <Badge variant="accent">Batch-cooked</Badge>
               </div>
-              <div className="border-border-subtle bg-surface space-y-1.5 rounded-[var(--radius-lg)] border p-3 text-xs">
+              <div className="border-border-subtle bg-surface space-y-1 rounded-[var(--radius-lg)] border p-3 text-xs">
                 <div className="text-text-primary flex items-center justify-between font-medium">
                   <span className="flex items-center gap-1.5">
                     <Clock aria-hidden="true" className="text-primary size-3.5" />
-                    Lunch &amp; Dinner Windows
+                    Lunch &amp; Dinner
                   </span>
-                  <span className="text-success font-semibold">Freshly Cooked</span>
+                  <span className="text-success font-semibold">Made to order</span>
                 </div>
                 <p className="text-text-secondary leading-relaxed">
-                  Limited portions per slot, upfront cut-off countdowns, and transparent UPI
-                  payment.
+                  Limited portions per slot, upfront cut-offs, and simple UPI checkout.
                 </p>
               </div>
             </CardContent>

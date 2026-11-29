@@ -74,15 +74,15 @@ export default async function HomePage() {
       <section aria-labelledby="localities-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="localities-heading" className="font-display text-text-primary text-xl font-bold">
-            Active service localities
+            Active localities
           </h2>
         </div>
 
         {localities.length === 0 ? (
           <EmptyState
             icon={<MapPin className="size-5" />}
-            title="Service localities are launching soon"
-            description="No active delivery neighbourhoods have been published yet. Check back once an area goes live."
+            title="Localities launching soon"
+            description="No active delivery areas are live yet. Check back soon."
           />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -123,7 +123,7 @@ export default async function HomePage() {
             id="featured-kitchens-heading"
             className="font-display text-text-primary text-xl font-bold"
           >
-            Verified neighbourhood kitchens
+            Featured kitchens
           </h2>
           {kitchens.length > 0 ? (
             <Button asChild variant="ghost" size="md">
@@ -135,8 +135,8 @@ export default async function HomePage() {
         {featuredKitchens.length === 0 ? (
           <EmptyState
             icon={<UtensilsCrossed className="size-5" />}
-            title="No approved kitchens published yet"
-            description="Verified home chefs in active localities will appear here once approved and accepting orders."
+            title="No kitchens live yet"
+            description="Verified home chefs in your area will appear here shortly."
           />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

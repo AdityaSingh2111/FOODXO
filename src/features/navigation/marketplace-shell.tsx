@@ -11,6 +11,7 @@ import { Button, NavigationShell } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { MarketplaceHeader } from "@/features/navigation/marketplace-header";
+import { MobileBottomNav } from "@/features/navigation/mobile-bottom-nav";
 import { signOutAction } from "@/server/actions/auth.actions";
 
 import type { NavigationItem } from "@/components/ui";
@@ -138,15 +139,17 @@ export function MarketplaceShell({
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 py-8 sm:px-6 lg:px-8"
+        className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 pt-6 pb-32 sm:px-6 sm:pt-8 lg:px-8 lg:pb-8"
       >
         <OfflineGuardBanner />
         {children}
       </main>
 
       {floatingSlot ? (
-        <div className="sticky bottom-3 z-[var(--z-sticky)] px-4">{floatingSlot}</div>
+        <div className="sticky bottom-20 z-[var(--z-sticky)] px-4 lg:bottom-3">{floatingSlot}</div>
       ) : null}
+
+      <MobileBottomNav isAuthenticated={isAuthenticated} userEmail={userEmail} roles={roles} />
     </div>
   );
 }

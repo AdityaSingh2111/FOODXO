@@ -1,5 +1,5 @@
 // src/server/auth/session.ts
-// Server-only authentication session helpers for PKCE callback exchange, page auth gates, and MFA inspection.
+// Server-only authentication session helpers for PKCE/OAuth callback exchange, profile fallback, and MFA checks.
 // Keeps Next.js App Router modules cleanly decoupled from src/server/data/** imports.
 import "server-only";
 
@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { routes } from "@/config/routes";
 import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
+import { createServiceRoleClient } from "@/server/data/supabase/service";
 
 import type { UserRole } from "@/server/auth/authorize";
 
@@ -31,15 +32,96 @@ export interface NavigationSessionSummary extends SessionUserSummary {
   readonly roles: readonly UserRole[];
 }
 
+function resolveOAuthDisplayName(metadata: unknown): string {
+  if (typeof metadata !== "object" || metadata === null) {
+    return "";
+  }
+  const record = metadata as Record<string, unknown>; // Safe: narrowed non-null metadata object.
+  const rawName =
+    typeof record.full_name === "string"
+      ? record.full_name
+      : typeof record.name === "string"
+        ? record.name
+        : "";
+  return rawName.trim().slice(0, 100);
+}
+
 /**
- * Exchanges a one-time PKCE callback `code` for an SSR session cookie and determines
- * whether the signed-in account must step up to `aal2` MFA.
+ * Idempotent fallback ensuring Google OAuth or PKCE users have a `profiles` row and at least
+ * a default `'customer'` role in `user_roles` even if `user_metadata` omitted optional fields.
+ */
+async function ensureOAuthProfileAndCustomerRole(userId: string, metadata: unknown): Promise<void> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    return;
+  }
+
+  const svc = createServiceRoleClient();
+  const { data: existingProfile, error: profileReadError } = await svc
+    .from("profiles")
+    .select("id")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (profileReadError) {
+    throw profileReadError;
+  }
+
+  if (!existingProfile) {
+    const { error: upsertError } = await svc.from("profiles").upsert(
+      {
+        id: userId,
+        full_name: resolveOAuthDisplayName(metadata),
+        is_active: true,
+      },
+      { onConflict: "id", ignoreDuplicates: true }
+    );
+    if (upsertError) {
+      throw upsertError;
+    }
+  }
+
+  const { data: activeRoles, error: rolesReadError } = await svc
+    .from("user_roles")
+    .select("role")
+    .eq("profile_id", userId)
+    .is("revoked_at", null);
+
+  if (rolesReadError) {
+    throw rolesReadError;
+  }
+
+  if ((activeRoles ?? []).length === 0) {
+    const { error: insertRoleError } = await svc.from("user_roles").insert({
+      profile_id: userId,
+      role: "customer",
+    });
+    // Ignore duplicate-key race (23505) if concurrent handle_auth_user_created populated the row.
+    if (insertRoleError && insertRoleError.code !== "23505") {
+      throw insertRoleError;
+    }
+  }
+}
+
+/**
+ * Exchanges a one-time PKCE / OAuth callback `code` for an SSR session cookie, runs idempotent
+ * profile/role provisioning fallback, and determines whether `aal2` MFA step-up is needed.
  */
 export async function exchangePkceCodeAndCheckAal(code: string): Promise<PkceExchangeOutcome> {
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error) {
+    return { ok: false };
+  }
+
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    return { ok: false };
+  }
+
+  try {
+    await ensureOAuthProfileAndCustomerRole(userData.user.id, userData.user.user_metadata);
+  } catch {
     return { ok: false };
   }
 

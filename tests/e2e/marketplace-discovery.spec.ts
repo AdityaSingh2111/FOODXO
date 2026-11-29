@@ -1,34 +1,65 @@
 // tests/e2e/marketplace-discovery.spec.ts
-// Playwright E2E suite covering public landing discovery, locality switching, directory filtering, and menu navigation.
+// Playwright E2E suite verifying landing copy, mobile bottom nav, Google OAuth auth UI, directory filters, and kitchen storefront.
 import { expect, test } from "@playwright/test";
 
 import { brandConfig } from "../../src/config/brand";
 
 import { assertNoHorizontalOverflow } from "./helpers/e2e-ui";
 
-test.describe("Marketplace public discovery & directory filters", () => {
-  test("renders editorial hero, locality switcher, trust strip, FAQ accordion, and filters kitchens", async ({
+test.describe("Marketplace public discovery, mobile nav & auth UI", () => {
+  test("renders crisp hero above fold, trust strip, mobile bottom nav, directory filters, and Google OAuth button", async ({
     page,
+    viewport,
   }) => {
+    const viewportWidth = viewport?.width ?? 1440;
+    const isMobile = viewportWidth < 1024;
+
     await page.goto("/");
 
     const heroHeading = page.getByRole("heading", { level: 1, name: brandConfig.description });
     await expect(heroHeading).toBeVisible();
+    const orderCta = page.getByRole("link", { name: "Order Fresh Meals" });
+    await expect(orderCta).toBeVisible();
+    if (isMobile) {
+      const box = await orderCta.boundingBox();
+      expect(box).not.toBeNull();
+      expect((box?.y ?? 999) + (box?.height ?? 0)).toBeLessThanOrEqual(844);
+    }
     await assertNoHorizontalOverflow(page);
 
     // Trust pillars & interactive FAQ accordion
     await expect(page.getByRole("heading", { name: "FSSAI-Verified Home Kitchens" })).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "Small-Batch Pre-Order Cut-Offs" })
-    ).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Direct & Transparent Pricing" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Cooked Fresh After You Order" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Zero Surge Fees — Direct UPI" })).toBeVisible();
 
-    const upiFaqTrigger = page.getByRole("button", {
-      name: "How does direct UPI payment and UTR verification work?",
-    });
+    const upiFaqTrigger = page.getByRole("button", { name: "How does UPI payment work?" });
     await upiFaqTrigger.click();
     await expect(upiFaqTrigger).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByText(/Submit the 12-digit UTR reference/i)).toBeVisible();
+    await expect(page.getByText(/submit the 12-digit UTR reference/i)).toBeVisible();
+
+    // Check MobileBottomNav on mobile OR desktop Account nav
+    if (isMobile) {
+      const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
+      await expect(mobileNav).toBeVisible();
+      await expect(mobileNav.getByRole("link", { name: "Home" })).toHaveAttribute(
+        "aria-current",
+        "page"
+      );
+      await mobileNav.getByRole("link", { name: "Account" }).click();
+    } else {
+      await page.getByRole("link", { name: "Sign in" }).click();
+    }
+
+    // Verify upgraded /auth/login card with Google OAuth CTA and Show/Hide password toggle
+    await expect(page).toHaveURL(/\/auth\/login$/);
+    await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+    const passwordInput = page.getByLabel("Password", { exact: true });
+    await expect(passwordInput).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "Show password" }).click();
+    await expect(passwordInput).toHaveAttribute("type", "text");
+    await assertNoHorizontalOverflow(page);
+
+    await page.goto("/");
 
     // Header locality switcher navigates directly into filtered directory
     const localitySelect = page.getByRole("combobox", { name: "Select locality" });
@@ -41,6 +72,13 @@ test.describe("Marketplace public discovery & directory filters", () => {
       page.getByRole("heading", { level: 1, name: "Home kitchens directory" })
     ).toBeVisible();
     await expect(page.getByRole("heading", { name: "Tiffin Ghar Kitchen" })).toBeVisible();
+    if (isMobile) {
+      const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
+      await expect(mobileNav.getByRole("link", { name: "Kitchens" })).toHaveAttribute(
+        "aria-current",
+        "page"
+      );
+    }
     await assertNoHorizontalOverflow(page);
 
     // Clear locality to view all kitchens, toggle Accepting Orders Now, and run search

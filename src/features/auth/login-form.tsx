@@ -1,5 +1,5 @@
 // src/features/auth/login-form.tsx
-// Accessible mobile-first email + password sign-in form with AAL2 MFA challenge routing.
+// Mobile-first email/password + Google OAuth sign-in card with show/hide password and AAL2 step-up.
 "use client";
 
 import Link from "next/link";
@@ -7,19 +7,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { OfflineGuardBanner } from "@/components/patterns";
-import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  Input,
-  toast,
-} from "@/components/ui";
+import { Button, Card, CardContent, CardFooter, Input, toast } from "@/components/ui";
 import { routes } from "@/config/routes";
-import { loginFormSchema } from "@/features/auth/auth-schemas";
+import { AuthCardHeader, AuthFormErrorAlert } from "@/features/auth/auth-card-header";
+import { extractAuthFieldErrors, loginFormSchema } from "@/features/auth/auth-schemas";
+import { PasswordInput } from "@/features/auth/password-input";
 import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 
@@ -30,14 +22,11 @@ export interface LoginFormProps {
   callbackError?: string | undefined;
 }
 
-interface LoginFieldErrors {
-  email?: string | undefined;
-  password?: string | undefined;
-}
+type LoginFieldErrors = Partial<Record<"email" | "password", string | undefined>>;
 
 /**
- * Renders the customer/chef/admin sign-in card backed by Supabase Auth, enforcing safe
- * same-origin redirects and redirecting AAL1 MFA-enrolled accounts to `/auth/mfa`.
+ * Renders the customer/chef/admin sign-in card with Google OAuth, password visibility toggle,
+ * safe same-origin redirects, and AAL2 MFA challenge routing.
  */
 export function LoginForm({ nextPath, callbackError }: LoginFormProps) {
   const router = useRouter();
@@ -47,7 +36,7 @@ export function LoginForm({ nextPath, callbackError }: LoginFormProps) {
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(() =>
-    callbackError ? "Your sign-in link expired or could not be verified. Please try again." : null
+    callbackError ? "Your sign-in link expired or failed. Please try again." : null
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -57,16 +46,7 @@ export function LoginForm({ nextPath, callbackError }: LoginFormProps) {
 
     const parsed = loginFormSchema.safeParse({ email, password });
     if (!parsed.success) {
-      const nextErrors: LoginFieldErrors = {};
-      for (const issue of parsed.error.issues) {
-        const key = issue.path[0];
-        if (key === "email" && !nextErrors.email) {
-          nextErrors.email = issue.message;
-        } else if (key === "password" && !nextErrors.password) {
-          nextErrors.password = issue.message;
-        }
-      }
-      setFieldErrors(nextErrors);
+      setFieldErrors(extractAuthFieldErrors(parsed.error, ["email", "password"]));
       return;
     }
 
@@ -113,27 +93,20 @@ export function LoginForm({ nextPath, callbackError }: LoginFormProps) {
       : routes.auth.signup;
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto w-full max-w-md space-y-4">
       <OfflineGuardBanner />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl sm:text-2xl">Sign in</CardTitle>
-          <CardDescription>
-            Access your neighbourhood kitchen orders, saved addresses, or chef workspace.
-          </CardDescription>
-        </CardHeader>
+      <Card className="shadow-sm">
+        <AuthCardHeader
+          title="Welcome back"
+          description="Sign in to track orders, saved addresses, or your kitchen."
+          nextPath={safeNext}
+          onOAuthError={setFormError}
+        />
 
         <form noValidate onSubmit={handleSubmit}>
-          <CardContent className="space-y-4">
-            {formError ? (
-              <div
-                role="alert"
-                className="border-error/30 bg-error-bg text-error rounded-[var(--radius-md)] border px-3 py-2.5 text-sm font-medium"
-              >
-                {formError}
-              </div>
-            ) : null}
+          <CardContent className="space-y-4 pt-4">
+            <AuthFormErrorAlert message={formError} />
 
             <div className="space-y-1.5">
               <label htmlFor="login-email" className="text-text-primary block text-sm font-medium">
@@ -147,9 +120,7 @@ export function LoginForm({ nextPath, callbackError }: LoginFormProps) {
                 value={email}
                 onChange={(event) => {
                   setEmail(event.target.value);
-                  if (fieldErrors.email) {
-                    setFieldErrors((prev) => ({ ...prev, email: undefined }));
-                  }
+                  if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
                 }}
                 error={Boolean(fieldErrors.email)}
                 aria-describedby={fieldErrors.email ? "login-email-error" : undefined}
@@ -169,10 +140,9 @@ export function LoginForm({ nextPath, callbackError }: LoginFormProps) {
               >
                 Password
               </label>
-              <Input
+              <PasswordInput
                 id="login-password"
                 name="password"
-                type="password"
                 autoComplete="current-password"
                 value={password}
                 onChange={(event) => {
@@ -203,7 +173,7 @@ export function LoginForm({ nextPath, callbackError }: LoginFormProps) {
         </form>
 
         <CardFooter className="border-border-subtle bg-surface flex-col items-start gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-text-secondary text-sm">New to the marketplace?</p>
+          <p className="text-text-secondary text-sm">New here?</p>
           <Button asChild variant="outline" size="md" className="w-full sm:w-auto">
             <Link href={signupHref}>Create account</Link>
           </Button>

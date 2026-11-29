@@ -9,15 +9,16 @@ import { exchangePkceCodeAndCheckAal } from "@/server/auth/session";
 import type { NextRequest } from "next/server";
 
 /**
- * Exchanges a one-time PKCE `code` query parameter for a verified Supabase SSR session cookie
- * and redirects strictly to a sanitized relative path (or `/auth/mfa` when AAL2 step-up is needed).
+ * Exchanges a one-time PKCE / OAuth `code` query parameter for a verified Supabase SSR session,
+ * ensures baseline customer profile & role exist, and redirects to a validated relative path.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const { searchParams } = request.nextUrl;
   const code = searchParams.get("code");
+  const oauthError = searchParams.get("error");
   const safeNext = sanitizeRedirectPath(searchParams.get("next"), routes.public.home);
 
-  if (!code) {
+  if (oauthError || !code) {
     return NextResponse.redirect(
       new URL(`${routes.auth.login}?error=auth_callback_failed`, request.url)
     );

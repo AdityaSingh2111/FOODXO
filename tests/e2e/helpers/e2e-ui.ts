@@ -27,7 +27,7 @@ export async function signInViaLoginForm(
   const loginUrl = nextPath ? `/auth/login?next=${encodeURIComponent(nextPath)}` : "/auth/login";
   await page.goto(loginUrl);
   await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password").fill(DEMO_PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(DEMO_PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).not.toHaveURL(/\/auth\/login/);
 }

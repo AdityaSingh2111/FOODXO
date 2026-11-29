@@ -1,8 +1,8 @@
 // src/features/navigation/marketplace-header.tsx
-// Full-bleed frosted-glass sticky editorial top navigation bar for public discovery and customer routes.
+// Full-bleed frosted-glass sticky top header streamlined for single-row mobile and full desktop nav.
 "use client";
 
-import { Menu, Search, ShoppingBag, UtensilsCrossed, X } from "lucide-react";
+import { Search, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -53,8 +53,8 @@ function isRouteActive(pathname: string, href: string): boolean {
 }
 
 /**
- * Sticky frosted-glass top navigation header housing centralized brand identity,
- * interactive locality switcher, quick discovery/search links, live cart badge, and account menu.
+ * Sticky frosted-glass top navigation header keeping mobile (`< lg`) strictly to Brand, Locality
+ * Pill, and Cart badge in one clean row while revealing full links + account menu on desktop.
  */
 export function MarketplaceHeader({
   localities = [],
@@ -70,7 +70,6 @@ export function MarketplaceHeader({
   const router = useRouter();
   const sessionCart = useSessionCartSummary();
   const [selectedLocality, setSelectedLocality] = useState(activeLocalitySlug ?? "all");
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const effectiveLocality = activeLocalitySlug ?? selectedLocality;
   const effectiveCartCount = cartCount ?? sessionCart.itemCount;
@@ -87,20 +86,20 @@ export function MarketplaceHeader({
   }
 
   return (
-    <header className="border-border bg-surface/80 sticky top-0 z-[var(--z-sticky)] w-full border-b backdrop-blur-md">
-      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:flex-nowrap sm:gap-4 sm:px-6 lg:px-8">
+    <header className="border-border bg-surface/85 sticky top-0 z-[var(--z-sticky)] w-full border-b backdrop-blur-md">
+      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
         <Link
           href={routes.public.home}
           aria-label={brandConfig.name}
-          className="text-text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] shrink-0 items-center gap-2.5 rounded-[var(--radius-md)] pr-1 focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="text-text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] shrink-0 items-center gap-2 rounded-[var(--radius-md)] pr-0.5 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <span
             aria-hidden="true"
-            className="bg-primary text-primary-fg inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-md)] shadow-xs"
+            className="bg-primary text-primary-fg inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] shadow-xs sm:size-9"
           >
             <UtensilsCrossed className="size-4" />
           </span>
-          <span className="font-display text-base font-bold tracking-tight sm:text-lg">
+          <span className="font-display text-sm font-bold tracking-tight sm:text-lg">
             <span className="xl:hidden">{brandConfig.shortName}</span>
             <span className="hidden xl:inline">{brandConfig.name}</span>
           </span>
@@ -148,7 +147,7 @@ export function MarketplaceHeader({
             asChild
             variant={effectiveCartCount > 0 ? "primary" : "secondary"}
             size="md"
-            className="gap-2 rounded-[var(--badge-radius)] px-3"
+            className="gap-1.5 rounded-[var(--badge-radius)] px-2.5 sm:gap-2 sm:px-3"
           >
             <Link
               href={resolvedCartHref}
@@ -174,66 +173,15 @@ export function MarketplaceHeader({
             </Link>
           </Button>
 
-          <HeaderAccountMenu
-            isAuthenticated={isAuthenticated}
-            userEmail={userEmail}
-            roles={roles}
-          />
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="md"
-            aria-expanded={mobileMenuOpen}
-            aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="min-w-[var(--control-hit-size)] px-0 lg:hidden"
-          >
-            {mobileMenuOpen ? (
-              <X aria-hidden="true" className="size-5" />
-            ) : (
-              <Menu aria-hidden="true" className="size-5" />
-            )}
-          </Button>
+          <div className="hidden lg:block">
+            <HeaderAccountMenu
+              isAuthenticated={isAuthenticated}
+              userEmail={userEmail}
+              roles={roles}
+            />
+          </div>
         </div>
       </div>
-
-      {mobileMenuOpen ? (
-        <nav
-          aria-label="Mobile discovery menu"
-          className="border-border-subtle bg-surface border-t px-4 py-3 lg:hidden"
-        >
-          <div className="mx-auto flex max-w-7xl flex-col gap-1">
-            {DISCOVERY_LINKS.map((item) => {
-              const active = isRouteActive(pathname, item.href);
-              return (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={cn(
-                    "focus-visible:outline-focus-ring flex min-h-[var(--btn-height-md)] items-center rounded-[var(--radius-md)] px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2",
-                    active
-                      ? "bg-primary-subtle text-primary font-semibold"
-                      : "text-text-primary hover:bg-surface-muted"
-                  )}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-            <Link
-              href={`${routes.public.kitchens}#kitchen-search`}
-              onClick={() => setMobileMenuOpen(false)}
-              className="text-text-primary hover:bg-surface-muted focus-visible:outline-focus-ring flex min-h-[var(--btn-height-md)] items-center gap-2 rounded-[var(--radius-md)] px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              <Search aria-hidden="true" className="size-4" />
-              <span>Search kitchens</span>
-            </Link>
-          </div>
-        </nav>
-      ) : null}
     </header>
   );
 }

@@ -37,3 +37,22 @@ export const totpCodeSchema = z
   .string()
   .trim()
   .regex(/^\d{6}$/, "Enter the 6-digit code from your authenticator app.");
+
+/**
+ * Extracts first-seen inline error messages keyed strictly by known field names.
+ */
+export function extractAuthFieldErrors<K extends string>(
+  error: z.ZodError,
+  allowedFields: readonly K[]
+): Partial<Record<K, string | undefined>> {
+  const result: Partial<Record<K, string | undefined>> = {};
+  for (const issue of error.issues) {
+    const rawKey = issue.path[0];
+    if (typeof rawKey !== "string") continue;
+    const matched = allowedFields.find((field) => field === rawKey);
+    if (matched && !result[matched]) {
+      result[matched] = issue.message;
+    }
+  }
+  return result;
+}

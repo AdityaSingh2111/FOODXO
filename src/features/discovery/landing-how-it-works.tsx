@@ -1,5 +1,5 @@
 // src/features/discovery/landing-how-it-works.tsx
-// Connected three-step visual pre-order timeline explaining locality selection, reservation, and UPI tracking.
+// Connected three-step everyday pre-order timeline from kitchen selection to UPI tracking.
 import { CalendarClock, MapPinned, QrCode } from "lucide-react";
 
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
@@ -8,38 +8,35 @@ const HOW_IT_WORKS_STEPS = [
   {
     step: "01",
     icon: MapPinned,
-    title: "Pick Your Locality & Meal Slot",
-    description:
-      "Filter verified neighbourhood kitchens serving your PIN code and open the upcoming lunch or dinner batch.",
+    title: "Pick Area & Meal Slot",
+    description: "Browse verified kitchens near you and open upcoming lunch or dinner slots.",
   },
   {
     step: "02",
     icon: CalendarClock,
-    title: "Reserve Fresh Portions Before Cut-Off",
-    description:
-      "Select portions within live kitchen inventory before the slot cut-off timer expires.",
+    title: "Order Before Cut-Off",
+    description: "Choose your dishes while fresh batch portions are available.",
   },
   {
     step: "03",
     icon: QrCode,
-    title: "Pay via UPI & Track Kitchen Prep",
-    description:
-      "Scan the UPI QR or submit your 12-digit UTR on your order card to follow kitchen updates through delivery.",
+    title: "Pay via UPI & Track",
+    description: "Scan the QR, enter your 12-digit UTR, and track kitchen prep live.",
   },
 ] as const;
 
 /**
- * Three-step responsive visual pre-order timeline guiding diners from discovery to UPI tracking.
+ * Three-step visual pre-order timeline guiding diners from area picking to UPI tracking.
  */
 export function LandingHowItWorks() {
   return (
     <section aria-labelledby="how-it-works-heading" className="space-y-4">
       <div className="space-y-1">
         <h2 id="how-it-works-heading" className="font-display text-text-primary text-xl font-bold">
-          How pre-ordering works
+          How it works
         </h2>
         <p className="text-text-secondary text-sm">
-          Three straightforward steps from choosing a kitchen to fresh doorstep delivery.
+          Three simple steps from picking a kitchen to hot home delivery.
         </p>
       </div>
 
