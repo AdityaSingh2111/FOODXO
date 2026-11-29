@@ -144,6 +144,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
           <ManualUpiPanel
             orderId={order.id}
             paymentId={payment.id}
+            orderNumber={order.order_number}
             orderStatus={order.status}
             paymentStatus={payment.status}
             amountPaise={payment.amount_paise}

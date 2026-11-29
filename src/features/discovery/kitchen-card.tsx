@@ -1,8 +1,9 @@
 // src/features/discovery/kitchen-card.tsx
-// Upgraded kitchen discovery card with editorial banner, FSSAI badge, locality pill, and 44px+ CTA.
-import { MapPin, ShieldCheck, UtensilsCrossed } from "lucide-react";
+// Editorial kitchen discovery card with CulinaryArtwork banner, FSSAI badge, locality pill, and CTA.
+import { MapPin, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
+import { CulinaryArtwork } from "@/components/patterns";
 import {
   Badge,
   Button,
@@ -32,18 +33,18 @@ export interface KitchenCardProps {
 }
 
 /**
- * Displays an approved neighbourhood kitchen with warm culinary header banner,
+ * Displays an approved neighbourhood kitchen with bespoke CulinaryArtwork banner,
  * FSSAI credential badge, availability indicator, and 44px+ menu CTA.
  */
 export function KitchenCard({ kitchen }: KitchenCardProps) {
   return (
-    <Card className="flex flex-col justify-between overflow-hidden">
+    <Card className="hover:border-border-control/70 flex flex-col justify-between overflow-hidden transition-shadow duration-[var(--duration-fast)] hover:shadow-md">
       <div className="from-primary-subtle via-surface-muted to-surface border-border-subtle relative aspect-[16/9] w-full overflow-hidden border-b bg-gradient-to-br p-4">
         <div
           aria-hidden="true"
-          className="text-primary/25 pointer-events-none absolute inset-0 flex items-center justify-center"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center px-6 py-2 opacity-85"
         >
-          <UtensilsCrossed className="size-16" />
+          <CulinaryArtwork variant="kitchen-banner" />
         </div>
 
         <div className="relative z-[1] flex h-full flex-col justify-between">

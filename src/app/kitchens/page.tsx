@@ -1,11 +1,12 @@
 // src/app/kitchens/page.tsx
-// Public home-kitchen directory supporting ?locality=<slug> and ?q=<query> filtering.
-import { Search, UtensilsCrossed } from "lucide-react";
+// Public home-kitchen directory supporting ?locality=<slug>, ?q=<query>, and ?accepting=1 filters.
+import { UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 
-import { Button, EmptyState, Input } from "@/components/ui";
+import { Button, EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { KitchenCard } from "@/features/discovery/kitchen-card";
+import { KitchenDirectoryFilters } from "@/features/discovery/kitchen-directory-filters";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { readSingleQueryParam } from "@/lib/auth/safe-redirect";
 import { buildPageMetadata } from "@/lib/seo/metadata";
@@ -26,16 +27,18 @@ interface KitchensPageProps {
   searchParams: Promise<{
     locality?: string | string[] | undefined;
     q?: string | string[] | undefined;
+    accepting?: string | string[] | undefined;
   }>;
 }
 
 /**
- * Public directory of approved kitchens with locality filter pills and keyword search.
+ * Public directory of approved kitchens with locality pills, open-now filter, and search.
  */
 export default async function KitchensDirectoryPage({ searchParams }: KitchensPageProps) {
   const resolved = await searchParams;
-  const localitySlug = readSingleQueryParam(resolved.locality)?.trim();
+  const localitySlug = readSingleQueryParam(resolved.locality)?.trim() || null;
   const searchQuery = readSingleQueryParam(resolved.q)?.trim() ?? "";
+  const acceptingOnly = readSingleQueryParam(resolved.accepting) === "1";
 
   let localities: Awaited<ReturnType<typeof listActiveLocalities>> = [];
   let kitchens: Awaited<ReturnType<typeof listPublicKitchens>> = [];
@@ -55,15 +58,21 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
   }
 
   const normalizedQuery = searchQuery.toLowerCase();
-  const filteredKitchens = normalizedQuery
-    ? kitchens.filter(
-        (kitchen) =>
-          kitchen.display_name.toLowerCase().includes(normalizedQuery) ||
-          kitchen.description.toLowerCase().includes(normalizedQuery)
-      )
-    : kitchens;
+  const filteredKitchens = kitchens.filter((kitchen) => {
+    if (acceptingOnly && !kitchen.is_accepting_orders) {
+      return false;
+    }
+    if (!normalizedQuery) {
+      return true;
+    }
+    return (
+      kitchen.display_name.toLowerCase().includes(normalizedQuery) ||
+      kitchen.description.toLowerCase().includes(normalizedQuery)
+    );
+  });
 
   const localityById = new Map(localities.map((loc) => [loc.id, loc.name] as const));
+  const hasFilters = Boolean(localitySlug || searchQuery || acceptingOnly);
 
   return (
     <AuthenticatedMarketplaceShell activeLocalitySlug={matchedLocality?.slug}>
@@ -77,52 +86,13 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
         </p>
       </header>
 
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        {localities.length > 0 ? (
-          <nav aria-label="Filter kitchens by locality" className="flex flex-wrap gap-2">
-            <Button asChild variant={!localitySlug ? "primary" : "outline"} size="md">
-              <Link href={routes.public.kitchens}>All localities</Link>
-            </Button>
-            {localities.map((loc) => (
-              <Button
-                key={loc.id}
-                asChild
-                variant={localitySlug === loc.slug ? "primary" : "outline"}
-                size="md"
-              >
-                <Link href={`${routes.public.kitchens}?locality=${encodeURIComponent(loc.slug)}`}>
-                  {loc.name}
-                </Link>
-              </Button>
-            ))}
-          </nav>
-        ) : null}
-
-        <form
-          id="kitchen-search"
-          action={routes.public.kitchens}
-          method="get"
-          className="flex w-full items-center gap-2 md:max-w-sm"
-        >
-          {matchedLocality ? (
-            <input type="hidden" name="locality" value={matchedLocality.slug} />
-          ) : null}
-          <label htmlFor="kitchen-search-input" className="sr-only">
-            Search home kitchens
-          </label>
-          <Input
-            id="kitchen-search-input"
-            name="q"
-            type="search"
-            defaultValue={searchQuery}
-            placeholder="Search kitchens or dishes..."
-          />
-          <Button type="submit" variant="secondary" size="md" className="shrink-0">
-            <Search aria-hidden="true" className="size-4" />
-            <span>Search</span>
-          </Button>
-        </form>
-      </div>
+      <KitchenDirectoryFilters
+        localities={localities.map((loc) => ({ id: loc.id, slug: loc.slug, name: loc.name }))}
+        activeLocalitySlug={matchedLocality?.slug ?? null}
+        searchQuery={searchQuery}
+        acceptingOnly={acceptingOnly}
+        matchedCount={filteredKitchens.length}
+      />
 
       <section aria-labelledby="kitchen-directory-results-heading">
         <h2 id="kitchen-directory-results-heading" className="sr-only">
@@ -133,14 +103,14 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
             icon={<UtensilsCrossed className="size-5" />}
             title="No kitchens found"
             description={
-              localitySlug || searchQuery
-                ? "No approved kitchens matched your current search or locality filter. Try viewing all active localities."
+              hasFilters
+                ? "No approved kitchens matched your current search or filters."
                 : "No approved kitchens are currently published."
             }
             action={
-              localitySlug || searchQuery ? (
+              hasFilters ? (
                 <Button asChild variant="outline" size="md">
-                  <Link href={routes.public.kitchens}>Show all kitchens</Link>
+                  <Link href={routes.public.kitchens}>Reset All Filters</Link>
                 </Button>
               ) : undefined
             }

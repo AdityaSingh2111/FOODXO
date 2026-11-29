@@ -1,5 +1,8 @@
 // src/components/ui/index.ts
-// Authoritative barrel export for all 19 core shared UI primitives (Batch 1 + Batch 2).
+// Authoritative barrel export for shared UI primitives (Batch 1 + Batch 2 + Accordion).
+export { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./accordion";
+export type { AccordionItemProps, AccordionProps } from "./accordion";
+
 export { Badge, badgeVariants } from "./badge";
 export type { BadgeProps } from "./badge";
 

@@ -2,11 +2,11 @@
 // Storefront scheduled dish card with aspect-[4/3] media frame, scarcity badge, and 44px steppers.
 "use client";
 
-import { Minus, Plus, UtensilsCrossed } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 
-import { DietaryMark, MoneyDisplay } from "@/components/patterns";
+import { CulinaryArtwork, DietaryMark, MoneyDisplay } from "@/components/patterns";
 import {
   Badge,
   Button,
@@ -51,6 +51,12 @@ const PLACEHOLDER_GRADIENT_BY_DIET: Readonly<Record<DietaryType, string>> = {
   non_veg: "from-primary-subtle via-surface to-surface-muted",
 };
 
+const ARTWORK_BY_DIET = {
+  veg: "dish-veg",
+  egg: "dish-egg",
+  non_veg: "dish-non-veg",
+} as const satisfies Record<DietaryType, "dish-veg" | "dish-egg" | "dish-non-veg">;
+
 /**
  * Displays dish media frame (or token fallback), dietary mark, low-stock scarcity badge,
  * allergens, tabular INR pricing, and 44px minimum touch-target quantity controls.
@@ -88,11 +94,8 @@ export function ScheduleDishCard({
               onError={() => setImageFailed(true)}
             />
           ) : (
-            <div
-              aria-hidden="true"
-              className="text-primary/40 flex h-full w-full flex-col items-center justify-center gap-1"
-            >
-              <UtensilsCrossed className="size-9" />
+            <div aria-hidden="true" className="flex h-full w-full items-center justify-center p-4">
+              <CulinaryArtwork variant={ARTWORK_BY_DIET[item.dietaryType]} />
             </div>
           )}
 

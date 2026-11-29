@@ -1,5 +1,8 @@
 // src/components/patterns/index.ts
 // Authoritative barrel export for Tier-2 shared marketplace UI patterns.
+export { CulinaryArtwork } from "./culinary-artwork";
+export type { CulinaryArtworkProps, CulinaryArtworkVariant } from "./culinary-artwork";
+
 export { CutoffCountdownBanner } from "./cutoff-countdown-banner";
 export type { CutoffCountdownBannerProps } from "./cutoff-countdown-banner";
 

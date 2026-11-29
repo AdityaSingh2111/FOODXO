@@ -1,9 +1,9 @@
 // src/features/orders/manual-upi-panel.tsx
-// Stage-1 Manual UPI instruction & strict 12-digit numeric UTR submission panel.
+// Stage-1 Manual UPI instruction, QR helper & strict 12-digit numeric UTR submission panel.
 // UTR submission records a pending reference only; never auto-verifies payment.
 "use client";
 
-import { Check, Copy, Smartphone } from "lucide-react";
+import { Smartphone } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -19,6 +19,7 @@ import {
   StatusIndicator,
   toast,
 } from "@/components/ui";
+import { UpiQrCard } from "@/features/orders/upi-qr-card";
 import { submitManualUpiUtrSchema } from "@/lib/validation";
 import { submitManualUpiUtrAction } from "@/server/actions/payments.actions";
 
@@ -30,6 +31,7 @@ export interface ManualUpiPanelProps {
   readonly orderStatus: OrderStatus;
   readonly paymentStatus: ManualUpiPaymentStatus;
   readonly amountPaise: number;
+  readonly orderNumber?: string | null | undefined;
   readonly submittedUtr?: string | null | undefined;
   readonly verificationNote?: string | null | undefined;
   readonly merchantVpa?: string | null | undefined;
@@ -37,8 +39,8 @@ export interface ManualUpiPanelProps {
 }
 
 /**
- * Displays neutral Stage-1 UPI payment instructions, validates 12-digit UTR entries strictly,
- * surfaces DUPLICATE_UTR errors inline, and reflects pending verification state clearly.
+ * Displays Stage-1 manual UPI instructions + local QR code helper, validates 12-digit UTRs,
+ * surfaces DUPLICATE_UTR errors inline, and reflects pending verification status cleanly.
  */
 export function ManualUpiPanel({
   orderId,
@@ -46,6 +48,7 @@ export function ManualUpiPanel({
   orderStatus,
   paymentStatus,
   amountPaise,
+  orderNumber,
   submittedUtr,
   verificationNote,
   merchantVpa,
@@ -180,42 +183,14 @@ export function ManualUpiPanel({
           </div>
         ) : null}
 
-        <div className="border-border-subtle bg-surface space-y-2 rounded-[var(--radius-lg)] border p-4 text-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-text-secondary font-medium">Exact amount to pay</span>
-            <MoneyDisplay amountPaise={amountPaise} size="lg" />
-          </div>
-
-          {merchantVpa ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div>
-                <p className="text-text-secondary text-xs">Merchant UPI ID</p>
-                <p className="text-text-primary font-mono text-sm font-semibold">
-                  {merchantVpa}
-                  {merchantPayeeName ? ` (${merchantPayeeName})` : ""}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                onClick={() => void handleCopyVpa()}
-              >
-                {copiedVpa ? (
-                  <Check aria-hidden="true" className="size-4" />
-                ) : (
-                  <Copy aria-hidden="true" className="size-4" />
-                )}
-                <span>{copiedVpa ? "Copied" : "Copy UPI ID"}</span>
-              </Button>
-            </div>
-          ) : (
-            <p className="text-text-secondary text-xs">
-              Complete the transfer using the official merchant UPI payee instructions provided for
-              your neighbourhood desk, then record the 12-digit UTR reference below.
-            </p>
-          )}
-        </div>
+        <UpiQrCard
+          amountPaise={amountPaise}
+          merchantVpa={merchantVpa}
+          merchantPayeeName={merchantPayeeName}
+          orderNumber={orderNumber}
+          copiedVpa={copiedVpa}
+          onCopyVpa={() => void handleCopyVpa()}
+        />
 
         <form noValidate onSubmit={handleSubmit} className="space-y-3">
           {submitError ? (
