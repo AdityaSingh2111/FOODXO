@@ -1454,6 +1454,182 @@ export type Database = {
         };
         Relationships: [];
       };
+      subscription_meal_days: {
+        Row: {
+          cutoff_at: string;
+          id: string;
+          meal_slot: string;
+          service_date: string;
+          skipped_at: string | null;
+          status: string;
+          subscription_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          cutoff_at: string;
+          id?: string;
+          meal_slot: string;
+          service_date: string;
+          skipped_at?: string | null;
+          status: string;
+          subscription_id: string;
+        };
+        Update: {
+          cutoff_at?: string;
+          id?: string;
+          meal_slot?: string;
+          service_date?: string;
+          skipped_at?: string | null;
+          status?: string;
+          subscription_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "subscription_meal_days_subscription_id_fkey";
+            columns: ["subscription_id"];
+            isOneToOne: false;
+            referencedRelation: "tiffin_subscriptions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      tiffin_plans: {
+        Row: {
+          created_at: string;
+          cutoff_time_ist: string;
+          dietary_type: string;
+          id: string;
+          is_active: boolean;
+          kitchen_id: string;
+          meal_credits: number;
+          meal_slot: string;
+          name: string;
+          plan_type: string;
+          price_paise: number;
+          weekly_menu: NonNullable<Json>;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          cutoff_time_ist?: string;
+          dietary_type: string;
+          id?: string;
+          is_active?: boolean;
+          kitchen_id: string;
+          meal_credits: number;
+          meal_slot: string;
+          name: string;
+          plan_type: string;
+          price_paise: number;
+          weekly_menu: NonNullable<Json>;
+        };
+        Update: {
+          created_at?: string;
+          cutoff_time_ist?: string;
+          dietary_type?: string;
+          id?: string;
+          is_active?: boolean;
+          kitchen_id?: string;
+          meal_credits?: number;
+          meal_slot?: string;
+          name?: string;
+          plan_type?: string;
+          price_paise?: number;
+          weekly_menu?: NonNullable<Json>;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tiffin_plans_kitchen_id_fkey";
+            columns: ["kitchen_id"];
+            isOneToOne: false;
+            referencedRelation: "kitchens";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      tiffin_subscriptions: {
+        Row: {
+          address_id: string;
+          admin_note: string | null;
+          created_at: string;
+          customer_id: string;
+          id: string;
+          kitchen_id: string;
+          payment_submitted_at: string | null;
+          plan_id: string;
+          remaining_credits: number;
+          start_date: string;
+          status: string;
+          subscription_number: string;
+          total_credits: number;
+          total_paise: number;
+          upi_utr: string | null;
+          verified_at: string | null;
+          verified_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          address_id: string;
+          admin_note?: string | null;
+          created_at?: string;
+          customer_id: string;
+          id?: string;
+          kitchen_id: string;
+          payment_submitted_at?: string | null;
+          plan_id: string;
+          remaining_credits: number;
+          start_date: string;
+          status: string;
+          subscription_number: string;
+          total_credits: number;
+          total_paise: number;
+          upi_utr?: string | null;
+          verified_at?: string | null;
+          verified_by?: string | null;
+        };
+        Update: {
+          address_id?: string;
+          admin_note?: string | null;
+          created_at?: string;
+          customer_id?: string;
+          id?: string;
+          kitchen_id?: string;
+          payment_submitted_at?: string | null;
+          plan_id?: string;
+          remaining_credits?: number;
+          start_date?: string;
+          status?: string;
+          subscription_number?: string;
+          total_credits?: number;
+          total_paise?: number;
+          upi_utr?: string | null;
+          verified_at?: string | null;
+          verified_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tiffin_subscriptions_address_id_fkey";
+            columns: ["address_id"];
+            isOneToOne: false;
+            referencedRelation: "addresses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tiffin_subscriptions_kitchen_id_fkey";
+            columns: ["kitchen_id"];
+            isOneToOne: false;
+            referencedRelation: "kitchens";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tiffin_subscriptions_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: false;
+            referencedRelation: "tiffin_plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       user_roles: {
         Row: {
           created_at: string;
@@ -1672,6 +1848,10 @@ export type Database = {
             };
             Returns: string;
           };
+      create_tiffin_subscription: {
+        Args: { p_address_id: string; p_plan_id: string; p_start_date: string };
+        Returns: Json;
+      };
       disablelongtransactions: { Args: Record<PropertyKey, never>; Returns: string };
       dropgeometrycolumn:
         | {
@@ -2222,6 +2402,11 @@ export type Database = {
       st_wkbtosql: { Args: { wkb: string }; Returns: unknown };
       st_wkttosql: { Args: { "": string }; Returns: unknown };
       st_wrapx: { Args: { geom: unknown; move: number; wrap: number }; Returns: unknown };
+      submit_subscription_utr: {
+        Args: { p_subscription_id: string; p_utr: string };
+        Returns: Json;
+      };
+      toggle_subscription_meal_skip: { Args: { p_meal_day_id: string }; Returns: Json };
       unlockrows: { Args: { "": string }; Returns: number };
       updategeometrysrid: {
         Args: {
@@ -2232,6 +2417,10 @@ export type Database = {
           table_name: string;
         };
         Returns: string;
+      };
+      verify_subscription_payment: {
+        Args: { p_approve: boolean; p_note?: string; p_subscription_id: string };
+        Returns: Json;
       };
     };
     Enums: {

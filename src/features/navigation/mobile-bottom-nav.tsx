@@ -3,6 +3,7 @@
 "use client";
 
 import {
+  CalendarDays,
   ChefHat,
   Home,
   LogOut,
@@ -147,6 +148,12 @@ export function MobileBottomNav({ isAuthenticated, userEmail, roles = [] }: Mobi
             </BottomSheetHeader>
 
             <nav aria-label="Mobile account links" className="flex flex-col gap-2">
+              <Button asChild variant="outline" size="md" className="w-full justify-start gap-2.5">
+                <Link href={routes.customer.subscriptions} onClick={() => setSheetOpen(false)}>
+                  <CalendarDays aria-hidden="true" className="size-4" />
+                  <span>My Tiffins</span>
+                </Link>
+              </Button>
               <Button asChild variant="outline" size="md" className="w-full justify-start gap-2.5">
                 <Link href={routes.customer.addresses} onClick={() => setSheetOpen(false)}>
                   <MapPin aria-hidden="true" className="size-4" />

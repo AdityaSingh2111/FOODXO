@@ -43,9 +43,14 @@ export default async function CustomerOrdersPage() {
           </p>
         </div>
 
-        <Button asChild variant="outline" size="md">
-          <Link href={routes.public.kitchens}>Order again</Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline" size="md">
+            <Link href={routes.customer.subscriptions}>My Tiffins</Link>
+          </Button>
+          <Button asChild variant="outline" size="md">
+            <Link href={routes.public.kitchens}>Order again</Link>
+          </Button>
+        </div>
       </header>
 
       <section aria-labelledby="customer-orders-list-heading">

@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 
 import { createClient } from "@supabase/supabase-js";
 
+import { ensureSampleSubscriptions } from "./seed-dev-subscriptions.mjs";
+
 import type { Database } from "../src/server/data/database.types";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
@@ -1173,6 +1175,13 @@ export async function seedDevDemo(
     primaryKitchenId,
     primaryLunchScheduleId,
     primaryLunchItems,
+  });
+
+  await ensureSampleSubscriptions(svc, {
+    customerId: customerAccount.id,
+    adminId: adminAccount.id,
+    primaryKitchenId,
+    customerAddressId,
   });
 
   return {

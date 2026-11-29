@@ -7,9 +7,9 @@ import { notFound } from "next/navigation";
 import { Badge, Button, StatusIndicator } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
-import { ScheduleCartBuilder } from "@/features/discovery/schedule-cart-builder";
 import { ShareKitchenButton } from "@/features/discovery/share-kitchen-button";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
+import { KitchenStorefrontTabs } from "@/features/subscriptions/kitchen-storefront-tabs";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import {
   buildBreadcrumbJsonLd,
@@ -17,10 +17,13 @@ import {
   serializeJsonLd,
 } from "@/lib/seo/structured-data";
 import { DIETARY_TYPES } from "@/lib/validation";
+import { getOptionalSessionUser } from "@/server/auth/session";
 import { listPublishedKitchenSchedulesWithItems } from "@/server/domains/catalog/catalog.service";
+import { listCurrentUserAddresses } from "@/server/domains/identity/identity.service";
 import { getActiveKitchenBySlug } from "@/server/domains/kitchens/kitchens.service";
 import { listActiveLocalities } from "@/server/domains/localities/localities.service";
 import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
+import { listKitchenTiffinPlans } from "@/server/domains/subscriptions/subscriptions.service";
 
 import type { KitchenScheduleView } from "@/features/discovery/schedule-cart-builder";
 import type { DietaryType } from "@/lib/validation/catalog.schema";
@@ -34,6 +37,12 @@ interface KitchenDetailPageProps {
 
 function normalizeDietaryType(raw: string): DietaryType {
   return (DIETARY_TYPES as readonly string[]).includes(raw) ? (raw as DietaryType) : "veg";
+}
+
+function getIstDateIso(daysAhead: number): string {
+  return new Date(Date.now() + 5.5 * 3600 * 1000 + daysAhead * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
 }
 
 export async function generateMetadata({ params }: KitchenDetailPageProps): Promise<Metadata> {
@@ -69,11 +78,21 @@ export default async function KitchenDetailPage({ params }: KitchenDetailPagePro
     notFound();
   }
 
-  const [schedulesRaw, localities, effectiveConfig] = await Promise.all([
+  const sessionUser = await getOptionalSessionUser();
+  const [schedulesRaw, localities, effectiveConfig, tiffinPlans, rawAddresses] = await Promise.all([
     listPublishedKitchenSchedulesWithItems(kitchen.id),
     listActiveLocalities(),
     getEffectiveRuntimeConfig(),
+    listKitchenTiffinPlans(kitchen.id),
+    sessionUser ? listCurrentUserAddresses() : Promise.resolve([]),
   ]);
+  const customerAddresses = rawAddresses.map((a) => ({
+    id: a.id,
+    label: a.label,
+    line1: a.line1,
+    pincode: a.pincode,
+    isDefault: a.is_default,
+  }));
 
   const locality = localities.find((loc) => loc.id === kitchen.locality_id);
   const baseUrl = brandConfig.urls.siteUrl;
@@ -189,7 +208,7 @@ export default async function KitchenDetailPage({ params }: KitchenDetailPagePro
         ) : null}
       </header>
 
-      <ScheduleCartBuilder
+      <KitchenStorefrontTabs
         kitchenId={kitchen.id}
         kitchenSlug={kitchen.slug}
         kitchenName={kitchen.display_name}
@@ -197,6 +216,11 @@ export default async function KitchenDetailPage({ params }: KitchenDetailPagePro
         schedules={schedules}
         minOrderPaise={effectiveConfig.minOrderPaise}
         freeDeliveryThresholdPaise={effectiveConfig.freeDeliveryThresholdPaise}
+        tiffinPlans={tiffinPlans}
+        addresses={customerAddresses}
+        isAuthenticated={sessionUser !== null}
+        defaultStartDate={getIstDateIso(1)}
+        maxStartDate={getIstDateIso(60)}
       />
     </AuthenticatedMarketplaceShell>
   );

@@ -3,6 +3,7 @@
 "use client";
 
 import {
+  CalendarDays,
   ChefHat,
   ChevronDown,
   LogIn,
@@ -131,6 +132,15 @@ export function HeaderAccountMenu({
             >
               <Receipt aria-hidden="true" className="text-text-secondary size-4" />
               <span>Your orders</span>
+            </Link>
+
+            <Link
+              href={routes.customer.subscriptions}
+              onClick={() => setOpen(false)}
+              className="text-text-primary hover:bg-surface-muted focus-visible:outline-focus-ring flex min-h-[var(--btn-height-md)] items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <CalendarDays aria-hidden="true" className="text-text-secondary size-4" />
+              <span>My Tiffins</span>
             </Link>
 
             <Link

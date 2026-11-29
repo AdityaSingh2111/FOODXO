@@ -50,6 +50,7 @@ const DISCOVERY_LINKS = [
   { id: "explore", label: "Explore", href: routes.public.home },
   { id: "kitchens", label: "Kitchens", href: routes.public.kitchens },
   { id: "orders", label: "Orders", href: routes.customer.orders },
+  { id: "subscriptions", label: "Tiffins", href: routes.customer.subscriptions },
 ] as const;
 
 function isRouteActive(pathname: string, href: string): boolean {

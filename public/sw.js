@@ -22,6 +22,7 @@ const BYPASSED_EXACT_AND_PREFIXES = [
   "/chef",
   "/checkout",
   "/orders",
+  "/subscriptions",
   "/addresses",
   "/account",
   "/profile",

@@ -34,6 +34,9 @@ export const routes = {
     orders: "/orders",
     orderDetail: (orderId: string): string => `/orders/${safeSegment(orderId)}`,
     orderPayment: (orderId: string): string => `/orders/${safeSegment(orderId)}/payment`,
+    subscriptions: "/subscriptions",
+    subscriptionDetail: (subscriptionId: string): string =>
+      `/subscriptions/${safeSegment(subscriptionId)}`,
   },
   chef: {
     dashboard: "/chef",

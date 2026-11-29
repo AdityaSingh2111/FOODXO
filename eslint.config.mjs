@@ -24,6 +24,7 @@ const ALL_DOMAINS = [
   "domain-orders",
   "domain-payments",
   "domain-settlements",
+  "domain-subscriptions",
   "domain-engagement",
 ];
 
@@ -97,6 +98,7 @@ const config = [
         { type: "domain-orders", pattern: "src/server/domains/orders/**" },
         { type: "domain-payments", pattern: "src/server/domains/payments/**" },
         { type: "domain-settlements", pattern: "src/server/domains/settlements/**" },
+        { type: "domain-subscriptions", pattern: "src/server/domains/subscriptions/**" },
         { type: "domain-engagement", pattern: "src/server/domains/engagement/**" },
         { type: "server-adapters", pattern: "src/server/adapters/**" },
         { type: "server-orchestrators", pattern: "src/server/orchestrators/**" },
@@ -421,6 +423,7 @@ const config = [
                       "domain-orders",
                       "domain-payments",
                       "domain-settlements",
+                      "domain-subscriptions",
                       "domain-engagement",
                       "server-orchestrators",
                       "server-actions",
@@ -431,6 +434,28 @@ const config = [
                 },
               },
               message: "location domain may only depend on localities and operations.",
+            },
+            {
+              from: { element: { type: "domain-subscriptions" } },
+              disallow: {
+                to: {
+                  element: {
+                    types: [
+                      "domain-catalog",
+                      "domain-orders",
+                      "domain-payments",
+                      "domain-settlements",
+                      "domain-engagement",
+                      "server-orchestrators",
+                      "server-actions",
+                      "features",
+                      "app",
+                    ],
+                  },
+                },
+              },
+              message:
+                "subscriptions domain may only depend on kitchens, identity, localities, and operations.",
             },
           ],
         },
