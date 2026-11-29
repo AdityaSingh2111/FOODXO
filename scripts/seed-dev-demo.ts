@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { createClient } from "@supabase/supabase-js";
 
+import { ensureSamplePartnerAndPrepFixtures } from "./seed-dev-partner.mjs";
 import { ensureSampleSubscriptions } from "./seed-dev-subscriptions.mjs";
 
 import type { Database } from "../src/server/data/database.types";
@@ -1180,6 +1181,14 @@ export async function seedDevDemo(
   await ensureSampleSubscriptions(svc, {
     customerId: customerAccount.id,
     adminId: adminAccount.id,
+    primaryKitchenId,
+    customerAddressId,
+  });
+
+  await ensureSamplePartnerAndPrepFixtures(svc, {
+    customerId: customerAccount.id,
+    adminId: adminAccount.id,
+    primaryLocalityId,
     primaryKitchenId,
     customerAddressId,
   });

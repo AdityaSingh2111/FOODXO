@@ -200,6 +200,91 @@ export type Database = {
           },
         ];
       };
+      chef_onboarding_applications: {
+        Row: {
+          address_line: string;
+          admin_note: string | null;
+          created_at: string;
+          created_kitchen_id: string | null;
+          cuisine_summary: string;
+          delivery_radius_km: number;
+          fssai_number: string;
+          guidelines_accepted_at: string | null;
+          guidelines_checklist: NonNullable<Json>;
+          id: string;
+          kitchen_name: string;
+          kyc_doc_keys: NonNullable<Json>;
+          latitude: number;
+          locality_id: string;
+          longitude: number;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          status: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          address_line: string;
+          admin_note?: string | null;
+          created_at?: string;
+          created_kitchen_id?: string | null;
+          cuisine_summary: string;
+          delivery_radius_km?: number;
+          fssai_number: string;
+          guidelines_accepted_at?: string | null;
+          guidelines_checklist: NonNullable<Json>;
+          id?: string;
+          kitchen_name: string;
+          kyc_doc_keys?: NonNullable<Json>;
+          latitude: number;
+          locality_id: string;
+          longitude: number;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          status?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          address_line?: string;
+          admin_note?: string | null;
+          created_at?: string;
+          created_kitchen_id?: string | null;
+          cuisine_summary?: string;
+          delivery_radius_km?: number;
+          fssai_number?: string;
+          guidelines_accepted_at?: string | null;
+          guidelines_checklist?: NonNullable<Json>;
+          id?: string;
+          kitchen_name?: string;
+          kyc_doc_keys?: NonNullable<Json>;
+          latitude?: number;
+          locality_id?: string;
+          longitude?: number;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "chef_onboarding_applications_created_kitchen_id_fkey";
+            columns: ["created_kitchen_id"];
+            isOneToOne: false;
+            referencedRelation: "kitchens";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "chef_onboarding_applications_locality_id_fkey";
+            columns: ["locality_id"];
+            isOneToOne: false;
+            referencedRelation: "localities";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       inventory_movements: {
         Row: {
           created_at: string;
@@ -1910,6 +1995,20 @@ export type Database = {
       };
       is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_admin_aal2: { Args: Record<PropertyKey, never>; Returns: boolean };
+      list_chef_prep_subscription_meals: {
+        Args: { p_kitchen_id: string; p_service_date: string };
+        Returns: {
+          area_label: string;
+          customer_name: string;
+          cutoff_at: string;
+          dietary_type: string;
+          meal_day_id: string;
+          meal_slot: string;
+          plan_name: string;
+          status: string;
+          subscription_number: string;
+        }[];
+      };
       list_nearby_active_kitchens: {
         Args: { p_lat: number; p_limit?: number; p_lng: number };
         Returns: {
@@ -1928,6 +2027,7 @@ export type Database = {
         }[];
       };
       longtransactionsenabled: { Args: Record<PropertyKey, never>; Returns: boolean };
+      mark_subscription_meal_delivered: { Args: { p_meal_day_id: string }; Returns: Json };
       next_invoice_number: { Args: { p_fy: string }; Returns: string };
       populate_geometry_columns:
         | { Args: { tbl_oid: unknown; use_typmod?: boolean }; Returns: number }
@@ -1965,6 +2065,10 @@ export type Database = {
       };
       postgis_version: { Args: Record<PropertyKey, never>; Returns: string };
       postgis_wagyu_version: { Args: Record<PropertyKey, never>; Returns: string };
+      review_chef_application: {
+        Args: { p_application_id: string; p_decision: string; p_note?: string };
+        Returns: Json;
+      };
       rpc_claim_outbox_notifications: {
         Args: { p_batch_limit?: number };
         Returns: {
@@ -2417,6 +2521,22 @@ export type Database = {
           table_name: string;
         };
         Returns: string;
+      };
+      upsert_and_submit_chef_application: {
+        Args: {
+          p_address_line: string;
+          p_cuisine_summary: string;
+          p_delivery_radius_km: number;
+          p_fssai_number: string;
+          p_guidelines_checklist: Json;
+          p_kitchen_name: string;
+          p_kyc_doc_keys?: Json;
+          p_latitude: number;
+          p_locality_id: string;
+          p_longitude: number;
+          p_submit?: boolean;
+        };
+        Returns: Json;
       };
       verify_subscription_payment: {
         Args: { p_approve: boolean; p_note?: string; p_subscription_id: string };

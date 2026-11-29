@@ -142,3 +142,20 @@ export type {
   ToggleMealSkipRpcResult,
   VerifySubscriptionPaymentRpcResult,
 } from "./subscriptions.repo";
+
+export {
+  getChefApplicationByUserId,
+  listChefPrepSingleOrdersForDate,
+  listChefPrepSubscriptionMealsRpc,
+  markSubscriptionMealDeliveredRpc,
+  reviewChefApplicationRpc,
+  upsertAndSubmitChefApplicationRpc,
+} from "./partner.repo";
+export type {
+  ChefApplicationRow,
+  ChefPrepSingleOrderRow,
+  ChefPrepSubscriptionMealRow,
+  MarkMealDeliveredRpcResult,
+  ReviewChefApplicationRpcResult,
+  UpsertChefApplicationRpcResult,
+} from "./partner.repo";

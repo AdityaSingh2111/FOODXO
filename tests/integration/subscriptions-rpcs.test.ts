@@ -1,6 +1,8 @@
 // tests/integration/subscriptions-rpcs.test.ts
 // Live PostgreSQL RLS and atomic RPC integration tests for tiffin subscriptions.
 
+import crypto from "node:crypto";
+
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -49,6 +51,16 @@ function nextSundayIstIso(): string {
   return new Date(istMs).toISOString().slice(0, 10);
 }
 
+async function signInWithRetry(client: TypedClient, email: string, password: string) {
+  for (let i = 0; i < 4; i += 1) {
+    const res = await client.auth.signInWithPassword({ email, password });
+    if (!res.error) return;
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  const finalRes = await client.auth.signInWithPassword({ email, password });
+  expect(finalRes.error).toBeNull();
+}
+
 const localSupabase = await resolveReachableSupabase();
 
 describe.skipIf(!localSupabase)(
@@ -61,6 +73,7 @@ describe.skipIf(!localSupabase)(
     let customerClient: TypedClient;
     let otherClient: TypedClient;
     let adminClient: TypedClient;
+    let tempAdminId = "";
     let trialPlanId = "";
     let customerAddressId = "";
 
@@ -72,19 +85,21 @@ describe.skipIf(!localSupabase)(
       otherClient = createScopedClient(localSupabase.url, localSupabase.anonKey);
       adminClient = createScopedClient(localSupabase.url, localSupabase.anonKey);
 
+      const admEmail = `int-sub-admin-${crypto.randomUUID().slice(0, 8)}@demo.local`;
+      const admRes = await svcClient.auth.admin.createUser({
+        email: admEmail,
+        password: DEMO_PASSWORD,
+        email_confirm: true,
+        user_metadata: { full_name: "Integration Sub Admin" },
+      });
+      tempAdminId = admRes.data.user?.id ?? "";
+      expect(tempAdminId).toBeTruthy();
+      await svcClient.from("user_roles").insert({ profile_id: tempAdminId, role: "admin" });
+
       await Promise.all([
-        customerClient.auth.signInWithPassword({
-          email: "customer@demo.local",
-          password: DEMO_PASSWORD,
-        }),
-        otherClient.auth.signInWithPassword({
-          email: "chef2@demo.local",
-          password: DEMO_PASSWORD,
-        }),
-        adminClient.auth.signInWithPassword({
-          email: "admin@demo.local",
-          password: DEMO_PASSWORD,
-        }),
+        signInWithRetry(customerClient, "customer@demo.local", DEMO_PASSWORD),
+        signInWithRetry(otherClient, "chef2@demo.local", DEMO_PASSWORD),
+        signInWithRetry(adminClient, admEmail, DEMO_PASSWORD),
       ]);
 
       const custUser = summary.users.find((u) => u.email === "customer@demo.local");
@@ -110,8 +125,13 @@ describe.skipIf(!localSupabase)(
     }, 30000);
 
     afterAll(async () => {
-      if (!localSupabase || createdSubIds.length === 0) return;
-      await svcClient.from("tiffin_subscriptions").delete().in("id", createdSubIds);
+      if (!localSupabase) return;
+      if (createdSubIds.length > 0) {
+        await svcClient.from("tiffin_subscriptions").delete().in("id", createdSubIds);
+      }
+      if (tempAdminId) {
+        await svcClient.auth.admin.deleteUser(tempAdminId);
+      }
     });
 
     it("creates Mon-Sat schedule skipping Sundays, submits UTR, enforces AAL2 admin verify, and toggles rollover before cutoff", async () => {
@@ -163,13 +183,6 @@ describe.skipIf(!localSupabase)(
       });
       expect(aal1Res.error).not.toBeNull();
 
-      const adminId = (await adminClient.auth.getUser()).data.user?.id ?? "";
-      const { data: existingFactors } = await svcClient.auth.admin.mfa.listFactors({
-        userId: adminId,
-      });
-      for (const f of existingFactors?.factors ?? []) {
-        await svcClient.auth.admin.mfa.deleteFactor({ id: f.id, userId: adminId });
-      }
       const { data: enrolled } = await adminClient.auth.mfa.enroll({
         factorType: "totp",
         friendlyName: `int-sub-${Date.now()}`,
@@ -226,10 +239,6 @@ describe.skipIf(!localSupabase)(
         p_meal_day_id: firstDay?.id ?? "",
       });
       expect(pastCutoffRes.error?.message).toMatch(/Cut-off/i);
-
-      if (enrolled?.id) {
-        await svcClient.auth.admin.mfa.deleteFactor({ id: enrolled.id, userId: adminId });
-      }
     }, 20000);
   }
 );

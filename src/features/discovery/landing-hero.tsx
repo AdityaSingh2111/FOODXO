@@ -67,9 +67,9 @@ export function LandingHero({ localities, activeKitchenCount }: LandingHeroProps
               <Link href={routes.public.kitchens}>Order Fresh Meals</Link>
             </Button>
             <Button asChild variant="outline" size="lg">
-              <Link href={routes.chef.dashboard}>
+              <Link href={routes.public.partner}>
                 <ChefHat aria-hidden="true" className="size-4" />
-                <span>Join as a Home Chef</span>
+                <span>Partner as a Home Chef</span>
               </Link>
             </Button>
           </div>

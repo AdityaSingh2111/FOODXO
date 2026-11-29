@@ -70,9 +70,9 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
       "href",
       "/kitchens"
     );
-    expect(screen.getByRole("link", { name: "Join as a Home Chef" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Partner as a Home Chef" })).toHaveAttribute(
       "href",
-      "/chef"
+      "/partner"
     );
     expect(screen.getByText("4 Verified kitchens")).toBeInTheDocument();
     expect(screen.getByText("1 Area live")).toBeInTheDocument();

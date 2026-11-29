@@ -1,0 +1,174 @@
+// src/features/chef/daily-prep-sheet.tsx
+// Chef Daily Batch Prep Sheet aggregating tiffin subscribers and single pre-orders for Lunch & Dinner.
+"use client";
+
+import { Calendar, Printer } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { Button, Tabs, TabsContent, TabsList, TabsTrigger, toast } from "@/components/ui";
+import { routes } from "@/config/routes";
+import { formatIstServiceDate } from "@/lib/utils/ist-format";
+import { markSubscriptionMealDeliveredAction } from "@/server/actions/partner.actions";
+
+import { PrepSlotPanel } from "./prep-slot-panel";
+
+export interface DailyPrepAggregateRow {
+  readonly key: string;
+  readonly kind: "tiffin" | "single";
+  readonly label: string;
+  readonly quantity: number;
+}
+
+export interface DailyPrepSubscriberRow {
+  readonly mealDayId: string;
+  readonly subscriptionNumber: string;
+  readonly planName: string;
+  readonly dietaryType: string;
+  readonly mealSlot: string;
+  readonly status: string;
+  readonly customerName: string;
+  readonly areaLabel: string;
+  readonly canMarkDelivered: boolean;
+}
+
+export interface DailyPrepSingleOrderRow {
+  readonly orderId: string;
+  readonly orderNumber: string;
+  readonly customerName: string;
+  readonly status: string;
+  readonly itemSummary: string;
+  readonly totalPortions: number;
+}
+
+export interface DailyPrepSlotData {
+  readonly slot: "lunch" | "dinner";
+  readonly kpis: {
+    readonly totalToCook: number;
+    readonly tiffinSubscribers: number;
+    readonly singlePreOrders: number;
+    readonly skippedToday: number;
+  };
+  readonly aggregatedItems: readonly DailyPrepAggregateRow[];
+  readonly subscriberMeals: readonly DailyPrepSubscriberRow[];
+  readonly singleOrders: readonly DailyPrepSingleOrderRow[];
+}
+
+export interface DailyPrepSheetView {
+  readonly kitchenName: string;
+  readonly serviceDate: string;
+  readonly todayIst: string;
+  readonly tomorrowIst: string;
+  readonly lunch: DailyPrepSlotData;
+  readonly dinner: DailyPrepSlotData;
+}
+
+export interface DailyPrepSheetProps {
+  readonly initialData: DailyPrepSheetView;
+}
+
+/** Interactive Lunch/Dinner morning batch prep dashboard with Print and 1-tap Mark Delivered. */
+export function DailyPrepSheet({ initialData }: DailyPrepSheetProps) {
+  const router = useRouter();
+  const [data, setData] = useState<DailyPrepSheetView>(initialData);
+  const [deliveringId, setDeliveringId] = useState<string | null>(null);
+
+  async function handleMarkDelivered(slot: "lunch" | "dinner", mealDayId: string) {
+    setDeliveringId(mealDayId);
+    try {
+      const res = await markSubscriptionMealDeliveredAction({ mealDayId });
+      if (!res.ok) {
+        toast.error(res.error.message);
+        return;
+      }
+
+      setData((prev) => {
+        const targetSlot = prev[slot];
+        return {
+          ...prev,
+          [slot]: {
+            ...targetSlot,
+            subscriberMeals: targetSlot.subscriberMeals.map((meal) =>
+              meal.mealDayId === mealDayId
+                ? { ...meal, status: "delivered", canMarkDelivered: false }
+                : meal
+            ),
+          },
+        };
+      });
+      toast.success("Subscriber meal marked delivered and credit deducted.");
+      router.refresh();
+    } catch {
+      toast.error("Unable to mark subscriber meal delivered right now.");
+    } finally {
+      setDeliveringId(null);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="space-y-1">
+          <p className="text-text-secondary flex items-center gap-1.5 text-xs font-medium uppercase">
+            <Calendar aria-hidden="true" className="size-3.5" />
+            <span>
+              {data.kitchenName} · {formatIstServiceDate(data.serviceDate)}
+            </span>
+          </p>
+          <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+            Daily Batch Prep Sheet
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <Button
+            type="button"
+            variant={data.serviceDate === data.todayIst ? "primary" : "outline"}
+            size="md"
+            onClick={() => router.push(`${routes.chef.prep}?date=${data.todayIst}`)}
+          >
+            Today
+          </Button>
+          <Button
+            type="button"
+            variant={data.serviceDate === data.tomorrowIst ? "primary" : "outline"}
+            size="md"
+            onClick={() => router.push(`${routes.chef.prep}?date=${data.tomorrowIst}`)}
+          >
+            Tomorrow
+          </Button>
+          <Button type="button" variant="secondary" size="md" onClick={() => window.print()}>
+            <Printer aria-hidden="true" className="size-4" />
+            <span>Print Prep Sheet</span>
+          </Button>
+        </div>
+      </header>
+
+      <Tabs defaultValue="lunch" className="space-y-4">
+        <TabsList className="w-full max-w-xs justify-start print:hidden">
+          <TabsTrigger value="lunch" className="min-h-[var(--control-hit-size)] flex-1">
+            Lunch ({data.lunch.kpis.totalToCook})
+          </TabsTrigger>
+          <TabsTrigger value="dinner" className="min-h-[var(--control-hit-size)] flex-1">
+            Dinner ({data.dinner.kpis.totalToCook})
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="lunch">
+          <PrepSlotPanel
+            slotData={data.lunch}
+            deliveringId={deliveringId}
+            onMarkDelivered={(slot, id) => void handleMarkDelivered(slot, id)}
+          />
+        </TabsContent>
+        <TabsContent value="dinner">
+          <PrepSlotPanel
+            slotData={data.dinner}
+            deliveringId={deliveringId}
+            onMarkDelivered={(slot, id) => void handleMarkDelivered(slot, id)}
+          />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

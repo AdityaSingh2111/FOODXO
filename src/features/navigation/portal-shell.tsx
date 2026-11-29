@@ -5,6 +5,7 @@
 import {
   CalendarClock,
   ChefHat,
+  ClipboardList,
   CreditCard,
   LayoutDashboard,
   LogOut,
@@ -26,7 +27,15 @@ import { signOutAction } from "@/server/actions/auth.actions";
 import type { NavigationItem } from "@/components/ui";
 
 export type PortalIconKey =
-  "overview" | "menu" | "schedules" | "orders" | "payments" | "refunds" | "config" | "chef";
+  | "overview"
+  | "prep"
+  | "menu"
+  | "schedules"
+  | "orders"
+  | "payments"
+  | "refunds"
+  | "config"
+  | "chef";
 
 export interface PortalNavDescriptor {
   readonly id: string;
@@ -50,6 +59,7 @@ export interface PortalShellProps {
 
 const PORTAL_ICONS: Record<PortalIconKey, React.ReactNode> = {
   overview: <LayoutDashboard className="size-4" />,
+  prep: <ClipboardList className="size-4" />,
   menu: <Utensils className="size-4" />,
   schedules: <CalendarClock className="size-4" />,
   orders: <ShoppingBag className="size-4" />,

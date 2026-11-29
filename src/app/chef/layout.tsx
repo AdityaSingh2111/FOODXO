@@ -18,6 +18,7 @@ export const dynamic = "force-dynamic";
 
 const CHEF_NAV_ITEMS: readonly PortalNavDescriptor[] = [
   { id: "chef-overview", label: "Overview", href: routes.chef.dashboard, iconKey: "overview" },
+  { id: "chef-prep", label: "Daily Prep", href: routes.chef.prep, iconKey: "prep" },
   { id: "chef-menu", label: "Menu", href: routes.chef.menu, iconKey: "menu" },
   {
     id: "chef-schedules",

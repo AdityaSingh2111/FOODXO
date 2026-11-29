@@ -91,7 +91,7 @@ test.describe("Tiffin Subscription Engine (Plans, Upfront UPI, Admin Verify & Sk
       }
 
       // Reload customer subscription detail -> Active + 1-tap Skip Meal rollover
-      await customerPage.reload();
+      await customerPage.reload({ waitUntil: "networkidle" });
       await expect(customerPage.getByText("Active plan")).toBeVisible();
       await expect(customerPage.getByText("3 upcoming")).toBeVisible();
 

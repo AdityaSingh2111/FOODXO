@@ -66,7 +66,7 @@ describe("Storefront Editorial Landing & Upgraded Cards", () => {
     expect(screen.getByText(brandConfig.description)).toBeVisible();
     for (const [label, href] of [
       ["Order Fresh Meals", "/kitchens"],
-      ["Join as a Home Chef", "/chef"],
+      ["Partner as a Home Chef", "/partner"],
       ["Central Sector Demo", "/kitchens?locality=central-sector-demo"],
       ["View Menu & Meal Slots", "/kitchens/tiffin-ghar-demo"],
     ] as const) {

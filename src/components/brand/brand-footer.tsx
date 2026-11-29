@@ -76,6 +76,12 @@ export function BrandFooter({ compact = false, className }: BrandFooterProps) {
               Track orders
             </Link>
             <Link
+              href={routes.public.partner}
+              className="text-text-primary hover:text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              Partner as a Home Chef
+            </Link>
+            <Link
               href={routes.chef.dashboard}
               className="text-text-primary hover:text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
             >

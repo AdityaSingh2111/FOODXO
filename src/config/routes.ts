@@ -14,6 +14,8 @@ export const routes = {
     home: "/",
     kitchens: "/kitchens",
     kitchen: (slug: string): string => `/kitchens/${safeSegment(slug)}`,
+    partner: "/partner",
+    partnerApply: "/partner/apply",
     menu: "/menu",
     about: "/about",
     privacy: "/privacy",
@@ -40,6 +42,7 @@ export const routes = {
   },
   chef: {
     dashboard: "/chef",
+    prep: "/chef/prep",
     onboarding: "/chef/onboarding",
     dishes: "/chef/menu",
     menu: "/chef/menu",
