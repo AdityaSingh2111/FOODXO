@@ -70,14 +70,6 @@ export type OrderWithItems = Tables<"orders"> & {
   readonly order_items: readonly Tables<"order_items">[];
 };
 
-export type CustomerOrderSummaryRow = Tables<"orders"> & {
-  readonly kitchens: { readonly display_name: string; readonly slug: string } | null;
-  readonly order_items: readonly {
-    readonly item_name_snapshot: string;
-    readonly quantity: number;
-  }[];
-};
-
 export type KitchenOrderSummaryRow = Tables<"orders"> & {
   readonly order_items: readonly {
     readonly item_name_snapshot: string;
@@ -184,17 +176,13 @@ export async function listKitchenOrders(
   limit = 50
 ): Promise<Tables<"orders">[]> {
   let query = client.from("orders").select("*").eq("kitchen_id", kitchenId);
-
   if (status) {
     query = query.eq("status", status);
   }
-
   const { data, error } = await query.order("created_at", { ascending: false }).limit(limit);
-
   if (error) {
     throw mapPostgresError(error, "Unable to list kitchen orders.");
   }
-
   return data ?? [];
 }
 
@@ -212,33 +200,9 @@ export async function listKitchenOrderSummaries(
     .eq("kitchen_id", kitchenId)
     .order("created_at", { ascending: false })
     .limit(limit);
-
   if (error) {
     throw mapPostgresError(error, "Unable to list kitchen order summaries.");
   }
-
-  return data ?? [];
-}
-
-/**
- * Lists customer orders with kitchen identity and line-item summary projections.
- */
-export async function listCustomerOrderSummaries(
-  client: TypedSupabaseClient,
-  customerId: string,
-  limit = 20
-): Promise<CustomerOrderSummaryRow[]> {
-  const { data, error } = await client
-    .from("orders")
-    .select("*, kitchens(display_name, slug), order_items(item_name_snapshot, quantity)")
-    .eq("customer_id", customerId)
-    .order("created_at", { ascending: false })
-    .limit(limit);
-
-  if (error) {
-    throw mapPostgresError(error, "Unable to list customer order summaries.");
-  }
-
   return data ?? [];
 }
 

@@ -12,11 +12,13 @@ import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { MarketplaceHeader } from "@/features/navigation/marketplace-header";
 import { MobileBottomNav } from "@/features/navigation/mobile-bottom-nav";
+import { ActiveOrderPill } from "@/features/orders/active-order-pill";
 import { signOutAction } from "@/server/actions/auth.actions";
 
 import type { NavigationItem } from "@/components/ui";
 import type { MarketplaceAccountRole } from "@/features/navigation/header-account-menu";
 import type { HeaderLocalityOption } from "@/features/navigation/marketplace-header";
+import type { ActiveOrderPillData } from "@/features/orders/active-order-pill";
 
 export interface MarketplaceShellProps {
   /** Whether the visitor holds an authenticated Supabase SSR session. */
@@ -33,6 +35,8 @@ export interface MarketplaceShellProps {
   layout?: "topbar" | "sidebar" | undefined;
   /** Optional floating slot rendered safely within the layout. */
   floatingSlot?: React.ReactNode | undefined;
+  /** Optional customer active order rendered via floating tracker pill. */
+  activeOrder?: ActiveOrderPillData | null | undefined;
   /** Main scrollable page content. */
   children: React.ReactNode;
 }
@@ -56,6 +60,7 @@ export function MarketplaceShell({
   activeLocalitySlug,
   layout = "topbar",
   floatingSlot,
+  activeOrder,
   children,
 }: MarketplaceShellProps) {
   const pathname = usePathname() ?? routes.public.home;
@@ -147,7 +152,9 @@ export function MarketplaceShell({
 
       {floatingSlot ? (
         <div className="sticky bottom-20 z-[var(--z-sticky)] px-4 lg:bottom-3">{floatingSlot}</div>
-      ) : null}
+      ) : (
+        <ActiveOrderPill order={activeOrder} />
+      )}
 
       <MobileBottomNav isAuthenticated={isAuthenticated} userEmail={userEmail} roles={roles} />
     </div>

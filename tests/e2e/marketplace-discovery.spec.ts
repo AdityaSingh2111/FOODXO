@@ -8,9 +8,11 @@ import { assertNoHorizontalOverflow } from "./helpers/e2e-ui";
 
 test.describe("Marketplace public discovery, mobile nav & auth UI", () => {
   test("renders crisp hero above fold, trust strip, mobile bottom nav, directory filters, and Google OAuth button", async ({
+    context,
     page,
     viewport,
   }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
     const viewportWidth = viewport?.width ?? 1440;
     const isMobile = viewportWidth < 1024;
 
@@ -20,6 +22,7 @@ test.describe("Marketplace public discovery, mobile nav & auth UI", () => {
     await expect(heroHeading).toBeVisible();
     const orderCta = page.getByRole("link", { name: "Order Fresh Meals" });
     await expect(orderCta).toBeVisible();
+    await expect(page.getByTestId("slot-countdown-badge").first()).toBeVisible();
     if (isMobile) {
       const box = await orderCta.boundingBox();
       expect(box).not.toBeNull();
@@ -105,6 +108,23 @@ test.describe("Marketplace public discovery, mobile nav & auth UI", () => {
     await expect(
       page.getByRole("heading", { name: "Rajma Chawal Comfort Bowl" }).first()
     ).toBeVisible();
+
+    const shareButton = page.getByRole("button", { name: "Share Tiffin Ghar Kitchen" });
+    await expect(shareButton).toBeVisible();
+    const shareBox = await shareButton.boundingBox();
+    expect(shareBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await shareButton.click();
+
+    const whatsappLink = page.getByRole("link", { name: "Share on WhatsApp" });
+    await expect(whatsappLink).toBeVisible();
+    await expect(whatsappLink).toHaveAttribute(
+      "href",
+      new RegExp(`^https://wa\\.me/\\?text=.*${encodeURIComponent(brandConfig.shortName)}`)
+    );
+    await page.getByRole("button", { name: "Copy Link" }).click();
+    await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
     await assertNoHorizontalOverflow(page);
   });
 });

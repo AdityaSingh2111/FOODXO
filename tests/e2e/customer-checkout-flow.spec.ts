@@ -89,4 +89,49 @@ test.describe("Customer cart, checkout & manual UPI UTR flow", () => {
       await context.close();
     }
   });
+
+  test("shows floating ActiveOrderPill across routes and restores cart via 1-tap Order Again", async ({
+    page,
+    viewport,
+  }) => {
+    const isMobile = (viewport?.width ?? 1440) < 1024;
+    await signInViaLoginForm(page, "customer@demo.local", "/");
+
+    const pill = page.getByRole("complementary", { name: "Active order tracker" });
+    await expect(pill).toBeVisible();
+    await expect(pill.getByRole("link", { name: "Track" })).toHaveAttribute(
+      "href",
+      /\/orders\/[0-9a-f-]+$/
+    );
+
+    if (isMobile) {
+      const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
+      const pillBox = await pill.boundingBox();
+      const navBox = await mobileNav.boundingBox();
+      expect(pillBox).not.toBeNull();
+      expect(navBox).not.toBeNull();
+      expect((pillBox?.y ?? 999) + (pillBox?.height ?? 0)).toBeLessThanOrEqual(
+        (navBox?.y ?? 0) + 1
+      );
+    }
+    await assertNoHorizontalOverflow(page);
+
+    await page.goto("/orders");
+    await expect(pill).toBeVisible();
+
+    await pill.getByRole("button", { name: "Dismiss active order tracker" }).click();
+    await expect(pill).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Order Again" }).first().click();
+    await expect(page).toHaveURL(/\/kitchens\/tiffin-ghar-demo\?reorder=1$/);
+    await expect(pill).toHaveCount(0);
+
+    if (isMobile) {
+      const mobileBar = page.getByRole("region", { name: "Mobile order bag bar" });
+      await expect(mobileBar).toBeVisible();
+    } else {
+      await expect(page.getByRole("link", { name: "Proceed to checkout" })).toBeVisible();
+    }
+    await assertNoHorizontalOverflow(page);
+  });
 });

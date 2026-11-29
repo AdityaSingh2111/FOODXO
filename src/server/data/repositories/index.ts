@@ -18,6 +18,8 @@ export type {
   ScheduleWithItems,
   UpsertMenuItemInput,
 } from "./catalog.repo";
+export { listUpcomingPublishedScheduleCutoffs } from "./catalog-discovery.repo";
+export type { PublicKitchenScheduleCutoffRow } from "./catalog-discovery.repo";
 
 export {
   createAddress,
@@ -62,7 +64,6 @@ export {
   expireUnpaidOrdersRpc,
   getOrderByIdWithItems,
   listCustomerOrders,
-  listCustomerOrderSummaries,
   listKitchenOrders,
   listKitchenOrderSummaries,
   listOrderStatusHistory,
@@ -70,7 +71,6 @@ export {
   transitionOrderStatus,
 } from "./orders.repo";
 export type {
-  CustomerOrderSummaryRow,
   ExpireUnpaidOrdersResult,
   KitchenOrderSummaryRow,
   OrderWithItems,
@@ -80,6 +80,15 @@ export type {
   TransitionOrderStatusInput,
   TransitionOrderStatusResult,
 } from "./orders.repo";
+export {
+  ACTIVE_CUSTOMER_ORDER_STATUSES,
+  getLatestCustomerActiveOrderSummary,
+  listCustomerOrderSummaries,
+} from "./orders-customer.repo";
+export type {
+  CustomerActiveOrderSummaryRow,
+  CustomerOrderSummaryRow,
+} from "./orders-customer.repo";
 
 export {
   getPaymentByOrderId,

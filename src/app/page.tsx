@@ -20,9 +20,11 @@ import { LandingHowItWorks } from "@/features/discovery/landing-how-it-works";
 import { LandingTrustStrip } from "@/features/discovery/landing-trust-strip";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { listPublicKitchenNextSlots } from "@/server/domains/catalog/catalog.service";
 import { listPublicKitchens } from "@/server/domains/kitchens/kitchens.service";
 import { listActiveLocalities } from "@/server/domains/localities/localities.service";
 
+import type { PublicKitchenNextSlot } from "@/server/domains/catalog/catalog.service";
 import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
@@ -33,15 +35,22 @@ export const metadata: Metadata = buildPageMetadata({
   canonicalPath: routes.public.home,
 });
 
-async function loadLandingDiscoveryData() {
+async function loadLandingDiscoveryData(): Promise<{
+  localities: Awaited<ReturnType<typeof listActiveLocalities>>;
+  kitchens: Awaited<ReturnType<typeof listPublicKitchens>>;
+  nextSlots: Record<string, PublicKitchenNextSlot>;
+}> {
   try {
     const [localities, kitchens] = await Promise.all([
       listActiveLocalities(),
       listPublicKitchens(),
     ]);
-    return { localities, kitchens };
+    const nextSlots = await listPublicKitchenNextSlots(kitchens.map((k) => k.id)).catch(
+      (): Record<string, PublicKitchenNextSlot> => ({})
+    );
+    return { localities, kitchens, nextSlots };
   } catch {
-    return { localities: [], kitchens: [] };
+    return { localities: [], kitchens: [], nextSlots: {} };
   }
 }
 
@@ -49,7 +58,7 @@ async function loadLandingDiscoveryData() {
  * Public discovery entry showcasing editorial hero, trust strip, workflow, localities, and kitchens.
  */
 export default async function HomePage() {
-  const { localities, kitchens } = await loadLandingDiscoveryData();
+  const { localities, kitchens, nextSlots } = await loadLandingDiscoveryData();
   const localityById = new Map(localities.map((loc) => [loc.id, loc.name] as const));
   const kitchenCountByLocality = new Map<string, number>();
   for (const kitchen of kitchens) {
@@ -140,20 +149,25 @@ export default async function HomePage() {
           />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {featuredKitchens.map((kitchen) => (
-              <KitchenCard
-                key={kitchen.id}
-                kitchen={{
-                  id: kitchen.id,
-                  slug: kitchen.slug,
-                  displayName: kitchen.display_name,
-                  description: kitchen.description,
-                  isAcceptingOrders: kitchen.is_accepting_orders,
-                  fssaiNumber: kitchen.fssai_number,
-                  localityName: localityById.get(kitchen.locality_id),
-                }}
-              />
-            ))}
+            {featuredKitchens.map((kitchen) => {
+              const nextSlot = nextSlots[kitchen.id];
+              return (
+                <KitchenCard
+                  key={kitchen.id}
+                  kitchen={{
+                    id: kitchen.id,
+                    slug: kitchen.slug,
+                    displayName: kitchen.display_name,
+                    description: kitchen.description,
+                    isAcceptingOrders: kitchen.is_accepting_orders,
+                    fssaiNumber: kitchen.fssai_number,
+                    localityName: localityById.get(kitchen.locality_id),
+                    nextSlotLabel: nextSlot?.mealSlot ?? null,
+                    nextCutoffAt: nextSlot?.orderCutoffAt ?? null,
+                  }}
+                />
+              );
+            })}
           </div>
         )}
       </section>

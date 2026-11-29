@@ -3,6 +3,7 @@
 import { MarketplaceShell } from "@/features/navigation/marketplace-shell";
 import { getOptionalNavigationSession } from "@/server/auth/session";
 import { listActiveLocalities } from "@/server/domains/localities/localities.service";
+import { getOptionalCustomerActiveOrder } from "@/server/domains/orders/customer-order-tracker.service";
 
 export interface AuthenticatedMarketplaceShellProps {
   /** Active locality slug pre-selected in the header selector on filtered discovery pages. */
@@ -24,6 +25,8 @@ export async function AuthenticatedMarketplaceShell({
     listActiveLocalities().catch(() => []),
   ]);
 
+  const activeOrder = session ? await getOptionalCustomerActiveOrder().catch(() => null) : null;
+
   const localities = localitiesRaw.map((loc) => ({
     id: loc.id,
     slug: loc.slug,
@@ -37,6 +40,7 @@ export async function AuthenticatedMarketplaceShell({
       roles={session?.roles ?? []}
       localities={localities}
       activeLocalitySlug={activeLocalitySlug}
+      activeOrder={activeOrder}
     >
       {children}
     </MarketplaceShell>

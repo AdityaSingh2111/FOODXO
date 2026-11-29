@@ -22,6 +22,7 @@ import type { DietaryType } from "@/lib/validation/catalog.schema";
 
 export interface ScheduleMenuItemView {
   readonly menuScheduleItemId: string;
+  readonly menuItemId?: string | undefined;
   readonly name: string;
   readonly description: string;
   readonly portionDescription: string;

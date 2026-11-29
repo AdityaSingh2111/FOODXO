@@ -14,6 +14,7 @@ import {
   OrderBreakdownCard,
   OrderRefundsCard,
 } from "@/features/orders/order-detail-sections";
+import { ReorderButton } from "@/features/orders/reorder-button";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { formatIstDateTime } from "@/lib/utils/ist-format";
 import { uuidSchema } from "@/lib/validation";
@@ -102,6 +103,13 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
 
   const statusMeta = ORDER_STATUS_META[order.status];
   const paymentMeta = payment ? PAYMENT_STATUS_META[payment.status] : null;
+  const canReorder =
+    (order.status === "delivered" ||
+      order.status === "completed" ||
+      order.status === "cancelled" ||
+      order.status === "expired") &&
+    Boolean(kitchen?.slug) &&
+    order.order_items.length > 0;
 
   return (
     <AuthenticatedMarketplaceShell>
@@ -109,6 +117,16 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
         <Button asChild variant="ghost" size="md">
           <Link href={routes.customer.orders}>Back to your orders</Link>
         </Button>
+        {canReorder && kitchen?.slug ? (
+          <ReorderButton
+            kitchenSlug={kitchen.slug}
+            items={order.order_items.map((item) => ({
+              menuItemId: item.menu_item_id,
+              name: item.item_name_snapshot,
+              quantity: item.quantity,
+            }))}
+          />
+        ) : null}
       </div>
 
       <header className="border-border-subtle bg-surface space-y-2 rounded-[var(--card-radius)] border p-5">

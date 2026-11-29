@@ -8,6 +8,7 @@ import { Badge, Button, StatusIndicator } from "@/components/ui";
 import { getClientEnv } from "@/config/env.client";
 import { routes } from "@/config/routes";
 import { ScheduleCartBuilder } from "@/features/discovery/schedule-cart-builder";
+import { ShareKitchenButton } from "@/features/discovery/share-kitchen-button";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import {
@@ -104,6 +105,7 @@ export default async function KitchenDetailPage({ params }: KitchenDetailPagePro
         const dish = item.menu_items;
         return {
           menuScheduleItemId: item.id,
+          menuItemId: item.menu_item_id,
           name: dish?.name ?? "Meal item",
           description: dish?.description ?? "",
           portionDescription: dish?.portion_description ?? "1 portion",
@@ -162,10 +164,17 @@ export default async function KitchenDetailPage({ params }: KitchenDetailPagePro
             </h1>
           </div>
 
-          <StatusIndicator
-            label={kitchen.is_accepting_orders ? "Accepting orders" : "Paused"}
-            tone={kitchen.is_accepting_orders ? "success" : "neutral"}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusIndicator
+              label={kitchen.is_accepting_orders ? "Accepting orders" : "Paused"}
+              tone={kitchen.is_accepting_orders ? "success" : "neutral"}
+            />
+            <ShareKitchenButton
+              kitchenName={kitchen.display_name}
+              kitchenSlug={kitchen.slug}
+              baseUrl={baseUrl}
+            />
+          </div>
         </div>
 
         <p className="text-text-secondary max-w-3xl text-sm leading-relaxed sm:text-base">
@@ -182,6 +191,7 @@ export default async function KitchenDetailPage({ params }: KitchenDetailPagePro
 
       <ScheduleCartBuilder
         kitchenId={kitchen.id}
+        kitchenSlug={kitchen.slug}
         kitchenName={kitchen.display_name}
         isAcceptingOrders={kitchen.is_accepting_orders}
         schedules={schedules}

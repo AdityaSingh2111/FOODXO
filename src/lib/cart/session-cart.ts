@@ -222,3 +222,6 @@ function getBelowLgSnapshot(): boolean {
 export function useIsBelowLgViewport(): boolean {
   return useSyncExternalStore(subscribeBelowLg, getBelowLgSnapshot, () => false);
 }
+
+export { consumeReorderIntent, saveReorderIntent } from "@/lib/cart/reorder-intent";
+export type { ReorderIntent, ReorderIntentItem } from "@/lib/cart/reorder-intent";

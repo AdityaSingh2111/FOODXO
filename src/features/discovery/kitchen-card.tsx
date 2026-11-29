@@ -16,6 +16,7 @@ import {
   StatusIndicator,
 } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { SlotCountdownBadge } from "@/features/discovery/slot-countdown-badge";
 
 export interface PublicKitchenCardData {
   readonly id: string;
@@ -25,6 +26,8 @@ export interface PublicKitchenCardData {
   readonly isAcceptingOrders: boolean;
   readonly fssaiNumber: string | null;
   readonly localityName?: string | undefined;
+  readonly nextSlotLabel?: string | null | undefined;
+  readonly nextCutoffAt?: string | null | undefined;
 }
 
 export interface KitchenCardProps {
@@ -83,7 +86,10 @@ export function KitchenCard({ kitchen }: KitchenCardProps) {
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="pt-0">
+      <CardContent className="flex flex-wrap items-center justify-between gap-2 pt-0">
+        {kitchen.isAcceptingOrders && kitchen.nextSlotLabel && kitchen.nextCutoffAt ? (
+          <SlotCountdownBadge mealSlot={kitchen.nextSlotLabel} cutoffAt={kitchen.nextCutoffAt} />
+        ) : null}
         {kitchen.fssaiNumber ? (
           <p className="tabular-nums-currency text-text-tertiary text-xs">
             FSSAI Reg: {kitchen.fssaiNumber}

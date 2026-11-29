@@ -10,6 +10,7 @@ import { KitchenDirectoryFilters } from "@/features/discovery/kitchen-directory-
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { readSingleQueryParam } from "@/lib/auth/safe-redirect";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { listPublicKitchenNextSlots } from "@/server/domains/catalog/catalog.service";
 import { listPublicKitchens } from "@/server/domains/kitchens/kitchens.service";
 import { listActiveLocalities } from "@/server/domains/localities/localities.service";
 
@@ -43,6 +44,7 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
   let localities: Awaited<ReturnType<typeof listActiveLocalities>> = [];
   let kitchens: Awaited<ReturnType<typeof listPublicKitchens>> = [];
   let matchedLocality: Awaited<ReturnType<typeof listActiveLocalities>>[number] | undefined;
+  let nextSlots: Awaited<ReturnType<typeof listPublicKitchenNextSlots>> = {};
 
   try {
     localities = await listActiveLocalities();
@@ -52,9 +54,11 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
 
     kitchens =
       localitySlug && !matchedLocality ? [] : await listPublicKitchens(matchedLocality?.id);
+    nextSlots = await listPublicKitchenNextSlots(kitchens.map((k) => k.id)).catch(() => ({}));
   } catch {
     localities = [];
     kitchens = [];
+    nextSlots = {};
   }
 
   const normalizedQuery = searchQuery.toLowerCase();
@@ -116,20 +120,25 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
           />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredKitchens.map((kitchen) => (
-              <KitchenCard
-                key={kitchen.id}
-                kitchen={{
-                  id: kitchen.id,
-                  slug: kitchen.slug,
-                  displayName: kitchen.display_name,
-                  description: kitchen.description,
-                  isAcceptingOrders: kitchen.is_accepting_orders,
-                  fssaiNumber: kitchen.fssai_number,
-                  localityName: localityById.get(kitchen.locality_id),
-                }}
-              />
-            ))}
+            {filteredKitchens.map((kitchen) => {
+              const nextSlot = nextSlots[kitchen.id];
+              return (
+                <KitchenCard
+                  key={kitchen.id}
+                  kitchen={{
+                    id: kitchen.id,
+                    slug: kitchen.slug,
+                    displayName: kitchen.display_name,
+                    description: kitchen.description,
+                    isAcceptingOrders: kitchen.is_accepting_orders,
+                    fssaiNumber: kitchen.fssai_number,
+                    localityName: localityById.get(kitchen.locality_id),
+                    nextSlotLabel: nextSlot?.mealSlot ?? null,
+                    nextCutoffAt: nextSlot?.orderCutoffAt ?? null,
+                  }}
+                />
+              );
+            })}
           </div>
         )}
       </section>

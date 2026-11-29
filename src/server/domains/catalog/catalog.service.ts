@@ -12,6 +12,7 @@ import {
   getScheduleWithItems,
   listKitchenMenuItems,
   listPublishedSchedulesWithItemsByKitchen,
+  listUpcomingPublishedScheduleCutoffs,
   upsertMenuItem,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
@@ -164,4 +165,43 @@ export async function getOrderScheduleSummary(
   const db = client ?? (await createServerSupabaseClient());
   const validatedId = uuidSchema.parse(scheduleId);
   return getScheduleWithItems(db, validatedId);
+}
+
+export interface PublicKitchenNextSlot {
+  readonly kitchenId: string;
+  readonly mealSlot: string;
+  readonly orderCutoffAt: string;
+}
+
+/**
+ * Returns each public kitchen's nearest open upcoming meal schedule keyed by kitchen ID.
+ */
+export async function listPublicKitchenNextSlots(
+  kitchenIds: readonly string[],
+  client?: TypedSupabaseClient
+): Promise<Record<string, PublicKitchenNextSlot>> {
+  const validIds = kitchenIds
+    .map((id) => uuidSchema.safeParse(id))
+    .filter((parsed): parsed is { success: true; data: string } => parsed.success)
+    .map((parsed) => parsed.data);
+
+  if (validIds.length === 0) {
+    return {};
+  }
+
+  const db = client ?? (await createServerSupabaseClient());
+  const rows = await listUpcomingPublishedScheduleCutoffs(db, validIds, new Date().toISOString());
+
+  const nextByKitchen: Record<string, PublicKitchenNextSlot> = {};
+  for (const row of rows) {
+    if (!nextByKitchen[row.kitchen_id]) {
+      nextByKitchen[row.kitchen_id] = {
+        kitchenId: row.kitchen_id,
+        mealSlot: row.meal_slot,
+        orderCutoffAt: row.order_cutoff_at,
+      };
+    }
+  }
+
+  return nextByKitchen;
 }

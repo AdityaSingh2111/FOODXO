@@ -7,6 +7,7 @@ import { OrderSummaryCard } from "@/components/patterns";
 import { Button, EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
+import { ReorderButton } from "@/features/orders/reorder-button";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { requireAuthenticatedUser } from "@/server/auth/session";
 import { listCustomerOrderSummaries } from "@/server/domains/orders/orders.service";
@@ -69,6 +70,13 @@ export default async function CustomerOrdersPage() {
               const itemSummary = order.order_items
                 .map((item) => `${item.item_name_snapshot} ×${item.quantity}`)
                 .join(", ");
+              const canReorder =
+                (order.status === "delivered" ||
+                  order.status === "completed" ||
+                  order.status === "cancelled" ||
+                  order.status === "expired") &&
+                Boolean(order.kitchens?.slug) &&
+                order.order_items.length > 0;
 
               return (
                 <OrderSummaryCard
@@ -81,6 +89,18 @@ export default async function CustomerOrdersPage() {
                   totalPaise={order.grand_total_paise}
                   createdAt={order.created_at}
                   href={routes.customer.orderDetail(order.id)}
+                  action={
+                    canReorder && order.kitchens?.slug ? (
+                      <ReorderButton
+                        kitchenSlug={order.kitchens.slug}
+                        items={order.order_items.map((item) => ({
+                          menuItemId: item.menu_item_id,
+                          name: item.item_name_snapshot,
+                          quantity: item.quantity,
+                        }))}
+                      />
+                    ) : undefined
+                  }
                 />
               );
             })}

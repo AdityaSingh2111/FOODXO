@@ -18,6 +18,7 @@ import { runtimeFallbackDefaults } from "@/config/defaults";
 import { LiveOrderBagPanel } from "@/features/discovery/live-order-bag-panel";
 import { ScheduleSlotSection } from "@/features/discovery/schedule-slot-section";
 import { ScheduleStickyBar } from "@/features/discovery/schedule-sticky-bar";
+import { useApplyReorderIntent } from "@/features/discovery/use-apply-reorder-intent";
 import { buildCheckoutHref, syncSessionCart, useIsBelowLgViewport } from "@/lib/cart/session-cart";
 import { formatIstServiceDate } from "@/lib/utils/ist-format";
 import { isBeforeCutoff } from "@/lib/utils/time";
@@ -31,17 +32,12 @@ export type { ScheduleMenuItemView };
 export type KitchenScheduleView = ScheduleSlotSummary;
 
 export interface ScheduleCartBuilderProps {
-  /** Approved kitchen UUID. */
   kitchenId: string;
-  /** Kitchen display name used in bag sidebar and toast feedback. */
+  kitchenSlug?: string | undefined;
   kitchenName: string;
-  /** Whether the chef is currently accepting incoming orders. */
   isAcceptingOrders: boolean;
-  /** Published schedules with dish items and remaining portions. */
   schedules: readonly KitchenScheduleView[];
-  /** Authoritative minimum food subtotal required for checkout. */
   minOrderPaise: number;
-  /** Authoritative threshold above which delivery fee becomes ₹0. */
   freeDeliveryThresholdPaise?: number | undefined;
 }
 
@@ -54,10 +50,11 @@ type DietaryFilterValue = "all" | DietaryType;
 
 /**
  * Displays published schedules inside a 65/35 desktop split-pane layout with slot tabs,
- * dietary filter pills, sticky glassmorphism Live Order Bag Sidebar, and mobile BottomSheet drawer.
+ * dietary filter pills, sticky Live Order Bag Sidebar, and mobile BottomSheet drawer.
  */
 export function ScheduleCartBuilder({
   kitchenId,
+  kitchenSlug,
   kitchenName,
   isAcceptingOrders,
   schedules,
@@ -70,6 +67,13 @@ export function ScheduleCartBuilder({
   const [selection, setSelection] = useState<CartSelectionState>({
     scheduleId: schedules[0]?.id ?? null,
     quantities: {},
+  });
+
+  useApplyReorderIntent({
+    kitchenSlug,
+    isAcceptingOrders,
+    schedules,
+    onApplySelection: (scheduleId, quantities) => setSelection({ scheduleId, quantities }),
   });
 
   useEffect(() => {
@@ -125,21 +129,14 @@ export function ScheduleCartBuilder({
   const bagEntries: LiveBagItemEntry[] = [];
   let selectedCount = 0;
   let subtotalPaise = 0;
-  if (activeSchedule) {
-    for (const item of activeSchedule.items) {
-      const qty = selection.quantities[item.menuScheduleItemId] ?? 0;
-      if (qty > 0) {
-        selectedCount += qty;
-        subtotalPaise += item.unitPricePaise * qty;
-        bagEntries.push({ item, quantity: qty });
-      }
+  for (const item of activeSchedule?.items ?? []) {
+    const qty = selection.quantities[item.menuScheduleItemId] ?? 0;
+    if (qty > 0) {
+      selectedCount += qty;
+      subtotalPaise += item.unitPricePaise * qty;
+      bagEntries.push({ item, quantity: qty });
     }
   }
-
-  const canProceed = !activeSlotDisabled && selectedCount > 0 && subtotalPaise >= minOrderPaise;
-  const checkoutHref = activeSchedule
-    ? buildCheckoutHref(kitchenId, activeSchedule.id, selection.quantities)
-    : buildCheckoutHref(kitchenId, "", {});
 
   const hasNonVegItems = schedules.some((s) => s.items.some((i) => i.dietaryType === "non_veg"));
   const dietaryOptions: ReadonlyArray<{ value: DietaryFilterValue; label: string }> = [
@@ -162,8 +159,10 @@ export function ScheduleCartBuilder({
     minOrderPaise,
     freeDeliveryThresholdPaise,
     slotDisabled: activeSlotDisabled,
-    canProceed,
-    checkoutHref,
+    canProceed: !activeSlotDisabled && selectedCount > 0 && subtotalPaise >= minOrderPaise,
+    checkoutHref: activeSchedule
+      ? buildCheckoutHref(kitchenId, activeSchedule.id, selection.quantities)
+      : buildCheckoutHref(kitchenId, "", {}),
     onAdjustQuantity: (item: ScheduleMenuItemView, delta: number) => {
       if (activeSchedule) updateQuantity(activeSchedule, item, delta);
     },
