@@ -18,6 +18,7 @@ export const routes = {
     about: "/about",
     privacy: "/privacy",
     terms: "/terms",
+    offline: "/offline",
   },
   auth: {
     login: "/auth/login",

@@ -25,7 +25,7 @@ export default function robots(): MetadataRoute.Robots {
           routes.admin.dashboard,
           "/auth",
           "/api",
-          "/offline",
+          routes.public.offline,
         ],
       },
     ],
