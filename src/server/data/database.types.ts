@@ -212,6 +212,7 @@ export type Database = {
           guidelines_accepted_at: string | null;
           guidelines_checklist: NonNullable<Json>;
           id: string;
+          is_pure_veg: boolean;
           kitchen_name: string;
           kyc_doc_keys: NonNullable<Json>;
           latitude: number;
@@ -235,6 +236,7 @@ export type Database = {
           guidelines_accepted_at?: string | null;
           guidelines_checklist: NonNullable<Json>;
           id?: string;
+          is_pure_veg?: boolean;
           kitchen_name: string;
           kyc_doc_keys?: NonNullable<Json>;
           latitude: number;
@@ -257,6 +259,7 @@ export type Database = {
           guidelines_accepted_at?: string | null;
           guidelines_checklist?: NonNullable<Json>;
           id?: string;
+          is_pure_veg?: boolean;
           kitchen_name?: string;
           kyc_doc_keys?: NonNullable<Json>;
           latitude?: number;
@@ -522,6 +525,7 @@ export type Database = {
           fssai_number: string | null;
           id: string;
           is_accepting_orders: boolean;
+          is_pure_veg: boolean;
           latitude: number | null;
           locality_id: string;
           location: unknown;
@@ -544,6 +548,7 @@ export type Database = {
           fssai_number?: string | null;
           id?: string;
           is_accepting_orders?: boolean;
+          is_pure_veg?: boolean;
           latitude?: number | null;
           locality_id: string;
           location?: unknown;
@@ -565,6 +570,7 @@ export type Database = {
           fssai_number?: string | null;
           id?: string;
           is_accepting_orders?: boolean;
+          is_pure_veg?: boolean;
           latitude?: number | null;
           locality_id?: string;
           location?: unknown;
@@ -1586,11 +1592,13 @@ export type Database = {
           id: string;
           is_active: boolean;
           kitchen_id: string;
+          max_skips: number;
           meal_credits: number;
           meal_slot: string;
           name: string;
           plan_type: string;
           price_paise: number;
+          service_days: string;
           weekly_menu: NonNullable<Json>;
         };
         ComputedFields: never;
@@ -1601,11 +1609,13 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           kitchen_id: string;
+          max_skips?: number;
           meal_credits: number;
           meal_slot: string;
           name: string;
           plan_type: string;
           price_paise: number;
+          service_days?: string;
           weekly_menu: NonNullable<Json>;
         };
         Update: {
@@ -1615,11 +1625,13 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           kitchen_id?: string;
+          max_skips?: number;
           meal_credits?: number;
           meal_slot?: string;
           name?: string;
           plan_type?: string;
           price_paise?: number;
+          service_days?: string;
           weekly_menu?: NonNullable<Json>;
         };
         Relationships: [
@@ -1640,15 +1652,18 @@ export type Database = {
           customer_id: string;
           id: string;
           kitchen_id: string;
+          max_skips: number;
           payment_submitted_at: string | null;
           plan_id: string;
           remaining_credits: number;
+          skips_used: number;
           start_date: string;
           status: string;
           subscription_number: string;
           total_credits: number;
           total_paise: number;
           upi_utr: string | null;
+          valid_until: string;
           verified_at: string | null;
           verified_by: string | null;
         };
@@ -1660,15 +1675,18 @@ export type Database = {
           customer_id: string;
           id?: string;
           kitchen_id: string;
+          max_skips?: number;
           payment_submitted_at?: string | null;
           plan_id: string;
           remaining_credits: number;
+          skips_used?: number;
           start_date: string;
           status: string;
           subscription_number: string;
           total_credits: number;
           total_paise: number;
           upi_utr?: string | null;
+          valid_until: string;
           verified_at?: string | null;
           verified_by?: string | null;
         };
@@ -1679,15 +1697,18 @@ export type Database = {
           customer_id?: string;
           id?: string;
           kitchen_id?: string;
+          max_skips?: number;
           payment_submitted_at?: string | null;
           plan_id?: string;
           remaining_credits?: number;
+          skips_used?: number;
           start_date?: string;
           status?: string;
           subscription_number?: string;
           total_credits?: number;
           total_paise?: number;
           upi_utr?: string | null;
+          valid_until?: string;
           verified_at?: string | null;
           verified_by?: string | null;
         };
@@ -1933,6 +1954,10 @@ export type Database = {
             };
             Returns: string;
           };
+      compute_tiffin_meal_cutoff: {
+        Args: { p_meal_slot: string; p_plan_cutoff?: string; p_service_date: string };
+        Returns: string;
+      };
       create_tiffin_subscription: {
         Args: { p_address_id: string; p_plan_id: string; p_start_date: string };
         Returns: Json;
@@ -2019,6 +2044,7 @@ export type Database = {
           fssai_number: string;
           id: string;
           is_accepting_orders: boolean;
+          is_pure_veg: boolean;
           latitude: number;
           locality_id: string;
           locality_name: string;
@@ -2529,6 +2555,7 @@ export type Database = {
           p_delivery_radius_km: number;
           p_fssai_number: string;
           p_guidelines_checklist: Json;
+          p_is_pure_veg?: boolean;
           p_kitchen_name: string;
           p_kyc_doc_keys?: Json;
           p_latitude: number;

@@ -1,11 +1,11 @@
 // src/server/data/repositories/catalog-discovery.repo.ts
-// Lightweight batch queries for public kitchen schedule cutoffs, menu search terms, and tiffin signals.
+// Lightweight batch queries for public kitchen schedule cutoffs, menu search terms, Pure Veg flags, and tiffin signals.
 import "server-only";
 
-import { DIETARY_TYPES, weeklyMenuSchema } from "@/lib/validation";
+import { DIETARY_TYPES, TIFFIN_MEAL_SLOTS, weeklyMenuSchema } from "@/lib/validation";
 import { mapPostgresError } from "@/server/data/pg-error";
 
-import type { WeeklyMenu } from "@/lib/validation";
+import type { TiffinMealSlot, TiffinServiceDays, WeeklyMenu } from "@/lib/validation";
 import type { DietaryType } from "@/lib/validation/catalog.schema";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
@@ -24,10 +24,11 @@ export interface KitchenDiscoveryEnrichment {
   readonly lowestPerMealPaise: number | null;
   readonly weeklyMenuPreview: {
     readonly planName: string;
-    readonly mealSlot: "lunch" | "dinner";
+    readonly mealSlot: TiffinMealSlot;
+    readonly serviceDays: TiffinServiceDays;
     readonly menu: WeeklyMenu;
   } | null;
-  readonly planSlots: readonly ("lunch" | "dinner")[];
+  readonly planSlots: readonly TiffinMealSlot[];
   readonly searchableDishes: readonly string[];
 }
 
@@ -62,9 +63,13 @@ function isValidDietaryType(raw: string): raw is DietaryType {
   return (DIETARY_TYPES as readonly string[]).includes(raw);
 }
 
+function isValidTiffinSlot(raw: string): raw is TiffinMealSlot {
+  return (TIFFIN_MEAL_SLOTS as readonly string[]).includes(raw);
+}
+
 /**
- * Batch-loads discovery enrichment (photos, dietary classifications, tiffin plan previews,
- * and dish names) for public kitchens in two parallel RLS-enforced queries.
+ * Batch-loads discovery enrichment (photos, Pure Veg flags, dietary types, tiffin plan previews,
+ * and dish names) for public kitchens in parallel RLS-enforced queries.
  */
 export async function batchLoadKitchenDiscoveryEnrichments(
   client: TypedSupabaseClient,
@@ -75,7 +80,8 @@ export async function batchLoadKitchenDiscoveryEnrichments(
   }
 
   const ids = [...kitchenIds];
-  const [menuRes, planRes] = await Promise.all([
+  const [kitchenRes, menuRes, planRes] = await Promise.all([
+    client.from("kitchens").select("id, is_pure_veg").in("id", ids),
     client
       .from("menu_items")
       .select("kitchen_id, name, dietary_type, photo_url")
@@ -83,12 +89,17 @@ export async function batchLoadKitchenDiscoveryEnrichments(
       .eq("is_active", true),
     client
       .from("tiffin_plans")
-      .select("kitchen_id, name, meal_slot, dietary_type, price_paise, meal_credits, weekly_menu")
+      .select(
+        "kitchen_id, name, meal_slot, service_days, dietary_type, price_paise, meal_credits, weekly_menu"
+      )
       .in("kitchen_id", ids)
       .eq("is_active", true)
       .order("meal_credits", { ascending: true }),
   ]);
 
+  if (kitchenRes.error) {
+    throw mapPostgresError(kitchenRes.error, "Unable to load kitchen metadata.");
+  }
   if (menuRes.error) {
     throw mapPostgresError(menuRes.error, "Unable to load kitchen menu items.");
   }
@@ -96,6 +107,9 @@ export async function batchLoadKitchenDiscoveryEnrichments(
     throw mapPostgresError(planRes.error, "Unable to load tiffin plans.");
   }
 
+  const pureVegByKitchen = new Map<string, boolean>(
+    (kitchenRes.data ?? []).map((row) => [row.id, Boolean(row.is_pure_veg)])
+  );
   const menuItems = menuRes.data ?? [];
   const plans = planRes.data ?? [];
   const result = new Map<string, KitchenDiscoveryEnrichment>();
@@ -129,7 +143,8 @@ export async function batchLoadKitchenDiscoveryEnrichments(
       if (parsedMenu.success) {
         weeklyMenuPreview = {
           planName: plan.name,
-          mealSlot: plan.meal_slot === "dinner" ? "dinner" : "lunch",
+          mealSlot: isValidTiffinSlot(plan.meal_slot) ? plan.meal_slot : "lunch",
+          serviceDays: plan.service_days === "weekdays_6d" ? "weekdays_6d" : "everyday",
           menu: parsedMenu.data,
         };
         break;
@@ -137,14 +152,14 @@ export async function batchLoadKitchenDiscoveryEnrichments(
     }
 
     const planSlots = [...new Set(kitchenPlans.map((plan) => plan.meal_slot))].filter(
-      (slot): slot is "lunch" | "dinner" => slot === "lunch" || slot === "dinner"
+      isValidTiffinSlot
     );
 
     result.set(id, {
       kitchenId: id,
       coverImageUrl,
       dietaryTypes,
-      isPureVeg: dietaryTypes.length > 0 && dietaryTypes.every((type) => type === "veg"),
+      isPureVeg: pureVegByKitchen.get(id) ?? false,
       hasTiffinPlans: kitchenPlans.length > 0,
       lowestPerMealPaise,
       weeklyMenuPreview,

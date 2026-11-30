@@ -35,8 +35,22 @@ function mapDomainMessage(code: string, combinedText: string): AppError | null {
     return new AppError("OUT_OF_STOCK", "Requested item quantity exceeds remaining availability.");
   }
 
-  if (/cutoff_passed|cutoff|window has passed|window has expired/i.test(combinedText)) {
+  if (/cutoff_passed|cutoff|cut-off|window has passed|window has expired/i.test(combinedText)) {
     return new AppError("CUTOFF_PASSED", "Order or payment window cutoff has already passed.");
+  }
+
+  if (/skip_limit_reached/i.test(combinedText)) {
+    return new AppError(
+      "VALIDATION_ERROR",
+      "Maximum skip rollover allowance reached for this subscription."
+    );
+  }
+
+  if (/plan_validity_exceeded/i.test(combinedText)) {
+    return new AppError(
+      "VALIDATION_ERROR",
+      "Rollover meal date exceeds this subscription's validity window."
+    );
   }
 
   if (/refund_exceeds_captured|exceeds? verified payment amount/i.test(combinedText)) {

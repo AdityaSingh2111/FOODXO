@@ -88,6 +88,7 @@ export async function upsertAndSubmitChefApplicationRpc(
     readonly deliveryRadiusKm: number;
     readonly fssaiNumber: string;
     readonly cuisineSummary: string;
+    readonly isPureVeg: boolean;
     readonly guidelinesChecklist: Json;
     readonly kycDocKeys: Json;
     readonly submit: boolean;
@@ -105,6 +106,7 @@ export async function upsertAndSubmitChefApplicationRpc(
     p_guidelines_checklist: input.guidelinesChecklist,
     p_kyc_doc_keys: input.kycDocKeys,
     p_submit: input.submit,
+    p_is_pure_veg: input.isPureVeg,
   });
 
   if (error) throw mapPostgresError(error, "Unable to submit chef partner application.");

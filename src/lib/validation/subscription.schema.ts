@@ -4,9 +4,10 @@
 import { z } from "zod";
 
 export const TIFFIN_PLAN_TYPES = ["trial_3d", "weekly_6d", "monthly_24d"] as const;
-export const TIFFIN_MEAL_SLOTS = ["lunch", "dinner"] as const;
+export const TIFFIN_MEAL_SLOTS = ["breakfast", "lunch", "dinner"] as const;
+export const TIFFIN_SERVICE_DAYS = ["everyday", "weekdays_6d"] as const;
 export const TIFFIN_DIETARY_TYPES = ["veg", "egg", "non_veg"] as const;
-export const WEEKDAY_MENU_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat"] as const;
+export const WEEKDAY_MENU_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export const TIFFIN_SUBSCRIPTION_STATUSES = [
   "awaiting_payment",
   "payment_submitted",
@@ -24,6 +25,7 @@ export const SUBSCRIPTION_MEAL_DAY_STATUSES = [
 
 export type TiffinPlanType = (typeof TIFFIN_PLAN_TYPES)[number];
 export type TiffinMealSlot = (typeof TIFFIN_MEAL_SLOTS)[number];
+export type TiffinServiceDays = (typeof TIFFIN_SERVICE_DAYS)[number];
 export type TiffinDietaryType = (typeof TIFFIN_DIETARY_TYPES)[number];
 export type WeekdayMenuKey = (typeof WEEKDAY_MENU_KEYS)[number];
 export type TiffinSubscriptionStatus = (typeof TIFFIN_SUBSCRIPTION_STATUSES)[number];
@@ -36,6 +38,7 @@ export const weeklyMenuSchema = z.object({
   thu: z.string().trim().min(2).max(240),
   fri: z.string().trim().min(2).max(240),
   sat: z.string().trim().min(2).max(240),
+  sun: z.string().trim().min(2).max(240).optional(),
 });
 
 export type WeeklyMenu = z.infer<typeof weeklyMenuSchema>;

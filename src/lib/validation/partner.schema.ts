@@ -55,6 +55,7 @@ export const chefApplicationSchema = z
       .trim()
       .regex(/^\d{14}$/, "Enter a valid 14-digit FSSAI registration number."),
     cuisineSummary: z.string().trim().min(5, "Describe your menu specialty.").max(400),
+    isPureVeg: z.boolean().default(false),
     guidelinesChecklist: guidelinesChecklistSchema,
     kycDocKeys: kycDocKeysSchema.default({}),
     submit: z.boolean().default(true),

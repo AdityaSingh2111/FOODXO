@@ -44,8 +44,10 @@ export interface TiffinPlanView {
   readonly kitchenId: string;
   readonly name: string;
   readonly planType: "trial_3d" | "weekly_6d" | "monthly_24d";
-  readonly mealSlot: "lunch" | "dinner";
+  readonly mealSlot: "breakfast" | "lunch" | "dinner";
   readonly dietaryType: "veg" | "egg" | "non_veg";
+  readonly serviceDays: "everyday" | "weekdays_6d";
+  readonly maxSkips: number;
   readonly mealCredits: number;
   readonly pricePaise: number;
   readonly cutoffTimeIst: string;
@@ -59,15 +61,18 @@ const FALLBACK_MENU: WeeklyMenu = {
   thu: "Homestyle thali",
   fri: "Homestyle thali",
   sat: "Homestyle weekend special",
+  sun: "Sunday homestyle special thali",
 };
 
 function mapTiffinPlanRow(row: TiffinPlanRow): TiffinPlanView {
   const menuParsed = weeklyMenuSchema.safeParse(row.weekly_menu);
   const planType =
     row.plan_type === "trial_3d" || row.plan_type === "monthly_24d" ? row.plan_type : "weekly_6d";
-  const mealSlot = row.meal_slot === "dinner" ? "dinner" : "lunch";
+  const mealSlot =
+    row.meal_slot === "breakfast" || row.meal_slot === "dinner" ? row.meal_slot : "lunch";
   const dietaryType =
     row.dietary_type === "egg" || row.dietary_type === "non_veg" ? row.dietary_type : "veg";
+  const serviceDays = row.service_days === "weekdays_6d" ? "weekdays_6d" : "everyday";
 
   return {
     id: row.id,
@@ -76,6 +81,8 @@ function mapTiffinPlanRow(row: TiffinPlanRow): TiffinPlanView {
     planType,
     mealSlot,
     dietaryType,
+    serviceDays,
+    maxSkips: row.max_skips,
     mealCredits: row.meal_credits,
     pricePaise: row.price_paise,
     cutoffTimeIst: row.cutoff_time_ist,

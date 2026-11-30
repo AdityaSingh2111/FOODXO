@@ -60,6 +60,7 @@ export function PartnerReviewStep({
   radiusKm,
   addressLine,
   cuisineSummary,
+  isPureVeg = false,
 }: {
   readonly kitchenName: string;
   readonly fssaiNumber: string;
@@ -67,12 +68,19 @@ export function PartnerReviewStep({
   readonly radiusKm: string;
   readonly addressLine: string;
   readonly cuisineSummary: string;
+  readonly isPureVeg?: boolean | undefined;
 }) {
   return (
     <dl className="border-border-subtle bg-surface-muted grid grid-cols-1 gap-3 rounded-[var(--radius-md)] border p-4 text-sm sm:grid-cols-2">
       <div>
         <dt className="text-text-secondary text-xs">Kitchen name</dt>
         <dd className="text-text-primary font-semibold">{kitchenName}</dd>
+      </div>
+      <div>
+        <dt className="text-text-secondary text-xs">Kitchen type</dt>
+        <dd className="text-text-primary font-semibold">
+          {isPureVeg ? "100% Pure Veg Kitchen" : "Mixed (Veg & Non-Veg)"}
+        </dd>
       </div>
       <div>
         <dt className="text-text-secondary text-xs">14-digit FSSAI</dt>

@@ -43,6 +43,7 @@ export interface PartnerKycQueueItem {
   readonly deliveryRadiusKm: number;
   readonly fssaiNumber: string;
   readonly cuisineSummary: string;
+  readonly isPureVeg: boolean;
   readonly allGuidelinesAccepted: boolean;
   readonly guidelinesAcceptedAt: string | null;
   readonly status: ChefApplicationStatus;
@@ -133,6 +134,7 @@ export function mapChefApplicationToQueueItem(
     deliveryRadiusKm: Number(row.delivery_radius_km),
     fssaiNumber: row.fssai_number,
     cuisineSummary: row.cuisine_summary,
+    isPureVeg: Boolean(row.is_pure_veg),
     allGuidelinesAccepted,
     guidelinesAcceptedAt: row.guidelines_accepted_at,
     status,

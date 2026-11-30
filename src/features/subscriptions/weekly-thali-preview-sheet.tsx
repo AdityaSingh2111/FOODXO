@@ -1,5 +1,5 @@
 // src/features/subscriptions/weekly-thali-preview-sheet.tsx
-// Responsive Mon-Sat weekly menu preview modal with today highlight and ?tab=plans deep-link.
+// Responsive Mon-Sun weekly menu preview modal with today highlight and ?tab=plans deep-link.
 "use client";
 
 import Link from "next/link";
@@ -8,11 +8,12 @@ import { Badge, Button, ResponsiveModal } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { formatInrFromPaise } from "@/lib/utils/money";
 
-import type { WeeklyMenu } from "@/lib/validation";
+import type { TiffinMealSlot, TiffinServiceDays, WeeklyMenu } from "@/lib/validation";
 
 export interface WeeklyThaliPreviewData {
   readonly planName: string;
-  readonly mealSlot: "lunch" | "dinner";
+  readonly mealSlot: TiffinMealSlot;
+  readonly serviceDays?: TiffinServiceDays | undefined;
   readonly menu: WeeklyMenu;
 }
 
@@ -32,25 +33,24 @@ const WEEKDAY_LABELS: ReadonlyArray<{ readonly key: keyof WeeklyMenu; readonly l
   { key: "thu", label: "Thursday" },
   { key: "fri", label: "Friday" },
   { key: "sat", label: "Saturday" },
+  { key: "sun", label: "Sunday" },
 ];
+
+const SLOT_LABELS: Record<TiffinMealSlot, string> = {
+  breakfast: "Breakfast",
+  lunch: "Lunch",
+  dinner: "Dinner",
+};
 
 function getTodayIstKey(): keyof WeeklyMenu | null {
   const istNow = new Date(Date.now() + 330 * 60 * 1000);
-  const keys: ReadonlyArray<keyof WeeklyMenu | null> = [
-    null,
-    "mon",
-    "tue",
-    "wed",
-    "thu",
-    "fri",
-    "sat",
-  ];
+  const keys: ReadonlyArray<keyof WeeklyMenu> = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
   return keys[istNow.getUTCDay()] ?? null;
 }
 
 /**
- * Displays the Mon-Sat weekly thali preview in a ResponsiveModal (BottomSheet on mobile,
- * Dialog on desktop) with a deep-link CTA to the kitchen's Tiffin Plans tab.
+ * Displays the Mon-Sun (or Mon-Sat) weekly thali preview in a ResponsiveModal with a
+ * deep-link CTA to the kitchen's Tiffin Plans tab.
  */
 export function WeeklyThaliPreviewSheet({
   kitchenName,
@@ -61,7 +61,11 @@ export function WeeklyThaliPreviewSheet({
   onOpenChange,
 }: WeeklyThaliPreviewSheetProps) {
   const todayKey = getTodayIstKey();
-  const slotLabel = preview.mealSlot === "lunch" ? "Lunch" : "Dinner";
+  const slotLabel = SLOT_LABELS[preview.mealSlot];
+  const hasSunday = preview.serviceDays === "everyday" || Boolean(preview.menu.sun);
+  const visibleRows = hasSunday
+    ? WEEKDAY_LABELS.filter((row) => Boolean(preview.menu[row.key]))
+    : WEEKDAY_LABELS.filter((row) => row.key !== "sun" && Boolean(preview.menu[row.key]));
   const plansUrl = `${routes.public.kitchen(kitchenSlug)}?tab=plans`;
 
   return (
@@ -69,7 +73,7 @@ export function WeeklyThaliPreviewSheet({
       open={open}
       onOpenChange={onOpenChange}
       title={`${slotLabel} menu — ${kitchenName}`}
-      description={`${preview.planName} · Mon–Sat rotating schedule`}
+      description={`${preview.planName} · ${hasSunday ? "Mon–Sun everyday schedule" : "Mon–Sat rotating schedule"}`}
       footer={
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           {lowestPerMealPaise ? (
@@ -87,7 +91,7 @@ export function WeeklyThaliPreviewSheet({
       }
     >
       <ul className="space-y-2" aria-label="Weekly tiffin menu">
-        {WEEKDAY_LABELS.map(({ key, label }) => {
+        {visibleRows.map(({ key, label }) => {
           const isToday = key === todayKey;
           return (
             <li

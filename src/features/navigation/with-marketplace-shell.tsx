@@ -1,6 +1,9 @@
 // src/features/navigation/with-marketplace-shell.tsx
-// Server wrapper resolving optional session roles + active localities for MarketplaceHeader and shell.
+// Server wrapper resolving optional session roles, active localities, and veg-mode cookie for MarketplaceShell.
+import { cookies } from "next/headers";
+
 import { MarketplaceShell } from "@/features/navigation/marketplace-shell";
+import { VEG_MODE_COOKIE_NAME, parseVegModeCookie } from "@/lib/preferences/veg-mode-cookie";
 import { getOptionalNavigationSession } from "@/server/auth/session";
 import { listActiveLocalities } from "@/server/domains/localities/localities.service";
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
@@ -24,14 +27,16 @@ export async function AuthenticatedMarketplaceShell({
   locationLabel,
   children,
 }: AuthenticatedMarketplaceShellProps) {
-  const [session, localitiesRaw, resolvedCookieLocation] = await Promise.all([
+  const [session, localitiesRaw, resolvedCookieLocation, cookieStore] = await Promise.all([
     getOptionalNavigationSession(),
     listActiveLocalities().catch(() => []),
     locationLabel ? Promise.resolve(null) : resolveDiscoveryLocation().catch(() => null),
+    cookies().catch(() => null),
   ]);
 
   const activeOrder = session ? await getOptionalCustomerActiveOrder().catch(() => null) : null;
   const initialLocationLabel = locationLabel ?? resolvedCookieLocation?.areaLabel;
+  const initialVegMode = parseVegModeCookie(cookieStore?.get(VEG_MODE_COOKIE_NAME)?.value);
 
   const localities = localitiesRaw.map((loc) => ({
     id: loc.id,
@@ -48,6 +53,7 @@ export async function AuthenticatedMarketplaceShell({
       activeLocalitySlug={activeLocalitySlug}
       initialLocationLabel={initialLocationLabel}
       activeOrder={activeOrder}
+      initialVegMode={initialVegMode}
     >
       {children}
     </MarketplaceShell>

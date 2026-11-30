@@ -42,6 +42,7 @@ export interface ChefApplicationDomainView {
   readonly deliveryRadiusKm: number;
   readonly fssaiNumber: string;
   readonly cuisineSummary: string;
+  readonly isPureVeg: boolean;
   readonly guidelinesChecklist: GuidelinesChecklist;
   readonly kycDocKeys: KycDocKeys;
   readonly status: ChefApplicationStatus;
@@ -83,6 +84,7 @@ function mapApplicationRow(row: ChefApplicationRow): ChefApplicationDomainView {
     deliveryRadiusKm: Number(row.delivery_radius_km),
     fssaiNumber: row.fssai_number,
     cuisineSummary: row.cuisine_summary,
+    isPureVeg: Boolean(row.is_pure_veg),
     guidelinesChecklist: checklist.success ? checklist.data : DEFAULT_CHECKLIST,
     kycDocKeys: docs.success ? docs.data : {},
     status,
@@ -120,6 +122,7 @@ export async function submitCurrentUserChefApplication(
     deliveryRadiusKm: parsed.deliveryRadiusKm,
     fssaiNumber: parsed.fssaiNumber,
     cuisineSummary: parsed.cuisineSummary,
+    isPureVeg: parsed.isPureVeg,
     guidelinesChecklist: parsed.guidelinesChecklist,
     kycDocKeys: {
       ...(parsed.kycDocKeys.fssaiCertKey ? { fssaiCertKey: parsed.kycDocKeys.fssaiCertKey } : {}),

@@ -27,6 +27,8 @@ import { formatInrFromPaise } from "@/lib/utils/money";
 import { createSubscriptionSchema } from "@/lib/validation";
 import { createSubscriptionAction } from "@/server/actions/subscriptions.actions";
 
+import { formatPlanCadenceLabel, getSlotCutoffPolicyText } from "./types";
+
 import type { CustomerAddressOption, TiffinPlanCardItem } from "./types";
 
 export interface SubscribePlanModalProps {
@@ -102,8 +104,8 @@ function SubscribePlanForm({
           {plan.name} · {kitchenName}
         </p>
         <p className="text-text-secondary mt-0.5 text-xs">
-          Upfront total: {formatInrFromPaise(plan.pricePaise)} for {plan.mealCredits} Mon–Sat{" "}
-          {plan.mealSlot} meals
+          Upfront total: {formatInrFromPaise(plan.pricePaise)} for {plan.mealCredits}{" "}
+          {formatPlanCadenceLabel(plan.serviceDays)} {plan.mealSlot} meals
         </p>
       </div>
 
@@ -139,7 +141,9 @@ function SubscribePlanForm({
 
           <div className="space-y-1.5">
             <label htmlFor="tiffin-start-date" className="text-text-primary text-sm font-medium">
-              Start date (Sundays skip automatically)
+              {plan.serviceDays === "weekdays_6d"
+                ? "Start date (Sundays skip automatically)"
+                : "Start date (Mon–Sun 7-day service)"}
             </label>
             <Input
               id="tiffin-start-date"
@@ -151,8 +155,8 @@ function SubscribePlanForm({
               required
             />
             <p className="text-text-secondary text-xs">
-              Deliveries run Mon–Sat. Skip any day before {plan.cutoffTimeIst.slice(0, 5)} IST for
-              automatic rollover.
+              Skip before {getSlotCutoffPolicyText(plan.mealSlot, plan.cutoffTimeIst)} · Up to{" "}
+              {plan.maxSkips ?? 2} skip rollovers.
             </p>
           </div>
         </>

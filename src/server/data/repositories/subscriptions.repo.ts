@@ -2,102 +2,39 @@
 // Typed repository for tiffin plans, subscriptions, meal schedules, and atomic subscription RPCs.
 import "server-only";
 
-import { z } from "zod";
-
 import { mapPostgresError } from "@/server/data/pg-error";
 
-import type { Json, Tables } from "@/server/data/database.types";
+import {
+  createSubscriptionRpcSchema,
+  submitUtrRpcSchema,
+  toggleMealSkipRpcSchema,
+  verifyPaymentRpcSchema,
+} from "./subscriptions.types";
+
+import type {
+  CreateSubscriptionRpcResult,
+  PendingAdminSubscriptionRow,
+  SubmitSubscriptionUtrRpcResult,
+  SubscriptionDetailRow,
+  SubscriptionListRow,
+  TiffinPlanRow,
+  ToggleMealSkipRpcResult,
+  VerifySubscriptionPaymentRpcResult,
+} from "./subscriptions.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
-export type TiffinPlanRow = Tables<"tiffin_plans">;
-export type SubscriptionRow = Tables<"tiffin_subscriptions">;
-export type SubscriptionMealDayRow = Tables<"subscription_meal_days">;
-
-export interface SubscriptionListRow extends SubscriptionRow {
-  readonly kitchens: {
-    readonly id: string;
-    readonly slug: string;
-    readonly display_name: string;
-  } | null;
-  readonly tiffin_plans: {
-    readonly id: string;
-    readonly name: string;
-    readonly plan_type: string;
-    readonly meal_slot: string;
-    readonly dietary_type: string;
-    readonly cutoff_time_ist: string;
-  } | null;
-}
-
-export interface SubscriptionDetailRow extends SubscriptionRow {
-  readonly kitchens: {
-    readonly id: string;
-    readonly slug: string;
-    readonly display_name: string;
-  } | null;
-  readonly tiffin_plans: {
-    readonly id: string;
-    readonly name: string;
-    readonly plan_type: string;
-    readonly meal_slot: string;
-    readonly dietary_type: string;
-    readonly cutoff_time_ist: string;
-    readonly weekly_menu: Json;
-  } | null;
-  readonly addresses: {
-    readonly id: string;
-    readonly label: string;
-    readonly line1: string;
-    readonly landmark: string;
-    readonly pincode: string;
-  } | null;
-  readonly mealDays: readonly SubscriptionMealDayRow[];
-}
-
-export interface PendingAdminSubscriptionRow {
-  readonly id: string;
-  readonly subscriptionNumber: string;
-  readonly totalPaise: number;
-  readonly totalCredits: number;
-  readonly startDate: string;
-  readonly upiUtr: string | null;
-  readonly paymentSubmittedAt: string | null;
-  readonly customerName: string;
-  readonly kitchenName: string;
-  readonly planName: string;
-}
-
-const createSubscriptionRpcSchema = z.object({
-  subscription_id: z.string().uuid(),
-  subscription_number: z.string(),
-  status: z.string(),
-  total_paise: z.number().int(),
-});
-export type CreateSubscriptionRpcResult = z.infer<typeof createSubscriptionRpcSchema>;
-
-const submitUtrRpcSchema = z.object({
-  subscription_id: z.string().uuid(),
-  subscription_number: z.string(),
-  status: z.string(),
-  upi_utr: z.string(),
-});
-export type SubmitSubscriptionUtrRpcResult = z.infer<typeof submitUtrRpcSchema>;
-
-const verifyPaymentRpcSchema = z.object({
-  subscription_id: z.string().uuid(),
-  subscription_number: z.string(),
-  status: z.string(),
-});
-export type VerifySubscriptionPaymentRpcResult = z.infer<typeof verifyPaymentRpcSchema>;
-
-const toggleMealSkipRpcSchema = z.object({
-  meal_day_id: z.string().uuid(),
-  new_status: z.enum(["scheduled", "skipped"]),
-  rollover_meal_day_id: z.string().uuid().nullable().optional(),
-  rollover_service_date: z.string().nullable().optional(),
-  removed_rollover_date: z.string().nullable().optional(),
-});
-export type ToggleMealSkipRpcResult = z.infer<typeof toggleMealSkipRpcSchema>;
+export type {
+  CreateSubscriptionRpcResult,
+  PendingAdminSubscriptionRow,
+  SubmitSubscriptionUtrRpcResult,
+  SubscriptionDetailRow,
+  SubscriptionListRow,
+  SubscriptionMealDayRow,
+  SubscriptionRow,
+  TiffinPlanRow,
+  ToggleMealSkipRpcResult,
+  VerifySubscriptionPaymentRpcResult,
+} from "./subscriptions.types";
 
 /** Lists active tiffin plans configured for an approved kitchen ordered by meal credits ascending. */
 export async function listActiveTiffinPlansByKitchen(
@@ -123,7 +60,7 @@ export async function listSubscriptionsByCustomer(
   const { data, error } = await client
     .from("tiffin_subscriptions")
     .select(
-      "*, kitchens(id, slug, display_name), tiffin_plans(id, name, plan_type, meal_slot, dietary_type, cutoff_time_ist)"
+      "*, kitchens(id, slug, display_name), tiffin_plans(id, name, plan_type, meal_slot, dietary_type, cutoff_time_ist, service_days, max_skips)"
     )
     .eq("customer_id", customerId)
     .order("created_at", { ascending: false });
@@ -132,7 +69,7 @@ export async function listSubscriptionsByCustomer(
   return data ?? [];
 }
 
-/** Fetches a single subscription with kitchen, plan, address, and sorted Mon-Sat meal schedule. */
+/** Fetches a single subscription with kitchen, plan, address, and sorted meal schedule. */
 export async function getSubscriptionDetailById(
   client: TypedSupabaseClient,
   subscriptionId: string
@@ -140,7 +77,7 @@ export async function getSubscriptionDetailById(
   const { data: sub, error: subErr } = await client
     .from("tiffin_subscriptions")
     .select(
-      "*, kitchens(id, slug, display_name), tiffin_plans(id, name, plan_type, meal_slot, dietary_type, cutoff_time_ist, weekly_menu), addresses(id, label, line1, landmark, pincode)"
+      "*, kitchens(id, slug, display_name), tiffin_plans(id, name, plan_type, meal_slot, dietary_type, cutoff_time_ist, service_days, max_skips, weekly_menu), addresses(id, label, line1, landmark, pincode)"
     )
     .eq("id", subscriptionId)
     .maybeSingle();
@@ -195,7 +132,7 @@ export async function listPendingSubscriptionPayments(
   }));
 }
 
-/** Calls `create_tiffin_subscription` RPC atomically computing price and generating Mon-Sat schedule. */
+/** Calls `create_tiffin_subscription` RPC atomically computing price and generating schedule. */
 export async function createTiffinSubscriptionRpc(
   client: TypedSupabaseClient,
   input: { readonly planId: string; readonly addressId: string; readonly startDate: string }
@@ -240,7 +177,7 @@ export async function verifySubscriptionPaymentRpc(
   return verifyPaymentRpcSchema.parse(data);
 }
 
-/** Calls `toggle_subscription_meal_skip` RPC enforcing IST cut-off and rolling Mon-Sat credits. */
+/** Calls `toggle_subscription_meal_skip` RPC enforcing IST cut-off, skip caps, and rollover. */
 export async function toggleSubscriptionMealSkipRpc(
   client: TypedSupabaseClient,
   mealDayId: string

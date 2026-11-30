@@ -26,7 +26,7 @@ import { WeeklyThaliPreviewSheet } from "@/features/subscriptions/weekly-thali-p
 import { formatDistanceKm } from "@/lib/location/location-cookie";
 import { formatInrFromPaise } from "@/lib/utils/money";
 
-import type { WeeklyMenu } from "@/lib/validation";
+import type { TiffinMealSlot, TiffinServiceDays, WeeklyMenu } from "@/lib/validation";
 import type { DietaryType } from "@/lib/validation/catalog.schema";
 
 export interface PublicKitchenCardData {
@@ -48,7 +48,8 @@ export interface PublicKitchenCardData {
   readonly weeklyMenuPreview?:
     | {
         readonly planName: string;
-        readonly mealSlot: "lunch" | "dinner";
+        readonly mealSlot: TiffinMealSlot;
+        readonly serviceDays?: TiffinServiceDays | undefined;
         readonly menu: WeeklyMenu;
       }
     | null

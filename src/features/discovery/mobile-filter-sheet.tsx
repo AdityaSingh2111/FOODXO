@@ -127,7 +127,7 @@ export function MobileFilterSheet({
               Meal slot
             </p>
             <div className="flex flex-wrap gap-2">
-              {(["lunch", "dinner"] as const).map((slot) => (
+              {(["breakfast", "lunch", "dinner"] as const).map((slot) => (
                 <Button
                   key={slot}
                   type="button"

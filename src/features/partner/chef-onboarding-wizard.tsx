@@ -1,5 +1,5 @@
 // src/features/partner/chef-onboarding-wizard.tsx
-// 4-step self-serve home chef onboarding wizard coordinating location, guidelines, KYC uploads, and submit.
+// 4-step self-serve home chef onboarding wizard coordinating location, diet mode, guidelines, and KYC.
 "use client";
 
 import { useState } from "react";
@@ -11,6 +11,7 @@ import { submitChefApplicationAction } from "@/server/actions/partner.actions";
 import { PartnerGuidelinesStep, PartnerReviewStep } from "./partner-guidelines-step";
 import { PartnerKitchenStep } from "./partner-kitchen-step";
 import { PartnerKycStep } from "./partner-kyc-step";
+import { PartnerWizardProgress } from "./partner-wizard-progress";
 import { EMPTY_GUIDELINES_CHECKLIST, PARTNER_GUIDELINES } from "./types";
 
 import type { ChefApplicationView, PartnerLocalityOption } from "./types";
@@ -21,8 +22,6 @@ export interface ChefOnboardingWizardProps {
   readonly localities: readonly PartnerLocalityOption[];
   readonly onSubmitted: () => void;
 }
-
-const STEP_LABELS = ["1. Kitchen", "2. Guidelines", "3. KYC Docs", "4. Review"] as const;
 
 /** Multi-step self-serve chef partner onboarding wizard rendered on `/partner/apply`. */
 export function ChefOnboardingWizard({
@@ -41,6 +40,7 @@ export function ChefOnboardingWizard({
   const [radiusKm, setRadiusKm] = useState(String(initialApplication?.deliveryRadiusKm ?? 5));
   const [fssaiNumber, setFssaiNumber] = useState(initialApplication?.fssaiNumber ?? "");
   const [cuisineSummary, setCuisineSummary] = useState(initialApplication?.cuisineSummary ?? "");
+  const [isPureVeg, setIsPureVeg] = useState(initialApplication?.isPureVeg ?? false);
   const [checklist, setChecklist] = useState<GuidelinesChecklist>(
     initialApplication?.guidelinesChecklist ?? EMPTY_GUIDELINES_CHECKLIST
   );
@@ -78,6 +78,7 @@ export function ChefOnboardingWizard({
       deliveryRadiusKm: Number(radiusKm),
       fssaiNumber,
       cuisineSummary,
+      isPureVeg,
       guidelinesChecklist: checklist,
       kycDocKeys,
       submit: true,
@@ -109,28 +110,7 @@ export function ChefOnboardingWizard({
     <Card>
       <CardHeader className="space-y-3">
         <CardTitle className="text-xl">Home Chef Onboarding Application</CardTitle>
-        <ol aria-label="Onboarding steps" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {STEP_LABELS.map((label, idx) => {
-            const stepNum = idx + 1;
-            const isCurrent = step === stepNum;
-            const isDone = step > stepNum;
-            return (
-              <li
-                key={label}
-                aria-current={isCurrent ? "step" : undefined}
-                className={`rounded-[var(--radius-md)] border px-3 py-2 text-xs font-semibold ${
-                  isCurrent
-                    ? "border-primary bg-primary-subtle text-primary"
-                    : isDone
-                      ? "border-success/30 bg-success-bg text-success"
-                      : "border-border-subtle bg-surface-muted text-text-secondary"
-                }`}
-              >
-                {label}
-              </li>
-            );
-          })}
-        </ol>
+        <PartnerWizardProgress step={step} />
       </CardHeader>
 
       <CardContent className="space-y-5">
@@ -144,6 +124,7 @@ export function ChefOnboardingWizard({
             radiusKm={radiusKm}
             fssaiNumber={fssaiNumber}
             cuisineSummary={cuisineSummary}
+            isPureVeg={isPureVeg}
             localities={localities}
             onKitchenNameChange={setKitchenName}
             onLocalityIdChange={setLocalityId}
@@ -155,6 +136,7 @@ export function ChefOnboardingWizard({
             onRadiusKmChange={setRadiusKm}
             onFssaiChange={setFssaiNumber}
             onCuisineChange={setCuisineSummary}
+            onIsPureVegChange={setIsPureVeg}
           />
         ) : step === 2 ? (
           <PartnerGuidelinesStep
@@ -174,6 +156,7 @@ export function ChefOnboardingWizard({
             radiusKm={radiusKm}
             addressLine={addressLine}
             cuisineSummary={cuisineSummary}
+            isPureVeg={isPureVeg}
           />
         )}
 

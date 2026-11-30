@@ -34,6 +34,8 @@ async function ensureApplicantUserId(svc, email) {
 
 async function upsertTodaySubscription(svc, opts) {
   const nowIso = new Date().toISOString();
+  const validUntil = getIstDateOffset(9);
+  const skipsUsed = opts.dayStatus === "skipped" ? 1 : 0;
   const { data: existing } = await svc
     .from("tiffin_subscriptions")
     .select("id")
@@ -54,6 +56,9 @@ async function upsertTodaySubscription(svc, opts) {
         total_credits: 3,
         remaining_credits: 3,
         start_date: opts.todayIst,
+        skips_used: skipsUsed,
+        max_skips: 2,
+        valid_until: validUntil,
         upi_utr: opts.utr,
         payment_submitted_at: nowIso,
         verified_by: opts.adminId,
@@ -76,6 +81,9 @@ async function upsertTodaySubscription(svc, opts) {
         total_credits: 3,
         remaining_credits: 3,
         start_date: opts.todayIst,
+        skips_used: skipsUsed,
+        max_skips: 2,
+        valid_until: validUntil,
         upi_utr: opts.utr,
         payment_submitted_at: nowIso,
         verified_by: opts.adminId,
@@ -130,6 +138,7 @@ export async function ensureSamplePartnerAndPrepFixtures(svc, opts) {
       delivery_radius_km: 5.0,
       fssai_number: "13326099001122",
       cuisine_summary: "Daily vegetarian lunches with slow-simmered dal and whole-wheat rotis.",
+      is_pure_veg: true,
       guidelines_checklist: checklist,
       guidelines_accepted_at: new Date().toISOString(),
       kyc_doc_keys: {},

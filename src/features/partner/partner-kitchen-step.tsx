@@ -1,8 +1,8 @@
 // src/features/partner/partner-kitchen-step.tsx
-// Step 1 form fields & interactive Leaflet pin-drop map for self-serve chef partner onboarding.
+// Step 1 form fields, Pure Veg vs Mixed kitchen selector, and Leaflet pin-drop map for onboarding.
 "use client";
 
-import { MapPin } from "lucide-react";
+import { Leaf, MapPin, UtensilsCrossed } from "lucide-react";
 
 import {
   Input,
@@ -14,6 +14,7 @@ import {
   Textarea,
 } from "@/components/ui";
 import { DynamicPinMap } from "@/features/location/dynamic-pin-map";
+import { cn } from "@/lib/utils/cn";
 
 import type { PartnerLocalityOption } from "./types";
 
@@ -26,6 +27,7 @@ export interface PartnerKitchenStepProps {
   readonly radiusKm: string;
   readonly fssaiNumber: string;
   readonly cuisineSummary: string;
+  readonly isPureVeg: boolean;
   readonly localities: readonly PartnerLocalityOption[];
   readonly onKitchenNameChange: (val: string) => void;
   readonly onLocalityIdChange: (val: string) => void;
@@ -34,9 +36,10 @@ export interface PartnerKitchenStepProps {
   readonly onRadiusKmChange: (val: string) => void;
   readonly onFssaiChange: (val: string) => void;
   readonly onCuisineChange: (val: string) => void;
+  readonly onIsPureVegChange: (val: boolean) => void;
 }
 
-/** Step 1 fields capturing kitchen metadata, 14-digit FSSAI, delivery radius, and pinned location. */
+/** Step 1 fields capturing kitchen metadata, Pure Veg classification, 14-digit FSSAI, and pin location. */
 export function PartnerKitchenStep({
   kitchenName,
   localityId,
@@ -46,6 +49,7 @@ export function PartnerKitchenStep({
   radiusKm,
   fssaiNumber,
   cuisineSummary,
+  isPureVeg,
   localities,
   onKitchenNameChange,
   onLocalityIdChange,
@@ -54,6 +58,7 @@ export function PartnerKitchenStep({
   onRadiusKmChange,
   onFssaiChange,
   onCuisineChange,
+  onIsPureVegChange,
 }: PartnerKitchenStepProps) {
   return (
     <div className="space-y-4">
@@ -121,6 +126,52 @@ export function PartnerKitchenStep({
             </SelectContent>
           </Select>
         </div>
+      </div>
+
+      <div className="space-y-2">
+        <span id="partner-diet-mode-label" className="text-text-primary block text-sm font-medium">
+          Kitchen dietary classification
+        </span>
+        <div
+          role="radiogroup"
+          aria-labelledby="partner-diet-mode-label"
+          className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={isPureVeg}
+            onClick={() => onIsPureVegChange(true)}
+            className={cn(
+              "focus-visible:outline-focus-ring flex min-h-[var(--control-hit-size)] cursor-pointer items-center gap-2.5 rounded-[var(--radius-md)] border px-3.5 py-2.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+              isPureVeg
+                ? "border-success bg-success-bg text-success font-semibold"
+                : "border-border-subtle bg-surface text-text-primary hover:bg-surface-muted"
+            )}
+          >
+            <Leaf aria-hidden="true" className="size-4 shrink-0" />
+            <span>100% Pure Veg Kitchen</span>
+          </button>
+
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!isPureVeg}
+            onClick={() => onIsPureVegChange(false)}
+            className={cn(
+              "focus-visible:outline-focus-ring flex min-h-[var(--control-hit-size)] cursor-pointer items-center gap-2.5 rounded-[var(--radius-md)] border px-3.5 py-2.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+              !isPureVeg
+                ? "border-primary bg-primary-subtle text-primary font-semibold"
+                : "border-border-subtle bg-surface text-text-primary hover:bg-surface-muted"
+            )}
+          >
+            <UtensilsCrossed aria-hidden="true" className="size-4 shrink-0" />
+            <span>Mixed (Veg &amp; Non-Veg)</span>
+          </button>
+        </div>
+        <p className="text-text-secondary text-xs">
+          Only 100% Pure Veg kitchens appear when customers turn on Pure Veg Mode.
+        </p>
       </div>
 
       <div className="space-y-1.5">

@@ -19,7 +19,7 @@ import {
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { getChefOwnKitchen } from "@/server/domains/kitchens/kitchens.service";
 
-import type { WeeklyMenu } from "@/lib/validation";
+import type { TiffinMealSlot, TiffinServiceDays, WeeklyMenu } from "@/lib/validation";
 import type { DietaryType } from "@/lib/validation/catalog.schema";
 import type { Tables } from "@/server/data/database.types";
 import type { CreatedScheduleWithItems, ScheduleWithItems } from "@/server/data/repositories";
@@ -165,7 +165,8 @@ export interface PublicKitchenDiscoverySignal {
   readonly lowestPerMealPaise: number | null;
   readonly weeklyMenuPreview: {
     readonly planName: string;
-    readonly mealSlot: "lunch" | "dinner";
+    readonly mealSlot: TiffinMealSlot;
+    readonly serviceDays: TiffinServiceDays;
     readonly menu: WeeklyMenu;
   } | null;
   readonly searchableDishes: readonly string[];

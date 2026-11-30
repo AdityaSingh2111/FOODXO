@@ -60,6 +60,9 @@ export function PartnerKycCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          <Badge variant={item.isPureVeg ? "success" : "neutral"}>
+            {item.isPureVeg ? "100% Pure Veg" : "Mixed Kitchen"}
+          </Badge>
           <Badge variant="neutral">FSSAI {item.fssaiNumber}</Badge>
           <Badge variant="neutral">
             {item.localityName} · {item.deliveryRadiusKm} km radius

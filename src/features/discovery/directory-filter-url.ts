@@ -72,6 +72,12 @@ export function getQuickDirectoryPills(state: DirectoryFilterState): readonly Qu
       patch: { tiffin: !state.tiffin },
     },
     {
+      id: "breakfast",
+      label: "Breakfast",
+      active: state.slot === "breakfast",
+      patch: { slot: state.slot === "breakfast" ? null : "breakfast" },
+    },
+    {
       id: "lunch",
       label: "Lunch",
       active: state.slot === "lunch",

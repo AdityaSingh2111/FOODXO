@@ -205,12 +205,15 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
           {kitchen.description}
         </p>
 
-        {kitchen.fssai_number ? (
-          <Badge variant="success" className="gap-1.5">
-            <ShieldCheck aria-hidden="true" className="size-3.5" />
-            <span>FSSAI License: {kitchen.fssai_number}</span>
-          </Badge>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {kitchen.is_pure_veg ? <Badge variant="success">100% Pure Veg Kitchen</Badge> : null}
+          {kitchen.fssai_number ? (
+            <Badge variant="success" className="gap-1.5">
+              <ShieldCheck aria-hidden="true" className="size-3.5" />
+              <span>FSSAI License: {kitchen.fssai_number}</span>
+            </Badge>
+          ) : null}
+        </div>
       </header>
 
       <KitchenStorefrontTabs

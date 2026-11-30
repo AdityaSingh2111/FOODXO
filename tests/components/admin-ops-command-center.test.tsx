@@ -70,6 +70,7 @@ const APP_MOCK: PartnerKycQueueItemView = {
   deliveryRadiusKm: 5,
   fssaiNumber: "13326099001122",
   cuisineSummary: "Home vegetarian thalis",
+  isPureVeg: true,
   allGuidelinesAccepted: true,
   guidelinesAcceptedAt: "2026-11-30T03:00:00.000Z",
   status: "submitted",

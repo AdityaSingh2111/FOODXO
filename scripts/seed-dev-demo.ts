@@ -77,13 +77,26 @@ export const DEMO_KITCHENS = [
     localitySlug: "central-sector-demo",
     displayName: "Tiffin Ghar Kitchen",
     description:
-      "Slow-simmered homestyle lunches and evening tiffins packed fresh daily (~30 min prep).",
+      "Slow-simmered homestyle vegetarian breakfasts, lunches, and tiffins packed fresh daily (~30 min prep).",
     fssaiNumber: "13326011000421",
+    isPureVeg: true,
     commissionBps: 1500,
     latitude: 28.6139,
     longitude: 77.209,
     deliveryRadiusKm: 5.0,
     dishes: [
+      {
+        name: "Poha, Sprouts & Masala Chai Box",
+        description:
+          "Flattened-rice kanda poha tempered with curry leaves and peanuts, moong sprouts salad, and masala chai.",
+        portionDescription: "Serves 1 full breakfast box (380g)",
+        category: "breakfast" as MealSlot,
+        dietaryType: "veg" as DietaryType,
+        allergenTags: ["peanuts", "dairy"],
+        basePricePaise: 9500,
+        packagingFeePaise: 1000,
+        photoUrl: "/images/demo/tiffin-thali.svg",
+      },
       {
         name: "Rajma Chawal Comfort Bowl",
         description:
@@ -109,27 +122,15 @@ export const DEMO_KITCHENS = [
         photoUrl: "/images/demo/dal-tadka.svg",
       },
       {
-        name: "Spiced Anda Curry Meal Box",
+        name: "Palak Paneer & Phulka Dinner Thali",
         description:
-          "Twin farm eggs simmered in home-ground onion-cashew masala with steamed rice.",
-        portionDescription: "2 eggs + 300g steamed rice",
-        category: "lunch" as MealSlot,
-        dietaryType: "egg" as DietaryType,
-        allergenTags: ["egg", "nuts"],
+          "Fresh spinach and cottage cheese gravy paired with 3 whole-wheat phulkas and jeera rice.",
+        portionDescription: "Full dinner thali (480g)",
+        category: "dinner" as MealSlot,
+        dietaryType: "veg" as DietaryType,
+        allergenTags: ["dairy", "gluten"],
         basePricePaise: 17500,
         packagingFeePaise: 1500,
-        photoUrl: "/images/demo/tiffin-thali.svg",
-      },
-      {
-        name: "Bhuna Chicken Home Platter",
-        description:
-          "Slow-braised bone-in chicken in caramelized onion-coriander masala with flaky parathas.",
-        portionDescription: "Serves 1 adult (500g)",
-        category: "dinner" as MealSlot,
-        dietaryType: "non_veg" as DietaryType,
-        allergenTags: ["gluten", "dairy"],
-        basePricePaise: 24000,
-        packagingFeePaise: 2000,
       },
       {
         name: "Jeera Aloo & Moong Khichdi",
@@ -152,6 +153,7 @@ export const DEMO_KITCHENS = [
     description:
       "Small-batch regional thalis and home-baked delicacies prepared fresh (~35 min prep).",
     fssaiNumber: "13326011000892",
+    isPureVeg: false,
     commissionBps: 1500,
     latitude: 28.5597,
     longitude: 77.2068,
@@ -211,9 +213,9 @@ export const DEMO_KITCHENS = [
  * Used by the seed to assign photo_url to menu_items so photo-first cards render immediately in dev.
  */
 export const DEMO_DISH_PHOTO_URLS: Readonly<Record<string, string>> = {
+  "Poha, Sprouts & Masala Chai Box": "/images/demo/tiffin-thali.svg",
   "Rajma Chawal Comfort Bowl": "/images/demo/rajma-chawal.svg",
   "Homestyle Dal Tadka & Phulka Thali": "/images/demo/dal-tadka.svg",
-  "Spiced Anda Curry Meal Box": "/images/demo/tiffin-thali.svg",
   "Paneer Bhurji Millet Wraps": "/images/demo/paneer-masala.svg",
   "Masala Omelette & Roasted Pav": "/images/demo/spice-hearth-cover.svg",
 };
@@ -445,7 +447,7 @@ function computeFutureIstScheduleWindow(
   );
 
   const serviceDate = new Date(baseUtcMidnight).toISOString().slice(0, 10);
-  const slotHourIst = slot === "lunch" ? 13 : 20;
+  const slotHourIst = slot === "breakfast" ? 8 : slot === "lunch" ? 13 : 20;
   // Convert Ist hour back to UTC epoch: IstMidnightUTC - 5.5h + slotHours.
   const deliveryStartMs = baseUtcMidnight - IST_OFFSET_MS + slotHourIst * 3600 * 1000;
   const deliveryEndMs = deliveryStartMs + 90 * 60 * 1000;
@@ -774,6 +776,7 @@ async function ensureKitchensMenusAndSchedules(
           display_name: spec.displayName,
           description: spec.description,
           fssai_number: spec.fssaiNumber,
+          is_pure_veg: spec.isPureVeg,
           status: "approved",
           is_accepting_orders: true,
           commission_bps: spec.commissionBps,
@@ -865,7 +868,7 @@ async function ensureKitchensMenusAndSchedules(
 
     let scheduleCount = 0;
     for (const dayOffset of [1, 2]) {
-      for (const slot of ["lunch", "dinner"] as const) {
+      for (const slot of ["breakfast", "lunch", "dinner"] as const) {
         const slotDishes = dishIdsByCategory[slot];
         if (slotDishes.length === 0) continue;
 

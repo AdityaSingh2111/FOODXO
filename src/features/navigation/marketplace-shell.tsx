@@ -41,6 +41,8 @@ export interface MarketplaceShellProps {
   floatingSlot?: React.ReactNode | undefined;
   /** Optional customer active order rendered via floating tracker pill. */
   activeOrder?: ActiveOrderPillData | null | undefined;
+  /** Optional SSR-resolved Pure Veg Mode boolean for the header switch. */
+  initialVegMode?: boolean | undefined;
   /** Main scrollable page content. */
   children: React.ReactNode;
 }
@@ -66,6 +68,7 @@ export function MarketplaceShell({
   layout = "topbar",
   floatingSlot,
   activeOrder,
+  initialVegMode = false,
   children,
 }: MarketplaceShellProps) {
   const pathname = usePathname() ?? routes.public.home;
@@ -152,6 +155,7 @@ export function MarketplaceShell({
         isAuthenticated={isAuthenticated}
         userEmail={userEmail}
         roles={roles}
+        initialVegMode={initialVegMode}
       />
 
       <main

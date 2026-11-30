@@ -6,7 +6,7 @@ import { listPublicKitchenDiscoverySignals } from "@/server/domains/catalog/cata
 import { listPublicKitchens } from "@/server/domains/kitchens/kitchens.service";
 import { listNearbyActiveKitchens } from "@/server/domains/location/location.service";
 
-import type { WeeklyMenu } from "@/lib/validation";
+import type { TiffinMealSlot, TiffinServiceDays, WeeklyMenu } from "@/lib/validation";
 import type { DietaryType } from "@/lib/validation/catalog.schema";
 import type { PublicKitchenDiscoverySignal } from "@/server/domains/catalog/catalog.service";
 import type { ResolvedDiscoveryLocation } from "@/server/domains/location/request-location";
@@ -31,7 +31,8 @@ export interface DiscoveryKitchenSummary {
   readonly lowestPerMealPaise: number | null;
   readonly weeklyMenuPreview: {
     readonly planName: string;
-    readonly mealSlot: "lunch" | "dinner";
+    readonly mealSlot: TiffinMealSlot;
+    readonly serviceDays?: TiffinServiceDays | undefined;
     readonly menu: WeeklyMenu;
   } | null;
   readonly searchableDishes: readonly string[];
@@ -65,6 +66,7 @@ function mergeSignal(
     readonly localityId: string;
     readonly localityName?: string | undefined;
     readonly isAcceptingOrders: boolean;
+    readonly isPureVeg: boolean;
     readonly fssaiNumber: string | null;
     readonly distanceKm: number | null;
   },
@@ -77,7 +79,7 @@ function mergeSignal(
     nextCutoffAt: s.nextCutoffAt,
     openSlots: s.openSlots,
     coverImageUrl: s.coverImageUrl,
-    isPureVeg: s.isPureVeg,
+    isPureVeg: base.isPureVeg || s.isPureVeg,
     dietaryTypes: s.dietaryTypes,
     hasTiffinPlans: s.hasTiffinPlans,
     lowestPerMealPaise: s.lowestPerMealPaise,
@@ -115,6 +117,7 @@ export async function loadLocationAwareKitchens(options: {
             localityId: kitchen.locality_id,
             localityName: kitchen.locality_name,
             isAcceptingOrders: kitchen.is_accepting_orders,
+            isPureVeg: kitchen.is_pure_veg,
             fssaiNumber: kitchen.fssai_number,
             distanceKm: kitchen.distance_km,
           },
@@ -142,6 +145,7 @@ export async function loadLocationAwareKitchens(options: {
           localityId: kitchen.locality_id,
           localityName: localityNameById?.get(kitchen.locality_id),
           isAcceptingOrders: kitchen.is_accepting_orders,
+          isPureVeg: Boolean(kitchen.is_pure_veg),
           fssaiNumber: kitchen.fssai_number,
           distanceKm: null,
         },

@@ -42,7 +42,7 @@ export interface DailyPrepSingleOrderRow {
 }
 
 export interface DailyPrepSlotData {
-  readonly slot: "lunch" | "dinner";
+  readonly slot: "breakfast" | "lunch" | "dinner";
   readonly kpis: {
     readonly totalToCook: number;
     readonly tiffinSubscribers: number;
@@ -59,6 +59,7 @@ export interface DailyPrepSheetView {
   readonly serviceDate: string;
   readonly todayIst: string;
   readonly tomorrowIst: string;
+  readonly breakfast: DailyPrepSlotData;
   readonly lunch: DailyPrepSlotData;
   readonly dinner: DailyPrepSlotData;
 }
@@ -67,13 +68,13 @@ export interface DailyPrepSheetProps {
   readonly initialData: DailyPrepSheetView;
 }
 
-/** Interactive Lunch/Dinner morning batch prep dashboard with Print and 1-tap Mark Delivered. */
+/** Interactive Breakfast/Lunch/Dinner batch prep dashboard with Print and 1-tap Mark Delivered. */
 export function DailyPrepSheet({ initialData }: DailyPrepSheetProps) {
   const router = useRouter();
   const [data, setData] = useState<DailyPrepSheetView>(initialData);
   const [deliveringId, setDeliveringId] = useState<string | null>(null);
 
-  async function handleMarkDelivered(slot: "lunch" | "dinner", mealDayId: string) {
+  async function handleMarkDelivered(slot: "breakfast" | "lunch" | "dinner", mealDayId: string) {
     setDeliveringId(mealDayId);
     try {
       const res = await markSubscriptionMealDeliveredAction({ mealDayId });
@@ -145,15 +146,34 @@ export function DailyPrepSheet({ initialData }: DailyPrepSheetProps) {
       </header>
 
       <Tabs defaultValue="lunch" className="space-y-4">
-        <TabsList className="w-full max-w-xs justify-start print:hidden">
-          <TabsTrigger value="lunch" className="min-h-[var(--control-hit-size)] flex-1">
+        <TabsList className="w-full max-w-md justify-start print:hidden">
+          <TabsTrigger
+            value="breakfast"
+            className="min-h-[var(--control-hit-size)] flex-1 px-2 text-xs sm:px-3 sm:text-sm"
+          >
+            Breakfast ({data.breakfast.kpis.totalToCook})
+          </TabsTrigger>
+          <TabsTrigger
+            value="lunch"
+            className="min-h-[var(--control-hit-size)] flex-1 px-2 text-xs sm:px-3 sm:text-sm"
+          >
             Lunch ({data.lunch.kpis.totalToCook})
           </TabsTrigger>
-          <TabsTrigger value="dinner" className="min-h-[var(--control-hit-size)] flex-1">
+          <TabsTrigger
+            value="dinner"
+            className="min-h-[var(--control-hit-size)] flex-1 px-2 text-xs sm:px-3 sm:text-sm"
+          >
             Dinner ({data.dinner.kpis.totalToCook})
           </TabsTrigger>
         </TabsList>
 
+        <TabsContent value="breakfast">
+          <PrepSlotPanel
+            slotData={data.breakfast}
+            deliveringId={deliveringId}
+            onMarkDelivered={(slot, id) => void handleMarkDelivered(slot, id)}
+          />
+        </TabsContent>
         <TabsContent value="lunch">
           <PrepSlotPanel
             slotData={data.lunch}

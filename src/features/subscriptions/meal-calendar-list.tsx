@@ -1,5 +1,5 @@
 // src/features/subscriptions/meal-calendar-list.tsx
-// Interactive Mon-Sat meal delivery calendar allowing 1-tap skip or restore before IST cut-off.
+// Interactive 7-day meal delivery calendar enforcing IST cut-off and remaining skip rollover allowance.
 "use client";
 
 import { CalendarCheck2, FastForward, RotateCcw } from "lucide-react";
@@ -10,8 +10,15 @@ import { Badge, Button, toast } from "@/components/ui";
 import { formatIstDateTime, formatIstServiceDate } from "@/lib/utils/ist-format";
 import { toggleMealSkipAction } from "@/server/actions/subscriptions.actions";
 
+import { formatPlanCadenceLabel } from "./types";
+
 import type { SubscriptionMealDayView } from "./types";
-import type { TiffinSubscriptionStatus, WeekdayMenuKey, WeeklyMenu } from "@/lib/validation";
+import type {
+  TiffinServiceDays,
+  TiffinSubscriptionStatus,
+  WeekdayMenuKey,
+  WeeklyMenu,
+} from "@/lib/validation";
 
 export interface MealCalendarListProps {
   readonly subscriptionId: string;
@@ -19,9 +26,14 @@ export interface MealCalendarListProps {
   readonly mealDays: readonly SubscriptionMealDayView[];
   readonly weeklyMenu: WeeklyMenu;
   readonly serverNowIso: string;
+  readonly skipsUsed?: number | undefined;
+  readonly maxSkips?: number | undefined;
+  readonly validUntil?: string | null | undefined;
+  readonly serviceDays?: TiffinServiceDays | undefined;
 }
 
 const UTC_DAY_TO_MENU_KEY: Readonly<Record<number, WeekdayMenuKey | undefined>> = {
+  0: "sun",
   1: "mon",
   2: "tue",
   3: "wed",
@@ -33,20 +45,26 @@ const UTC_DAY_TO_MENU_KEY: Readonly<Record<number, WeekdayMenuKey | undefined>> 
 function getDishSummaryForDate(serviceDate: string, weeklyMenu: WeeklyMenu): string {
   const utcDay = new Date(`${serviceDate}T00:00:00Z`).getUTCDay();
   const key = UTC_DAY_TO_MENU_KEY[utcDay];
-  return key ? weeklyMenu[key] : "Daily homestyle thali";
+  return (key && weeklyMenu[key]) || "Daily homestyle thali";
 }
 
-/** Lists scheduled Mon-Sat meal deliveries with cut-off validation and 1-tap Skip / Restore controls. */
+/** Lists scheduled meal deliveries with cut-off validation, skip cap indicator, and Skip / Restore actions. */
 export function MealCalendarList({
   subscriptionId,
   subscriptionStatus,
   mealDays,
   weeklyMenu,
   serverNowIso,
+  skipsUsed = 0,
+  maxSkips = 2,
+  validUntil,
+  serviceDays = "everyday",
 }: MealCalendarListProps) {
   const router = useRouter();
   const [pendingDayId, setPendingDayId] = useState<string | null>(null);
   const serverNowMs = Date.parse(serverNowIso);
+  const remainingSkips = Math.max(0, maxSkips - skipsUsed);
+  const skipLimitReached = skipsUsed >= maxSkips;
 
   async function handleToggleSkip(mealDayId: string) {
     setPendingDayId(mealDayId);
@@ -82,16 +100,26 @@ export function MealCalendarList({
             id="meal-calendar-heading"
             className="font-display text-text-primary text-lg font-bold"
           >
-            Mon–Sat delivery calendar
+            {formatPlanCadenceLabel(serviceDays)} delivery calendar
           </h2>
           <p className="text-text-secondary text-xs">
-            Skip before cut-off to automatically extend your plan by 1 Mon–Sat delivery day.
+            Skip before cut-off to extend your plan by 1 delivery day
+            {validUntil ? ` (valid until ${formatIstServiceDate(validUntil)})` : ""}.
           </p>
         </div>
-        <Badge variant="neutral" className="gap-1">
-          <CalendarCheck2 aria-hidden="true" className="size-3.5" />
-          <span>{mealDays.filter((d) => d.status === "scheduled").length} upcoming</span>
-        </Badge>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge
+            variant={skipLimitReached ? "warning" : "neutral"}
+            data-testid="skip-allowance-badge"
+          >
+            {remainingSkips} of {maxSkips} skips remaining
+          </Badge>
+          <Badge variant="neutral" className="gap-1">
+            <CalendarCheck2 aria-hidden="true" className="size-3.5" />
+            <span>{mealDays.filter((d) => d.status === "scheduled").length} upcoming</span>
+          </Badge>
+        </div>
       </div>
 
       <div className="space-y-2.5">
@@ -100,8 +128,7 @@ export function MealCalendarList({
           const beforeCutoff = Number.isFinite(cutoffMs) && cutoffMs > serverNowMs;
           const isSkipped = day.status === "skipped";
           const isScheduled = day.status === "scheduled";
-          const canToggle =
-            subscriptionStatus === "active" && (isScheduled || isSkipped) && beforeCutoff;
+          const isActiveActionable = subscriptionStatus === "active" && (isScheduled || isSkipped);
           const dishSummary = getDishSummaryForDate(day.serviceDate, weeklyMenu);
 
           return (
@@ -134,32 +161,54 @@ export function MealCalendarList({
                 </p>
               </div>
 
-              <div className="flex shrink-0 items-center">
-                {canToggle ? (
+              <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
+                {!isActiveActionable ? null : !beforeCutoff ? (
+                  <span className="text-text-secondary text-xs font-medium">Cut-off passed</span>
+                ) : isSkipped ? (
                   <Button
                     type="button"
                     size="md"
-                    variant={isSkipped ? "outline" : "secondary"}
+                    variant="outline"
                     isLoading={pendingDayId === day.id}
                     onClick={() => void handleToggleSkip(day.id)}
                   >
                     {pendingDayId === day.id ? (
-                      <span>{isSkipped ? "Restoring…" : "Skipping…"}</span>
-                    ) : isSkipped ? (
+                      <span>Restoring…</span>
+                    ) : (
                       <>
                         <RotateCcw aria-hidden="true" className="size-4" />
                         <span>Restore Meal</span>
                       </>
-                    ) : (
-                      <>
-                        <FastForward aria-hidden="true" className="size-4" />
-                        <span>Skip Meal</span>
-                      </>
                     )}
                   </Button>
-                ) : (isScheduled || isSkipped) && subscriptionStatus === "active" ? (
-                  <span className="text-text-secondary text-xs font-medium">Cut-off passed</span>
-                ) : null}
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      size="md"
+                      variant="secondary"
+                      disabled={skipLimitReached}
+                      aria-disabled={skipLimitReached}
+                      title={skipLimitReached ? "Maximum skip rollovers used" : undefined}
+                      isLoading={pendingDayId === day.id}
+                      onClick={() => void handleToggleSkip(day.id)}
+                    >
+                      {pendingDayId === day.id ? (
+                        <span>Skipping…</span>
+                      ) : (
+                        <>
+                          <FastForward aria-hidden="true" className="size-4" />
+                          <span>Skip Meal</span>
+                        </>
+                      )}
+                    </Button>
+                    {skipLimitReached ? (
+                      <span className="text-text-secondary text-[11px] font-medium">
+                        Skip limit reached
+                      </span>
+                    ) : null}
+                  </>
+                )}
               </div>
             </div>
           );

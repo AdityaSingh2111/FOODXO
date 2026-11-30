@@ -1,16 +1,19 @@
 // src/app/kitchens/page.tsx
-// Public home-kitchen directory supporting PostGIS radius, ?locality=<slug>, ?q=, ?accepting=1,
-// ?diet=pure_veg, ?slot=lunch|dinner, ?tiffin=1, and ?sort=nearest|price_asc.
+// Public home-kitchen directory supporting PostGIS radius, Pure Veg Mode, ?locality=<slug>, ?q=,
+// ?accepting=1, ?diet=pure_veg, ?slot=breakfast|lunch|dinner, ?tiffin=1, and ?sort=nearest|price_asc.
 import { UtensilsCrossed } from "lucide-react";
+import { cookies } from "next/headers";
 import Link from "next/link";
 
 import { Button, EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { KitchenCard } from "@/features/discovery/kitchen-card";
 import { KitchenDirectoryFilters } from "@/features/discovery/kitchen-directory-filters";
+import { VegModeBanner } from "@/features/discovery/veg-mode-banner";
 import { UnserviceableAreaCard } from "@/features/location/unserviceable-area-card";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { readSingleQueryParam } from "@/lib/auth/safe-redirect";
+import { VEG_MODE_COOKIE_NAME, parseVegModeCookie } from "@/lib/preferences/veg-mode-cookie";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { getOptionalNavigationSession } from "@/server/auth/session";
 import { listActiveLocalities } from "@/server/domains/localities/localities.service";
@@ -53,16 +56,19 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
   const dietRaw = readSingleQueryParam(resolved.diet);
   const dietFilter = dietRaw === "pure_veg" ? "pure_veg" : null;
   const slotRaw = readSingleQueryParam(resolved.slot);
-  const slotFilter = slotRaw === "lunch" || slotRaw === "dinner" ? slotRaw : null;
+  const slotFilter =
+    slotRaw === "breakfast" || slotRaw === "lunch" || slotRaw === "dinner" ? slotRaw : null;
   const tiffinOnly = readSingleQueryParam(resolved.tiffin) === "1";
   const sortRaw = readSingleQueryParam(resolved.sort);
   const sortBy = sortRaw === "price_asc" || sortRaw === "nearest" ? sortRaw : null;
 
-  const [resolvedLocation, session, localities] = await Promise.all([
+  const [resolvedLocation, session, localities, cookieStore] = await Promise.all([
     resolveDiscoveryLocation(resolved).catch(() => null),
     getOptionalNavigationSession(),
     listActiveLocalities().catch(() => []),
+    cookies().catch(() => null),
   ]);
+  const vegModeActive = parseVegModeCookie(cookieStore?.get(VEG_MODE_COOKIE_NAME)?.value);
 
   const matchedLocality =
     !resolvedLocation && localitySlug
@@ -83,7 +89,7 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
   const normalizedQuery = searchQuery.toLowerCase();
   let filteredKitchens = discovery.items.filter((kitchen) => {
     if (acceptingOnly && !kitchen.isAcceptingOrders) return false;
-    if (dietFilter === "pure_veg" && !kitchen.isPureVeg) return false;
+    if ((vegModeActive || dietFilter === "pure_veg") && !kitchen.isPureVeg) return false;
     if (slotFilter && !kitchen.openSlots.includes(slotFilter)) return false;
     if (tiffinOnly && !kitchen.hasTiffinPlans) return false;
     if (!normalizedQuery) return true;
@@ -126,6 +132,8 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
             : "Pick a verified kitchen near you and order fresh slots before cut-off."}
         </p>
       </header>
+
+      <VegModeBanner initialVegMode={vegModeActive} />
 
       <KitchenDirectoryFilters
         localities={localities.map((loc) => ({ id: loc.id, slug: loc.slug, name: loc.name }))}

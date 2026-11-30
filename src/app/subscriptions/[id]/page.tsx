@@ -8,7 +8,12 @@ import { routes } from "@/config/routes";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { MealCalendarList } from "@/features/subscriptions/meal-calendar-list";
 import { SubscriptionUpiPanel } from "@/features/subscriptions/subscription-upi-panel";
-import { SUBSCRIPTION_STATUS_META, WEEKDAY_MENU_ITEMS } from "@/features/subscriptions/types";
+import {
+  SUBSCRIPTION_STATUS_META,
+  WEEKDAY_MENU_ITEMS,
+  formatPlanCadenceLabel,
+  getSlotCutoffPolicyText,
+} from "@/features/subscriptions/types";
 import { AppError } from "@/lib/errors/app-error";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { formatIstServiceDate } from "@/lib/utils/ist-format";
@@ -26,7 +31,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = buildPageMetadata({
   title: "Tiffin Subscription Details",
-  description: "Submit upfront UPI payment UTR and manage your Mon–Sat meal schedule.",
+  description: "Submit upfront UPI payment UTR and manage your 7-day tiffin meal schedule.",
   canonicalPath: routes.customer.subscriptions,
   noIndex: true,
 });
@@ -41,7 +46,7 @@ function toDayStatus(raw: string): SubscriptionMealDayStatus {
 }
 
 function toMealSlot(raw: string): TiffinMealSlot {
-  return raw === "dinner" ? "dinner" : "lunch";
+  return raw === "breakfast" || raw === "dinner" ? raw : "lunch";
 }
 
 /** Detailed subscription view with UPI QR payment workflow and interactive meal-skip calendar. */
@@ -66,6 +71,13 @@ export default async function SubscriptionDetailPage({
   const { subscription, weeklyMenu, upiInstructions } = detail;
   const subStatus = toSubStatus(subscription.status);
   const statusMeta = SUBSCRIPTION_STATUS_META[subStatus];
+  const planSlot = toMealSlot(subscription.tiffin_plans?.meal_slot ?? "lunch");
+  const serviceDays =
+    subscription.tiffin_plans?.service_days === "weekdays_6d" ? "weekdays_6d" : "everyday";
+  const showSundayMenu = serviceDays === "everyday" || Boolean(weeklyMenu.sun);
+  const referenceMenuItems = showSundayMenu
+    ? WEEKDAY_MENU_ITEMS
+    : WEEKDAY_MENU_ITEMS.filter((item) => item.key !== "sun");
   const serverNowIso = new Date().toISOString();
 
   return (
@@ -110,14 +122,16 @@ export default async function SubscriptionDetailPage({
           <div className="border-border-subtle bg-surface-muted rounded-[var(--radius-md)] border p-3">
             <p className="text-text-secondary">Meal credits</p>
             <p className="text-text-primary mt-0.5 text-sm font-semibold">
-              {subscription.remaining_credits} / {subscription.total_credits} meals
+              {subscription.remaining_credits} / {subscription.total_credits} meals ·{" "}
+              {formatPlanCadenceLabel(serviceDays)}
             </p>
           </div>
           <div className="border-border-subtle bg-surface-muted rounded-[var(--radius-md)] border p-3">
-            <p className="text-text-secondary">Cut-off rule</p>
+            <p className="text-text-secondary">Cut-off &amp; validity</p>
             <p className="text-text-primary mt-0.5 text-sm font-semibold">
-              Skip before {(subscription.tiffin_plans?.cutoff_time_ist ?? "09:00:00").slice(0, 5)}{" "}
-              IST
+              Skip by{" "}
+              {getSlotCutoffPolicyText(planSlot, subscription.tiffin_plans?.cutoff_time_ist)} ·
+              Valid until {formatIstServiceDate(subscription.valid_until)}
             </p>
           </div>
           <div className="border-border-subtle bg-surface-muted rounded-[var(--radius-md)] border p-3">
@@ -147,6 +161,10 @@ export default async function SubscriptionDetailPage({
         subscriptionStatus={subStatus}
         weeklyMenu={weeklyMenu}
         serverNowIso={serverNowIso}
+        skipsUsed={subscription.skips_used}
+        maxSkips={subscription.max_skips}
+        validUntil={subscription.valid_until}
+        serviceDays={serviceDays}
         mealDays={subscription.mealDays.map((day) => ({
           id: day.id,
           serviceDate: day.service_date,
@@ -165,16 +183,18 @@ export default async function SubscriptionDetailPage({
           id="sub-weekly-menu-heading"
           className="font-display text-text-primary text-base font-bold"
         >
-          Mon–Sat Rotating Menu Reference
+          {showSundayMenu ? "Mon–Sun Rotating Menu Reference" : "Mon–Sat Rotating Menu Reference"}
         </h2>
         <dl className="mt-3 grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
-          {WEEKDAY_MENU_ITEMS.map(({ key, fullLabel }) => (
+          {referenceMenuItems.map(({ key, fullLabel }) => (
             <div
               key={key}
               className="border-border-subtle bg-surface-muted rounded-[var(--radius-md)] border p-3"
             >
               <dt className="text-text-primary font-semibold">{fullLabel}</dt>
-              <dd className="text-text-secondary mt-0.5 leading-relaxed">{weeklyMenu[key]}</dd>
+              <dd className="text-text-secondary mt-0.5 leading-relaxed">
+                {weeklyMenu[key] ?? "Chef's Sunday Special"}
+              </dd>
             </div>
           ))}
         </dl>

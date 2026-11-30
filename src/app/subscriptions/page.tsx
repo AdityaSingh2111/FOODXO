@@ -6,7 +6,12 @@ import Link from "next/link";
 import { Badge, Button, Card, CardContent, CardHeader, EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
-import { PLAN_TIER_LABELS, SUBSCRIPTION_STATUS_META } from "@/features/subscriptions/types";
+import {
+  PLAN_TIER_LABELS,
+  SUBSCRIPTION_STATUS_META,
+  TIFFIN_POLICY_SUMMARY,
+  formatPlanCadenceLabel,
+} from "@/features/subscriptions/types";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { formatIstServiceDate } from "@/lib/utils/ist-format";
 import { formatInrFromPaise } from "@/lib/utils/money";
@@ -19,7 +24,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata = buildPageMetadata({
   title: "Your Tiffin Subscriptions",
-  description: "Manage recurring Mon–Sat homestyle tiffin plans, UPI payments, and daily skips.",
+  description:
+    "Manage daily 7-day Breakfast, Lunch & Dinner tiffin plans, UPI payments, and skip rollovers.",
   canonicalPath: routes.customer.subscriptions,
   noIndex: true,
 });
@@ -44,10 +50,7 @@ export default async function CustomerSubscriptionsPage() {
           <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
             My Tiffins
           </h1>
-          <p className="text-text-secondary text-sm">
-            Mon–Sat home-cooked tiffin subscriptions. Skip meals anytime before cut-off for
-            rollover.
-          </p>
+          <p className="text-text-secondary text-sm">{TIFFIN_POLICY_SUMMARY}</p>
         </div>
 
         <Button asChild variant="outline" size="md">
@@ -71,6 +74,9 @@ export default async function CustomerSubscriptionsPage() {
           {subscriptions.map((sub) => {
             const statusMeta = SUBSCRIPTION_STATUS_META[toStatus(sub.status)];
             const tierLabel = PLAN_TIER_LABELS[toPlanType(sub.tiffin_plans?.plan_type)];
+            const serviceDays =
+              sub.tiffin_plans?.service_days === "weekdays_6d" ? "weekdays_6d" : "everyday";
+            const remainingSkips = Math.max(0, sub.max_skips - sub.skips_used);
 
             return (
               <Card key={sub.id} className="flex flex-col justify-between">
@@ -87,7 +93,8 @@ export default async function CustomerSubscriptionsPage() {
                     </h2>
                     <p className="text-text-secondary text-sm">
                       {sub.kitchens?.display_name ?? "Home kitchen"} ·{" "}
-                      <span className="capitalize">{sub.tiffin_plans?.meal_slot ?? "lunch"}</span>
+                      <span className="capitalize">{sub.tiffin_plans?.meal_slot ?? "lunch"}</span> ·{" "}
+                      {formatPlanCadenceLabel(serviceDays)}
                     </p>
                   </div>
                 </CardHeader>
@@ -101,9 +108,10 @@ export default async function CustomerSubscriptionsPage() {
                       </p>
                     </div>
                     <div>
-                      <p className="text-text-secondary">Start date</p>
+                      <p className="text-text-secondary">Skips &amp; validity</p>
                       <p className="text-text-primary mt-0.5 font-semibold">
-                        {formatIstServiceDate(sub.start_date)}
+                        {remainingSkips} / {sub.max_skips} skips · Until{" "}
+                        {formatIstServiceDate(sub.valid_until)}
                       </p>
                     </div>
                   </div>

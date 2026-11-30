@@ -69,6 +69,7 @@ const BASE_APP: ChefApplicationView = {
   deliveryRadiusKm: 5,
   fssaiNumber: "13326011000421",
   cuisineSummary: "Home-cooked vegetarian tiffins and dal",
+  isPureVeg: true,
   guidelinesChecklist: EMPTY_GUIDELINES_CHECKLIST,
   kycDocKeys: {},
   status: "submitted",
@@ -82,6 +83,13 @@ const SAMPLE_PREP: DailyPrepSheetView = {
   serviceDate: "2026-11-30",
   todayIst: "2026-11-30",
   tomorrowIst: "2026-12-01",
+  breakfast: {
+    slot: "breakfast",
+    kpis: { totalToCook: 0, tiffinSubscribers: 0, singlePreOrders: 0, skippedToday: 0 },
+    aggregatedItems: [],
+    subscriberMeals: [],
+    singleOrders: [],
+  },
   lunch: {
     slot: "lunch",
     kpis: { totalToCook: 3, tiffinSubscribers: 2, singlePreOrders: 1, skippedToday: 1 },

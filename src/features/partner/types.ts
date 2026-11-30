@@ -26,6 +26,7 @@ export interface ChefApplicationView {
   readonly deliveryRadiusKm: number;
   readonly fssaiNumber: string;
   readonly cuisineSummary: string;
+  readonly isPureVeg: boolean;
   readonly guidelinesChecklist: GuidelinesChecklist;
   readonly kycDocKeys: KycDocKeys;
   readonly status: ChefApplicationStatus;
@@ -61,7 +62,7 @@ export const PARTNER_GUIDELINES: ReadonlyArray<{
     key: "slotReadiness",
     title: "On-time daily slot dispatch readiness",
     description:
-      "Lunch tiffins packed before 11:30 AM IST and Dinner tiffins packed before 07:00 PM IST every service day.",
+      "Breakfast tiffins packed before 07:30 AM, Lunch before 11:30 AM, and Dinner before 07:00 PM IST.",
   },
   {
     key: "freshCookedOnly",

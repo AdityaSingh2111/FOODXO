@@ -38,6 +38,7 @@ export interface PartnerKycQueueItemView {
   readonly deliveryRadiusKm: number;
   readonly fssaiNumber: string;
   readonly cuisineSummary: string;
+  readonly isPureVeg: boolean;
   readonly allGuidelinesAccepted: boolean;
   readonly guidelinesAcceptedAt: string | null;
   readonly status: ChefApplicationStatus;

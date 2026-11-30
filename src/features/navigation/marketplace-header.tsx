@@ -13,6 +13,7 @@ import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { LocationPickerSheet } from "@/features/location/location-picker-sheet";
 import { HeaderAccountMenu } from "@/features/navigation/header-account-menu";
+import { VegModeToggle } from "@/features/navigation/veg-mode-toggle";
 import { useSessionCartSummary } from "@/lib/cart/session-cart";
 import { useDeviceLocation } from "@/lib/location/device-location";
 import { cn } from "@/lib/utils/cn";
@@ -44,6 +45,8 @@ export interface MarketplaceHeaderProps {
   readonly cartCount?: number | undefined;
   /** Optional explicit destination URL for the cart badge trigger. */
   readonly cartHref?: string | undefined;
+  /** Optional SSR-resolved Pure Veg Mode boolean preventing initial switch flash. */
+  readonly initialVegMode?: boolean | undefined;
 }
 
 const DISCOVERY_LINKS = [
@@ -74,6 +77,7 @@ export function MarketplaceHeader({
   roles = [],
   cartCount,
   cartHref,
+  initialVegMode = false,
 }: MarketplaceHeaderProps) {
   const pathname = usePathname() ?? routes.public.home;
   const router = useRouter();
@@ -101,7 +105,7 @@ export function MarketplaceHeader({
 
   return (
     <header className="border-border bg-surface/85 sticky top-0 z-[var(--z-sticky)] w-full border-b backdrop-blur-md">
-      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-1.5 px-3 sm:gap-3 sm:px-6 lg:px-8">
         <Link
           href={routes.public.home}
           aria-label={brandConfig.name}
@@ -117,7 +121,7 @@ export function MarketplaceHeader({
           aria-expanded={pickerOpen}
           aria-label={`Select delivery location (${locationPillLabel})`}
           data-testid="header-location-pill"
-          className="border-border bg-bg/90 text-text-primary hover:bg-surface-muted focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] max-w-full min-w-0 flex-1 items-center justify-between gap-1.5 rounded-[var(--badge-radius)] border px-3 text-xs font-medium shadow-xs transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:max-w-56 sm:flex-none sm:text-sm"
+          className="border-border bg-bg/90 text-text-primary hover:bg-surface-muted focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] max-w-full min-w-0 flex-1 items-center justify-between gap-1.5 rounded-[var(--badge-radius)] border px-2.5 text-xs font-medium shadow-xs transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:max-w-44 sm:flex-none sm:px-3 sm:text-sm xl:max-w-52"
         >
           <span className="flex min-w-0 items-center gap-1.5">
             <MapPin aria-hidden="true" className="text-primary size-4 shrink-0" />
@@ -125,6 +129,8 @@ export function MarketplaceHeader({
           </span>
           <ChevronDown aria-hidden="true" className="text-text-secondary size-4 shrink-0" />
         </button>
+
+        <VegModeToggle initialVegMode={initialVegMode} />
 
         <LocationPickerSheet
           open={pickerOpen}

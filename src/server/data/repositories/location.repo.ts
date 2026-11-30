@@ -16,6 +16,7 @@ export interface NearbyActiveKitchenRow {
   readonly locality_id: string;
   readonly locality_name: string;
   readonly is_accepting_orders: boolean;
+  readonly is_pure_veg: boolean;
   readonly fssai_number: string | null;
   readonly latitude: number | null;
   readonly longitude: number | null;
@@ -60,6 +61,7 @@ export async function listNearbyActiveKitchens(
     locality_id: row.locality_id,
     locality_name: row.locality_name,
     is_accepting_orders: row.is_accepting_orders,
+    is_pure_veg: Boolean(row.is_pure_veg),
     fssai_number: row.fssai_number || null,
     latitude: typeof row.latitude === "number" ? row.latitude : null,
     longitude: typeof row.longitude === "number" ? row.longitude : null,

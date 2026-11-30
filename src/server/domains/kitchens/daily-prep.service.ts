@@ -47,7 +47,7 @@ export interface PrepSingleOrderEntry {
 }
 
 export interface PrepSlotSummary {
-  readonly slot: "lunch" | "dinner";
+  readonly slot: "breakfast" | "lunch" | "dinner";
   readonly kpis: {
     readonly totalToCook: number;
     readonly tiffinSubscribers: number;
@@ -64,6 +64,7 @@ export interface ChefDailyPrepSheetData {
   readonly serviceDate: string;
   readonly todayIst: string;
   readonly tomorrowIst: string;
+  readonly breakfast: PrepSlotSummary;
   readonly lunch: PrepSlotSummary;
   readonly dinner: PrepSlotSummary;
 }
@@ -85,7 +86,7 @@ function extractRecipientName(snapshot: Json): string {
 }
 
 function buildSlotSummary(
-  slot: "lunch" | "dinner",
+  slot: "breakfast" | "lunch" | "dinner",
   subMeals: Awaited<ReturnType<typeof listChefPrepSubscriptionMealsRpc>>,
   singleOrdersRaw: Awaited<ReturnType<typeof listChefPrepSingleOrdersForDate>>,
   canDeliverDate: boolean
@@ -168,7 +169,7 @@ function buildSlotSummary(
   };
 }
 
-/** Loads aggregated Lunch & Dinner tiffin + single-order prep sheet for the signed-in chef's kitchen. */
+/** Loads aggregated Breakfast, Lunch & Dinner tiffin + single-order prep sheet for the signed-in chef's kitchen. */
 export async function getChefDailyPrepSheet(
   rawServiceDate?: string,
   client?: TypedSupabaseClient
@@ -195,6 +196,7 @@ export async function getChefDailyPrepSheet(
     serviceDate,
     todayIst,
     tomorrowIst,
+    breakfast: buildSlotSummary("breakfast", subMeals, singleOrders, canDeliverDate),
     lunch: buildSlotSummary("lunch", subMeals, singleOrders, canDeliverDate),
     dinner: buildSlotSummary("dinner", subMeals, singleOrders, canDeliverDate),
   };

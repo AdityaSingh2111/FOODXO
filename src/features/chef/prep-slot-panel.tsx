@@ -14,7 +14,7 @@ import type { DailyPrepSlotData } from "./daily-prep-sheet";
 export interface PrepSlotPanelProps {
   readonly slotData: DailyPrepSlotData;
   readonly deliveringId: string | null;
-  readonly onMarkDelivered: (slot: "lunch" | "dinner", mealDayId: string) => void;
+  readonly onMarkDelivered: (slot: "breakfast" | "lunch" | "dinner", mealDayId: string) => void;
 }
 
 function normalizeDiet(raw: string): "veg" | "egg" | "non_veg" {
@@ -87,7 +87,7 @@ export function PrepSlotPanel({ slotData, deliveringId, onMarkDelivered }: PrepS
           <EmptyState
             icon={<ClipboardCheck className="size-5" />}
             title="No subscriber deliveries in this slot"
-            description="Scheduled Mon–Sat tiffin deliveries and skipped days appear here automatically."
+            description="Scheduled Breakfast, Lunch & Dinner tiffin deliveries appear here automatically."
           />
         ) : (
           <div className="space-y-2.5">
