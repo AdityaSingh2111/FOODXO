@@ -10,6 +10,7 @@ import { routes } from "@/config/routes";
 import { ShareKitchenButton } from "@/features/discovery/share-kitchen-button";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { KitchenStorefrontTabs } from "@/features/subscriptions/kitchen-storefront-tabs";
+import { readSingleQueryParam } from "@/lib/auth/safe-redirect";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import {
   buildBreadcrumbJsonLd,
@@ -33,6 +34,7 @@ export const dynamic = "force-dynamic";
 
 interface KitchenDetailPageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ tab?: string | string[] | undefined }>;
 }
 
 function normalizeDietaryType(raw: string): DietaryType {
@@ -68,8 +70,11 @@ export async function generateMetadata({ params }: KitchenDetailPageProps): Prom
 /**
  * Kitchen detail & daily meal schedule ordering route with structured Schema.org metadata.
  */
-export default async function KitchenDetailPage({ params }: KitchenDetailPageProps) {
-  const { slug } = await params;
+export default async function KitchenDetailPage({ params, searchParams }: KitchenDetailPageProps) {
+  const [{ slug }, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const tabParam = readSingleQueryParam(resolvedSearchParams.tab);
+  const initialTab: "single-meals" | "tiffin-plans" =
+    tabParam === "plans" ? "tiffin-plans" : "single-meals";
 
   let kitchen: Awaited<ReturnType<typeof getActiveKitchenBySlug>>;
   try {
@@ -221,6 +226,7 @@ export default async function KitchenDetailPage({ params }: KitchenDetailPagePro
         isAuthenticated={sessionUser !== null}
         defaultStartDate={getIstDateIso(1)}
         maxStartDate={getIstDateIso(60)}
+        initialTab={initialTab}
       />
     </AuthenticatedMarketplaceShell>
   );

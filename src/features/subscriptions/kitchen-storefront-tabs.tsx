@@ -23,6 +23,8 @@ export interface KitchenStorefrontTabsProps {
   readonly isAuthenticated: boolean;
   readonly defaultStartDate: string;
   readonly maxStartDate: string;
+  /** Deep-link to a specific tab from ?tab= query param. */
+  readonly initialTab?: "single-meals" | "tiffin-plans" | undefined;
 }
 
 /** Switches smoothly between daily portion booking and Mon-Sat tiffin subscription plans. */
@@ -39,9 +41,10 @@ export function KitchenStorefrontTabs({
   isAuthenticated,
   defaultStartDate,
   maxStartDate,
+  initialTab,
 }: KitchenStorefrontTabsProps) {
   return (
-    <Tabs defaultValue="single-meals" className="space-y-4">
+    <Tabs defaultValue={initialTab ?? "single-meals"} className="space-y-4">
       <TabsList className="w-full max-w-md justify-start">
         <TabsTrigger value="single-meals" className="min-h-[var(--control-hit-size)] flex-1">
           Single Meals

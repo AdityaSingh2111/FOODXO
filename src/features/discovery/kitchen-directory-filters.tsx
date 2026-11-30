@@ -1,14 +1,23 @@
 // src/features/discovery/kitchen-directory-filters.tsx
-// Interactive URL-synced directory filters for /kitchens (locality pills, coordinates, accepting-now, search).
+// Interactive URL-synced directory toolbar for /kitchens with search, scrollable filter pills,
+// mobile Vaul filter sheet, locality chips, and reset controls.
 "use client";
 
-import { RotateCcw, Search, X } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
-import { Badge, Button, Input } from "@/components/ui";
-import { routes } from "@/config/routes";
+import { Badge, Button } from "@/components/ui";
+import {
+  buildDirectoryUrl,
+  countActiveDirectoryFilters,
+  getQuickDirectoryPills,
+} from "@/features/discovery/directory-filter-url";
+import { InstantSearchBar } from "@/features/discovery/instant-search-bar";
+import { MobileFilterSheet } from "@/features/discovery/mobile-filter-sheet";
 import { clearDeviceLocation } from "@/lib/location/device-location";
+
+import type { DirectoryFilterState } from "@/features/discovery/directory-filter-url";
 
 export interface DirectoryLocalityOption {
   readonly id: string;
@@ -25,171 +34,144 @@ export interface KitchenDirectoryFiltersProps {
   readonly searchQuery: string;
   /** Whether `"Accepting Orders Now"` filter (`?accepting=1`) is enabled. */
   readonly acceptingOnly: boolean;
+  /** Active dietary filter (`"pure_veg"` or `null`). */
+  readonly dietFilter?: string | null | undefined;
+  /** Active meal slot filter (`"lunch"`, `"dinner"`, or `null`). */
+  readonly slotFilter?: string | null | undefined;
+  /** Whether `"Tiffin Plans"` (`?tiffin=1`) filter is enabled. */
+  readonly tiffinOnly?: boolean | undefined;
+  /** Active sort order (`"nearest"`, `"price_asc"`, or `null`). */
+  readonly sortBy?: string | null | undefined;
   /** Number of matching kitchens currently rendered in the directory grid. */
   readonly matchedCount: number;
-  /** Optional active latitude preserved across search & open-now filter updates. */
+  /** Optional active latitude preserved across filter updates. */
   readonly activeLat?: number | null | undefined;
-  /** Optional active longitude preserved across search & open-now filter updates. */
+  /** Optional active longitude preserved across filter updates. */
   readonly activeLng?: number | null | undefined;
   /** Optional navigation callback useful in isolated component tests alongside router.push. */
   readonly onFiltersNavigate?: ((nextUrl: string) => void) | undefined;
 }
 
-function buildDirectoryUrl(params: {
-  locality: string | null;
-  q: string;
-  accepting: boolean;
-  lat?: number | null | undefined;
-  lng?: number | null | undefined;
-}): string {
-  const qs = new URLSearchParams();
-  if (params.locality) {
-    qs.set("locality", params.locality);
-  } else if (typeof params.lat === "number" && typeof params.lng === "number") {
-    qs.set("lat", params.lat.toFixed(6));
-    qs.set("lng", params.lng.toFixed(6));
-  }
-  if (params.q.trim().length > 0) qs.set("q", params.q.trim());
-  if (params.accepting) qs.set("accepting", "1");
-  const query = qs.toString();
-  return query ? `${routes.public.kitchens}?${query}` : routes.public.kitchens;
-}
+const PILL_CLASS = "shrink-0 rounded-[var(--badge-radius)]";
+
+const EMPTY_STATE: DirectoryFilterState = {
+  locality: null,
+  q: "",
+  accepting: false,
+  diet: null,
+  slot: null,
+  tiffin: false,
+  sort: null,
+};
 
 /**
- * Interactive filter toolbar syncing locality chips, open-orders toggle, and live search
- * cleanly with `/kitchens` URL search parameters.
+ * Interactive filter bar keeping URL query params synced with dish search,
+ * scrollable dietary/slot/tiffin/accepting pills, mobile bottom-sheet filters, and locality chips.
  */
 export function KitchenDirectoryFilters({
   localities,
   activeLocalitySlug,
   searchQuery,
   acceptingOnly,
+  dietFilter = null,
+  slotFilter = null,
+  tiffinOnly = false,
+  sortBy = null,
   matchedCount,
   activeLat,
   activeLng,
   onFiltersNavigate,
 }: KitchenDirectoryFiltersProps) {
   const router = useRouter();
-  const [draftQuery, setDraftQuery] = useState(searchQuery);
-  const debounceTimerRef = useRef<number | null>(null);
+  const [resetNonce, setResetNonce] = useState(0);
 
-  const activeFilterCount =
-    (activeLocalitySlug ? 1 : 0) + (acceptingOnly ? 1 : 0) + (searchQuery.trim() ? 1 : 0);
+  const currentState: DirectoryFilterState = {
+    locality: activeLocalitySlug,
+    q: searchQuery,
+    accepting: acceptingOnly,
+    diet: dietFilter,
+    slot: slotFilter,
+    tiffin: tiffinOnly,
+    sort: sortBy,
+  };
 
-  const clearDebounce = useCallback(() => {
-    if (debounceTimerRef.current !== null) {
-      window.clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-  }, []);
+  const activeFilterCount = countActiveDirectoryFilters(currentState);
+  const quickPills = getQuickDirectoryPills(currentState);
 
-  useEffect(() => clearDebounce, [clearDebounce]);
-
-  const pushUrl = useCallback(
-    (locality: string | null, q: string, accepting: boolean, preserveCoords: boolean) => {
-      clearDebounce();
+  const pushState = useCallback(
+    (next: DirectoryFilterState, preserveCoords: boolean) => {
       const targetUrl = buildDirectoryUrl({
-        locality,
-        q,
-        accepting,
+        ...next,
         lat: preserveCoords ? activeLat : null,
         lng: preserveCoords ? activeLng : null,
       });
       onFiltersNavigate?.(targetUrl);
       router.push(targetUrl);
     },
-    [activeLat, activeLng, clearDebounce, onFiltersNavigate, router]
+    [activeLat, activeLng, onFiltersNavigate, router]
   );
-
-  function handleQueryInputChange(nextValue: string) {
-    setDraftQuery(nextValue);
-    clearDebounce();
-    if (nextValue.trim() === searchQuery.trim()) return;
-    debounceTimerRef.current = window.setTimeout(() => {
-      pushUrl(activeLocalitySlug, nextValue, acceptingOnly, true);
-    }, 250);
-  }
-
-  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    pushUrl(activeLocalitySlug, draftQuery, acceptingOnly, true);
-  }
 
   return (
     <div className="border-border-subtle bg-surface space-y-4 rounded-[var(--card-radius)] border p-4 sm:p-5">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <form
-          id="kitchen-search"
-          onSubmit={handleSearchSubmit}
-          className="flex w-full items-center gap-2 md:max-w-md"
-        >
-          <div className="relative flex-1">
-            <label htmlFor="kitchen-search-input" className="sr-only">
-              Search home kitchens
-            </label>
-            <Input
-              id="kitchen-search-input"
-              name="q"
-              type="search"
-              value={draftQuery}
-              onChange={(event) => handleQueryInputChange(event.target.value)}
-              placeholder="Search kitchens or dishes..."
-              className={draftQuery ? "pr-11" : undefined}
-            />
-            {draftQuery ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="md"
-                aria-label="Clear search"
-                onClick={() => {
-                  setDraftQuery("");
-                  pushUrl(activeLocalitySlug, "", acceptingOnly, true);
-                }}
-                className="text-text-secondary hover:text-text-primary absolute top-0 right-0 min-w-[var(--control-hit-size)] px-0"
-              >
-                <X aria-hidden="true" className="size-4" />
-              </Button>
-            ) : null}
-          </div>
-          <Button type="submit" variant="primary" size="md" className="shrink-0">
-            <Search aria-hidden="true" className="size-4" />
-            <span>Search</span>
-          </Button>
-        </form>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <InstantSearchBar
+          key={resetNonce}
+          committedQuery={searchQuery}
+          onQueryChange={(q) => pushState({ ...currentState, q }, true)}
+          onSubmitQuery={(q) => pushState({ ...currentState, q }, true)}
+          className="lg:max-w-md"
+        />
 
-        <div className="flex flex-wrap items-center gap-2">
+        {activeFilterCount > 0 ? (
           <Button
             type="button"
-            variant={acceptingOnly ? "primary" : "outline"}
+            variant="ghost"
             size="md"
-            aria-pressed={acceptingOnly}
-            onClick={() => pushUrl(activeLocalitySlug, draftQuery, !acceptingOnly, true)}
-            className="rounded-[var(--badge-radius)]"
+            onClick={() => {
+              clearDeviceLocation();
+              setResetNonce((n) => n + 1);
+              pushState(EMPTY_STATE, false);
+            }}
+            className="text-text-secondary shrink-0 gap-1.5 self-start"
           >
-            Accepting Orders Now
+            <RotateCcw aria-hidden="true" className="size-3.5" />
+            <span>Reset All Filters</span>
+            <Badge variant="neutral" className="tabular-nums-currency">
+              {activeFilterCount}
+            </Badge>
           </Button>
+        ) : null}
+      </div>
 
-          {activeFilterCount > 0 ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="md"
-              onClick={() => {
-                clearDeviceLocation();
-                setDraftQuery("");
-                pushUrl(null, "", false, false);
-              }}
-              className="text-text-secondary gap-1.5"
-            >
-              <RotateCcw aria-hidden="true" className="size-3.5" />
-              <span>Reset All Filters</span>
-              <Badge variant="neutral" className="tabular-nums-currency">
-                {activeFilterCount}
-              </Badge>
-            </Button>
-          ) : null}
+      <div className="flex items-center gap-2">
+        <div className="md:hidden">
+          <MobileFilterSheet
+            dietFilter={dietFilter}
+            slotFilter={slotFilter}
+            tiffinOnly={tiffinOnly}
+            sortBy={sortBy}
+            onApply={(filters) => pushState({ ...currentState, ...filters }, true)}
+          />
         </div>
+
+        <nav
+          aria-label="Quick directory filters"
+          className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1"
+        >
+          {quickPills.map((pill) => (
+            <Button
+              key={pill.id}
+              type="button"
+              variant={pill.active ? "primary" : "outline"}
+              size="md"
+              aria-pressed={pill.active}
+              onClick={() => pushState({ ...currentState, ...pill.patch }, true)}
+              className={PILL_CLASS}
+            >
+              {pill.label}
+            </Button>
+          ))}
+        </nav>
       </div>
 
       {localities.length > 0 ? (
@@ -201,9 +183,9 @@ export function KitchenDirectoryFilters({
             aria-pressed={!activeLocalitySlug}
             onClick={() => {
               clearDeviceLocation();
-              pushUrl(null, draftQuery, acceptingOnly, false);
+              pushState({ ...currentState, locality: null }, false);
             }}
-            className="rounded-[var(--badge-radius)]"
+            className={PILL_CLASS}
           >
             All Localities
           </Button>
@@ -218,9 +200,9 @@ export function KitchenDirectoryFilters({
                 aria-pressed={active}
                 onClick={() => {
                   clearDeviceLocation();
-                  pushUrl(loc.slug, draftQuery, acceptingOnly, false);
+                  pushState({ ...currentState, locality: loc.slug }, false);
                 }}
-                className="rounded-[var(--badge-radius)]"
+                className={PILL_CLASS}
               >
                 {loc.name}
               </Button>

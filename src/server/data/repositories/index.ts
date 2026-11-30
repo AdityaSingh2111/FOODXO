@@ -18,8 +18,14 @@ export type {
   ScheduleWithItems,
   UpsertMenuItemInput,
 } from "./catalog.repo";
-export { listUpcomingPublishedScheduleCutoffs } from "./catalog-discovery.repo";
-export type { PublicKitchenScheduleCutoffRow } from "./catalog-discovery.repo";
+export {
+  batchLoadKitchenDiscoveryEnrichments,
+  listUpcomingPublishedScheduleCutoffs,
+} from "./catalog-discovery.repo";
+export type {
+  KitchenDiscoveryEnrichment,
+  PublicKitchenScheduleCutoffRow,
+} from "./catalog-discovery.repo";
 
 export {
   createAddress,

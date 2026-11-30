@@ -1,5 +1,6 @@
 // src/app/kitchens/page.tsx
-// Public home-kitchen directory supporting GPS/pin PostGIS radius, ?locality=<slug>, ?q=, and ?accepting=1.
+// Public home-kitchen directory supporting PostGIS radius, ?locality=<slug>, ?q=, ?accepting=1,
+// ?diet=pure_veg, ?slot=lunch|dinner, ?tiffin=1, and ?sort=nearest|price_asc.
 import { UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 
@@ -34,17 +35,28 @@ interface KitchensPageProps {
     lat?: string | string[] | undefined;
     lng?: string | string[] | undefined;
     browse?: string | string[] | undefined;
+    diet?: string | string[] | undefined;
+    slot?: string | string[] | undefined;
+    tiffin?: string | string[] | undefined;
+    sort?: string | string[] | undefined;
   }>;
 }
 
 /**
- * Public directory of approved kitchens supporting PostGIS radius matching, locality pills, and search.
+ * Public directory of approved kitchens supporting PostGIS radius, dietary/slot/tiffin filters, and dish search.
  */
 export default async function KitchensDirectoryPage({ searchParams }: KitchensPageProps) {
   const resolved = await searchParams;
   const localitySlug = readSingleQueryParam(resolved.locality)?.trim() || null;
   const searchQuery = readSingleQueryParam(resolved.q)?.trim() ?? "";
   const acceptingOnly = readSingleQueryParam(resolved.accepting) === "1";
+  const dietRaw = readSingleQueryParam(resolved.diet);
+  const dietFilter = dietRaw === "pure_veg" ? "pure_veg" : null;
+  const slotRaw = readSingleQueryParam(resolved.slot);
+  const slotFilter = slotRaw === "lunch" || slotRaw === "dinner" ? slotRaw : null;
+  const tiffinOnly = readSingleQueryParam(resolved.tiffin) === "1";
+  const sortRaw = readSingleQueryParam(resolved.sort);
+  const sortBy = sortRaw === "price_asc" || sortRaw === "nearest" ? sortRaw : null;
 
   const [resolvedLocation, session, localities] = await Promise.all([
     resolveDiscoveryLocation(resolved).catch(() => null),
@@ -69,16 +81,35 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
         }).catch(() => ({ items: [], isRadiusFiltered: false, isUnserviceable: false }));
 
   const normalizedQuery = searchQuery.toLowerCase();
-  const filteredKitchens = discovery.items.filter((kitchen) => {
+  let filteredKitchens = discovery.items.filter((kitchen) => {
     if (acceptingOnly && !kitchen.isAcceptingOrders) return false;
+    if (dietFilter === "pure_veg" && !kitchen.isPureVeg) return false;
+    if (slotFilter && !kitchen.openSlots.includes(slotFilter)) return false;
+    if (tiffinOnly && !kitchen.hasTiffinPlans) return false;
     if (!normalizedQuery) return true;
-    return (
+
+    const matchesKitchen =
       kitchen.displayName.toLowerCase().includes(normalizedQuery) ||
-      kitchen.description.toLowerCase().includes(normalizedQuery)
+      kitchen.description.toLowerCase().includes(normalizedQuery);
+    const matchesDish = kitchen.searchableDishes.some((dish) =>
+      dish.toLowerCase().includes(normalizedQuery)
     );
+    return matchesKitchen || matchesDish;
   });
 
-  const hasFilters = Boolean(localitySlug || searchQuery || acceptingOnly);
+  if (sortBy === "price_asc") {
+    filteredKitchens = [...filteredKitchens].sort(
+      (a, b) => (a.lowestPerMealPaise ?? Infinity) - (b.lowestPerMealPaise ?? Infinity)
+    );
+  } else if (sortBy === "nearest" && resolvedLocation) {
+    filteredKitchens = [...filteredKitchens].sort(
+      (a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity)
+    );
+  }
+
+  const hasFilters = Boolean(
+    localitySlug || searchQuery || acceptingOnly || dietFilter || slotFilter || tiffinOnly
+  );
 
   return (
     <AuthenticatedMarketplaceShell
@@ -101,6 +132,10 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
         activeLocalitySlug={matchedLocality?.slug ?? null}
         searchQuery={searchQuery}
         acceptingOnly={acceptingOnly}
+        dietFilter={dietFilter}
+        slotFilter={slotFilter}
+        tiffinOnly={tiffinOnly}
+        sortBy={sortBy}
         matchedCount={filteredKitchens.length}
         activeLat={resolvedLocation?.lat ?? null}
         activeLng={resolvedLocation?.lng ?? null}
@@ -137,9 +172,21 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
           />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredKitchens.map((kitchen) => (
-              <KitchenCard key={kitchen.id} kitchen={kitchen} />
-            ))}
+            {filteredKitchens.map((kitchen) => {
+              const matchedDishLabel =
+                normalizedQuery && !kitchen.displayName.toLowerCase().includes(normalizedQuery)
+                  ? (kitchen.searchableDishes.find((dish) =>
+                      dish.toLowerCase().includes(normalizedQuery)
+                    ) ?? null)
+                  : null;
+              return (
+                <KitchenCard
+                  key={kitchen.id}
+                  kitchen={kitchen}
+                  matchedDishLabel={matchedDishLabel}
+                />
+              );
+            })}
           </div>
         )}
       </section>
