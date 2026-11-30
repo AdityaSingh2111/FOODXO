@@ -70,6 +70,7 @@ describe("Pure Veg Mode, 7-day everyday menus & 3-slot chef tools", () => {
     const { container: toggleContainer } = render(<VegModeToggle />);
     const toggle = screen.getByRole("switch", { name: "Veg Mode" });
     expect(toggle).toHaveAttribute("aria-checked", "false");
+    expect(toggle).toHaveTextContent("VEG");
     expect(await axe(toggleContainer)).toHaveNoViolations();
 
     fireEvent.click(toggle);

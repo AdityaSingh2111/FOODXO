@@ -1,18 +1,10 @@
 // src/app/page.tsx
-// Public marketplace landing page wired to brandConfig, PostGIS radius discovery, Pure Veg Mode, and active localities.
-import { MapPin, UtensilsCrossed } from "lucide-react";
+// Public marketplace landing page wired to brandConfig, PostGIS radius discovery, and Pure Veg Mode.
+import { UtensilsCrossed } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  EmptyState,
-} from "@/components/ui";
+import { Button, EmptyState } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { KitchenCard } from "@/features/discovery/kitchen-card";
@@ -46,7 +38,7 @@ export function generateMetadata(): Metadata {
 }
 
 /**
- * Public discovery entry showcasing editorial hero, trust strip, localities, and radius-sorted kitchens.
+ * Public discovery entry showcasing editorial hero, trust strip, and radius-sorted kitchens.
  */
 export default async function HomePage() {
   const [resolvedLocation, session, localities, allKitchens, cookieStore] = await Promise.all([
@@ -62,13 +54,6 @@ export default async function HomePage() {
     : allKitchens;
 
   const localityById = new Map(localities.map((loc) => [loc.id, loc.name] as const));
-  const kitchenCountByLocality = new Map<string, number>();
-  for (const kitchen of visibleKitchens) {
-    kitchenCountByLocality.set(
-      kitchen.locality_id,
-      (kitchenCountByLocality.get(kitchen.locality_id) ?? 0) + 1
-    );
-  }
 
   const discovery = await loadLocationAwareKitchens({
     location: resolvedLocation,
@@ -91,58 +76,11 @@ export default async function HomePage() {
       <LandingHero
         localities={localities.map((loc) => ({ id: loc.id, slug: loc.slug, name: loc.name }))}
         activeKitchenCount={visibleKitchens.length}
-        activeLocalitySlug={null}
       />
 
       <LandingTrustStrip />
 
       <LandingHowItWorks />
-
-      <section aria-labelledby="localities-heading" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="localities-heading" className="font-display text-text-primary text-xl font-bold">
-            Active localities
-          </h2>
-        </div>
-
-        {localities.length === 0 ? (
-          <EmptyState
-            icon={<MapPin className="size-5" />}
-            title="Localities launching soon"
-            description="No active delivery areas are live yet. Check back soon."
-          />
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {localities.map((locality) => {
-              const count = kitchenCountByLocality.get(locality.id) ?? 0;
-              return (
-                <Card key={locality.id}>
-                  <CardHeader className="pb-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <CardTitle className="text-base">{locality.name}</CardTitle>
-                      <Badge variant="neutral" className="tabular-nums-currency">
-                        {count} {count === 1 ? "kitchen" : "kitchens"}
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="flex items-center justify-between gap-3">
-                    <span className="text-text-secondary text-sm">
-                      {locality.city}, {locality.state_name}
-                    </span>
-                    <Button asChild variant="outline" size="md">
-                      <Link
-                        href={`${routes.public.kitchens}?locality=${encodeURIComponent(locality.slug)}`}
-                      >
-                        Explore
-                      </Link>
-                    </Button>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        )}
-      </section>
 
       <section aria-labelledby="featured-kitchens-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

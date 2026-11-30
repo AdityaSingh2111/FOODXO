@@ -88,7 +88,10 @@ interface RootLayoutProps {
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="en" className={`${plusJakartaSans.variable} ${inter.variable}`}>
-      <body className="bg-bg text-text-primary min-h-screen font-sans antialiased">
+      <body
+        suppressHydrationWarning
+        className="bg-bg text-text-primary min-h-screen font-sans antialiased"
+      >
         {children}
         <PwaInstallBanner />
         <PwaRegister />

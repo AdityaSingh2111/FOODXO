@@ -121,6 +121,7 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
     <AuthenticatedMarketplaceShell
       activeLocalitySlug={matchedLocality?.slug}
       locationLabel={resolvedLocation?.areaLabel}
+      initialSearchQuery={searchQuery}
     >
       <header className="space-y-2">
         <h1 className="font-display text-text-primary text-[length:var(--text-editorial)] leading-[var(--text-editorial--line-height)] font-bold tracking-[var(--text-editorial--letter-spacing)]">
@@ -136,7 +137,6 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
       <VegModeBanner initialVegMode={vegModeActive} />
 
       <KitchenDirectoryFilters
-        localities={localities.map((loc) => ({ id: loc.id, slug: loc.slug, name: loc.name }))}
         activeLocalitySlug={matchedLocality?.slug ?? null}
         searchQuery={searchQuery}
         acceptingOnly={acceptingOnly}

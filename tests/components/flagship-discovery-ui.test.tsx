@@ -6,7 +6,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
-const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
+const { pushMock, pathnameRef } = vi.hoisted(() => ({
+  pushMock: vi.fn(),
+  pathnameRef: { current: "/kitchens" },
+}));
 
 vi.mock("next/link", () => ({
   default: ({ children, href, ...props }: React.ComponentProps<"a"> & { href: string }) => (
@@ -16,16 +19,17 @@ vi.mock("next/link", () => ({
   ),
 }));
 vi.mock("next/navigation", () => ({
+  usePathname: () => pathnameRef.current,
   useRouter: () => ({ push: pushMock, refresh: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
 }));
 vi.mock("@/lib/location/device-location", () => ({
   clearDeviceLocation: vi.fn(),
 }));
 
-import { InstantSearchBar } from "@/features/discovery/instant-search-bar";
 import { KitchenCard } from "@/features/discovery/kitchen-card";
 import { KitchenDirectoryFilters } from "@/features/discovery/kitchen-directory-filters";
 import { MobileFilterSheet } from "@/features/discovery/mobile-filter-sheet";
+import { HeaderSearchBar } from "@/features/navigation/header-search-bar";
 import { WeeklyThaliPreviewSheet } from "@/features/subscriptions/weekly-thali-preview-sheet";
 
 function installDomMocks() {
@@ -123,44 +127,34 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
     );
   });
 
-  it("debounces InstantSearchBar input and handles quick-tag clicks cleanly", async () => {
-    const onQueryChange = vi.fn();
-    const onSubmitQuery = vi.fn();
-    const { container } = render(
-      <InstantSearchBar
-        committedQuery=""
-        onQueryChange={onQueryChange}
-        onSubmitQuery={onSubmitQuery}
-      />
-    );
+  it("debounces HeaderSearchBar input by 200ms on /kitchens and handles Clear search cleanly", async () => {
+    const onNavigate = vi.fn();
+    window.history.replaceState(null, "", "/kitchens?accepting=1");
+    const { container } = render(<HeaderSearchBar initialQuery="" onNavigate={onNavigate} />);
 
     vi.useFakeTimers();
-    fireEvent.change(screen.getByLabelText("Search home kitchens"), {
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search dishes or kitchens" }), {
       target: { value: "rajma" },
     });
-    expect(onQueryChange).not.toHaveBeenCalled();
+    expect(onNavigate).not.toHaveBeenCalled();
 
     act(() => {
-      vi.advanceTimersByTime(260);
+      vi.advanceTimersByTime(210);
     });
-    expect(onQueryChange).toHaveBeenCalledWith("rajma");
+    expect(onNavigate).toHaveBeenCalledWith("/kitchens?accepting=1&q=rajma");
 
     vi.useRealTimers();
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
-    expect(onQueryChange).toHaveBeenCalledWith("");
-
-    fireEvent.click(screen.getByRole("button", { name: "Paneer" }));
-    expect(onSubmitQuery).toHaveBeenCalledWith("Paneer");
+    expect(onNavigate).toHaveBeenCalledWith("/kitchens?accepting=1");
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("syncs filter pills (Pure Veg, Tiffin Plans, Lunch, Dinner, Accepting Orders Now)", async () => {
+  it("syncs filter pills (Pure Veg, Tiffin Plans, Lunch, Dinner, Accepting Orders Now) without duplicate locality nav", async () => {
     const onNav = vi.fn();
     const { container } = render(
       <main>
         <h1>Home kitchens directory</h1>
         <KitchenDirectoryFilters
-          localities={[{ id: "l1", slug: "sector-a", name: "Sector A" }]}
           activeLocalitySlug={null}
           searchQuery=""
           acceptingOnly={false}
@@ -173,6 +167,10 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
         />
       </main>
     );
+
+    expect(
+      screen.queryByRole("navigation", { name: "Filter kitchens by locality" })
+    ).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Pure Veg" }));
     expect(onNav).toHaveBeenCalledWith("/kitchens?diet=pure_veg");

@@ -15,6 +15,7 @@ test.describe("Global Pure Veg Mode & 7-Day Everyday Tiffins", () => {
 
     const vegSwitch = page.getByRole("switch", { name: "Veg Mode" });
     await expect(vegSwitch).toBeVisible();
+    await expect(vegSwitch).toContainText("VEG");
     await expect(vegSwitch).toHaveAttribute("aria-checked", "false");
     const switchBox = await vegSwitch.boundingBox();
     expect(switchBox?.height ?? 0).toBeGreaterThanOrEqual(44);

@@ -68,11 +68,14 @@ describe("Storefront Editorial Landing & Upgraded Cards", () => {
     for (const [label, href] of [
       ["Order Fresh Meals", "/kitchens"],
       ["Partner as a Home Chef", "/partner"],
-      ["Central Sector Demo", "/kitchens?locality=central-sector-demo"],
       ["View Menu & Meal Slots", "/kitchens/tiffin-ghar-demo"],
     ] as const) {
       expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", href);
     }
+    expect(
+      screen.queryByRole("navigation", { name: "Quick locality selector" })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("search")).not.toBeInTheDocument();
     for (const label of [
       "FSSAI-Verified Home Kitchens",
       "Cooked Fresh After You Order",

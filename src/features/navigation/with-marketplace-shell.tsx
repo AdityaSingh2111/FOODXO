@@ -14,6 +14,8 @@ export interface AuthenticatedMarketplaceShellProps {
   activeLocalitySlug?: string | undefined;
   /** Optional pre-resolved location label passed by SSR discovery routes. */
   locationLabel?: string | undefined;
+  /** Optional SSR `?q=` search query forwarded to the header search bar on `/kitchens`. */
+  initialSearchQuery?: string | undefined;
   /** Page body rendered inside the shared editorial marketplace shell. */
   children: React.ReactNode;
 }
@@ -25,6 +27,7 @@ export interface AuthenticatedMarketplaceShellProps {
 export async function AuthenticatedMarketplaceShell({
   activeLocalitySlug,
   locationLabel,
+  initialSearchQuery,
   children,
 }: AuthenticatedMarketplaceShellProps) {
   const [session, localitiesRaw, resolvedCookieLocation, cookieStore] = await Promise.all([
@@ -52,6 +55,7 @@ export async function AuthenticatedMarketplaceShell({
       localities={localities}
       activeLocalitySlug={activeLocalitySlug}
       initialLocationLabel={initialLocationLabel}
+      initialSearchQuery={initialSearchQuery}
       activeOrder={activeOrder}
       initialVegMode={initialVegMode}
     >

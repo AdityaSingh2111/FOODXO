@@ -35,6 +35,8 @@ export interface MarketplaceShellProps {
   activeLocalitySlug?: string | undefined;
   /** Optional SSR-resolved location label shown prior to client hydration. */
   initialLocationLabel?: string | undefined;
+  /** Optional SSR-resolved `?q=` search query passed to HeaderSearchBar on `/kitchens`. */
+  initialSearchQuery?: string | undefined;
   /** Navigation chrome mode; public/customer routes default to the editorial topbar. */
   layout?: "topbar" | "sidebar" | undefined;
   /** Optional floating slot rendered safely within the layout. */
@@ -65,6 +67,7 @@ export function MarketplaceShell({
   localities = [],
   activeLocalitySlug,
   initialLocationLabel,
+  initialSearchQuery,
   layout = "topbar",
   floatingSlot,
   activeOrder,
@@ -152,6 +155,7 @@ export function MarketplaceShell({
         localities={localities}
         activeLocalitySlug={activeLocalitySlug}
         initialLocationLabel={initialLocationLabel}
+        initialSearchQuery={initialSearchQuery}
         isAuthenticated={isAuthenticated}
         userEmail={userEmail}
         roles={roles}

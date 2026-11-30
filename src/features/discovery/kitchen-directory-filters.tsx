@@ -1,11 +1,10 @@
 // src/features/discovery/kitchen-directory-filters.tsx
-// Interactive URL-synced directory toolbar for /kitchens with search, scrollable filter pills,
-// mobile Vaul filter sheet, locality chips, and reset controls.
+// Streamlined URL-synced directory filter toolbar for /kitchens with quick pills, mobile filter sheet, and reset control.
 "use client";
 
 import { RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 
 import { Badge, Button } from "@/components/ui";
 import {
@@ -13,21 +12,12 @@ import {
   countActiveDirectoryFilters,
   getQuickDirectoryPills,
 } from "@/features/discovery/directory-filter-url";
-import { InstantSearchBar } from "@/features/discovery/instant-search-bar";
 import { MobileFilterSheet } from "@/features/discovery/mobile-filter-sheet";
 import { clearDeviceLocation } from "@/lib/location/device-location";
 
 import type { DirectoryFilterState } from "@/features/discovery/directory-filter-url";
 
-export interface DirectoryLocalityOption {
-  readonly id: string;
-  readonly slug: string;
-  readonly name: string;
-}
-
 export interface KitchenDirectoryFiltersProps {
-  /** Active database-driven service localities. */
-  readonly localities: readonly DirectoryLocalityOption[];
   /** Currently selected locality slug (`null` when showing all localities). */
   readonly activeLocalitySlug: string | null;
   /** Active keyword search query (`""` when empty). */
@@ -65,11 +55,10 @@ const EMPTY_STATE: DirectoryFilterState = {
 };
 
 /**
- * Interactive filter bar keeping URL query params synced with dish search,
- * scrollable dietary/slot/tiffin/accepting pills, mobile bottom-sheet filters, and locality chips.
+ * Compact filter toolbar keeping `/kitchens` URL query params synced with mobile sheet filters,
+ * scrollable dietary/slot/tiffin/accepting pills, reset controls, and live result count.
  */
 export function KitchenDirectoryFilters({
-  localities,
   activeLocalitySlug,
   searchQuery,
   acceptingOnly,
@@ -83,7 +72,6 @@ export function KitchenDirectoryFilters({
   onFiltersNavigate,
 }: KitchenDirectoryFiltersProps) {
   const router = useRouter();
-  const [resetNonce, setResetNonce] = useState(0);
 
   const currentState: DirectoryFilterState = {
     locality: activeLocalitySlug,
@@ -112,37 +100,7 @@ export function KitchenDirectoryFilters({
   );
 
   return (
-    <div className="border-border-subtle bg-surface space-y-4 rounded-[var(--card-radius)] border p-4 sm:p-5">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <InstantSearchBar
-          key={resetNonce}
-          committedQuery={searchQuery}
-          onQueryChange={(q) => pushState({ ...currentState, q }, true)}
-          onSubmitQuery={(q) => pushState({ ...currentState, q }, true)}
-          className="lg:max-w-md"
-        />
-
-        {activeFilterCount > 0 ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="md"
-            onClick={() => {
-              clearDeviceLocation();
-              setResetNonce((n) => n + 1);
-              pushState(EMPTY_STATE, false);
-            }}
-            className="text-text-secondary shrink-0 gap-1.5 self-start"
-          >
-            <RotateCcw aria-hidden="true" className="size-3.5" />
-            <span>Reset All Filters</span>
-            <Badge variant="neutral" className="tabular-nums-currency">
-              {activeFilterCount}
-            </Badge>
-          </Button>
-        ) : null}
-      </div>
-
+    <div className="border-border-subtle bg-surface space-y-3 rounded-[var(--card-radius)] border p-4 sm:p-5">
       <div className="flex items-center gap-2">
         <div className="md:hidden">
           <MobileFilterSheet
@@ -174,49 +132,33 @@ export function KitchenDirectoryFilters({
         </nav>
       </div>
 
-      {localities.length > 0 ? (
-        <nav aria-label="Filter kitchens by locality" className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p
+          aria-live="polite"
+          className="text-text-secondary tabular-nums-currency text-xs font-medium"
+        >
+          Showing {matchedCount} {matchedCount === 1 ? "verified kitchen" : "verified kitchens"}
+        </p>
+
+        {activeFilterCount > 0 ? (
           <Button
             type="button"
-            variant={!activeLocalitySlug ? "primary" : "outline"}
+            variant="ghost"
             size="md"
-            aria-pressed={!activeLocalitySlug}
             onClick={() => {
               clearDeviceLocation();
-              pushState({ ...currentState, locality: null }, false);
+              pushState(EMPTY_STATE, false);
             }}
-            className={PILL_CLASS}
+            className="text-text-secondary shrink-0 gap-1.5"
           >
-            All Localities
+            <RotateCcw aria-hidden="true" className="size-3.5" />
+            <span>Reset All Filters</span>
+            <Badge variant="neutral" className="tabular-nums-currency">
+              {activeFilterCount}
+            </Badge>
           </Button>
-          {localities.map((loc) => {
-            const active = activeLocalitySlug === loc.slug;
-            return (
-              <Button
-                key={loc.id}
-                type="button"
-                variant={active ? "primary" : "outline"}
-                size="md"
-                aria-pressed={active}
-                onClick={() => {
-                  clearDeviceLocation();
-                  pushState({ ...currentState, locality: loc.slug }, false);
-                }}
-                className={PILL_CLASS}
-              >
-                {loc.name}
-              </Button>
-            );
-          })}
-        </nav>
-      ) : null}
-
-      <p
-        aria-live="polite"
-        className="text-text-secondary tabular-nums-currency text-xs font-medium"
-      >
-        Showing {matchedCount} {matchedCount === 1 ? "verified kitchen" : "verified kitchens"}
-      </p>
+        ) : null}
+      </div>
     </div>
   );
 }

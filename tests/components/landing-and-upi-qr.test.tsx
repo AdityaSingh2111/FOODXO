@@ -85,17 +85,13 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("syncs KitchenDirectoryFilters (accepting toggle, locality pills, search, reset) and passes axe", async () => {
+  it("syncs KitchenDirectoryFilters (accepting toggle, pure veg pill, reset) without duplicate locality/search bars and passes axe", async () => {
     const onNavMock = vi.fn();
     const { container } = render(
       <main>
         <h1>Home kitchens directory</h1>
         <KitchenDirectoryFilters
-          localities={[
-            { id: "l1", slug: "sector-a", name: "Sector A" },
-            { id: "l2", slug: "sector-b", name: "Sector B" },
-          ]}
-          activeLocalitySlug={null}
+          activeLocalitySlug="sector-a"
           searchQuery=""
           acceptingOnly={false}
           matchedCount={3}
@@ -105,18 +101,16 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
     );
 
     expect(screen.getByText("Showing 3 verified kitchens")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("navigation", { name: "Filter kitchens by locality" })
+    ).not.toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Accepting Orders Now" }));
-    expect(onNavMock).toHaveBeenCalledWith("/kitchens?accepting=1");
-    expect(pushMock).toHaveBeenCalledWith("/kitchens?accepting=1");
+    expect(onNavMock).toHaveBeenCalledWith("/kitchens?locality=sector-a&accepting=1");
+    expect(pushMock).toHaveBeenCalledWith("/kitchens?locality=sector-a&accepting=1");
 
-    fireEvent.click(screen.getByRole("button", { name: "Sector A" }));
-    expect(onNavMock).toHaveBeenCalledWith("/kitchens?locality=sector-a");
-
-    fireEvent.change(screen.getByLabelText("Search home kitchens"), {
-      target: { value: "tiffin" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    expect(onNavMock).toHaveBeenCalledWith("/kitchens?q=tiffin");
+    fireEvent.click(screen.getByRole("button", { name: /Reset All Filters/i }));
+    expect(onNavMock).toHaveBeenCalledWith("/kitchens");
     expect(await axe(container)).toHaveNoViolations();
   });
 

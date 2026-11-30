@@ -1,14 +1,12 @@
 // src/features/discovery/landing-hero.tsx
 // Asymmetric editorial split hero driven by brandConfig with above-the-fold mobile CTA and CulinaryArtwork.
-import { ChefHat, Clock, MapPin, ShieldCheck, UtensilsCrossed } from "lucide-react";
+import { ChefHat, Clock, ShieldCheck, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 
 import { CulinaryArtwork } from "@/components/patterns";
 import { Badge, Button, Card, CardContent } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
-
-import { HomeQuickSearch } from "./home-quick-search";
 
 export interface LandingLocalityPill {
   readonly id: string;
@@ -17,23 +15,17 @@ export interface LandingLocalityPill {
 }
 
 export interface LandingHeroProps {
-  /** Active service localities rendered as clickable quick-filter links. */
-  readonly localities: readonly LandingLocalityPill[];
+  /** Active service localities used strictly for the showcase stats count badge. */
+  readonly localities?: readonly LandingLocalityPill[] | undefined;
   /** Optional count of verified public kitchens shown inside showcase stats. */
   readonly activeKitchenCount?: number | undefined;
-  /** Active locality slug to wire into the quick-search URL, if the user has a selected area. */
-  readonly activeLocalitySlug?: string | null | undefined;
 }
 
 /**
  * Compact, mobile-first editorial split hero keeping the brand headline, subtitle, and primary
  * `Order Fresh Meals` CTA above the fold on 390x844 viewports.
  */
-export function LandingHero({
-  localities,
-  activeKitchenCount,
-  activeLocalitySlug,
-}: LandingHeroProps) {
+export function LandingHero({ localities = [], activeKitchenCount }: LandingHeroProps) {
   const localityCount = localities.length;
   const kitchenStat =
     activeKitchenCount !== undefined && activeKitchenCount > 0
@@ -46,7 +38,6 @@ export function LandingHero({
       className="border-border-subtle from-primary-subtle via-surface to-bg relative overflow-hidden rounded-[var(--card-radius)] border bg-gradient-to-br p-4 sm:p-8 lg:p-12"
     >
       <div className="grid gap-5 sm:gap-7 lg:grid-cols-12 lg:items-center lg:gap-8">
-        {/* Left column: display headline, subtitle, above-the-fold CTA & area shortcuts */}
         <div className="space-y-4 lg:col-span-7">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="accent" className="gap-1.5">
@@ -81,34 +72,8 @@ export function LandingHero({
               </Link>
             </Button>
           </div>
-
-          <HomeQuickSearch activeLocalitySlug={activeLocalitySlug} className="pt-1" />
-
-          {localities.length > 0 ? (
-            <nav
-              aria-label="Quick locality selector"
-              className="border-border-subtle/80 space-y-2 border-t pt-3 sm:pt-4"
-            >
-              <p className="text-text-secondary flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase">
-                <MapPin aria-hidden="true" className="size-3.5" />
-                <span>Your areas</span>
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {localities.map((locality) => (
-                  <Button key={locality.id} asChild variant="secondary" size="md">
-                    <Link
-                      href={`${routes.public.kitchens}?locality=${encodeURIComponent(locality.slug)}`}
-                    >
-                      {locality.name}
-                    </Link>
-                  </Button>
-                ))}
-              </div>
-            </nav>
-          ) : null}
         </div>
 
-        {/* Right column: layered CulinaryArtwork & daily meal-slot showcase card */}
         <div className="lg:col-span-5">
           <Card className="border-border bg-surface-raised/90 overflow-hidden shadow-md backdrop-blur-sm">
             <div className="from-primary-subtle via-surface to-surface-muted border-border-subtle relative aspect-[16/10] w-full border-b bg-gradient-to-br p-4">

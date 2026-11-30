@@ -3,7 +3,7 @@
 "use client";
 
 import { ShoppingBag } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
   Button,
@@ -16,11 +16,19 @@ import {
 } from "@/components/ui";
 import { runtimeFallbackDefaults } from "@/config/defaults";
 import { LiveOrderBagPanel } from "@/features/discovery/live-order-bag-panel";
+import {
+  buildScheduleMetadata,
+  formatScheduleLabel,
+} from "@/features/discovery/schedule-cart-helpers";
 import { ScheduleSlotSection } from "@/features/discovery/schedule-slot-section";
 import { ScheduleStickyBar } from "@/features/discovery/schedule-sticky-bar";
 import { useApplyReorderIntent } from "@/features/discovery/use-apply-reorder-intent";
-import { buildCheckoutHref, syncSessionCart, useIsBelowLgViewport } from "@/lib/cart/session-cart";
-import { formatIstServiceDate } from "@/lib/utils/ist-format";
+import {
+  buildCheckoutHref,
+  syncSessionCart,
+  useIsBelowLgViewport,
+  useSessionCartSummary,
+} from "@/lib/cart/session-cart";
 import { isBeforeCutoff } from "@/lib/utils/time";
 
 import type { LiveBagItemEntry } from "@/features/discovery/live-order-bag-panel";
@@ -41,11 +49,6 @@ export interface ScheduleCartBuilderProps {
   freeDeliveryThresholdPaise?: number | undefined;
 }
 
-interface CartSelectionState {
-  readonly scheduleId: string | null;
-  readonly quantities: Record<string, number>;
-}
-
 type DietaryFilterValue = "all" | DietaryType;
 
 /**
@@ -62,24 +65,43 @@ export function ScheduleCartBuilder({
   freeDeliveryThresholdPaise = runtimeFallbackDefaults.freeDeliveryThresholdPaise,
 }: ScheduleCartBuilderProps) {
   const isBelowLg = useIsBelowLgViewport();
+  const sessionCart = useSessionCartSummary();
   const [slotTab, setSlotTab] = useState<string>("all");
   const [dietaryFilter, setDietaryFilter] = useState<DietaryFilterValue>("all");
-  const [selection, setSelection] = useState<CartSelectionState>({
-    scheduleId: schedules[0]?.id ?? null,
-    quantities: {},
-  });
+  const [preferredScheduleId, setPreferredScheduleId] = useState<string | null>(
+    schedules[0]?.id ?? null
+  );
+
+  const hasSyncedKitchenCart =
+    sessionCart.kitchenId === kitchenId &&
+    sessionCart.itemCount > 0 &&
+    schedules.some((entry) => entry.id === sessionCart.scheduleId);
+
+  const activeScheduleId = hasSyncedKitchenCart ? sessionCart.scheduleId : preferredScheduleId;
+  const selectedQuantities: Record<string, number> = {};
+  if (hasSyncedKitchenCart) {
+    for (const entry of sessionCart.items) {
+      selectedQuantities[entry.menuScheduleItemId] = entry.quantity;
+    }
+  }
 
   useApplyReorderIntent({
     kitchenSlug,
     isAcceptingOrders,
     schedules,
-    onApplySelection: (scheduleId, quantities) => setSelection({ scheduleId, quantities }),
+    onApplySelection: (scheduleId, quantities) => {
+      const target = schedules.find((entry) => entry.id === scheduleId);
+      setPreferredScheduleId(scheduleId);
+      if (target) {
+        syncSessionCart(
+          kitchenId,
+          scheduleId,
+          quantities,
+          buildScheduleMetadata(kitchenName, kitchenSlug, target)
+        );
+      }
+    },
   });
-
-  useEffect(() => {
-    if (!selection.scheduleId) return;
-    syncSessionCart(kitchenId, selection.scheduleId, selection.quantities);
-  }, [kitchenId, selection]);
 
   function updateQuantity(
     schedule: KitchenScheduleView,
@@ -87,26 +109,29 @@ export function ScheduleCartBuilder({
     delta: number
   ) {
     const cap = Math.max(0, Math.min(item.remainingPortions, item.maxPerOrder));
-    setSelection((prev) => {
-      const switching = prev.scheduleId !== null && prev.scheduleId !== schedule.id;
-      const base = switching ? {} : prev.quantities;
-      const currentQty = base[item.menuScheduleItemId] ?? 0;
-      const nextQty = Math.min(cap, Math.max(0, currentQty + delta));
+    const switching = activeScheduleId !== null && activeScheduleId !== schedule.id;
+    const base = switching ? {} : selectedQuantities;
+    const currentQty = base[item.menuScheduleItemId] ?? 0;
+    const nextQty = Math.min(cap, Math.max(0, currentQty + delta));
 
-      if (switching && delta > 0 && Object.values(prev.quantities).some((q) => q > 0)) {
-        toast.info(`Switched cart to ${schedule.mealSlot} slot from ${kitchenName}.`);
-      }
+    if (switching && delta > 0 && Object.values(selectedQuantities).some((q) => q > 0)) {
+      toast.info(`Switched cart to ${schedule.mealSlot} slot from ${kitchenName}.`);
+    }
 
-      if (nextQty === 0) {
-        const rest = { ...base };
-        delete rest[item.menuScheduleItemId];
-        return { scheduleId: schedule.id, quantities: rest };
-      }
-      return {
-        scheduleId: schedule.id,
-        quantities: { ...base, [item.menuScheduleItemId]: nextQty },
-      };
-    });
+    const nextQuantities = { ...base };
+    if (nextQty === 0) {
+      delete nextQuantities[item.menuScheduleItemId];
+    } else {
+      nextQuantities[item.menuScheduleItemId] = nextQty;
+    }
+
+    setPreferredScheduleId(schedule.id);
+    syncSessionCart(
+      kitchenId,
+      schedule.id,
+      nextQuantities,
+      buildScheduleMetadata(kitchenName, kitchenSlug, schedule)
+    );
   }
 
   if (schedules.length === 0) {
@@ -120,7 +145,7 @@ export function ScheduleCartBuilder({
   }
 
   const now = new Date();
-  const activeSchedule = schedules.find((entry) => entry.id === selection.scheduleId) ?? null;
+  const activeSchedule = schedules.find((entry) => entry.id === activeScheduleId) ?? null;
   const activeSlotDisabled =
     !activeSchedule ||
     !isAcceptingOrders ||
@@ -130,7 +155,7 @@ export function ScheduleCartBuilder({
   let selectedCount = 0;
   let subtotalPaise = 0;
   for (const item of activeSchedule?.items ?? []) {
-    const qty = selection.quantities[item.menuScheduleItemId] ?? 0;
+    const qty = selectedQuantities[item.menuScheduleItemId] ?? 0;
     if (qty > 0) {
       selectedCount += qty;
       subtotalPaise += item.unitPricePaise * qty;
@@ -150,9 +175,7 @@ export function ScheduleCartBuilder({
     slotTab === "all" ? schedules : schedules.filter((s) => s.id === slotTab);
   const bagProps = {
     kitchenName,
-    activeScheduleLabel: activeSchedule
-      ? `${activeSchedule.mealSlot.toUpperCase()} · ${formatIstServiceDate(activeSchedule.serviceDate)}`
-      : null,
+    activeScheduleLabel: activeSchedule ? formatScheduleLabel(activeSchedule) : null,
     entries: bagEntries,
     selectedCount,
     subtotalPaise,
@@ -161,7 +184,7 @@ export function ScheduleCartBuilder({
     slotDisabled: activeSlotDisabled,
     canProceed: !activeSlotDisabled && selectedCount > 0 && subtotalPaise >= minOrderPaise,
     checkoutHref: activeSchedule
-      ? buildCheckoutHref(kitchenId, activeSchedule.id, selection.quantities)
+      ? buildCheckoutHref(kitchenId, activeSchedule.id, selectedQuantities)
       : buildCheckoutHref(kitchenId, "", {}),
     onAdjustQuantity: (item: ScheduleMenuItemView, delta: number) => {
       if (activeSchedule) updateQuantity(activeSchedule, item, delta);
@@ -219,9 +242,7 @@ export function ScheduleCartBuilder({
                   schedule={schedule}
                   dietaryFilter={dietaryFilter}
                   slotDisabled={!isOpen || !isAcceptingOrders}
-                  selectedQuantities={
-                    selection.scheduleId === schedule.id ? selection.quantities : null
-                  }
+                  selectedQuantities={activeScheduleId === schedule.id ? selectedQuantities : null}
                   onResetDietaryFilter={() => setDietaryFilter("all")}
                   onAdjustQuantity={(item, delta) => updateQuantity(schedule, item, delta)}
                 />

@@ -4,58 +4,40 @@
 
 import { useSyncExternalStore } from "react";
 
-import { routes } from "@/config/routes";
+import {
+  EMPTY_CART_SUMMARY,
+  buildCheckoutHref,
+  buildSummaryFromStoredCart,
+  encodeCartItemsQuery,
+  parseQuantitiesMap,
+  parseStoredScheduleCart,
+} from "@/lib/cart/session-cart-parser";
+
+import type {
+  SessionCartItem,
+  SessionCartItemMetadata,
+  SessionCartMetadata,
+  SessionCartSummary,
+  StoredScheduleCart,
+} from "@/lib/cart/session-cart-parser";
+
+export { buildCheckoutHref, encodeCartItemsQuery };
+export type {
+  SessionCartItem,
+  SessionCartItemMetadata,
+  SessionCartMetadata,
+  SessionCartSummary,
+  StoredScheduleCart,
+};
+export { useIsBelowLgViewport, useIsBelowMdViewport } from "@/lib/utils/viewport";
+export { consumeReorderIntent, saveReorderIntent } from "@/lib/cart/reorder-intent";
+export type { ReorderIntent, ReorderIntentItem } from "@/lib/cart/reorder-intent";
 
 export const SESSION_CART_KEY_PREFIX = "homefood.cart.";
 export const SESSION_CART_CHANGE_EVENT = "homefood:cart-change";
 
-export interface StoredScheduleCart {
-  readonly kitchenId: string;
-  readonly scheduleId: string;
-  readonly quantities: Record<string, number>;
-}
-
-export interface SessionCartSummary {
-  readonly itemCount: number;
-  readonly kitchenId: string | null;
-  readonly scheduleId: string | null;
-  readonly checkoutHref: string | null;
-}
-
-const EMPTY_CART_SUMMARY: SessionCartSummary = Object.freeze({
-  itemCount: 0,
-  kitchenId: null,
-  scheduleId: null,
-  checkoutHref: null,
-});
-
 let cachedRawSignature = "";
 let cachedSummary: SessionCartSummary = EMPTY_CART_SUMMARY;
-
-/**
- * Serializes item quantities into the compact `itemId:qty,...` URL checkout format.
- */
-export function encodeCartItemsQuery(quantities: Record<string, number>): string {
-  return Object.entries(quantities)
-    .filter(([, qty]) => Number.isInteger(qty) && qty > 0)
-    .map(([itemId, qty]) => `${itemId}:${String(qty)}`)
-    .join(",");
-}
-
-/**
- * Builds the canonical checkout handoff URL for a kitchen, schedule, and item quantity map.
- */
-export function buildCheckoutHref(
-  kitchenId: string,
-  scheduleId: string,
-  quantities: Record<string, number>
-): string {
-  const encodedItems = encodeCartItemsQuery(quantities);
-  if (!encodedItems) {
-    return routes.customer.checkout;
-  }
-  return `${routes.customer.checkout}?kitchenId=${encodeURIComponent(kitchenId)}&scheduleId=${encodeURIComponent(scheduleId)}&items=${encodeURIComponent(encodedItems)}`;
-}
 
 function dispatchCartChange(): void {
   if (typeof window !== "undefined") {
@@ -63,14 +45,34 @@ function dispatchCartChange(): void {
   }
 }
 
+function readExistingStoredCart(): StoredScheduleCart | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  try {
+    for (let idx = 0; idx < window.sessionStorage.length; idx += 1) {
+      const key = window.sessionStorage.key(idx);
+      if (!key || !key.startsWith(SESSION_CART_KEY_PREFIX)) continue;
+      const rawValue = window.sessionStorage.getItem(key);
+      if (!rawValue) continue;
+      const parsed = parseStoredScheduleCart(rawValue, key.slice(SESSION_CART_KEY_PREFIX.length));
+      if (parsed) return parsed;
+    }
+  } catch {
+    // Ignore storage access errors in restricted contexts.
+  }
+  return null;
+}
+
 /**
- * Persists active schedule quantities cleanly and notifies subscribed header badges.
+ * Persists active schedule quantities plus optional display metadata and notifies subscribed UI.
  * Clears stale keys from prior meal schedules to enforce single-slot cart integrity.
  */
 export function syncSessionCart(
   kitchenId: string,
   scheduleId: string,
-  quantities: Record<string, number>
+  quantities: Record<string, number>,
+  metadata?: SessionCartMetadata
 ): void {
   if (typeof window === "undefined") {
     return;
@@ -89,11 +91,32 @@ export function syncSessionCart(
       window.sessionStorage.removeItem(staleKey);
     }
 
-    const hasAny = Object.values(quantities).some((qty) => qty > 0);
+    const normalizedQuantities = parseQuantitiesMap(quantities);
+    const hasAny = Object.keys(normalizedQuantities).length > 0;
     if (!hasAny) {
       window.sessionStorage.removeItem(targetKey);
     } else {
-      window.sessionStorage.setItem(targetKey, JSON.stringify({ kitchenId, quantities }));
+      const existingRaw = window.sessionStorage.getItem(targetKey);
+      const existing = existingRaw ? parseStoredScheduleCart(existingRaw, scheduleId) : null;
+      const preserved = existing && existing.kitchenId === kitchenId ? existing : null;
+
+      const payload = {
+        kitchenId,
+        quantities: normalizedQuantities,
+        ...(metadata?.kitchenName || preserved?.kitchenName
+          ? { kitchenName: metadata?.kitchenName ?? preserved?.kitchenName }
+          : {}),
+        ...(metadata?.kitchenSlug || preserved?.kitchenSlug
+          ? { kitchenSlug: metadata?.kitchenSlug ?? preserved?.kitchenSlug }
+          : {}),
+        ...(metadata?.scheduleLabel || preserved?.scheduleLabel
+          ? { scheduleLabel: metadata?.scheduleLabel ?? preserved?.scheduleLabel }
+          : {}),
+        ...(metadata?.itemsById || preserved?.itemsById
+          ? { itemsById: metadata?.itemsById ?? preserved?.itemsById }
+          : {}),
+      };
+      window.sessionStorage.setItem(targetKey, JSON.stringify(payload));
     }
   } catch {
     // sessionStorage may be blocked in strict private browsing; URL handoff continues cleanly.
@@ -102,29 +125,73 @@ export function syncSessionCart(
   dispatchCartChange();
 }
 
-function parseQuantitiesMap(raw: unknown): Record<string, number> {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    return {};
+/**
+ * Increments or decrements a single item inside the persisted session cart while clamping to `maxAllowed`.
+ */
+export function adjustSessionCartItemQuantity(menuScheduleItemId: string, delta: number): void {
+  if (typeof window === "undefined" || delta === 0) {
+    return;
   }
-  const normalized: Record<string, number> = {};
-  for (const [entryKey, entryVal] of Object.entries(raw)) {
-    if (typeof entryVal === "number" && Number.isInteger(entryVal) && entryVal > 0) {
-      normalized[entryKey] = entryVal;
-    }
+  const active = readExistingStoredCart();
+  if (!active) return;
+
+  const currentQty = active.quantities[menuScheduleItemId] ?? 0;
+  const meta = active.itemsById?.[menuScheduleItemId];
+  const rawNext = currentQty + delta;
+  const nextQty = meta ? Math.min(meta.maxAllowed, Math.max(0, rawNext)) : Math.max(0, rawNext);
+  if (nextQty === currentQty) return;
+
+  const nextQuantities = { ...active.quantities };
+  if (nextQty <= 0) {
+    delete nextQuantities[menuScheduleItemId];
+  } else {
+    nextQuantities[menuScheduleItemId] = nextQty;
   }
-  return normalized;
+
+  syncSessionCart(active.kitchenId, active.scheduleId, nextQuantities, {
+    kitchenName: active.kitchenName,
+    kitchenSlug: active.kitchenSlug,
+    scheduleLabel: active.scheduleLabel,
+    itemsById: active.itemsById,
+  });
 }
 
-function readCachedCartSnapshot(): SessionCartSummary {
+/**
+ * Removes all persisted schedule cart entries from `sessionStorage` and notifies subscribers.
+ */
+export function clearSessionCart(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  try {
+    const keysToRemove: string[] = [];
+    for (let idx = 0; idx < window.sessionStorage.length; idx += 1) {
+      const key = window.sessionStorage.key(idx);
+      if (key && key.startsWith(SESSION_CART_KEY_PREFIX)) {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage access errors cleanly.
+  }
+
+  dispatchCartChange();
+}
+
+/**
+ * Reads the current `SessionCartSummary` directly from `sessionStorage` with referential caching.
+ */
+export function readSessionCartSnapshot(): SessionCartSummary {
   if (typeof window === "undefined") {
     return EMPTY_CART_SUMMARY;
   }
 
   try {
     const parts: string[] = [];
-    let bestScheduleId: string | null = null;
-    let bestKitchenId: string | null = null;
-    let bestQuantities: Record<string, number> | null = null;
+    let bestStored: StoredScheduleCart | null = null;
 
     for (let idx = 0; idx < window.sessionStorage.length; idx += 1) {
       const key = window.sessionStorage.key(idx);
@@ -132,18 +199,9 @@ function readCachedCartSnapshot(): SessionCartSummary {
       const rawValue = window.sessionStorage.getItem(key);
       if (!rawValue) continue;
       parts.push(`${key}=${rawValue}`);
-      const scheduleId = key.slice(SESSION_CART_KEY_PREFIX.length);
-      const parsed: unknown = JSON.parse(rawValue);
-      if (
-        typeof parsed === "object" &&
-        parsed !== null &&
-        "kitchenId" in parsed &&
-        typeof parsed.kitchenId === "string" &&
-        "quantities" in parsed
-      ) {
-        bestScheduleId = scheduleId;
-        bestKitchenId = parsed.kitchenId;
-        bestQuantities = parseQuantitiesMap(parsed.quantities);
+      const parsed = parseStoredScheduleCart(rawValue, key.slice(SESSION_CART_KEY_PREFIX.length));
+      if (parsed) {
+        bestStored = parsed;
       }
     }
 
@@ -153,22 +211,7 @@ function readCachedCartSnapshot(): SessionCartSummary {
     }
 
     cachedRawSignature = signature;
-    if (!bestKitchenId || !bestScheduleId || !bestQuantities) {
-      cachedSummary = EMPTY_CART_SUMMARY;
-      return cachedSummary;
-    }
-
-    const itemCount = Object.values(bestQuantities).reduce((sum, qty) => sum + qty, 0);
-
-    cachedSummary =
-      itemCount > 0
-        ? Object.freeze({
-            itemCount,
-            kitchenId: bestKitchenId,
-            scheduleId: bestScheduleId,
-            checkoutHref: buildCheckoutHref(bestKitchenId, bestScheduleId, bestQuantities),
-          })
-        : EMPTY_CART_SUMMARY;
+    cachedSummary = bestStored ? buildSummaryFromStoredCart(bestStored) : EMPTY_CART_SUMMARY;
     return cachedSummary;
   } catch {
     return EMPTY_CART_SUMMARY;
@@ -188,40 +231,12 @@ function subscribeSessionCart(onStoreChange: () => void): () => void {
 }
 
 /**
- * React 19 hydration-safe hook exposing active session cart count and checkout link.
+ * React 19 hydration-safe hook exposing active session cart items, subtotal, and checkout link.
  */
 export function useSessionCartSummary(): SessionCartSummary {
   return useSyncExternalStore(
     subscribeSessionCart,
-    readCachedCartSnapshot,
+    readSessionCartSnapshot,
     () => EMPTY_CART_SUMMARY
   );
 }
-
-const MOBILE_LG_MEDIA_QUERY = "(max-width: 1023px)";
-
-function subscribeBelowLg(callback: () => void): () => void {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return () => {};
-  }
-  const mediaQuery = window.matchMedia(MOBILE_LG_MEDIA_QUERY);
-  mediaQuery.addEventListener("change", callback);
-  return () => mediaQuery.removeEventListener("change", callback);
-}
-
-function getBelowLgSnapshot(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false;
-  }
-  return window.matchMedia(MOBILE_LG_MEDIA_QUERY).matches;
-}
-
-/**
- * Tracks `< 1024px` viewport breakpoints cleanly without SSR hydration mismatches.
- */
-export function useIsBelowLgViewport(): boolean {
-  return useSyncExternalStore(subscribeBelowLg, getBelowLgSnapshot, () => false);
-}
-
-export { consumeReorderIntent, saveReorderIntent } from "@/lib/cart/reorder-intent";
-export type { ReorderIntent, ReorderIntentItem } from "@/lib/cart/reorder-intent";

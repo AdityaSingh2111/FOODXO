@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // tests/components/marketplace-shell-and-cart.test.tsx
-// Component interaction, live cart sync, free-delivery progress, and vitest-axe WCAG checks for Prompt 12-A.
+// Component interaction, live cart sync, free-delivery progress, and vitest-axe WCAG checks for Prompt 12-A / 17-A.
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,74 +31,23 @@ import { brandConfig } from "@/config/brand";
 import { ScheduleCartBuilder } from "@/features/discovery/schedule-cart-builder";
 import { MarketplaceHeader } from "@/features/navigation/marketplace-header";
 import { MarketplaceShell } from "@/features/navigation/marketplace-shell";
-import { syncSessionCart } from "@/lib/cart/session-cart";
+import {
+  adjustSessionCartItemQuantity,
+  clearSessionCart,
+  syncSessionCart,
+} from "@/lib/cart/session-cart";
 
-import type { ScheduleMenuItemView } from "@/features/discovery/schedule-dish-card";
-import type { DietaryType } from "@/lib/validation/catalog.schema";
-
-function installDomMocks(matchesMobile: boolean): void {
-  const noop = vi.fn();
-  Object.defineProperty(window, "matchMedia", {
-    writable: true,
-    configurable: true,
-    value: vi.fn((query: string) => ({
-      matches: matchesMobile,
-      media: query,
-      onchange: null,
-      addListener: noop,
-      removeListener: noop,
-      addEventListener: noop,
-      removeEventListener: noop,
-      dispatchEvent: vi.fn(() => true),
-    })),
-  });
-  Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
-  Element.prototype.scrollIntoView = noop;
-  HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
-  HTMLElement.prototype.releasePointerCapture = noop;
-}
-
-const [KITCHEN_ID, LUNCH_ID, DINNER_ID, VEG_ID, EGG_ID, DINNER_ITEM_ID] = [
-  "11111111-1111-4111-8111-111111111111",
-  "22222222-2222-4222-8222-222222222222",
-  "22222222-2222-4222-8222-222222222288",
-  "33333333-3333-4333-8333-333333333333",
-  "33333333-3333-4333-8333-333333333344",
-  "33333333-3333-4333-8333-333333333355",
-] as const;
-const LOCALITIES = [
-  { id: "loc-1", slug: "indiranagar", name: "Indiranagar" },
-  { id: "loc-2", slug: "koramangala", name: "Koramangala" },
-] as const;
-
-const item = (
-  menuScheduleItemId: string,
-  name: string,
-  unitPricePaise: number,
-  dietaryType: DietaryType
-): ScheduleMenuItemView => ({
-  menuScheduleItemId,
-  name,
-  description: "Small-batch home dish",
-  portionDescription: "450g",
-  dietaryType,
-  allergenTags: [],
-  unitPricePaise,
-  packagingFeePaise: 1500,
-  remainingPortions: 6,
-  maxPerOrder: 4,
-});
+import {
+  KITCHEN_ID,
+  LUNCH_ID,
+  TEST_LOCALITIES,
+  VEG_ID,
+  buildSampleSchedules,
+  installCartTestDomMocks,
+} from "./helpers/storefront-cart-fixtures";
 
 function renderStorefront(isMobile = false) {
-  installDomMocks(isMobile);
-  const cutoff = new Date(Date.now() + 7_200_000).toISOString();
-  const win = new Date(Date.now() + 10_800_000).toISOString();
-  const base = {
-    serviceDate: "2026-11-30",
-    orderCutoffAt: cutoff,
-    deliveryWindowStart: win,
-    deliveryWindowEnd: win,
-  };
+  installCartTestDomMocks(isMobile);
   return render(
     <main>
       <h1>Annapurna Home Kitchen</h1>
@@ -108,23 +57,7 @@ function renderStorefront(isMobile = false) {
         isAcceptingOrders
         minOrderPaise={15000}
         freeDeliveryThresholdPaise={49900}
-        schedules={[
-          {
-            ...base,
-            id: LUNCH_ID,
-            mealSlot: "lunch",
-            items: [
-              item(VEG_ID, "Paneer Bhurji Thali", 22950, "veg"),
-              item(EGG_ID, "Anda Curry Bowl", 18000, "egg"),
-            ],
-          },
-          {
-            ...base,
-            id: DINNER_ID,
-            mealSlot: "dinner",
-            items: [item(DINNER_ITEM_ID, "Khichdi Kadhi Bowl", 16000, "veg")],
-          },
-        ]}
+        schedules={buildSampleSchedules()}
       />
     </main>
   );
@@ -136,16 +69,16 @@ const clickBtn = (name: string | RegExp) => fireEvent.click(getBtn(name));
 beforeEach(() => {
   vi.clearAllMocks();
   window.sessionStorage.clear();
-  installDomMocks(false);
+  installCartTestDomMocks(false);
   syncSessionCart(KITCHEN_ID, LUNCH_ID, {});
 });
 
-describe("Prompt 12-A MarketplaceHeader & Dual Shell", () => {
-  it("renders brandConfig, nav links, cart badge, locality switching, role menu, and passes axe", async () => {
+describe("Prompt 12-A / 17-A MarketplaceHeader & Dual Shell", () => {
+  it("renders brandConfig, nav links, interactive Cart drawer trigger, locality switching, role menu, and passes axe", async () => {
     const onLocalityChangeMock = vi.fn();
-    const { container } = render(
+    const { baseElement } = render(
       <MarketplaceHeader
-        localities={LOCALITIES}
+        localities={TEST_LOCALITIES}
         activeLocalitySlug="indiranagar"
         onLocalityChange={onLocalityChangeMock}
         isAuthenticated
@@ -160,10 +93,18 @@ describe("Prompt 12-A MarketplaceHeader & Dual Shell", () => {
       ["Explore", "/"],
       ["Kitchens", "/kitchens"],
       ["Orders", "/orders"],
-      ["Cart (2 items)", "/checkout?kitchenId=k1"],
     ] as const) {
       expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", href);
     }
+    expect(screen.queryByRole("link", { name: "Search" })).not.toBeInTheDocument();
+    expect(screen.getByRole("search", { name: "Search dishes or kitchens" })).toBeInTheDocument();
+
+    clickBtn("Cart (2 items)");
+    expect(await screen.findByRole("link", { name: "Proceed to Checkout" })).toHaveAttribute(
+      "href",
+      "/checkout?kitchenId=k1"
+    );
+    fireEvent.keyDown(document, { key: "Escape" });
 
     const locationPill = screen.getByTestId("header-location-pill");
     expect(locationPill).toHaveTextContent("Indiranagar");
@@ -176,29 +117,49 @@ describe("Prompt 12-A MarketplaceHeader & Dual Shell", () => {
     expect(screen.getByText("chef.admin@homefood.test")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Chef Portal" })).toHaveAttribute("href", "/chef");
     expect(screen.getByRole("link", { name: "Admin Portal" })).toHaveAttribute("href", "/admin");
-    expect(await axe(container)).toHaveNoViolations();
+    expect(await axe(baseElement)).toHaveNoViolations();
   });
 
-  it("syncs live cart badge dynamically from sessionStorage and renders topbar shell", async () => {
-    const { container } = render(
-      <MarketplaceShell isAuthenticated={false} localities={LOCALITIES}>
+  it("syncs live cart badge and GlobalCartDrawer dynamically from sessionStorage", async () => {
+    const { baseElement } = render(
+      <MarketplaceShell isAuthenticated={false} localities={TEST_LOCALITIES}>
         <h1>Discover Kitchens</h1>
       </MarketplaceShell>
     );
-    expect(screen.getByRole("link", { name: "Cart (empty)" })).toHaveAttribute("href", "/kitchens");
+    expect(getBtn("Cart (empty)")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/auth/login");
 
-    act(() => syncSessionCart(KITCHEN_ID, LUNCH_ID, { [VEG_ID]: 3 }));
-    expect(screen.getByRole("link", { name: "Cart (3 items)" })).toHaveAttribute(
+    act(() =>
+      syncSessionCart(
+        KITCHEN_ID,
+        LUNCH_ID,
+        { [VEG_ID]: 3 },
+        {
+          kitchenName: "Annapurna Home Kitchen",
+          kitchenSlug: "annapurna-demo",
+          scheduleLabel: "Lunch",
+          itemsById: {
+            [VEG_ID]: {
+              name: "Paneer Bhurji Thali",
+              unitPricePaise: 22950,
+              dietaryType: "veg",
+              maxAllowed: 4,
+            },
+          },
+        }
+      )
+    );
+    clickBtn("Cart (3 items)");
+    expect(await screen.findByRole("link", { name: "Proceed to Checkout" })).toHaveAttribute(
       "href",
       `/checkout?kitchenId=${KITCHEN_ID}&scheduleId=${LUNCH_ID}&items=${encodeURIComponent(`${VEG_ID}:3`)}`
     );
-    expect(await axe(container)).toHaveNoViolations();
+    expect(await axe(baseElement)).toHaveNoViolations();
   });
 });
 
-describe("Prompt 12-A ScheduleCartBuilder Split-Pane & Free-Delivery Bag", () => {
-  it("renders desktop split-pane, filters by dietary & slot tabs, updates free-delivery progress, and passes axe", async () => {
+describe("Prompt 12-A / 17-A ScheduleCartBuilder Split-Pane & Free-Delivery Bag", () => {
+  it("renders desktop split-pane, syncs with GlobalCartDrawer actions, filters slots, and passes axe", async () => {
     const { container } = renderStorefront(false);
     expect(screen.getByRole("heading", { name: "Order bag" })).toBeInTheDocument();
     const progressBar = screen.getByRole("progressbar");
@@ -216,6 +177,11 @@ describe("Prompt 12-A ScheduleCartBuilder Split-Pane & Free-Delivery Bag", () =>
 
     clickBtn("Remove one Paneer Bhurji Thali from bag");
     expect(screen.getByText("Add ₹40 more for free delivery")).toBeInTheDocument();
+
+    act(() => adjustSessionCartItemQuantity(VEG_ID, -1));
+    expect(screen.getByText("1 item selected")).toBeInTheDocument();
+    act(() => clearSessionCart());
+    expect(screen.getByText("Your bag is empty")).toBeInTheDocument();
 
     clickBtn("Pure Veg");
     expect(screen.queryByText("Anda Curry Bowl")).not.toBeInTheDocument();

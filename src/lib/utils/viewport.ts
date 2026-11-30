@@ -1,0 +1,51 @@
+// src/lib/utils/viewport.ts
+// Hydration-safe viewport breakpoint hooks backed by useSyncExternalStore.
+"use client";
+
+import { useSyncExternalStore } from "react";
+
+const BELOW_MD_MEDIA_QUERY = "(max-width: 767px)";
+const BELOW_LG_MEDIA_QUERY = "(max-width: 1023px)";
+
+function createMediaQuerySubscriber(query: string): (callback: () => void) => () => void {
+  return (callback: () => void) => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return () => {};
+    }
+    const mediaQuery = window.matchMedia(query);
+    mediaQuery.addEventListener("change", callback);
+    return () => mediaQuery.removeEventListener("change", callback);
+  };
+}
+
+function getMediaQuerySnapshot(query: string): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia(query).matches;
+}
+
+const subscribeBelowMd = createMediaQuerySubscriber(BELOW_MD_MEDIA_QUERY);
+const subscribeBelowLg = createMediaQuerySubscriber(BELOW_LG_MEDIA_QUERY);
+
+/**
+ * Tracks `< 768px` (`< md`) viewport breakpoints cleanly without SSR hydration mismatches.
+ */
+export function useIsBelowMdViewport(): boolean {
+  return useSyncExternalStore(
+    subscribeBelowMd,
+    () => getMediaQuerySnapshot(BELOW_MD_MEDIA_QUERY),
+    () => false
+  );
+}
+
+/**
+ * Tracks `< 1024px` (`< lg`) viewport breakpoints cleanly without SSR hydration mismatches.
+ */
+export function useIsBelowLgViewport(): boolean {
+  return useSyncExternalStore(
+    subscribeBelowLg,
+    () => getMediaQuerySnapshot(BELOW_LG_MEDIA_QUERY),
+    () => false
+  );
+}
