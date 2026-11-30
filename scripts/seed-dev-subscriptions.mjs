@@ -125,7 +125,10 @@ export async function ensureSampleSubscriptions(svc, opts) {
 
     const key = `${plan.planType}:${plan.mealSlot}`;
     if (existing) {
-      const { error: updErr } = await svc.from("tiffin_plans").update(payload).eq("id", existing.id);
+      const { error: updErr } = await svc
+        .from("tiffin_plans")
+        .update(payload)
+        .eq("id", existing.id);
       if (updErr) throw new Error(`Update tiffin_plan failed: ${updErr.message}`);
       planIdByKey.set(key, existing.id);
     } else {
@@ -142,9 +145,10 @@ export async function ensureSampleSubscriptions(svc, opts) {
   const weeklyLunchPlanId = planIdByKey.get("weekly_6d:lunch");
   if (!weeklyLunchPlanId) throw new Error("Weekly everyday lunch demo plan failed to initialise.");
 
-  const dates = getFutureEverydayIstDates(7);
-  const startDate = dates[0];
-  if (!startDate) throw new Error("Failed to compute demo subscription dates.");
+  const upcomingDates = getFutureEverydayIstDates(6);
+  const todayIst = new Date(Date.now() + IST_OFFSET_MS).toISOString().slice(0, 10);
+  const deliveredDate = addDaysIso(todayIst, -1);
+  const startDate = deliveredDate;
   const validUntil = addDaysIso(startDate, 7 + 2 + 4);
 
   const nowIso = new Date().toISOString();
@@ -163,7 +167,7 @@ export async function ensureSampleSubscriptions(svc, opts) {
     status: "active",
     total_paise: 91000,
     total_credits: 7,
-    remaining_credits: 7,
+    remaining_credits: 6,
     start_date: startDate,
     skips_used: 0,
     max_skips: 2,
@@ -193,17 +197,14 @@ export async function ensureSampleSubscriptions(svc, opts) {
     activeSubscriptionId = insertedSub.id;
   }
 
-  await svc
-    .from("subscription_meal_days")
-    .delete()
-    .eq("subscription_id", activeSubscriptionId)
-    .not("service_date", "in", `(${dates.join(",")})`);
+  const allSeedDates = [deliveredDate, ...upcomingDates];
+  await svc.from("subscription_meal_days").delete().eq("subscription_id", activeSubscriptionId);
   const { error: daysErr } = await svc.from("subscription_meal_days").upsert(
-    dates.map((serviceDate) => ({
+    allSeedDates.map((serviceDate, idx) => ({
       subscription_id: activeSubscriptionId,
       service_date: serviceDate,
       meal_slot: "lunch",
-      status: "scheduled",
+      status: idx === 0 ? "delivered" : "scheduled",
       cutoff_at: new Date(`${serviceDate}T09:00:00+05:30`).toISOString(),
       skipped_at: null,
     })),

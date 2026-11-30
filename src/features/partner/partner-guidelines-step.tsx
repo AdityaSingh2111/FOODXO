@@ -3,8 +3,10 @@
 "use client";
 
 import { CheckCircle2 } from "lucide-react";
+import Link from "next/link";
 
 import { Checkbox } from "@/components/ui";
+import { routes } from "@/config/routes";
 
 import { PARTNER_GUIDELINES } from "./types";
 
@@ -21,9 +23,25 @@ export function PartnerGuidelinesStep({ checklist, onToggle }: PartnerGuidelines
 
   return (
     <div className="space-y-3">
-      <p className="text-text-secondary text-sm">
-        Confirm all five Hygiene, FSSAI &amp; Packaging Guidelines to continue ({acceptedCount} of{" "}
-        {PARTNER_GUIDELINES.length} confirmed).
+      <p className="text-text-secondary flex flex-wrap items-center gap-x-1.5 text-sm">
+        <span>
+          Confirm all five Hygiene, FSSAI &amp; Packaging Guidelines to continue ({acceptedCount} of{" "}
+          {PARTNER_GUIDELINES.length} confirmed). Review our
+        </span>
+        <Link
+          href={routes.public.foodSafety}
+          className="text-text-link inline-flex min-h-[var(--control-hit-size)] items-center font-medium underline"
+        >
+          Food Safety Standards
+        </Link>
+        <span>and</span>
+        <Link
+          href={routes.public.terms}
+          className="text-text-link inline-flex min-h-[var(--control-hit-size)] items-center font-medium underline"
+        >
+          Partner Terms
+        </Link>
+        .
       </p>
       <div className="space-y-2.5">
         {PARTNER_GUIDELINES.map((item) => {

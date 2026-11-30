@@ -121,12 +121,12 @@ export function NavigationShell({
       >
         <ul className="flex items-stretch justify-around px-1">
           {navItems.map((item) => (
-            <li key={item.id} className="flex flex-1">
+            <li key={item.id} className="flex min-w-0 flex-1">
               <a
                 href={item.href}
                 aria-current={item.isActive ? "page" : undefined}
                 className={cn(
-                  "relative flex min-h-[var(--btn-height-md)] min-w-[var(--btn-height-md)] flex-1 flex-col items-center justify-center gap-0.5 px-2 py-1.5 font-sans text-xs font-medium",
+                  "relative flex min-h-[var(--btn-height-md)] w-full min-w-[var(--btn-height-md)] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 font-sans text-xs font-medium",
                   "focus-visible:outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2",
                   item.isActive ? "text-primary" : "text-text-secondary hover:text-text-primary"
                 )}
@@ -139,7 +139,7 @@ export function NavigationShell({
                     </span>
                   ) : null}
                 </span>
-                <span className="truncate">{item.label}</span>
+                <span className="max-w-full truncate">{item.label}</span>
               </a>
             </li>
           ))}

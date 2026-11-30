@@ -86,6 +86,8 @@ export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
             <Image
               unoptimized
               fill
+              loading="eager"
+              decoding="sync"
               src={kitchen.coverImageUrl}
               alt={`${kitchen.displayName} homestyle kitchen`}
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"

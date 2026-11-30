@@ -32,6 +32,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly",
       priority: 0.7,
     },
+    {
+      url: `${baseUrl}${routes.public.terms}`,
+      changeFrequency: "monthly",
+      priority: 0.5,
+    },
+    {
+      url: `${baseUrl}${routes.public.refundPolicy}`,
+      changeFrequency: "monthly",
+      priority: 0.5,
+    },
+    {
+      url: `${baseUrl}${routes.public.foodSafety}`,
+      changeFrequency: "monthly",
+      priority: 0.5,
+    },
   ];
 
   const kitchenEntries: MetadataRoute.Sitemap = kitchens.map((kitchen) => ({

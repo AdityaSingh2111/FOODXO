@@ -65,3 +65,22 @@ export interface DemandRadarReportView {
   readonly topAreaLabel: string | null;
   readonly areas: readonly DemandRadarAreaView[];
 }
+
+export interface AdminCancellableSubscriptionView {
+  readonly id: string;
+  readonly subscriptionNumber: string;
+  readonly status: string;
+  readonly totalPaise: number;
+  readonly totalCredits: number;
+  readonly remainingCredits: number;
+  readonly consumedMeals: number;
+  readonly remainingMeals: number;
+  readonly defaultSingleMealRatePaise: number;
+  readonly startDate: string;
+  readonly validUntil: string;
+  readonly customerName: string;
+  readonly kitchenName: string;
+  readonly planName: string;
+  readonly mealSlot: string;
+  readonly serviceDays: string;
+}

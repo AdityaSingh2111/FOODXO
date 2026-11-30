@@ -1954,6 +1954,15 @@ export type Database = {
             };
             Returns: string;
           };
+      cancel_tiffin_subscription_admin: {
+        Args: {
+          p_note: string;
+          p_reason: string;
+          p_refund_paise: number;
+          p_subscription_id: string;
+        };
+        Returns: Json;
+      };
       compute_tiffin_meal_cutoff: {
         Args: { p_meal_slot: string; p_plan_cutoff?: string; p_service_date: string };
         Returns: string;

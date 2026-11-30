@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 
 import { routes } from "@/config/routes";
 import { runServerAction } from "@/server/actions/action-result";
+import { cancelSubscriptionWithRefund } from "@/server/domains/operations/admin-ops.service";
 import {
   approveManualRefundAsAdmin,
   processManualRefundAsAdmin,
@@ -14,7 +15,10 @@ import {
 } from "@/server/domains/payments/refunds.service";
 
 import type { AppResult } from "@/lib/errors/app-error";
-import type { ManageManualRefundResult } from "@/server/data/repositories";
+import type {
+  CancelSubscriptionAdminRpcResult,
+  ManageManualRefundResult,
+} from "@/server/data/repositories";
 
 /**
  * Creates a customer-requested manual refund within remaining verified payment capacity.
@@ -70,6 +74,21 @@ export async function rejectManualRefundAction(
     const result = await rejectManualRefundAsAdmin(input);
     revalidatePath(routes.admin.refunds);
     revalidatePath(routes.customer.orderDetail(result.order_id));
+    return result;
+  });
+}
+
+/** Cancels a tiffin subscription atomically with AAL2 pro-rata refund tracking. */
+export async function cancelSubscriptionWithRefundAction(
+  input: unknown
+): Promise<AppResult<CancelSubscriptionAdminRpcResult>> {
+  return runServerAction(async () => {
+    const result = await cancelSubscriptionWithRefund(input);
+    revalidatePath(routes.admin.dashboard);
+    revalidatePath(routes.admin.refunds);
+    revalidatePath(routes.customer.subscriptions);
+    revalidatePath(routes.customer.subscriptionDetail(result.subscription_id));
+    revalidatePath(routes.chef.prep);
     return result;
   });
 }

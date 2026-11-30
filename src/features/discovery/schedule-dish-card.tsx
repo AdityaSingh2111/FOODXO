@@ -88,6 +88,8 @@ export function ScheduleDishCard({
             <Image
               unoptimized
               fill
+              loading="eager"
+              decoding="sync"
               src={item.imageUrl}
               alt={item.name}
               sizes="(max-width: 640px) 100vw, 50vw"

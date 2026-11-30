@@ -70,3 +70,23 @@ export const adminRejectManualRefundSchema = z.object({
 });
 
 export type AdminRejectManualRefundInput = z.infer<typeof adminRejectManualRefundSchema>;
+
+export const SUBSCRIPTION_CANCEL_MODES = [
+  "pre_start",
+  "mid_plan_customer",
+  "kitchen_failure",
+] as const;
+
+/** Validated AAL2 admin payload cancelling a tiffin subscription with pro-rata UPI refund calculation. */
+export const cancelSubscriptionAdminSchema = z.object({
+  subscriptionId: uuidSchema,
+  mode: z.enum(SUBSCRIPTION_CANCEL_MODES),
+  singleMealRatePaise: z.number().int().min(0).max(500_000).optional(),
+  note: z
+    .string()
+    .trim()
+    .min(3, "Admin note must be at least 3 characters.")
+    .max(300, "Admin note cannot exceed 300 characters."),
+});
+
+export type CancelSubscriptionAdminInput = z.infer<typeof cancelSubscriptionAdminSchema>;

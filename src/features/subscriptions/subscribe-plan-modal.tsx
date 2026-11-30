@@ -23,6 +23,7 @@ import {
   toast,
 } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { PolicyConsentLinks } from "@/features/policies/policy-consent-links";
 import { formatInrFromPaise } from "@/lib/utils/money";
 import { createSubscriptionSchema } from "@/lib/validation";
 import { createSubscriptionAction } from "@/server/actions/subscriptions.actions";
@@ -167,6 +168,8 @@ function SubscribePlanForm({
           {errorMsg}
         </p>
       ) : null}
+
+      <PolicyConsentLinks prefixText="By subscribing, you accept our" />
 
       <DialogFooter>
         <Button type="button" variant="outline" size="md" onClick={onClose} disabled={submitting}>

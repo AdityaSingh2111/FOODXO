@@ -2,11 +2,15 @@
 // AAL2-enforced Admin Ops service powering /admin KPIs, /admin/partners KYC review, and /admin/demand radar.
 import "server-only";
 
-import { reviewChefApplicationSchema } from "@/lib/validation";
+import { AppError } from "@/lib/errors/app-error";
+import { calculateProRataSubscriptionRefund } from "@/lib/subscriptions/prorata-refund";
+import { cancelSubscriptionAdminSchema, reviewChefApplicationSchema } from "@/lib/validation";
 import { isR2StorageConfigured } from "@/server/adapters/storage/r2-read.adapter";
 import { authorize } from "@/server/auth/authorize";
 import {
+  cancelTiffinSubscriptionAdminRpc,
   getAdminDailyOpsSummary,
+  listAdminCancellableSubscriptionsRepo,
   listAdminChefApplications,
   listAdminLocationDemandWaitlist,
   reviewChefApplicationRpc,
@@ -20,7 +24,11 @@ import type {
   DemandRadarReport,
   PartnerKycQueueResponse,
 } from "./admin-ops.mappers";
-import type { ReviewChefApplicationRpcResult } from "@/server/data/repositories";
+import type {
+  AdminCancellableSubscriptionRow,
+  CancelSubscriptionAdminRpcResult,
+  ReviewChefApplicationRpcResult,
+} from "@/server/data/repositories";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
 export type {
@@ -92,4 +100,45 @@ export async function getDemandRadarReport(
 
   const rows = await listAdminLocationDemandWaitlist(db);
   return buildDemandRadarReport(rows);
+}
+
+/** Lists active/paid tiffin subscriptions for the `aal2` Admin Pro-Rata Refund Calculator. */
+export async function listAdminCancellableSubscriptions(
+  client?: TypedSupabaseClient
+): Promise<AdminCancellableSubscriptionRow[]> {
+  const db = client ?? (await createServerSupabaseClient());
+  await authorize({ requiredRole: "admin", requireAdminAal2: true, client: db });
+  return listAdminCancellableSubscriptionsRepo(db);
+}
+
+/** Server-computes pro-rata refund from DB credits/rate and cancels subscription under `aal2`. */
+export async function cancelSubscriptionWithRefund(
+  input: unknown,
+  client?: TypedSupabaseClient
+): Promise<CancelSubscriptionAdminRpcResult> {
+  const db = client ?? (await createServerSupabaseClient());
+  await authorize({ requiredRole: "admin", requireAdminAal2: true, client: db });
+
+  const parsed = cancelSubscriptionAdminSchema.parse(input);
+  const matches = await listAdminCancellableSubscriptionsRepo(db, parsed.subscriptionId);
+  const target = matches[0];
+  if (!target) {
+    throw new AppError("NOT_FOUND", "Active or cancellable subscription not found.");
+  }
+
+  const calculation = calculateProRataSubscriptionRefund({
+    mode: parsed.mode,
+    totalPaidPaise: target.totalPaise,
+    totalCredits: target.totalCredits,
+    consumedMeals: target.consumedMeals,
+    remainingMeals: target.remainingMeals,
+    singleMealRatePaise: parsed.singleMealRatePaise ?? target.defaultSingleMealRatePaise,
+  });
+
+  return cancelTiffinSubscriptionAdminRpc(db, {
+    subscriptionId: target.id,
+    refundPaise: calculation.refundablePaise,
+    reason: parsed.mode,
+    note: parsed.note,
+  });
 }

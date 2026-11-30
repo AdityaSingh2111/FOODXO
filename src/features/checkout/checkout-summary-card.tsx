@@ -4,6 +4,7 @@
 
 import { MoneyDisplay } from "@/components/patterns";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
+import { PolicyConsentLinks } from "@/features/policies/policy-consent-links";
 import { formatInrFromPaise } from "@/lib/utils/money";
 
 import type { OrderPricingBreakdown } from "@/lib/domain/pricing.engine";
@@ -87,6 +88,8 @@ export function CheckoutSummaryCard({
         >
           {isSubmitting ? "Reserving order..." : "Proceed to UPI payment"}
         </Button>
+
+        <PolicyConsentLinks prefixText="Order cut-offs & refunds follow our" />
       </CardContent>
     </Card>
   );

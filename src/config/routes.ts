@@ -20,6 +20,8 @@ export const routes = {
     about: "/about",
     privacy: "/privacy",
     terms: "/terms",
+    refundPolicy: "/refund-policy",
+    foodSafety: "/food-safety",
     offline: "/offline",
   },
   auth: {
