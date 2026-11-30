@@ -125,10 +125,7 @@ export async function ensureSampleSubscriptions(svc, opts) {
 
     const key = `${plan.planType}:${plan.mealSlot}`;
     if (existing) {
-      const { error: updErr } = await svc
-        .from("tiffin_plans")
-        .update(payload)
-        .eq("id", existing.id);
+      const { error: updErr } = await svc.from("tiffin_plans").update(payload).eq("id", existing.id);
       if (updErr) throw new Error(`Update tiffin_plan failed: ${updErr.message}`);
       planIdByKey.set(key, existing.id);
     } else {

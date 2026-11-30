@@ -96,10 +96,7 @@ export function MealCalendarList({
     <section aria-labelledby="meal-calendar-heading" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5">
-          <h2
-            id="meal-calendar-heading"
-            className="font-display text-text-primary text-lg font-bold"
-          >
+          <h2 id="meal-calendar-heading" className="font-display text-text-primary text-lg font-bold">
             {formatPlanCadenceLabel(serviceDays)} delivery calendar
           </h2>
           <p className="text-text-secondary text-xs">
@@ -109,10 +106,7 @@ export function MealCalendarList({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Badge
-            variant={skipLimitReached ? "warning" : "neutral"}
-            data-testid="skip-allowance-badge"
-          >
+          <Badge variant={skipLimitReached ? "warning" : "neutral"} data-testid="skip-allowance-badge">
             {remainingSkips} of {maxSkips} skips remaining
           </Badge>
           <Badge variant="neutral" className="gap-1">

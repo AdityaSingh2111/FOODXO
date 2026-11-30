@@ -43,11 +43,11 @@ const SLOT_FILTER_OPTIONS: ReadonlyArray<{
   readonly value: "all" | TiffinMealSlot;
   readonly label: string;
 }> = [
-  { value: "all", label: "All Slots" },
-  { value: "breakfast", label: "Breakfast" },
-  { value: "lunch", label: "Lunch" },
-  { value: "dinner", label: "Dinner" },
-];
+    { value: "all", label: "All Slots" },
+    { value: "breakfast", label: "Breakfast" },
+    { value: "lunch", label: "Lunch" },
+    { value: "dinner", label: "Dinner" },
+  ];
 
 /** Displays Everyday/Mon-Sat tiffin subscription plans across Breakfast, Lunch, and Dinner slots. */
 export function KitchenTiffinPlans({
@@ -73,8 +73,7 @@ export function KitchenTiffinPlans({
   }
 
   const availableSlots = new Set(plans.map((p) => p.mealSlot));
-  const visiblePlans =
-    slotFilter === "all" ? plans : plans.filter((p) => p.mealSlot === slotFilter);
+  const visiblePlans = slotFilter === "all" ? plans : plans.filter((p) => p.mealSlot === slotFilter);
 
   return (
     <section aria-labelledby="kitchen-tiffin-plans-heading" className="space-y-4">
@@ -90,11 +89,7 @@ export function KitchenTiffinPlans({
         </div>
 
         {availableSlots.size > 1 ? (
-          <div
-            role="group"
-            aria-label="Filter tiffin plans by meal slot"
-            className="flex flex-wrap gap-2"
-          >
+          <div role="group" aria-label="Filter tiffin plans by meal slot" className="flex flex-wrap gap-2">
             {SLOT_FILTER_OPTIONS.filter(
               (opt) => opt.value === "all" || availableSlots.has(opt.value)
             ).map((opt) => (
