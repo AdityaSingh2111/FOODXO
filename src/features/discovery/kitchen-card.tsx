@@ -80,8 +80,14 @@ export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
 
   return (
     <>
-      <Card className="hover:border-border-control/70 flex flex-col justify-between overflow-hidden transition-shadow duration-[var(--duration-fast)] hover:shadow-md">
-        <div className="from-primary-subtle via-surface-muted to-surface border-border-subtle relative aspect-[16/10] w-full overflow-hidden border-b bg-gradient-to-br">
+      <Card
+        data-testid="kitchen-card"
+        className="hover:border-border-control/70 flex flex-col justify-between overflow-hidden transition-shadow duration-[var(--duration-fast)] hover:shadow-md"
+      >
+        <div
+          data-testid="kitchen-card-photo"
+          className="from-primary-subtle via-surface-muted to-surface border-border-subtle relative aspect-[16/10] w-full overflow-hidden border-b bg-gradient-to-br"
+        >
           {showPhoto && kitchen.coverImageUrl ? (
             <Image
               unoptimized
@@ -103,75 +109,63 @@ export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
             </div>
           )}
 
-          <div className="relative z-[1] flex h-full flex-col justify-between p-3">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {kitchen.isPureVeg ? (
-                  <Badge variant="success" className="bg-surface-overlay/95 gap-1.5">
-                    <DietaryMark dietaryType="veg" showLabel={false} size="sm" />
-                    <span>Pure Veg</span>
-                  </Badge>
-                ) : dietaryList.length > 0 ? (
-                  <span className="bg-surface-overlay/95 border-border-subtle inline-flex items-center gap-1.5 rounded-[var(--badge-radius)] border px-2 py-0.5">
-                    {dietaryList.map((type) => (
-                      <DietaryMark
-                        key={type}
-                        dietaryType={type}
-                        showLabel={dietaryList.length === 1}
-                        size="sm"
-                      />
-                    ))}
-                  </span>
-                ) : null}
-
-                {kitchen.localityName ? (
-                  <Badge variant="neutral" className="bg-surface-overlay/95 gap-1">
-                    <MapPin aria-hidden="true" className="size-3" />
-                    <span>{kitchen.localityName}</span>
-                  </Badge>
-                ) : null}
-
-                {typeof kitchen.distanceKm === "number" && Number.isFinite(kitchen.distanceKm) ? (
-                  <Badge
-                    variant="accent"
-                    data-testid="kitchen-distance-badge"
-                    className="bg-surface-overlay/95 gap-1 tabular-nums"
-                  >
-                    <Navigation aria-hidden="true" className="size-3" />
-                    <span>{formatDistanceKm(kitchen.distanceKm)}</span>
-                  </Badge>
-                ) : null}
-              </div>
-
-              <span className="bg-surface-overlay/95 border-border-subtle rounded-[var(--badge-radius)] border px-2 py-0.5">
-                <StatusIndicator
-                  label={kitchen.isAcceptingOrders ? "Accepting orders" : "Paused"}
-                  tone={kitchen.isAcceptingOrders ? "success" : "neutral"}
-                />
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              {kitchen.isAcceptingOrders && kitchen.nextSlotLabel && kitchen.nextCutoffAt ? (
-                <SlotCountdownBadge
-                  mealSlot={kitchen.nextSlotLabel}
-                  cutoffAt={kitchen.nextCutoffAt}
-                />
-              ) : (
-                <span />
-              )}
-              {kitchen.fssaiNumber ? (
-                <Badge variant="success" className="bg-surface-overlay/95 gap-1">
-                  <ShieldCheck aria-hidden="true" className="size-3.5" />
-                  <span>FSSAI</span>
+          <div className="relative z-[1] flex items-start justify-between gap-2 p-3">
+            <div>
+              {kitchen.isPureVeg ? (
+                <Badge variant="success" className="bg-surface-overlay/95 gap-1.5 shadow-xs">
+                  <DietaryMark dietaryType="veg" showLabel={false} size="sm" />
+                  <span>Pure Veg</span>
                 </Badge>
+              ) : dietaryList.length > 0 ? (
+                <span className="bg-surface-overlay/95 border-border-subtle inline-flex items-center gap-1.5 rounded-[var(--badge-radius)] border px-2 py-0.5 shadow-xs">
+                  {dietaryList.map((type) => (
+                    <DietaryMark
+                      key={type}
+                      dietaryType={type}
+                      showLabel={dietaryList.length === 1}
+                      size="sm"
+                    />
+                  ))}
+                </span>
               ) : null}
             </div>
+
+            {typeof kitchen.distanceKm === "number" && Number.isFinite(kitchen.distanceKm) ? (
+              <Badge
+                variant="accent"
+                data-testid="kitchen-distance-badge"
+                className="bg-surface-overlay/95 gap-1 tabular-nums shadow-xs"
+              >
+                <Navigation aria-hidden="true" className="size-3" />
+                <span>{formatDistanceKm(kitchen.distanceKm)}</span>
+              </Badge>
+            ) : null}
           </div>
         </div>
 
         <CardHeader className="gap-2 pb-2">
+          <div
+            data-testid="kitchen-live-status-row"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            <StatusIndicator
+              label={kitchen.isAcceptingOrders ? "Accepting orders" : "Paused"}
+              tone={kitchen.isAcceptingOrders ? "success" : "neutral"}
+            />
+            {kitchen.isAcceptingOrders && kitchen.nextSlotLabel && kitchen.nextCutoffAt ? (
+              <SlotCountdownBadge
+                mealSlot={kitchen.nextSlotLabel}
+                cutoffAt={kitchen.nextCutoffAt}
+              />
+            ) : null}
+          </div>
           <CardTitle className="truncate">{kitchen.displayName}</CardTitle>
+          {kitchen.localityName ? (
+            <p className="text-text-secondary flex items-center gap-1 text-xs font-medium">
+              <MapPin aria-hidden="true" className="size-3 shrink-0" />
+              <span className="truncate">{kitchen.localityName}</span>
+            </p>
+          ) : null}
           {showTiffinPill || matchedDishLabel ? (
             <div className="flex flex-wrap items-center gap-1.5">
               {showTiffinPill && kitchen.lowestPerMealPaise ? (
@@ -198,8 +192,9 @@ export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
 
         <CardContent className="pt-0">
           {kitchen.fssaiNumber ? (
-            <p className="tabular-nums-currency text-text-tertiary text-xs">
-              FSSAI Reg: {kitchen.fssaiNumber}
+            <p className="tabular-nums-currency text-text-tertiary flex items-center gap-1 text-xs">
+              <ShieldCheck aria-hidden="true" className="text-success size-3.5 shrink-0" />
+              <span>FSSAI Reg: {kitchen.fssaiNumber}</span>
             </p>
           ) : null}
         </CardContent>

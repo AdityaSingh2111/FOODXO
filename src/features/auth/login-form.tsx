@@ -77,7 +77,6 @@ export function LoginForm({ nextPath, callbackError }: LoginFormProps) {
 
       toast.success("Signed in successfully.");
       router.push(safeNext);
-      router.refresh();
     } catch {
       const fallbackMessage = "Unable to complete sign-in right now. Please try again.";
       setFormError(fallbackMessage);

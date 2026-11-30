@@ -5,7 +5,7 @@
 import { useState } from "react";
 
 import { Button, Card, CardContent, CardHeader, CardTitle, toast } from "@/components/ui";
-import { chefApplicationSchema } from "@/lib/validation";
+import { CHEF_APPLICATION_STATUSES, chefApplicationSchema } from "@/lib/validation";
 import { submitChefApplicationAction } from "@/server/actions/partner.actions";
 
 import { PartnerGuidelinesStep, PartnerReviewStep } from "./partner-guidelines-step";
@@ -20,7 +20,7 @@ import type { GuidelinesChecklist, KycDocKeys } from "@/lib/validation";
 export interface ChefOnboardingWizardProps {
   readonly initialApplication: ChefApplicationView | null;
   readonly localities: readonly PartnerLocalityOption[];
-  readonly onSubmitted: () => void;
+  readonly onSubmitted: (submitted: ChefApplicationView) => void;
 }
 
 /** Multi-step self-serve chef partner onboarding wizard rendered on `/partner/apply`. */
@@ -98,7 +98,19 @@ export function ChefOnboardingWizard({
         return;
       }
       toast.success("Chef partner application submitted for verification!");
-      onSubmitted();
+      const localityName = selectedLocality?.name ?? null;
+      const createdKitchenId = initialApplication?.createdKitchenId ?? null;
+      const resolvedStatus =
+        CHEF_APPLICATION_STATUSES.find((entry) => entry === res.data.status) ?? "submitted";
+      onSubmitted({
+        id: res.data.application_id,
+        ...parsed.data,
+        localityName,
+        status: resolvedStatus,
+        adminNote: null,
+        createdKitchenId,
+        updatedAt: new Date().toISOString(),
+      });
     } catch {
       setErrorMsg("Unable to submit chef application right now.");
     } finally {

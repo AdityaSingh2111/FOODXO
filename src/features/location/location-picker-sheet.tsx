@@ -42,23 +42,12 @@ export interface LocationPickerSheetProps {
 
 const DEFAULT_PIN_COORDS = { lat: 28.6139, lng: 77.209 } as const;
 
-interface DraftPinLocation {
-  readonly lat: number;
-  readonly lng: number;
-  readonly label: string;
-  readonly postalCode: string | null;
-}
+type DraftPinLocation = Omit<DeviceLocation, "source">;
 
-function resolveFallbackDraft(savedLocation: DeviceLocation | null): DraftPinLocation {
-  if (savedLocation) {
-    return {
-      lat: savedLocation.lat,
-      lng: savedLocation.lng,
-      label: savedLocation.label,
-      postalCode: savedLocation.postalCode,
-    };
-  }
-  return { ...DEFAULT_PIN_COORDS, label: "Selected Location", postalCode: null };
+function resolveFallbackDraft(saved: DeviceLocation | null): DraftPinLocation {
+  return saved
+    ? { lat: saved.lat, lng: saved.lng, label: saved.label, postalCode: saved.postalCode }
+    : { ...DEFAULT_PIN_COORDS, label: "Selected Location", postalCode: null };
 }
 
 /**
@@ -106,10 +95,14 @@ export function LocationPickerSheet({
       setDeviceLocation(location);
       onLocationConfirmed?.(location);
       handleSheetOpenChange(false);
-      router.push(
-        `${routes.public.kitchens}?lat=${location.lat.toFixed(6)}&lng=${location.lng.toFixed(6)}`
-      );
-      router.refresh();
+      const targetUrl = `${routes.public.kitchens}?lat=${location.lat.toFixed(6)}&lng=${location.lng.toFixed(6)}`;
+      const currentUrl =
+        typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "";
+      if (currentUrl === targetUrl) {
+        router.refresh();
+        return;
+      }
+      router.push(targetUrl);
     },
     [handleSheetOpenChange, onLocationConfirmed, router]
   );

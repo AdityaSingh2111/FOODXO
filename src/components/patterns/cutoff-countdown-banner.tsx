@@ -24,8 +24,11 @@ const istCutoffTimeFormatter = new Intl.DateTimeFormat("en-IN", {
   hour12: true,
 });
 
-function formatRemainingDuration(totalMinutes: number): string {
-  const safeMinutes = Math.max(0, totalMinutes);
+/**
+ * Formats remaining minutes until cut-off as a whole-integer duration string without decimals.
+ */
+export function formatRemainingDuration(totalMinutes: number): string {
+  const safeMinutes = Number.isFinite(totalMinutes) ? Math.floor(Math.max(0, totalMinutes)) : 0;
   if (safeMinutes <= 1) {
     return "less than 1 minute left";
   }

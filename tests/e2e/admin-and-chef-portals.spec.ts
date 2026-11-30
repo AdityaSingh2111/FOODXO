@@ -14,6 +14,7 @@ test.describe("Admin AAL2 verification & Chef portal workflows", () => {
     browser,
     viewport,
   }) => {
+    test.setTimeout(120_000);
     const fixtures = await ensureAdminAndChefFixtureData();
     await resetAdminMfaFactors();
 

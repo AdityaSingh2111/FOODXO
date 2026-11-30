@@ -4,6 +4,7 @@
 
 import { CutoffCountdownBanner } from "@/components/patterns";
 import { Button } from "@/components/ui";
+import { formatScheduleLabel } from "@/features/discovery/schedule-cart-helpers";
 import { ScheduleDishCard } from "@/features/discovery/schedule-dish-card";
 import { formatIstServiceDate, formatIstTimeRange } from "@/lib/utils/ist-format";
 
@@ -46,7 +47,9 @@ export function ScheduleSlotSection({
   onResetDietaryFilter,
   onAdjustQuantity,
 }: ScheduleSlotSectionProps) {
-  const scheduleLabel = `${schedule.mealSlot.toUpperCase()} · ${formatIstServiceDate(schedule.serviceDate)}`;
+  const scheduleLabel = formatScheduleLabel(schedule);
+  const calendarDate = formatIstServiceDate(schedule.serviceDate);
+  const showCalendarDate = !scheduleLabel.startsWith(calendarDate);
   const filteredItems =
     dietaryFilter === "all"
       ? schedule.items
@@ -58,11 +61,12 @@ export function ScheduleSlotSection({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2
             id={`schedule-heading-${schedule.id}`}
-            className="font-display text-text-primary text-lg font-semibold capitalize sm:text-xl"
+            className="font-display text-text-primary text-lg font-semibold sm:text-xl"
           >
-            {schedule.mealSlot} — {formatIstServiceDate(schedule.serviceDate)}
+            {scheduleLabel}
           </h2>
           <span className="text-text-secondary text-sm">
+            {showCalendarDate ? `${calendarDate} · ` : ""}
             Delivery: {formatIstTimeRange(schedule.deliveryWindowStart, schedule.deliveryWindowEnd)}
           </span>
         </div>

@@ -158,6 +158,24 @@ describe("Tier-2 Shared Marketplace Patterns", () => {
       vi.useRealTimers();
       expect(await axe(container)).toHaveNoViolations();
     });
+
+    it("formats fractional remaining cutoff minutes as whole integers without decimal places", async () => {
+      vi.useFakeTimers();
+      const baseNow = new Date("2026-11-28T05:00:00.000Z");
+      const fractionalCutoff = new Date(baseNow.getTime() + 42 * 60_000 + 20_880);
+      vi.setSystemTime(baseNow);
+
+      const { container } = render(
+        <CutoffCountdownBanner cutoffAt={fractionalCutoff} slotLabel="Today · Lunch" />
+      );
+      const status = screen.getByRole("status");
+      expect(status).toHaveTextContent("Today · Lunch ordering open:");
+      expect(status).toHaveTextContent("42 min left");
+      expect(status.textContent ?? "").not.toMatch(/\d+\.\d+/);
+
+      vi.useRealTimers();
+      expect(await axe(container)).toHaveNoViolations();
+    });
   });
 
   describe("OfflineGuardBanner", () => {

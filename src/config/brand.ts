@@ -77,10 +77,10 @@ export interface BrandConfig {
 
 const DEFAULT_BRAND_NAME = "FOODXO";
 const DEFAULT_TAGLINE = "Good Food. Good Feelings.";
-const DEFAULT_SUPPORTING_MESSAGE = "From Their Kitchen to Yours.";
+const DEFAULT_SUPPORTING_MESSAGE = "Food Made with Love❤️.";
 const DEFAULT_DESCRIPTION = "Discover homemade food from independent home chefs and kitchens.";
 const DEFAULT_POSITIONING =
-  "A modern food marketplace connecting customers with independent home cooks and small cloud kitchens.";
+  "A modern food marketplace connecting customers with independent home chefs and small cloud kitchens.";
 
 function resolveBrandName(): string {
   return process.env.NEXT_PUBLIC_APP_NAME?.trim() || DEFAULT_BRAND_NAME;

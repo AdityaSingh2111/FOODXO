@@ -13,7 +13,7 @@ import { brandConfig } from "@/config/brand";
 const FORBIDDEN_BRAND_LITERALS = [
   "FOODXO",
   "Good Food. Good Feelings.",
-  "From Their Kitchen to Yours.",
+  "Food Made with Love❤️.",
   "Homemade Food Marketplace",
   "HomePlate",
   "NIVALA",
@@ -43,12 +43,12 @@ describe("Centralized FOODXO brandConfig & appConfig delegation", () => {
     expect(brandConfig.name).toBe("FOODXO");
     expect(brandConfig.shortName).toBe("FOODXO");
     expect(brandConfig.tagline).toBe("Good Food. Good Feelings.");
-    expect(brandConfig.supportingMessage).toBe("From Their Kitchen to Yours.");
+    expect(brandConfig.supportingMessage).toBe("Food Made with Love❤️.");
     expect(brandConfig.description).toBe(
       "Discover homemade food from independent home chefs and kitchens."
     );
     expect(brandConfig.positioning).toBe(
-      "A modern food marketplace connecting customers with independent home cooks and small cloud kitchens."
+      "A modern food marketplace connecting customers with independent home chefs and small cloud kitchens."
     );
 
     expect(brandConfig.identity.logo).toEqual({

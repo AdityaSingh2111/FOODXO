@@ -50,7 +50,7 @@ export function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          "border-border-subtle bg-surface-overlay text-text-primary fixed top-1/2 left-1/2 z-[var(--z-modal)] grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[var(--card-radius)] border p-6 shadow-lg",
+          "border-border-subtle bg-surface-overlay text-text-primary fixed top-1/2 left-1/2 z-[var(--z-modal)] grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-[var(--card-radius)] border p-6 shadow-lg",
           "focus-visible:outline-none",
           className
         )}

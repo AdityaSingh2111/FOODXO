@@ -39,7 +39,7 @@ export function LandingHero({ localities = [], activeKitchenCount }: LandingHero
     >
       <div className="grid gap-5 sm:gap-7 lg:grid-cols-12 lg:items-center lg:gap-8">
         <div className="space-y-4 lg:col-span-7">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="hero-enter flex flex-wrap items-center gap-2">
             <Badge variant="accent" className="gap-1.5">
               <UtensilsCrossed aria-hidden="true" className="size-3.5" />
               <span>{brandConfig.name}</span>
@@ -52,16 +52,16 @@ export function LandingHero({ localities = [], activeKitchenCount }: LandingHero
           <div className="space-y-2">
             <h1
               id="landing-hero-heading"
-              className="font-display text-text-primary text-[length:var(--text-hero)] leading-[var(--text-hero--line-height)] font-extrabold tracking-[var(--text-hero--letter-spacing)]"
+              className="hero-enter hero-enter-delay-1 font-display text-text-primary text-[length:var(--text-hero)] leading-[var(--text-hero--line-height)] font-extrabold tracking-[var(--text-hero--letter-spacing)]"
             >
               {brandConfig.tagline}
             </h1>
-            <p className="text-text-secondary max-w-xl text-sm leading-relaxed sm:text-base lg:text-lg">
+            <p className="hero-enter hero-enter-delay-2 text-text-secondary max-w-xl text-sm leading-relaxed sm:text-base lg:text-lg">
               {brandConfig.description}
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2.5 pt-0.5 sm:gap-3">
+          <div className="hero-enter hero-enter-delay-3 flex flex-wrap gap-2.5 pt-0.5 sm:gap-3">
             <Button asChild size="lg">
               <Link href={routes.public.kitchens}>Order Fresh Meals</Link>
             </Button>
@@ -75,7 +75,7 @@ export function LandingHero({ localities = [], activeKitchenCount }: LandingHero
         </div>
 
         <div className="lg:col-span-5">
-          <Card className="border-border bg-surface-raised/90 overflow-hidden shadow-md backdrop-blur-sm">
+          <Card className="hero-platter-float border-border bg-surface-raised/90 overflow-hidden shadow-md backdrop-blur-sm">
             <div className="from-primary-subtle via-surface to-surface-muted border-border-subtle relative aspect-[16/10] w-full border-b bg-gradient-to-br p-4">
               <CulinaryArtwork variant="hero-platter" />
               <div className="absolute right-3 bottom-3 left-3 flex flex-wrap gap-2">

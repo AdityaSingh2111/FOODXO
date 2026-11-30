@@ -5,6 +5,7 @@ import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 
 import { Toaster } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
+import { AppLaunchSplash } from "@/features/pwa/app-launch-splash";
 import { PwaInstallBanner } from "@/features/pwa/pwa-install-banner";
 import { PwaRegister } from "@/features/pwa/pwa-register";
 
@@ -93,6 +94,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
         className="bg-bg text-text-primary min-h-screen font-sans antialiased"
       >
         {children}
+        <AppLaunchSplash />
         <PwaInstallBanner />
         <PwaRegister />
         <Toaster />

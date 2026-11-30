@@ -104,7 +104,6 @@ export function MfaChallenge({ initialMode, existingFactorId, nextPath }: MfaCha
 
       toast.success("Two-factor authentication verified.");
       router.push(safeNext);
-      router.refresh();
     } catch {
       const fallbackMessage = "Verification failed right now. Please try again.";
       setFormError(fallbackMessage);

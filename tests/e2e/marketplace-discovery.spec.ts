@@ -12,7 +12,7 @@ test.describe("Marketplace public discovery, GlobalCartDrawer, mobile nav & auth
     page,
     viewport,
   }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => { });
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
     const viewportWidth = viewport?.width ?? 1440;
     const isMobile = viewportWidth < 1024;
 

@@ -16,6 +16,7 @@ vi.mock("next/link", () => ({
 
 import OfflinePage from "@/app/offline/page";
 import { brandConfig } from "@/config/brand";
+import { AppLaunchSplash, LAUNCH_SPLASH_STORAGE_KEY } from "@/features/pwa/app-launch-splash";
 import { OfflineRetryButton } from "@/features/pwa/offline-retry-button";
 import { PwaInstallBanner } from "@/features/pwa/pwa-install-banner";
 
@@ -154,5 +155,43 @@ describe("PWA Install Banner & Offline Fallback Accessibility", () => {
     // Standalone retry button sanity.
     const standalone = render(<OfflineRetryButton />);
     expect(standalone.getAllByRole("button", { name: /Try Again/i }).length).toBeGreaterThan(0);
+  });
+
+  it("renders non-blocking AppLaunchSplash once per sessionStorage session, fades out in 350ms, and passes axe", async () => {
+    window.sessionStorage.clear();
+    vi.useFakeTimers();
+
+    const { container, unmount } = render(
+      <div>
+        <main>
+          <h1>Home</h1>
+          <button type="button">Order Fresh Meals</button>
+        </main>
+        <AppLaunchSplash />
+      </div>
+    );
+
+    const splash = screen.getByTestId("app-launch-splash");
+    expect(splash).toHaveClass("pointer-events-none");
+    expect(splash).toHaveAttribute("data-state", "visible");
+    expect(window.sessionStorage.getItem(LAUNCH_SPLASH_STORAGE_KEY)).toBe("1");
+
+    act(() => {
+      vi.advanceTimersByTime(190);
+    });
+    expect(screen.getByTestId("app-launch-splash")).toHaveAttribute("data-state", "fading");
+
+    act(() => {
+      vi.advanceTimersByTime(360);
+    });
+    expect(screen.queryByTestId("app-launch-splash")).toBeNull();
+
+    vi.useRealTimers();
+    expect(await axe(container)).toHaveNoViolations();
+    unmount();
+
+    // Second render in the same browser session stays hidden immediately.
+    render(<AppLaunchSplash />);
+    expect(screen.queryByTestId("app-launch-splash")).toBeNull();
   });
 });
