@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ChefHat,
   Home,
+  LifeBuoy,
   LogOut,
   MapPin,
   Receipt,
@@ -158,6 +159,12 @@ export function MobileBottomNav({ isAuthenticated, userEmail, roles = [] }: Mobi
                 <Link href={routes.customer.addresses} onClick={() => setSheetOpen(false)}>
                   <MapPin aria-hidden="true" className="size-4" />
                   <span>Saved addresses</span>
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="md" className="w-full justify-start gap-2.5">
+                <Link href={routes.public.support} onClick={() => setSheetOpen(false)}>
+                  <LifeBuoy aria-hidden="true" className="size-4" />
+                  <span>Help &amp; Support</span>
                 </Link>
               </Button>
 

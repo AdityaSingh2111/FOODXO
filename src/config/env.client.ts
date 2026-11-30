@@ -13,6 +13,21 @@ const optionalNonEmptyStringSchema = z.preprocess(
   z.string().min(1).optional()
 );
 
+const optionalPhoneSchema = z.preprocess(
+  (value) => (typeof value === "string" ? value.trim() || undefined : value),
+  z
+    .string()
+    .regex(/^\+?[\d\s()-]{7,20}$/, "Support phone/WhatsApp must contain 7–15 digits.")
+    .refine(
+      (val) => {
+        const digitCount = val.replace(/\D/g, "").length;
+        return digitCount >= 7 && digitCount <= 15;
+      },
+      { message: "Support phone/WhatsApp must contain 7–15 digits." }
+    )
+    .optional()
+);
+
 export const clientEnvSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? "http://localhost:3000" : value),
@@ -23,6 +38,8 @@ export const clientEnvSchema = z.object({
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
     z.email().optional()
   ),
+  NEXT_PUBLIC_SUPPORT_PHONE: optionalPhoneSchema,
+  NEXT_PUBLIC_SUPPORT_WHATSAPP: optionalPhoneSchema,
   NEXT_PUBLIC_SUPABASE_URL: optionalUrlSchema,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: optionalNonEmptyStringSchema,
   NEXT_PUBLIC_R2_PUBLIC_URL: optionalUrlSchema,
@@ -47,6 +64,8 @@ export function getClientEnv(): ClientEnv {
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     NEXT_PUBLIC_SUPPORT_EMAIL: process.env.NEXT_PUBLIC_SUPPORT_EMAIL,
+    NEXT_PUBLIC_SUPPORT_PHONE: process.env.NEXT_PUBLIC_SUPPORT_PHONE,
+    NEXT_PUBLIC_SUPPORT_WHATSAPP: process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     NEXT_PUBLIC_R2_PUBLIC_URL: process.env.NEXT_PUBLIC_R2_PUBLIC_URL,

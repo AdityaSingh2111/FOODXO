@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { OfflineGuardBanner } from "@/components/patterns";
 import {
   Button,
   Card,
@@ -19,9 +18,14 @@ import {
   toast,
 } from "@/components/ui";
 import { routes } from "@/config/routes";
-import { AuthCardHeader, AuthFormErrorAlert } from "@/features/auth/auth-card-header";
+import {
+  AuthCardFrame,
+  AuthCardHeader,
+  AuthFormErrorAlert,
+} from "@/features/auth/auth-card-header";
 import { extractAuthFieldErrors, signupFormSchema } from "@/features/auth/auth-schemas";
 import { PasswordInput } from "@/features/auth/password-input";
+import { PolicyConsentLinks } from "@/features/policies/policy-consent-links";
 import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 
@@ -31,6 +35,15 @@ export interface SignupFormProps {
 }
 
 type SignupFieldErrors = Partial<Record<"fullName" | "email" | "password", string | undefined>>;
+
+function FieldError({ id, message }: { id: string; message?: string | undefined }) {
+  if (!message) return null;
+  return (
+    <p id={id} role="alert" className="text-error text-xs font-medium">
+      {message}
+    </p>
+  );
+}
 
 /**
  * Collects full name, email, and password—or initiates Google OAuth—to create a customer account
@@ -105,29 +118,29 @@ export function SignupForm({ nextPath }: SignupFormProps) {
 
   if (confirmationEmail) {
     return (
-      <Card className="mx-auto w-full max-w-md shadow-sm">
-        <CardHeader>
-          <CardTitle className="text-xl sm:text-2xl">Check your email</CardTitle>
-          <CardDescription>
-            We sent a verification link to{" "}
-            <span className="text-text-primary font-medium">{confirmationEmail}</span>.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="text-text-secondary space-y-4 text-sm">
-          <p>Open the verification link in that email to sign in automatically.</p>
-          <Button asChild size="lg" className="w-full">
-            <Link href={loginHref}>Return to sign in</Link>
-          </Button>
-        </CardContent>
-      </Card>
+      <AuthCardFrame>
+        <Card className="overflow-hidden shadow-md">
+          <CardHeader>
+            <CardTitle className="text-xl sm:text-2xl">Check your email</CardTitle>
+            <CardDescription>
+              We sent a verification link to{" "}
+              <span className="text-text-primary font-medium">{confirmationEmail}</span>.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="text-text-secondary space-y-4 text-sm">
+            <p>Open the verification link in that email to sign in automatically.</p>
+            <Button asChild size="lg" className="w-full">
+              <Link href={loginHref}>Return to sign in</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </AuthCardFrame>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-md space-y-4">
-      <OfflineGuardBanner />
-
-      <Card className="shadow-sm">
+    <AuthCardFrame>
+      <Card className="overflow-hidden shadow-md">
         <AuthCardHeader
           title="Create your account"
           description="Order fresh home-cooked meals from kitchens nearby."
@@ -159,11 +172,7 @@ export function SignupForm({ nextPath }: SignupFormProps) {
                 aria-describedby={fieldErrors.fullName ? "signup-name-error" : undefined}
                 placeholder="Asha Kulkarni"
               />
-              {fieldErrors.fullName ? (
-                <p id="signup-name-error" role="alert" className="text-error text-xs font-medium">
-                  {fieldErrors.fullName}
-                </p>
-              ) : null}
+              <FieldError id="signup-name-error" message={fieldErrors.fullName} />
             </div>
 
             <div className="space-y-1.5">
@@ -184,11 +193,7 @@ export function SignupForm({ nextPath }: SignupFormProps) {
                 aria-describedby={fieldErrors.email ? "signup-email-error" : undefined}
                 placeholder="you@example.com"
               />
-              {fieldErrors.email ? (
-                <p id="signup-email-error" role="alert" className="text-error text-xs font-medium">
-                  {fieldErrors.email}
-                </p>
-              ) : null}
+              <FieldError id="signup-email-error" message={fieldErrors.email} />
             </div>
 
             <div className="space-y-1.5">
@@ -213,20 +218,14 @@ export function SignupForm({ nextPath }: SignupFormProps) {
                 aria-describedby={fieldErrors.password ? "signup-password-error" : undefined}
                 placeholder="At least 8 characters"
               />
-              {fieldErrors.password ? (
-                <p
-                  id="signup-password-error"
-                  role="alert"
-                  className="text-error text-xs font-medium"
-                >
-                  {fieldErrors.password}
-                </p>
-              ) : null}
+              <FieldError id="signup-password-error" message={fieldErrors.password} />
             </div>
 
             <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full">
               {isSubmitting ? "Creating account..." : "Create account"}
             </Button>
+
+            <PolicyConsentLinks prefixText="By creating an account, you agree to our" />
           </CardContent>
         </form>
 
@@ -237,6 +236,6 @@ export function SignupForm({ nextPath }: SignupFormProps) {
           </Button>
         </CardFooter>
       </Card>
-    </div>
+    </AuthCardFrame>
   );
 }

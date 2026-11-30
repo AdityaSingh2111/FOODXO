@@ -79,6 +79,9 @@ describe("Authentication & TOTP AAL2 Forms", () => {
     it("shows inline validation errors on empty submission and passes axe", async () => {
       const { container } = render(<LoginForm nextPath="https://evil.com" />);
 
+      expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Need help?" })).toHaveAttribute("href", "/support");
+
       const submitButton = screen.getByRole("button", { name: "Sign in" });
       fireEvent.click(submitButton);
 
@@ -120,6 +123,14 @@ describe("Authentication & TOTP AAL2 Forms", () => {
       });
 
       const { container } = render(<SignupForm nextPath="/orders/99" />);
+
+      expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
+      expect(screen.getByRole("link", { name: "Refund Policy" })).toHaveAttribute(
+        "href",
+        "/refund-policy"
+      );
+      expect(screen.getByRole("link", { name: "Need help?" })).toHaveAttribute("href", "/support");
 
       fireEvent.click(screen.getByRole("button", { name: "Create account" }));
       expect(

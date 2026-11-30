@@ -22,6 +22,7 @@ export const routes = {
     terms: "/terms",
     refundPolicy: "/refund-policy",
     foodSafety: "/food-safety",
+    support: "/support",
     offline: "/offline",
   },
   auth: {

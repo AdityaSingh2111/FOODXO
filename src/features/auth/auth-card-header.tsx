@@ -5,9 +5,11 @@
 import Link from "next/link";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { CardDescription, CardHeader, CardTitle } from "@/components/ui";
+import { OfflineGuardBanner } from "@/components/patterns";
+import { CardDescription, CardHeader } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
+import { AuthBackButton } from "@/features/auth/auth-back-button";
 import { GoogleOAuthButton } from "@/features/auth/google-oauth-button";
 
 export interface AuthCardHeaderProps {
@@ -28,7 +30,7 @@ export function AuthCardHeader({
 }: AuthCardHeaderProps) {
   return (
     <>
-      <CardHeader className="space-y-3 pb-4">
+      <CardHeader className="from-primary-subtle/40 space-y-3 bg-gradient-to-b to-transparent pb-4">
         <Link
           href={routes.public.home}
           aria-label={brandConfig.name}
@@ -38,7 +40,9 @@ export function AuthCardHeader({
         </Link>
 
         <div className="space-y-1">
-          <CardTitle className="text-xl sm:text-2xl">{title}</CardTitle>
+          <h1 className="font-display text-text-primary text-xl leading-snug font-bold tracking-tight sm:text-2xl">
+            {title}
+          </h1>
           <CardDescription>{description}</CardDescription>
         </div>
       </CardHeader>
@@ -71,6 +75,40 @@ export function AuthFormErrorAlert({ message }: { readonly message: string | nul
       className="border-error/30 bg-error-bg text-error rounded-[var(--radius-md)] border px-3 py-2.5 text-sm font-medium"
     >
       {message}
+    </div>
+  );
+}
+
+export interface AuthCardFrameProps {
+  /** Safe relative destination used when no same-origin browser history exists. */
+  readonly backFallbackHref?: string | undefined;
+  /** Main auth card rendered inside the centered container. */
+  readonly children: React.ReactNode;
+}
+
+/**
+ * Framed auth container mounting the `Back` control, offline banner, card slot, and `/support` link.
+ */
+export function AuthCardFrame({ backFallbackHref, children }: AuthCardFrameProps) {
+  return (
+    <div className="mx-auto w-full max-w-md space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <AuthBackButton fallbackHref={backFallbackHref} />
+      </div>
+
+      <OfflineGuardBanner />
+
+      {children}
+
+      <p className="text-text-secondary flex flex-wrap items-center justify-center gap-x-1.5 text-center text-xs">
+        <span>Having trouble signing in?</span>
+        <Link
+          href={routes.public.support}
+          className="text-text-link hover:text-primary-hover focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          Need help?
+        </Link>
+      </p>
     </div>
   );
 }

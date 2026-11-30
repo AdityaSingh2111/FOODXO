@@ -105,6 +105,12 @@ export function BrandFooter({ compact = false, className }: BrandFooterProps) {
             >
               Food Safety
             </Link>
+            <Link
+              href={routes.public.support}
+              className="text-text-primary hover:text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              Help &amp; Support
+            </Link>
           </nav>
 
           <p className="text-text-tertiary text-xs">

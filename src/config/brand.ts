@@ -71,6 +71,9 @@ export interface BrandConfig {
   readonly communications: {
     readonly emailSenderName: string;
     readonly supportEmail: string | null;
+    readonly supportPhone: string | null;
+    readonly whatsappUrl: string | null;
+    readonly supportHours: string;
     readonly supportLabel: string;
   };
 }
@@ -81,6 +84,7 @@ const DEFAULT_SUPPORTING_MESSAGE = "Food Made with Love❤️.";
 const DEFAULT_DESCRIPTION = "Discover homemade food from independent home chefs and kitchens.";
 const DEFAULT_POSITIONING =
   "A modern food marketplace connecting customers with independent home chefs and small cloud kitchens.";
+const DEFAULT_SUPPORT_HOURS = "7:00 AM – 10:00 PM IST, Everyday";
 
 function resolveBrandName(): string {
   return process.env.NEXT_PUBLIC_APP_NAME?.trim() || DEFAULT_BRAND_NAME;
@@ -102,6 +106,17 @@ function resolveSiteUrl(): string {
 
 function resolveSupportEmail(): string | null {
   return getClientEnv().NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || null;
+}
+
+function resolveSupportPhone(): string | null {
+  return getClientEnv().NEXT_PUBLIC_SUPPORT_PHONE?.trim() || null;
+}
+
+function resolveWhatsappUrl(): string | null {
+  const raw = getClientEnv().NEXT_PUBLIC_SUPPORT_WHATSAPP?.trim();
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, "");
+  return digits ? `https://wa.me/${digits}` : null;
 }
 
 const brandName = resolveBrandName();
@@ -174,6 +189,13 @@ export const brandConfig: BrandConfig = {
     get supportEmail(): string | null {
       return resolveSupportEmail();
     },
+    get supportPhone(): string | null {
+      return resolveSupportPhone();
+    },
+    get whatsappUrl(): string | null {
+      return resolveWhatsappUrl();
+    },
+    supportHours: DEFAULT_SUPPORT_HOURS,
     supportLabel: `${brandName} Support`,
   },
 };

@@ -9,6 +9,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { appConfig } from "@/config/app";
 import { brandConfig } from "@/config/brand";
+import { parseClientEnv } from "@/config/env.client";
+import { routes } from "@/config/routes";
 
 const FORBIDDEN_BRAND_LITERALS = [
   "FOODXO",
@@ -86,6 +88,10 @@ describe("Centralized FOODXO brandConfig & appConfig delegation", () => {
     expect(brandConfig.communications.emailSenderName).toBe(brandConfig.name);
     expect(brandConfig.communications.supportLabel).toBe(`${brandConfig.name} Support`);
     expect(brandConfig.communications.supportEmail).toBeNull();
+    expect(brandConfig.communications.supportPhone).toBeNull();
+    expect(brandConfig.communications.whatsappUrl).toBeNull();
+    expect(brandConfig.communications.supportHours).toBe("7:00 AM – 10:00 PM IST, Everyday");
+    expect(routes.public.support).toBe("/support");
   });
 
   it("delegates appConfig identity fields directly to brandConfig", () => {
@@ -95,13 +101,24 @@ describe("Centralized FOODXO brandConfig & appConfig delegation", () => {
     expect(appConfig.description).toBe(brandConfig.description);
   });
 
-  it("resolves NEXT_PUBLIC_SITE_URL and NEXT_PUBLIC_SUPPORT_EMAIL cleanly from env", () => {
+  it("resolves NEXT_PUBLIC_SITE_URL and support channels cleanly from env", () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://foodxo.example.test/");
     vi.stubEnv("NEXT_PUBLIC_SUPPORT_EMAIL", "care@example.test");
+    vi.stubEnv("NEXT_PUBLIC_SUPPORT_PHONE", "+91 98765 43210");
+    vi.stubEnv("NEXT_PUBLIC_SUPPORT_WHATSAPP", "+91 98765-43210");
 
     expect(brandConfig.urls.siteUrl).toBe("https://foodxo.example.test");
     expect(brandConfig.urls.canonicalUrl).toBe("https://foodxo.example.test");
     expect(brandConfig.communications.supportEmail).toBe("care@example.test");
+    expect(brandConfig.communications.supportPhone).toBe("+91 98765 43210");
+    expect(brandConfig.communications.whatsappUrl).toBe("https://wa.me/919876543210");
+
+    expect(() =>
+      parseClientEnv({
+        NEXT_PUBLIC_APP_URL: "http://localhost:3000",
+        NEXT_PUBLIC_SUPPORT_PHONE: "not-a-phone",
+      })
+    ).toThrow();
   });
 
   it("verifies every brandConfig logo, icon, and OG image asset exists on disk under public/", () => {

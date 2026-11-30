@@ -6,10 +6,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { OfflineGuardBanner } from "@/components/patterns";
 import { Button, Card, CardContent, CardFooter, Input, toast } from "@/components/ui";
 import { routes } from "@/config/routes";
-import { AuthCardHeader, AuthFormErrorAlert } from "@/features/auth/auth-card-header";
+import {
+  AuthCardFrame,
+  AuthCardHeader,
+  AuthFormErrorAlert,
+} from "@/features/auth/auth-card-header";
 import { extractAuthFieldErrors, loginFormSchema } from "@/features/auth/auth-schemas";
 import { PasswordInput } from "@/features/auth/password-input";
 import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
@@ -92,10 +95,8 @@ export function LoginForm({ nextPath, callbackError }: LoginFormProps) {
       : routes.auth.signup;
 
   return (
-    <div className="mx-auto w-full max-w-md space-y-4">
-      <OfflineGuardBanner />
-
-      <Card className="shadow-sm">
+    <AuthCardFrame>
+      <Card className="overflow-hidden shadow-md">
         <AuthCardHeader
           title="Welcome back"
           description="Sign in to track orders, saved addresses, or your kitchen."
@@ -178,6 +179,6 @@ export function LoginForm({ nextPath, callbackError }: LoginFormProps) {
           </Button>
         </CardFooter>
       </Card>
-    </div>
+    </AuthCardFrame>
   );
 }
