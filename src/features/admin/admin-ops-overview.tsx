@@ -1,0 +1,166 @@
+// src/features/admin/admin-ops-overview.tsx
+// Live Ops Command Center UI presenting daily meal pulse KPIs and urgent verification jump links.
+import {
+  CalendarCheck2,
+  CreditCard,
+  MapPin,
+  RotateCcw,
+  Settings,
+  ShieldCheck,
+  Users,
+  Utensils,
+} from "lucide-react";
+import Link from "next/link";
+
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader } from "@/components/ui";
+import { routes } from "@/config/routes";
+import { formatIstServiceDate } from "@/lib/utils/ist-format";
+
+import type { AdminOpsOverviewView } from "./admin-ops.types";
+
+export interface AdminOpsOverviewProps {
+  readonly summary: AdminOpsOverviewView;
+}
+
+/** Displays live Today IST operational KPIs and AAL2 verification queues for admin teams. */
+export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
+  const kpiCards = [
+    {
+      label: "Active Tiffins",
+      value: summary.activeSubscriptions,
+      sub: "Recurring Mon–Sat plans",
+      icon: CalendarCheck2,
+      href: routes.admin.payments,
+    },
+    {
+      label: "Today's Meals",
+      value: `${summary.todayMealsDelivered} / ${summary.todayMealsScheduled}`,
+      sub: `${summary.todayMealsSkipped} skipped · ${summary.todaySingleOrders} single orders`,
+      icon: Utensils,
+      href: routes.admin.payments,
+    },
+    {
+      label: "Pending Payments",
+      value: summary.pendingPaymentsTotal,
+      sub: `${summary.pendingOrderUtrs} orders · ${summary.pendingSubscriptionUtrs} tiffins`,
+      icon: CreditCard,
+      href: routes.admin.payments,
+    },
+    {
+      label: "Chef KYC Queue",
+      value: summary.pendingPartnerApplications,
+      sub: "Applications awaiting verification",
+      icon: Users,
+      href: routes.admin.partners,
+    },
+    {
+      label: "Demand Radar",
+      value: summary.totalDemandPings,
+      sub: "Unserved GPS expansion requests",
+      icon: MapPin,
+      href: routes.admin.demand,
+    },
+  ] as const;
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+            Live Ops Command Center
+          </h1>
+          <p className="text-text-secondary text-sm">
+            {formatIstServiceDate(summary.todayIst)} IST operational snapshot across tiffins,
+            payments, KYC onboarding, and neighbourhood demand.
+          </p>
+        </div>
+        <Badge variant="success" className="gap-1.5">
+          <ShieldCheck aria-hidden="true" className="size-3.5" />
+          <span>AAL2 MFA Verified</span>
+        </Badge>
+      </header>
+
+      <section aria-labelledby="admin-pulse-heading" className="space-y-3">
+        <h2 id="admin-pulse-heading" className="font-display text-text-primary text-lg font-bold">
+          Today&apos;s Live Pulse
+        </h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          {kpiCards.map(({ label, value, sub, icon: Icon, href }) => (
+            <Card key={label} className="flex flex-col justify-between">
+              <CardHeader className="space-y-1 pb-2">
+                <div className="flex items-center justify-between gap-2">
+                  <CardDescription>{label}</CardDescription>
+                  <Icon aria-hidden="true" className="text-text-secondary size-4 shrink-0" />
+                </div>
+                <p className="font-display text-text-primary text-2xl font-bold tabular-nums">
+                  {value}
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-2 pt-0">
+                <p className="text-text-secondary text-xs leading-snug">{sub}</p>
+                <Link
+                  href={href}
+                  className="text-text-link hover:text-primary-hover inline-flex min-h-[var(--control-hit-size)] items-center text-xs font-semibold hover:underline"
+                >
+                  View details →
+                </Link>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="admin-actions-heading"
+        className="border-border-subtle bg-surface space-y-3 rounded-[var(--card-radius)] border p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2
+            id="admin-actions-heading"
+            className="font-display text-text-primary text-base font-bold"
+          >
+            Action Needed
+          </h2>
+          {summary.hasActionNeeded ? (
+            <Badge variant="warning">Attention required</Badge>
+          ) : (
+            <Badge variant="success">All queues clear</Badge>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2.5">
+          <Button asChild size="md">
+            <Link href={routes.admin.payments}>
+              <CreditCard aria-hidden="true" className="size-4" />
+              <span>Review Payments ({summary.pendingPaymentsTotal})</span>
+            </Link>
+          </Button>
+          <Button asChild variant="secondary" size="md">
+            <Link href={routes.admin.partners}>
+              <Users aria-hidden="true" className="size-4" />
+              <span>Review Chef KYC ({summary.pendingPartnerApplications})</span>
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="md">
+            <Link href={routes.admin.demand}>
+              <MapPin aria-hidden="true" className="size-4" />
+              <span>View Demand Areas ({summary.totalDemandPings})</span>
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="md">
+            <Link href={routes.admin.refunds}>
+              <RotateCcw aria-hidden="true" className="size-4" />
+              <span>Manual Refunds ({summary.pendingRefunds})</span>
+            </Link>
+          </Button>
+          <Button asChild variant="ghost" size="md">
+            <Link href={routes.admin.config}>
+              <Settings aria-hidden="true" className="size-4" />
+              <span>Runtime Config</span>
+            </Link>
+          </Button>
+        </div>
+      </section>
+    </div>
+  );
+}

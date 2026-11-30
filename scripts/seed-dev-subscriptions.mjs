@@ -167,15 +167,21 @@ export async function ensureSampleSubscriptions(svc, opts) {
     activeSubscriptionId = insertedSub.id;
   }
 
-  await svc.from("subscription_meal_days").delete().eq("subscription_id", activeSubscriptionId);
-  const { error: daysErr } = await svc.from("subscription_meal_days").insert(
+  await svc
+    .from("subscription_meal_days")
+    .delete()
+    .eq("subscription_id", activeSubscriptionId)
+    .not("service_date", "in", `(${dates.join(",")})`);
+  const { error: daysErr } = await svc.from("subscription_meal_days").upsert(
     dates.map((serviceDate) => ({
       subscription_id: activeSubscriptionId,
       service_date: serviceDate,
       meal_slot: "lunch",
       status: "scheduled",
       cutoff_at: new Date(`${serviceDate}T09:00:00+05:30`).toISOString(),
-    }))
+      skipped_at: null,
+    })),
+    { onConflict: "subscription_id,service_date,meal_slot" }
   );
   if (daysErr) throw new Error(`Insert demo subscription_meal_days failed: ${daysErr.message}`);
 

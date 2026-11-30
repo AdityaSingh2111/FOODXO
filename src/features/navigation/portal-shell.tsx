@@ -9,9 +9,11 @@ import {
   CreditCard,
   LayoutDashboard,
   LogOut,
+  MapPin,
   RotateCcw,
   Settings,
   ShoppingBag,
+  Users,
   Utensils,
 } from "lucide-react";
 import Link from "next/link";
@@ -33,6 +35,8 @@ export type PortalIconKey =
   | "schedules"
   | "orders"
   | "payments"
+  | "partners"
+  | "demand"
   | "refunds"
   | "config"
   | "chef";
@@ -64,6 +68,8 @@ const PORTAL_ICONS: Record<PortalIconKey, React.ReactNode> = {
   schedules: <CalendarClock className="size-4" />,
   orders: <ShoppingBag className="size-4" />,
   payments: <CreditCard className="size-4" />,
+  partners: <Users className="size-4" />,
+  demand: <MapPin className="size-4" />,
   refunds: <RotateCcw className="size-4" />,
   config: <Settings className="size-4" />,
   chef: <ChefHat className="size-4" />,

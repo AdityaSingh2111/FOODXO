@@ -87,15 +87,22 @@ async function upsertTodaySubscription(svc, opts) {
     subId = ins.id;
   }
 
-  await svc.from("subscription_meal_days").delete().eq("subscription_id", subId);
-  const { error: dayErr } = await svc.from("subscription_meal_days").insert({
-    subscription_id: subId,
-    service_date: opts.todayIst,
-    meal_slot: "lunch",
-    status: opts.dayStatus,
-    cutoff_at: new Date(`${opts.todayIst}T09:00:00+05:30`).toISOString(),
-    skipped_at: opts.dayStatus === "skipped" ? nowIso : null,
-  });
+  await svc
+    .from("subscription_meal_days")
+    .delete()
+    .eq("subscription_id", subId)
+    .neq("service_date", opts.todayIst);
+  const { error: dayErr } = await svc.from("subscription_meal_days").upsert(
+    {
+      subscription_id: subId,
+      service_date: opts.todayIst,
+      meal_slot: "lunch",
+      status: opts.dayStatus,
+      cutoff_at: new Date(`${opts.todayIst}T09:00:00+05:30`).toISOString(),
+      skipped_at: opts.dayStatus === "skipped" ? nowIso : null,
+    },
+    { onConflict: "subscription_id,service_date,meal_slot" }
+  );
   if (dayErr) throw new Error(`Insert prep demo meal day failed: ${dayErr.message}`);
 }
 
@@ -167,4 +174,35 @@ export async function ensureSamplePartnerAndPrepFixtures(svc, opts) {
     utr: "998877665502",
     dayStatus: "skipped",
   });
+
+  const seedEmails = [
+    "demand-seed-1@example.test",
+    "demand-seed-2@example.test",
+    "demand-seed-3@example.test",
+  ];
+  await svc.from("location_demand_waitlist").delete().in("contact_email", seedEmails);
+  const { error: demandErr } = await svc.from("location_demand_waitlist").insert([
+    {
+      contact_email: "demand-seed-1@example.test",
+      latitude: 28.6304,
+      longitude: 77.0812,
+      area_label: "West Corridor Block A",
+      postal_code: "110058",
+    },
+    {
+      contact_email: "demand-seed-2@example.test",
+      latitude: 28.6311,
+      longitude: 77.0825,
+      area_label: "West Corridor Block A",
+      postal_code: "110058",
+    },
+    {
+      contact_email: "demand-seed-3@example.test",
+      latitude: 28.4595,
+      longitude: 77.0266,
+      area_label: "South Tech Enclave",
+      postal_code: "122002",
+    },
+  ]);
+  if (demandErr) throw new Error(`Seed location_demand_waitlist failed: ${demandErr.message}`);
 }

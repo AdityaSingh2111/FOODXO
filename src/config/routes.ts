@@ -57,6 +57,8 @@ export const routes = {
     payments: "/admin/payments",
     paymentDetail: (paymentId: string): string => `/admin/payments/${safeSegment(paymentId)}`,
     refunds: "/admin/refunds",
+    partners: "/admin/partners",
+    demand: "/admin/demand",
     kitchens: "/admin/kitchens",
     localities: "/admin/localities",
     configs: "/admin/config",

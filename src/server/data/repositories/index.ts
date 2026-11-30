@@ -159,3 +159,14 @@ export type {
   ReviewChefApplicationRpcResult,
   UpsertChefApplicationRpcResult,
 } from "./partner.repo";
+
+export {
+  getAdminDailyOpsSummary,
+  listAdminChefApplications,
+  listAdminLocationDemandWaitlist,
+} from "./admin-ops.repo";
+export type {
+  AdminChefApplicationJoinedRow,
+  AdminDailyOpsSummaryRow,
+  DemandWaitlistRow,
+} from "./admin-ops.repo";
