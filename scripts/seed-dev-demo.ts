@@ -94,6 +94,7 @@ export const DEMO_KITCHENS = [
         allergenTags: ["dairy"],
         basePricePaise: 14000,
         packagingFeePaise: 1000,
+        photoUrl: "/images/demo/rajma-chawal.svg",
       },
       {
         name: "Homestyle Dal Tadka & Phulka Thali",
@@ -105,6 +106,7 @@ export const DEMO_KITCHENS = [
         allergenTags: ["gluten", "dairy"],
         basePricePaise: 16000,
         packagingFeePaise: 1500,
+        photoUrl: "/images/demo/dal-tadka.svg",
       },
       {
         name: "Spiced Anda Curry Meal Box",
@@ -116,6 +118,7 @@ export const DEMO_KITCHENS = [
         allergenTags: ["egg", "nuts"],
         basePricePaise: 17500,
         packagingFeePaise: 1500,
+        photoUrl: "/images/demo/tiffin-thali.svg",
       },
       {
         name: "Bhuna Chicken Home Platter",
@@ -164,6 +167,7 @@ export const DEMO_KITCHENS = [
         allergenTags: ["dairy", "gluten"],
         basePricePaise: 15500,
         packagingFeePaise: 1000,
+        photoUrl: "/images/demo/paneer-masala.svg",
       },
       {
         name: "Masala Omelette & Roasted Pav",
@@ -174,6 +178,7 @@ export const DEMO_KITCHENS = [
         allergenTags: ["egg", "gluten", "dairy"],
         basePricePaise: 11000,
         packagingFeePaise: 1000,
+        photoUrl: "/images/demo/spice-hearth-cover.svg",
       },
       {
         name: "Malabar Fish Curry & Red Rice",
@@ -200,6 +205,18 @@ export const DEMO_KITCHENS = [
     ],
   },
 ] as const;
+
+/**
+ * Local demo dish photo URLs served from public/images/demo/. Keyed by dish name.
+ * Used by the seed to assign photo_url to menu_items so photo-first cards render immediately in dev.
+ */
+export const DEMO_DISH_PHOTO_URLS: Readonly<Record<string, string>> = {
+  "Rajma Chawal Comfort Bowl": "/images/demo/rajma-chawal.svg",
+  "Homestyle Dal Tadka & Phulka Thali": "/images/demo/dal-tadka.svg",
+  "Spiced Anda Curry Meal Box": "/images/demo/tiffin-thali.svg",
+  "Paneer Bhurji Millet Wraps": "/images/demo/paneer-masala.svg",
+  "Masala Omelette & Roasted Pav": "/images/demo/spice-hearth-cover.svg",
+};
 
 export const DEMO_ORDER_KEYS = {
   awaitingUtr: "demo-seed-order-awaiting-utr-001",
@@ -810,6 +827,7 @@ async function ensureKitchensMenusAndSchedules(
             base_price_paise: dish.basePricePaise,
             packaging_fee_paise: dish.packagingFeePaise,
             is_active: true,
+            photo_url: DEMO_DISH_PHOTO_URLS[dish.name] ?? null,
           })
           .eq("id", existingDish.id);
         if (updDishErr) {
@@ -830,6 +848,7 @@ async function ensureKitchensMenusAndSchedules(
             base_price_paise: dish.basePricePaise,
             packaging_fee_paise: dish.packagingFeePaise,
             is_active: true,
+            photo_url: DEMO_DISH_PHOTO_URLS[dish.name] ?? null,
           })
           .select("id")
           .single();

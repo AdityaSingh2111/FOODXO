@@ -8,6 +8,8 @@ import { Badge, Button, Card, CardContent } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 
+import { HomeQuickSearch } from "./home-quick-search";
+
 export interface LandingLocalityPill {
   readonly id: string;
   readonly slug: string;
@@ -19,13 +21,19 @@ export interface LandingHeroProps {
   readonly localities: readonly LandingLocalityPill[];
   /** Optional count of verified public kitchens shown inside showcase stats. */
   readonly activeKitchenCount?: number | undefined;
+  /** Active locality slug to wire into the quick-search URL, if the user has a selected area. */
+  readonly activeLocalitySlug?: string | null | undefined;
 }
 
 /**
  * Compact, mobile-first editorial split hero keeping the brand headline, subtitle, and primary
  * `Order Fresh Meals` CTA above the fold on 390x844 viewports.
  */
-export function LandingHero({ localities, activeKitchenCount }: LandingHeroProps) {
+export function LandingHero({
+  localities,
+  activeKitchenCount,
+  activeLocalitySlug,
+}: LandingHeroProps) {
   const localityCount = localities.length;
   const kitchenStat =
     activeKitchenCount !== undefined && activeKitchenCount > 0
@@ -73,6 +81,8 @@ export function LandingHero({ localities, activeKitchenCount }: LandingHeroProps
               </Link>
             </Button>
           </div>
+
+          <HomeQuickSearch activeLocalitySlug={activeLocalitySlug} className="pt-1" />
 
           {localities.length > 0 ? (
             <nav

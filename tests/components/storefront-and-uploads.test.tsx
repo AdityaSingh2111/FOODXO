@@ -19,6 +19,7 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/server/actions/storage.actions", () => ({
   requestDishPhotoUploadUrlAction: dishUploadMock,
   requestChefDocumentUploadUrlAction: kycUploadMock,

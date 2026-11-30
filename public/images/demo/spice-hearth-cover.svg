@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Spice Hearth kitchen cover illustration">
+  <defs>
+    <linearGradient id="bgSH" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2C1A0A"/>
+      <stop offset="50%" stop-color="#4A2810"/>
+      <stop offset="100%" stop-color="#3A1E08"/>
+    </linearGradient>
+    <radialGradient id="flame" cx="50%" cy="80%" r="60%">
+      <stop offset="0%" stop-color="#FF8C00" stop-opacity="0.9"/>
+      <stop offset="60%" stop-color="#E05000" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#8B1A00" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF8C00" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#FF8C00" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="320" height="200" fill="url(#bgSH)"/>
+
+  <!-- Warm hearth glow on floor -->
+  <ellipse cx="160" cy="175" rx="120" ry="30" fill="url(#flame)"/>
+
+  <!-- Background spice pattern (subtle) -->
+  <circle cx="30" cy="40" r="6" fill="#8B4A10" opacity="0.3"/>
+  <circle cx="290" cy="50" r="5" fill="#8B4A10" opacity="0.25"/>
+  <circle cx="50" cy="160" r="5" fill="#C87830" opacity="0.2"/>
+  <circle cx="270" cy="150" r="6" fill="#C87830" opacity="0.2"/>
+
+  <!-- Large clay pot (handi) on hearth -->
+  <ellipse cx="160" cy="168" rx="52" ry="10" fill="#5A2808" opacity="0.5"/>
+  <path d="M 112 110 Q 108 165 160 168 Q 212 165 208 110 Z" fill="#6B3410"/>
+  <path d="M 116 112 Q 112 160 160 163 Q 208 160 204 112 Z" fill="#7A3C18"/>
+  <path d="M 118 114 Q 114 158 160 161 Q 206 158 202 114 Z" fill="#8B4820"/>
+
+  <!-- Handi shoulder highlight -->
+  <ellipse cx="160" cy="114" rx="43" ry="12" fill="#A05828" opacity="0.6"/>
+  <ellipse cx="160" cy="112" rx="41" ry="10" fill="#B06030"/>
+
+  <!-- Handi neck -->
+  <rect x="143" y="98" width="34" height="16" rx="8" fill="#7A3C18"/>
+  <ellipse cx="160" cy="98" rx="17" ry="6" fill="#8B4820"/>
+
+  <!-- Lid -->
+  <ellipse cx="160" cy="98" rx="22" ry="7" fill="#6B3010"/>
+  <ellipse cx="160" cy="96" rx="20" ry="5.5" fill="#7A3818"/>
+  <circle cx="160" cy="93" r="4" fill="#5A2808"/>
+  <circle cx="160" cy="92" r="2.5" fill="#8B5020"/>
+
+  <!-- Steam from handi -->
+  <path d="M 150 86 Q 146 72 150 58" stroke="#FFD890" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0.5"/>
+  <path d="M 160 82 Q 164 68 160 54" stroke="#FFD890" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0.45"/>
+  <path d="M 170 86 Q 174 72 170 58" stroke="#FFD890" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0.5"/>
+  <path d="M 155 78 Q 151 66 155 54" stroke="#FFB850" stroke-width="1.5" fill="none" stroke-linecap="round" opacity="0.3"/>
+
+  <!-- Flame glow under pot -->
+  <ellipse cx="160" cy="168" rx="50" ry="14" fill="url(#glow)"/>
+
+  <!-- Flame tongues -->
+  <path d="M 148 168 Q 150 155 155 148 Q 158 160 160 168 Z" fill="#FF8C00" opacity="0.8"/>
+  <path d="M 160 168 Q 162 153 167 146 Q 170 158 172 168 Z" fill="#FF6400" opacity="0.7"/>
+  <path d="M 155 168 Q 156 158 160 150 Q 164 158 165 168 Z" fill="#FFA000" opacity="0.9"/>
+
+  <!-- Spice jars left side -->
+  <rect x="62" y="128" width="20" height="36" rx="4" fill="#4A2808"/>
+  <rect x="64" y="130" width="16" height="30" rx="3" fill="#5A3010"/>
+  <ellipse cx="72" cy="128" rx="10" ry="4" fill="#6B3818"/>
+  <rect x="66" y="128" width="12" height="5" rx="2" fill="#C87830" opacity="0.8"/>
+
+  <rect x="86" y="134" width="18" height="30" rx="4" fill="#4A2808"/>
+  <rect x="88" y="136" width="14" height="24" rx="3" fill="#5A3010"/>
+  <ellipse cx="95" cy="134" rx="9" ry="3.5" fill="#6B3818"/>
+  <rect x="90" y="134" width="10" height="4" rx="2" fill="#D4894F" opacity="0.8"/>
+
+  <!-- Spice jars right side -->
+  <rect x="220" y="130" width="18" height="34" rx="4" fill="#4A2808"/>
+  <rect x="222" y="132" width="14" height="28" rx="3" fill="#5A3010"/>
+  <ellipse cx="229" cy="130" rx="9" ry="3.5" fill="#6B3818"/>
+  <rect x="224" y="130" width="10" height="4" rx="2" fill="#8B1A00" opacity="0.8"/>
+
+  <rect x="242" y="124" width="20" height="40" rx="4" fill="#4A2808"/>
+  <rect x="244" y="126" width="16" height="34" rx="3" fill="#5A3010"/>
+  <ellipse cx="252" cy="124" rx="10" ry="4" fill="#6B3818"/>
+  <rect x="246" y="124" width="12" height="5" rx="2" fill="#C87830" opacity="0.8"/>
+
+  <!-- Warm ambient light overlay at top -->
+  <rect x="0" y="0" width="320" height="40" fill="#FF8C00" opacity="0.04"/>
+</svg>

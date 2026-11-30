@@ -81,6 +81,7 @@ export default async function HomePage() {
       <LandingHero
         localities={localities.map((loc) => ({ id: loc.id, slug: loc.slug, name: loc.name }))}
         activeKitchenCount={allKitchens.length}
+        activeLocalitySlug={null}
       />
 
       <LandingTrustStrip />
