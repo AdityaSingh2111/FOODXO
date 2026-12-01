@@ -74,7 +74,7 @@ test.describe("Prompt 15-E / 17-A Flagship Discovery UI/UX", () => {
     await plansCta.click();
 
     await expect(page).toHaveURL(/\/kitchens\/tiffin-ghar-demo\?tab=plans$/);
-    const tiffinTab = page.getByRole("tab", { name: /Tiffin Plans/i });
+    const tiffinTab = page.getByRole("tab", { name: /Daily Tiffins/i });
     await expect(tiffinTab).toHaveAttribute("data-state", "active");
     await expect(page.getByRole("heading", { name: "3-Day Trial Lunch Tiffin" })).toBeVisible();
     await assertNoHorizontalOverflow(page);

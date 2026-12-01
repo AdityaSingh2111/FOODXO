@@ -126,10 +126,7 @@ test.describe("Marketplace public discovery, GlobalCartDrawer, mobile nav & auth
       page.getByRole("heading", { level: 1, name: "Tiffin Ghar Kitchen" })
     ).toBeVisible();
 
-    await page
-      .getByRole("button", { name: "Increase quantity for Rajma Chawal Comfort Bowl" })
-      .first()
-      .click();
+    await page.getByRole("button", { name: "Add Rajma Chawal Comfort Bowl" }).first().click();
     await cartBtn.click();
     const populatedDrawer = page.getByTestId("global-cart-drawer");
     await expect(populatedDrawer).toBeVisible();

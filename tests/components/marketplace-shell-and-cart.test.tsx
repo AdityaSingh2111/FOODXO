@@ -166,7 +166,7 @@ describe("Prompt 12-A / 17-A ScheduleCartBuilder Split-Pane & Free-Delivery Bag"
     const progressBar = screen.getByRole("progressbar");
     expect(progressBar).toHaveAttribute("aria-valuenow", "0");
 
-    clickBtn("Increase quantity for Paneer Bhurji Thali");
+    clickBtn("Add Paneer Bhurji Thali");
     clickBtn("Increase quantity for Paneer Bhurji Thali");
     expect(screen.getByText("Add ₹40 more for free delivery")).toBeInTheDocument();
     expect(progressBar).toHaveAttribute("aria-valuenow", "45900");
@@ -201,11 +201,11 @@ describe("Prompt 12-A / 17-A ScheduleCartBuilder Split-Pane & Free-Delivery Bag"
   it("renders floating mobile bottom bar (<1024px) opening drawer and passes axe", async () => {
     const { baseElement } = renderStorefront(true);
     expect(screen.queryByRole("heading", { name: "Order bag" })).not.toBeInTheDocument();
-    clickBtn("Increase quantity for Paneer Bhurji Thali");
+    clickBtn("Add Paneer Bhurji Thali");
     const bar = screen.getByRole("region", { name: "Mobile order bag bar" });
-    expect(bar).toHaveTextContent("1 item selected");
+    expect(bar).toHaveTextContent("1 item ·");
     expect(bar).toHaveTextContent("Add ₹269.50 more for free delivery");
-    clickBtn("View bag");
+    clickBtn("View Bag");
     expect(await screen.findByText("Annapurna Home Kitchen bag")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Proceed to checkout" })).toHaveAttribute(
       "href",

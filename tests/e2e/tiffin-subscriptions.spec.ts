@@ -30,8 +30,8 @@ test.describe("Tiffin Subscription Engine (Plans, Upfront UPI, Admin Verify & Sk
       await signInViaLoginForm(customerPage, "customer@demo.local", "/kitchens/tiffin-ghar-demo");
       await expect(customerPage).toHaveURL(/\/kitchens\/tiffin-ghar-demo/);
 
-      // Single Meals tab must stay default; switch to Tiffin Plans
-      const tiffinTab = customerPage.getByRole("tab", { name: /Tiffin Plans/i });
+      // Single Meals tab must stay default; switch to Daily Tiffins
+      const tiffinTab = customerPage.getByRole("tab", { name: /Daily Tiffins/i });
       await expect(tiffinTab).toBeVisible({ timeout: 30_000 });
       await tiffinTab.click();
       await expect(

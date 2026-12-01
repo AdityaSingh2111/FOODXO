@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { Badge, Button, StatusIndicator } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
+import { KitchenStickySubheader } from "@/features/discovery/kitchen-sticky-subheader";
 import { ShareKitchenButton } from "@/features/discovery/share-kitchen-button";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { KitchenStorefrontTabs } from "@/features/subscriptions/kitchen-storefront-tabs";
@@ -156,6 +157,11 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }}
+      />
+
+      <KitchenStickySubheader
+        kitchenName={kitchen.display_name}
+        isAcceptingOrders={kitchen.is_accepting_orders}
       />
 
       <nav aria-label="Breadcrumb" className="text-text-secondary flex items-center gap-2 text-sm">

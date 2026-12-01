@@ -1,5 +1,5 @@
 // src/features/discovery/schedule-dish-card.tsx
-// Storefront scheduled dish card with aspect-[4/3] media frame, scarcity badge, and 44px steppers.
+// Compact horizontal menu row with 108px square photo and floating ADD-to-stepper control.
 "use client";
 
 import { Minus, Plus } from "lucide-react";
@@ -7,15 +7,7 @@ import Image from "next/image";
 import { useState } from "react";
 
 import { CulinaryArtwork, DietaryMark, MoneyDisplay } from "@/components/patterns";
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui";
+import { Badge } from "@/components/ui";
 import { cn } from "@/lib/utils/cn";
 
 import type { DietaryType } from "@/lib/validation/catalog.schema";
@@ -59,8 +51,8 @@ const ARTWORK_BY_DIET = {
 } as const satisfies Record<DietaryType, "dish-veg" | "dish-egg" | "dish-non-veg">;
 
 /**
- * Displays dish media frame (or token fallback), dietary mark, low-stock scarcity badge,
- * allergens, tabular INR pricing, and 44px minimum touch-target quantity controls.
+ * Displays a compact horizontal storefront dish row with dietary & scarcity metadata on the left
+ * and a 108px rounded dish image overlapped by an ADD pill that morphs into a terracotta stepper.
  */
 export function ScheduleDishCard({
   item,
@@ -74,14 +66,66 @@ export function ScheduleDishCard({
   const soldOut = item.remainingPortions <= 0;
   const lowStock = !soldOut && item.remainingPortions <= 5;
   const showPhoto = Boolean(item.imageUrl) && !imageFailed;
+  const addDisabled = slotDisabled || cap <= 0;
 
   return (
-    <Card className="hover:border-border-control/70 flex flex-col justify-between overflow-hidden transition-shadow duration-[var(--duration-fast)] hover:shadow-md">
-      <div>
+    <article
+      className={cn(
+        "flex items-start justify-between gap-4 py-4 transition-opacity duration-[var(--duration-fast)]",
+        soldOut && "opacity-75"
+      )}
+    >
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <DietaryMark dietaryType={item.dietaryType} />
+
+          {soldOut ? (
+            <Badge variant="danger">Sold out</Badge>
+          ) : lowStock ? (
+            <Badge variant="warning">
+              Only {item.remainingPortions} {item.remainingPortions === 1 ? "portion" : "portions"}{" "}
+              left
+            </Badge>
+          ) : (
+            <span className="text-text-tertiary text-xs font-medium">
+              {item.remainingPortions} left
+            </span>
+          )}
+        </div>
+
+        <h3 className="font-display text-text-primary text-base leading-snug font-bold">
+          {item.name}
+        </h3>
+
+        <MoneyDisplay amountPaise={item.unitPricePaise} size="md" />
+
+        {item.description ? (
+          <p className="text-text-secondary line-clamp-2 text-sm leading-relaxed">
+            {item.description}
+          </p>
+        ) : null}
+
+        <p className="text-text-tertiary text-xs font-medium">
+          {item.portionDescription} · Max {item.maxPerOrder}
+        </p>
+
+        {item.allergenTags.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5 pt-0.5" aria-label="Allergens">
+            {item.allergenTags.map((tag) => (
+              <Badge key={tag} variant="warning">
+                Contains {tag}
+              </Badge>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      <div className="relative w-[108px] shrink-0 pb-5">
         <div
           className={cn(
-            "border-border-subtle relative aspect-[4/3] w-full overflow-hidden border-b bg-gradient-to-br",
-            PLACEHOLDER_GRADIENT_BY_DIET[item.dietaryType]
+            "border-border-subtle relative size-[108px] overflow-hidden rounded-2xl border bg-gradient-to-br",
+            PLACEHOLDER_GRADIENT_BY_DIET[item.dietaryType],
+            soldOut && "grayscale"
           )}
         >
           {showPhoto && item.imageUrl ? (
@@ -92,95 +136,63 @@ export function ScheduleDishCard({
               decoding="sync"
               src={item.imageUrl}
               alt={item.name}
-              sizes="(max-width: 640px) 100vw, 50vw"
+              sizes="108px"
               className="object-cover"
               onError={() => setImageFailed(true)}
             />
           ) : (
-            <div aria-hidden="true" className="flex h-full w-full items-center justify-center p-4">
+            <div aria-hidden="true" className="flex h-full w-full items-center justify-center p-2">
               <CulinaryArtwork variant={ARTWORK_BY_DIET[item.dietaryType]} />
             </div>
           )}
-
-          <div className="bg-surface-overlay/90 border-border-subtle absolute top-2.5 left-2.5 rounded-[var(--badge-radius)] border px-2 py-1">
-            <DietaryMark dietaryType={item.dietaryType} />
-          </div>
-
-          <div className="absolute top-2.5 right-2.5">
-            {soldOut ? (
-              <Badge variant="danger" className="bg-surface-overlay/95">
-                Sold out
-              </Badge>
-            ) : lowStock ? (
-              <Badge variant="warning" className="bg-surface-overlay/95">
-                Only {item.remainingPortions}{" "}
-                {item.remainingPortions === 1 ? "portion" : "portions"} left
-              </Badge>
-            ) : (
-              <Badge variant="neutral" className="bg-surface-overlay/95">
-                {item.remainingPortions} left
-              </Badge>
-            )}
-          </div>
         </div>
 
-        <CardHeader className="space-y-1.5 pt-4">
-          <CardTitle className="text-base">{item.name}</CardTitle>
-          <CardDescription>{item.description}</CardDescription>
-        </CardHeader>
-      </div>
-
-      <CardContent className="space-y-3">
-        <p className="text-text-secondary text-xs font-medium">
-          Portion: {item.portionDescription} · Max {item.maxPerOrder} per order
-        </p>
-
-        {item.allergenTags.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5" aria-label="Allergens">
-            {item.allergenTags.map((tag) => (
-              <Badge key={tag} variant="warning">
-                Contains {tag}
-              </Badge>
-            ))}
-          </div>
-        ) : null}
-
-        <div className="flex items-center justify-between gap-3 pt-1">
-          <MoneyDisplay amountPaise={item.unitPricePaise} size="md" />
-
-          <div className="flex items-center gap-2">
-            <Button
+        <div className="absolute bottom-0 left-1/2 flex -translate-x-1/2 items-center justify-center">
+          {quantity <= 0 ? (
+            <button
               type="button"
-              variant="outline"
-              size="md"
-              disabled={slotDisabled || quantity <= 0}
-              onClick={() => onAdjustQuantity(-1)}
-              aria-label={`Decrease quantity for ${item.name}`}
-              className="min-w-[var(--btn-height-md)] px-0"
-            >
-              <Minus aria-hidden="true" className="size-4" />
-            </Button>
-            <span
-              aria-live="polite"
-              aria-label={`${item.name} quantity`}
-              className="tabular-nums-currency text-text-primary min-w-6 text-center text-sm font-semibold"
-            >
-              {quantity}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              disabled={slotDisabled || quantity >= cap}
+              disabled={addDisabled}
               onClick={() => onAdjustQuantity(1)}
-              aria-label={`Increase quantity for ${item.name}`}
-              className="min-w-[var(--btn-height-md)] px-0"
+              aria-label={`Add ${item.name}`}
+              className={cn(
+                "bg-surface text-primary border-primary/35 hover:bg-primary-subtle focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] min-w-[96px] items-center justify-center gap-1 rounded-xl border px-3 text-xs font-extrabold tracking-wider uppercase shadow-md transition-transform duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.97] motion-reduce:transform-none",
+                "disabled:pointer-events-none disabled:opacity-50"
+              )}
             >
-              <Plus aria-hidden="true" className="size-4" />
-            </Button>
-          </div>
+              <span>ADD</span>
+              <Plus aria-hidden="true" className="size-3.5" />
+            </button>
+          ) : (
+            <div className="bg-primary text-primary-fg flex min-h-[var(--control-hit-size)] w-[112px] items-center justify-between rounded-xl shadow-md">
+              <button
+                type="button"
+                disabled={slotDisabled || quantity <= 0}
+                onClick={() => onAdjustQuantity(-1)}
+                aria-label={`Decrease quantity for ${item.name}`}
+                className="hover:bg-primary-hover focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] min-w-[44px] items-center justify-center rounded-l-xl transition-transform duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 active:scale-95 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transform-none"
+              >
+                <Minus aria-hidden="true" className="size-3.5" />
+              </button>
+              <span
+                aria-live="polite"
+                aria-label={`${item.name} quantity`}
+                className="tabular-nums-currency min-w-[24px] text-center text-sm font-bold"
+              >
+                {quantity}
+              </span>
+              <button
+                type="button"
+                disabled={slotDisabled || quantity >= cap}
+                onClick={() => onAdjustQuantity(1)}
+                aria-label={`Increase quantity for ${item.name}`}
+                className="hover:bg-primary-hover focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] min-w-[44px] items-center justify-center rounded-r-xl transition-transform duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 active:scale-95 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transform-none"
+              >
+                <Plus aria-hidden="true" className="size-3.5" />
+              </button>
+            </div>
+          )}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </article>
   );
 }

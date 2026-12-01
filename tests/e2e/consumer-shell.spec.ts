@@ -114,6 +114,29 @@ test.describe("Prompt 19-A & 19-B Flagship Consumer Shell & Food-First Discovery
       await expect(page).toHaveURL(/\/kitchens\/.+/);
       await expect(mobileNav).toHaveCount(0);
       await assertNoHorizontalOverflow(page);
+
+      await page.evaluate(() => {
+        document.body.style.minHeight = "2000px";
+        window.scrollTo(0, 360);
+      });
+      const backToKitchens = page.getByRole("link", { name: "Back to kitchens" });
+      await expect(backToKitchens).toBeVisible();
+      expect((await backToKitchens.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+      const addDishBtn = page.getByRole("button", { name: /^Add / }).first();
+      if ((await addDishBtn.count()) > 0 && (await addDishBtn.isEnabled())) {
+        expect((await addDishBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await addDishBtn.click();
+        await expect(
+          page.getByRole("button", { name: /^Decrease quantity for / }).first()
+        ).toBeVisible();
+        if (isMobile) {
+          const bagBar = page.getByRole("region", { name: "Mobile order bag bar" });
+          await expect(bagBar).toBeVisible();
+          await expect(bagBar.getByRole("button", { name: "View Bag" })).toBeVisible();
+        }
+      }
+      await assertNoHorizontalOverflow(page);
     }
   });
 });

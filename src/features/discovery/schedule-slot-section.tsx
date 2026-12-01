@@ -83,7 +83,7 @@ export function ScheduleSlotSection({
           </Button>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="divide-border-subtle divide-y lg:grid lg:grid-cols-2 lg:gap-x-8 lg:divide-y-0">
           {filteredItems.map((item) => (
             <ScheduleDishCard
               key={item.menuScheduleItemId}

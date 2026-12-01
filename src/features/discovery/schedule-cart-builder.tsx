@@ -130,8 +130,8 @@ export function ScheduleCartBuilder({
     return (
       <EmptyState
         icon={<ShoppingBag className="size-5" />}
-        title="No published meal schedules yet"
-        description="This chef has not published an active ordering window yet. Check back shortly."
+        title="Menu opens soon"
+        description="Today's menu isn't live yet. Check back before the next meal slot."
       />
     );
   }

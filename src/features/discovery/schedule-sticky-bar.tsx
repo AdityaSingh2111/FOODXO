@@ -15,6 +15,7 @@ import {
 } from "@/components/ui";
 import { LiveOrderBagPanel } from "@/features/discovery/live-order-bag-panel";
 import { useRegisterFloatingDock } from "@/lib/ui/floating-dock-store";
+import { cn } from "@/lib/utils/cn";
 import { formatInrFromPaise } from "@/lib/utils/money";
 
 import type { LiveOrderBagPanelProps } from "@/features/discovery/live-order-bag-panel";
@@ -22,13 +23,22 @@ import type { LiveOrderBagPanelProps } from "@/features/discovery/live-order-bag
 export type ScheduleStickyBarProps = Omit<LiveOrderBagPanelProps, "showHeader">;
 
 /**
- * Floating high-contrast mobile action bar that opens a smooth slide-up `BottomSheet`
- * drawer containing the full live order bag summary and checkout CTA.
+ * Floating terracotta mobile cart bar with `.cart-badge-bump` micro-animation that opens a
+ * slide-up `BottomSheet` drawer containing the live order bag summary and checkout CTA.
  */
 export function ScheduleStickyBar(props: ScheduleStickyBarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { kitchenName, selectedCount, subtotalPaise, minOrderPaise, freeDeliveryThresholdPaise } =
     props;
+  const [prevCount, setPrevCount] = useState(selectedCount);
+  const [bumpKey, setBumpKey] = useState(0);
+
+  if (selectedCount !== prevCount) {
+    setPrevCount(selectedCount);
+    if (selectedCount > prevCount) {
+      setBumpKey((prev) => prev + 1);
+    }
+  }
 
   useRegisterFloatingDock(selectedCount > 0);
 
@@ -53,11 +63,11 @@ export function ScheduleStickyBar(props: ScheduleStickyBarProps) {
       <div
         role="region"
         aria-label="Mobile order bag bar"
-        className="bg-text-primary text-bg border-text-primary/15 fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] flex items-center justify-between gap-3 rounded-[var(--card-radius)] border px-4 py-3 shadow-lg lg:hidden"
+        className="bg-primary text-primary-fg fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] flex items-center justify-between gap-3 rounded-2xl px-4 py-2.5 shadow-lg lg:hidden"
       >
-        <div className="min-w-0 space-y-0.5">
+        <div key={bumpKey} className={cn("min-w-0 space-y-0.5", bumpKey > 0 && "cart-badge-bump")}>
           <p className="text-sm font-semibold">
-            {selectedCount === 1 ? "1 item selected" : `${selectedCount} items selected`} ·{" "}
+            {selectedCount === 1 ? "1 item" : `${selectedCount} items`} ·{" "}
             <span className="tabular-nums-currency font-bold">
               {formatInrFromPaise(subtotalPaise)}
             </span>
@@ -67,13 +77,13 @@ export function ScheduleStickyBar(props: ScheduleStickyBarProps) {
 
         <Button
           type="button"
-          variant="primary"
+          variant="outline"
           size="md"
           onClick={() => setDrawerOpen(true)}
-          className="shrink-0"
+          className="bg-surface text-primary hover:bg-primary-subtle shrink-0 border-transparent font-bold"
         >
           <ShoppingBag aria-hidden="true" className="size-4" />
-          <span>View bag</span>
+          <span>View Bag</span>
           <ChevronUp aria-hidden="true" className="size-4" />
         </Button>
       </div>

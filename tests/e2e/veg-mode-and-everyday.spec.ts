@@ -51,7 +51,7 @@ test.describe("Global Pure Veg Mode & 7-Day Everyday Tiffins", () => {
     page,
   }) => {
     await page.goto("/kitchens/tiffin-ghar-demo?tab=plans");
-    await expect(page.getByRole("tab", { name: /Tiffin Plans/i })).toHaveAttribute(
+    await expect(page.getByRole("tab", { name: /Daily Tiffins/i })).toHaveAttribute(
       "data-state",
       "active"
     );

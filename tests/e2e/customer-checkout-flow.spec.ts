@@ -32,17 +32,17 @@ test.describe("Customer cart, checkout & manual UPI UTR flow", () => {
       ).toBeVisible();
 
       // Add 2 portions to exceed minimum order value reliably on first open schedule
-      const addRajmaButton = page
+      await page.getByRole("button", { name: "Add Rajma Chawal Comfort Bowl" }).first().click();
+      await page
         .getByRole("button", { name: "Increase quantity for Rajma Chawal Comfort Bowl" })
-        .first();
-      await addRajmaButton.click();
-      await addRajmaButton.click();
+        .first()
+        .click();
 
       const viewportWidth = viewport?.width ?? 1440;
       if (viewportWidth < 1024) {
         const mobileBar = page.getByRole("region", { name: "Mobile order bag bar" });
         await expect(mobileBar).toBeVisible();
-        await mobileBar.getByRole("button", { name: "View bag" }).click();
+        await mobileBar.getByRole("button", { name: "View Bag" }).click();
         const bagDialog = page.getByRole("dialog");
         await expect(bagDialog).toBeVisible();
         await bagDialog.getByRole("link", { name: "Proceed to checkout" }).click();

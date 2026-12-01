@@ -1,0 +1,183 @@
+// @vitest-environment jsdom
+// tests/components/storefront-menu-rows.test.tsx
+// Component interaction and vitest-axe WCAG tests for Prompt 19-C storefront dish rows, sticky subheader, and terracotta bar.
+
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { axe } from "vitest-axe";
+
+vi.mock("next/link", () => ({
+  default: ({ children, href, ...props }: React.ComponentProps<"a"> & { href: string }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+import { routes } from "@/config/routes";
+import { KitchenStickySubheader } from "@/features/discovery/kitchen-sticky-subheader";
+import { ScheduleDishCard } from "@/features/discovery/schedule-dish-card";
+import { ScheduleStickyBar } from "@/features/discovery/schedule-sticky-bar";
+
+import { VEG_ID, installCartTestDomMocks } from "./helpers/storefront-cart-fixtures";
+
+import type { ScheduleMenuItemView } from "@/features/discovery/schedule-dish-card";
+import type { ScheduleStickyBarProps } from "@/features/discovery/schedule-sticky-bar";
+
+const SAMPLE_DISH: ScheduleMenuItemView = {
+  menuScheduleItemId: VEG_ID,
+  name: "Rajma Chawal Bowl",
+  description: "Slow-simmered Kashmiri rajma over fragrant basmati rice.",
+  portionDescription: "450g",
+  dietaryType: "veg",
+  allergenTags: ["Dairy"],
+  unitPricePaise: 22950,
+  packagingFeePaise: 1500,
+  remainingPortions: 3,
+  maxPerOrder: 4,
+  imageUrl: null,
+};
+
+function makeStickyBarProps(
+  overrides: Partial<ScheduleStickyBarProps> = {}
+): ScheduleStickyBarProps {
+  return {
+    kitchenName: "Maa Ka Kitchen",
+    activeScheduleLabel: "Lunch · Mon, 30 Nov",
+    entries: [{ item: SAMPLE_DISH, quantity: 1 }],
+    selectedCount: 1,
+    subtotalPaise: 22950,
+    minOrderPaise: 15000,
+    freeDeliveryThresholdPaise: 39900,
+    slotDisabled: false,
+    canProceed: true,
+    checkoutHref: "/checkout?kitchen=maa-ka-kitchen",
+    onAdjustQuantity: vi.fn(),
+    ...overrides,
+  };
+}
+
+describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    installCartTestDomMocks(true);
+    Object.defineProperty(window, "scrollY", { configurable: true, writable: true, value: 0 });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("renders horizontal ScheduleDishCard with ADD pill -> terracotta stepper and zero axe violations", async () => {
+    const onAdjust = vi.fn();
+    const firstRender = render(
+      <ScheduleDishCard
+        item={SAMPLE_DISH}
+        quantity={0}
+        slotDisabled={false}
+        onAdjustQuantity={onAdjust}
+      />
+    );
+
+    expect(screen.getByRole("heading", { name: "Rajma Chawal Bowl" })).toBeInTheDocument();
+    expect(screen.getByText("Only 3 portions left")).toBeInTheDocument();
+    expect(screen.getByText("450g · Max 4")).toBeInTheDocument();
+    expect(screen.getByText("Contains Dairy")).toBeInTheDocument();
+
+    const addBtn = screen.getByRole("button", { name: "Add Rajma Chawal Bowl" });
+    expect(addBtn).toHaveTextContent(/ADD/i);
+    expect(await axe(firstRender.container)).toHaveNoViolations();
+
+    fireEvent.click(addBtn);
+    expect(onAdjust).toHaveBeenCalledWith(1);
+
+    firstRender.rerender(
+      <ScheduleDishCard
+        item={SAMPLE_DISH}
+        quantity={2}
+        slotDisabled={false}
+        onAdjustQuantity={onAdjust}
+      />
+    );
+
+    expect(screen.queryByRole("button", { name: "Add Rajma Chawal Bowl" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Rajma Chawal Bowl quantity")).toHaveTextContent("2");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Decrease quantity for Rajma Chawal Bowl" })
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Increase quantity for Rajma Chawal Bowl" })
+    );
+    expect(onAdjust).toHaveBeenNthCalledWith(2, -1);
+    expect(onAdjust).toHaveBeenNthCalledWith(3, 1);
+    expect(await axe(firstRender.container)).toHaveNoViolations();
+  });
+
+  it("disables ADD control and marks item Sold out when remainingPortions is 0", async () => {
+    const { container } = render(
+      <ScheduleDishCard
+        item={{ ...SAMPLE_DISH, remainingPortions: 0 }}
+        quantity={0}
+        slotDisabled={false}
+        onAdjustQuantity={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("Sold out")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add Rajma Chawal Bowl" })).toBeDisabled();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("reveals KitchenStickySubheader when scrollY exceeds 220px and passes axe", async () => {
+    const { container, rerender } = render(
+      <KitchenStickySubheader kitchenName="Annapurna Home Kitchen" isAcceptingOrders />
+    );
+
+    const hiddenRegion = screen.getByRole("region", { hidden: true });
+    expect(hiddenRegion).toHaveAttribute("aria-label", "Annapurna Home Kitchen quick navigation");
+    expect(hiddenRegion).toHaveAttribute("aria-hidden", "true");
+    const backLinkHidden = screen.getByRole("link", { name: "Back to kitchens", hidden: true });
+    expect(backLinkHidden).toHaveAttribute("tabindex", "-1");
+    expect(await axe(container)).toHaveNoViolations();
+
+    Object.defineProperty(window, "scrollY", { configurable: true, writable: true, value: 300 });
+    fireEvent.scroll(window);
+
+    const visibleRegion = screen.getByRole("region", {
+      name: "Annapurna Home Kitchen quick navigation",
+    });
+    expect(visibleRegion).not.toHaveAttribute("aria-hidden");
+    expect(screen.getByRole("link", { name: "Back to kitchens" })).toHaveAttribute(
+      "href",
+      routes.public.kitchens
+    );
+    expect(screen.getByText("Open now")).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    rerender(
+      <KitchenStickySubheader kitchenName="Annapurna Home Kitchen" isAcceptingOrders={false} />
+    );
+    expect(screen.getByText("Paused")).toBeInTheDocument();
+  });
+
+  it("renders terracotta ScheduleStickyBar with cart bump animation, View Bag CTA, and zero axe violations", async () => {
+    const { baseElement, container, rerender } = render(
+      <ScheduleStickyBar {...makeStickyBarProps({ selectedCount: 0, subtotalPaise: 0 })} />
+    );
+
+    expect(screen.queryByRole("region", { name: "Mobile order bag bar" })).not.toBeInTheDocument();
+
+    rerender(
+      <ScheduleStickyBar {...makeStickyBarProps({ selectedCount: 1, subtotalPaise: 22950 })} />
+    );
+
+    const bar = screen.getByRole("region", { name: "Mobile order bag bar" });
+    expect(bar.className).toContain("bg-primary");
+    expect(bar).toHaveTextContent(/1 item/i);
+    expect(container.querySelector(".cart-badge-bump")).not.toBeNull();
+    expect(await axe(baseElement)).toHaveNoViolations();
+
+    fireEvent.click(screen.getByRole("button", { name: /View Bag/i }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+});

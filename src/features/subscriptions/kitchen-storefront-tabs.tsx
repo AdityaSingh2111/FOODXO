@@ -50,7 +50,7 @@ export function KitchenStorefrontTabs({
           Single Meals
         </TabsTrigger>
         <TabsTrigger value="tiffin-plans" className="min-h-[var(--control-hit-size)] flex-1">
-          Tiffin Plans{tiffinPlans.length > 0 ? ` (${tiffinPlans.length})` : ""}
+          Daily Tiffins{tiffinPlans.length > 0 ? ` (${tiffinPlans.length})` : ""}
         </TabsTrigger>
       </TabsList>
 
