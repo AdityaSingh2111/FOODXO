@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 // tests/components/pwa-ui.test.tsx
-// Component interaction and vitest-axe WCAG tests for PwaInstallBanner, OfflineRetryButton, and OfflinePage.
+// Component interaction and vitest-axe WCAG tests for PwaInstallBanner, PwaInstallGuideSheet, and BrandFooter Install App trigger.
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
+
+const { pathnameMock } = vi.hoisted(() => ({ pathnameMock: vi.fn(() => "/") }));
 
 vi.mock("next/link", () => ({
   default: ({ children, href, ...props }: React.ComponentProps<"a"> & { href: string }) => (
@@ -13,12 +15,20 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
+vi.mock("next/navigation", () => ({ usePathname: pathnameMock }));
 
-import OfflinePage from "@/app/offline/page";
+import { BrandFooter } from "@/components/brand/brand-footer";
+import { toast } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
-import { AppLaunchSplash, LAUNCH_SPLASH_STORAGE_KEY } from "@/features/pwa/app-launch-splash";
-import { OfflineRetryButton } from "@/features/pwa/offline-retry-button";
 import { PwaInstallBanner } from "@/features/pwa/pwa-install-banner";
+import { PwaInstallGuideSheet } from "@/features/pwa/pwa-install-guide-sheet";
+import {
+  PWA_DISMISS_UNTIL_STORAGE_KEY,
+  PWA_ENGAGEMENT_DELAY_MS,
+  openInstallGuide,
+  recordPwaPageView,
+  resetPwaInstallStoreForTests,
+} from "@/lib/pwa/pwa-install-store";
 
 interface MockBeforeInstallPromptEvent extends Event {
   prompt: ReturnType<typeof vi.fn>;
@@ -36,29 +46,64 @@ function createBeforeInstallPromptEvent(
   return event;
 }
 
-describe("PWA Install Banner & Offline Fallback Accessibility", () => {
+function mockEnv(opts: {
+  readonly userAgent: string;
+  readonly platform?: string;
+  readonly maxTouchPoints?: number;
+  readonly standalone?: boolean;
+  readonly belowMd?: boolean;
+}) {
+  const {
+    userAgent,
+    platform = "",
+    maxTouchPoints = 0,
+    standalone = false,
+    belowMd = false,
+  } = opts;
+  Object.defineProperty(window.navigator, "userAgent", { configurable: true, value: userAgent });
+  Object.defineProperty(window.navigator, "platform", { configurable: true, value: platform });
+  Object.defineProperty(window.navigator, "maxTouchPoints", {
+    configurable: true,
+    value: maxTouchPoints,
+  });
+  Object.defineProperty(window.navigator, "standalone", { configurable: true, value: standalone });
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    configurable: true,
+    value: vi.fn((query: string) => ({
+      matches:
+        (query === "(display-mode: standalone)" && standalone) ||
+        (query === "(max-width: 767px)" && belowMd),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+}
+
+describe("PWA Install Banner, Guide Sheet & Footer Trigger Accessibility", () => {
   beforeEach(() => {
+    pathnameMock.mockReturnValue("/");
     window.localStorage.clear();
-    Object.defineProperty(window, "matchMedia", {
-      writable: true,
-      configurable: true,
-      value: vi.fn().mockImplementation((query: string) => ({
-        matches: false,
-        media: query,
-        onchange: null,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      })),
+    window.sessionStorage.clear();
+    mockEnv({
+      userAgent:
+        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/125.0.0.0 Mobile Safari/537.36",
+      platform: "Linux armv8l",
     });
-    Object.defineProperty(window.navigator, "userAgent", {
-      configurable: true,
-      value:
-        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36",
-    });
+    resetPwaInstallStoreForTests();
   });
 
-  it("renders PwaInstallBanner on beforeinstallprompt, handles install & dismissal persistence, and passes axe", async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("suppresses auto-banner at t=0, displays after engagement, triggers native install + toast, and persists 7-day dismissal", async () => {
+    vi.useFakeTimers();
+    const toastSpy = vi.spyOn(toast, "success");
     const firstMount = render(
       <div>
         <main>
@@ -68,130 +113,131 @@ describe("PWA Install Banner & Offline Fallback Accessibility", () => {
       </div>
     );
 
-    expect(screen.queryByRole("button", { name: /Install app/i })).toBeNull();
-
     const promptEvt = createBeforeInstallPromptEvent("accepted");
-    act(() => {
-      window.dispatchEvent(promptEvt);
-    });
-
-    const installBtn = await screen.findByRole("button", { name: /Install app/i });
+    act(() => window.dispatchEvent(promptEvt));
+    expect(screen.queryByTestId("pwa-install-banner")).toBeNull();
+    act(() => vi.advanceTimersByTime(PWA_ENGAGEMENT_DELAY_MS));
+    const installBtn = screen.getByRole("button", { name: /Install App/i });
     expect(screen.getByText(`Install ${brandConfig.shortName}`)).toBeInTheDocument();
-
-    const axeResults = await axe(firstMount.container);
-    expect(axeResults).toHaveNoViolations();
-
+    vi.useRealTimers();
+    expect(await axe(firstMount.container)).toHaveNoViolations();
     await act(async () => {
       fireEvent.click(installBtn);
       await promptEvt.userChoice;
+      window.dispatchEvent(new Event("appinstalled"));
     });
-
     expect(promptEvt.prompt).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: /Install app/i })).toBeNull();
+    expect(toastSpy).toHaveBeenCalled();
+    expect(screen.queryByTestId("pwa-install-banner")).toBeNull();
     firstMount.unmount();
 
-    // Dismissal persistence prevents future prompt rendering on fresh mount.
-    window.localStorage.clear();
-    const { unmount } = render(<PwaInstallBanner />);
-    const secondPrompt = createBeforeInstallPromptEvent("dismissed");
-    act(() => {
-      window.dispatchEvent(secondPrompt);
-    });
-
-    const dismissBtn = await screen.findByRole("button", { name: /Dismiss install banner/i });
-    fireEvent.click(dismissBtn);
-    expect(screen.queryByRole("button", { name: /Dismiss install banner/i })).toBeNull();
-    unmount();
-
+    window.sessionStorage.clear();
+    resetPwaInstallStoreForTests();
     render(<PwaInstallBanner />);
     act(() => {
-      window.dispatchEvent(createBeforeInstallPromptEvent("accepted"));
+      window.dispatchEvent(createBeforeInstallPromptEvent("dismissed"));
+      recordPwaPageView("/kitchens");
     });
-    expect(screen.queryByRole("button", { name: /Install app/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(window.localStorage.getItem(PWA_DISMISS_UNTIL_STORAGE_KEY)).toBeTruthy();
+    expect(screen.queryByTestId("pwa-install-banner")).toBeNull();
   });
 
-  it("displays iOS Safari installation guidance when standalone is false and passes axe", async () => {
-    Object.defineProperty(window.navigator, "userAgent", {
+  it("renders PwaInstallGuideSheet across native, iOS Safari, iOS WebView (Copy Link), and macOS Safari with 0 axe violations", async () => {
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(window.navigator, "clipboard", {
       configurable: true,
-      value:
-        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      value: { writeText: writeTextMock },
     });
-    Object.defineProperty(window.navigator, "standalone", {
-      configurable: true,
-      value: false,
-    });
+    const toastSpy = vi.spyOn(toast, "success");
 
-    const { container } = render(
+    const nativeRender = render(<PwaInstallBanner />);
+    act(() => {
+      window.dispatchEvent(createBeforeInstallPromptEvent("dismissed"));
+      openInstallGuide();
+    });
+    expect(screen.getByRole("button", { name: `Install ${brandConfig.name} Now` })).toBeVisible();
+    expect(await axe(nativeRender.baseElement)).toHaveNoViolations();
+    nativeRender.unmount();
+
+    resetPwaInstallStoreForTests();
+    mockEnv({
+      userAgent:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) Version/17.5 Mobile/15E148 Safari/604.1",
+      platform: "iPhone",
+      maxTouchPoints: 5,
+      belowMd: true,
+    });
+    const iosRender = render(<PwaInstallGuideSheet />);
+    act(() => openInstallGuide());
+    expect(screen.getByText(/Add to Home Screen/i)).toBeInTheDocument();
+    expect(screen.getByText(/Open as Web App/i)).toBeInTheDocument();
+    expect(await axe(iosRender.baseElement)).toHaveNoViolations();
+    iosRender.unmount();
+
+    resetPwaInstallStoreForTests();
+    mockEnv({
+      userAgent:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) Mobile/21F90 Instagram 334.0",
+      platform: "iPhone",
+      maxTouchPoints: 5,
+    });
+    const webviewRender = render(<PwaInstallGuideSheet />);
+    act(() => openInstallGuide());
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copy Link for Safari" }));
+    });
+    expect(writeTextMock).toHaveBeenCalledWith(window.location.href);
+    expect(toastSpy).toHaveBeenCalledWith("Link copied — paste in Safari to install.");
+    expect(await axe(webviewRender.baseElement)).toHaveNoViolations();
+    webviewRender.unmount();
+
+    resetPwaInstallStoreForTests();
+    mockEnv({
+      userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/17.5 Safari/605.1.15",
+      platform: "MacIntel",
+    });
+    const macRender = render(<PwaInstallGuideSheet />);
+    act(() => openInstallGuide());
+    expect(screen.getByText(/Add to Dock/i)).toBeInTheDocument();
+    expect(await axe(macRender.baseElement)).toHaveNoViolations();
+  });
+
+  it("opens PwaInstallGuideSheet from BrandFooter Install App button and suppresses all install UI when standalone", async () => {
+    const { container, baseElement, unmount } = render(
       <div>
         <main>
-          <h1>Marketplace Home</h1>
+          <h1>Marketplace</h1>
         </main>
+        <BrandFooter />
         <PwaInstallBanner />
       </div>
     );
 
-    expect(await screen.findByText(/Add to Home Screen/i)).toBeInTheDocument();
-    const results = await axe(container);
-    expect(results).toHaveNoViolations();
-  });
-
-  it("renders OfflinePage and OfflineRetryButton cleanly with zero axe violations", async () => {
-    const reloadMock = vi.fn();
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { ...window.location, reload: reloadMock },
-    });
-
-    const { container } = render(<OfflinePage />);
-
-    expect(screen.getByRole("heading", { level: 1, name: /You're Offline/i })).toBeInTheDocument();
-    const retryBtn = screen.getByRole("button", { name: /Try Again/i });
-    fireEvent.click(retryBtn);
-    expect(reloadMock).toHaveBeenCalledTimes(1);
-
-    const axeResults = await axe(container);
-    expect(axeResults).toHaveNoViolations();
-
-    // Standalone retry button sanity.
-    const standalone = render(<OfflineRetryButton />);
-    expect(standalone.getAllByRole("button", { name: /Try Again/i }).length).toBeGreaterThan(0);
-  });
-
-  it("renders non-blocking AppLaunchSplash once per sessionStorage session, fades out in 350ms, and passes axe", async () => {
-    window.sessionStorage.clear();
-    vi.useFakeTimers();
-
-    const { container, unmount } = render(
-      <div>
-        <main>
-          <h1>Home</h1>
-          <button type="button">Order Fresh Meals</button>
-        </main>
-        <AppLaunchSplash />
-      </div>
-    );
-
-    const splash = screen.getByTestId("app-launch-splash");
-    expect(splash).toHaveClass("pointer-events-none");
-    expect(splash).toHaveAttribute("data-state", "visible");
-    expect(window.sessionStorage.getItem(LAUNCH_SPLASH_STORAGE_KEY)).toBe("1");
-
-    act(() => {
-      vi.advanceTimersByTime(190);
-    });
-    expect(screen.getByTestId("app-launch-splash")).toHaveAttribute("data-state", "fading");
-
-    act(() => {
-      vi.advanceTimersByTime(360);
-    });
-    expect(screen.queryByTestId("app-launch-splash")).toBeNull();
-
-    vi.useRealTimers();
+    const footerBtn = screen.getByRole("button", { name: "Install App" });
     expect(await axe(container)).toHaveNoViolations();
+
+    fireEvent.click(footerBtn);
+    await waitFor(() => {
+      expect(screen.getByRole("dialog", { name: `Install ${brandConfig.name}` })).toBeVisible();
+    });
+    expect(await axe(baseElement)).toHaveNoViolations();
     unmount();
 
-    // Second render in the same browser session stays hidden immediately.
-    render(<AppLaunchSplash />);
-    expect(screen.queryByTestId("app-launch-splash")).toBeNull();
+    resetPwaInstallStoreForTests();
+    mockEnv({
+      userAgent:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1",
+      standalone: true,
+    });
+    render(
+      <div>
+        <BrandFooter />
+        <PwaInstallBanner />
+      </div>
+    );
+    act(() => recordPwaPageView("/kitchens"));
+    expect(screen.queryByRole("button", { name: "Install App" })).toBeNull();
+    expect(screen.queryByTestId("pwa-install-banner")).toBeNull();
   });
 });

@@ -1,188 +1,136 @@
 // src/features/pwa/pwa-install-banner.tsx
-// Accessible, hydration-safe PWA install prompt supporting Chromium beforeinstallprompt and iOS Safari.
+// Global PWA install orchestrator mounting listeners, guide sheet, and engagement-gated banner.
 "use client";
 
 import { Download, X } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect } from "react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { Button } from "@/components/ui";
+import { Button, toast } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
+import { PwaInstallGuideSheet } from "@/features/pwa/pwa-install-guide-sheet";
+import {
+  attachPwaInstallListeners,
+  dismissInstallBanner,
+  openInstallGuide,
+  recordPwaPageView,
+  triggerNativeInstall,
+  usePwaInstall,
+} from "@/lib/pwa/pwa-install-store";
 
-interface BeforeInstallPromptEvent extends Event {
-  readonly platforms?: readonly string[];
-  prompt: () => Promise<void>;
-  readonly userChoice: Promise<{ readonly outcome: "accepted" | "dismissed" }>;
-}
+import type { PwaInstallState } from "@/lib/pwa/pwa-install-store";
 
-const DISMISS_STORAGE_KEY = "marketplace_pwa_install_dismissed_v1";
-const DISMISS_EVENT = "pwa-install-dismiss-change";
-
-function readDismissedSnapshot(): boolean {
-  if (typeof window === "undefined") {
-    return true;
+function resolveBannerDescription(state: PwaInstallState): string {
+  if (state.hasNativePrompt) {
+    return "Get 1-tap meal ordering, live slot cut-offs, and instant tiffin alerts.";
   }
-  try {
-    return window.localStorage.getItem(DISMISS_STORAGE_KEY) === "1";
-  } catch {
-    return false;
+  if (state.platform === "ios-safari") {
+    return `Add ${brandConfig.pwa.shortName} to your iPhone Home Screen for fast 1-tap ordering.`;
   }
-}
-
-function subscribeDismissed(onStoreChange: () => void): () => void {
-  if (typeof window === "undefined") {
-    return () => {};
+  if (state.platform === "ios-webview") {
+    return `Open in Safari to add the ${brandConfig.pwa.shortName} app to your Home Screen.`;
   }
-  window.addEventListener("storage", onStoreChange);
-  window.addEventListener(DISMISS_EVENT, onStoreChange);
-  return () => {
-    window.removeEventListener("storage", onStoreChange);
-    window.removeEventListener(DISMISS_EVENT, onStoreChange);
-  };
-}
-
-function readStandaloneSnapshot(): boolean {
-  if (typeof window === "undefined") {
-    return true;
-  }
-  const matchStandalone =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(display-mode: standalone)").matches;
-  const navigatorStandalone =
-    (window.navigator as Navigator & { readonly standalone?: boolean }).standalone === true;
-  return matchStandalone || navigatorStandalone;
-}
-
-function readIosSafariSnapshot(): boolean {
-  if (typeof window === "undefined") {
-    return false;
-  }
-  const ua = window.navigator.userAgent;
-  const isIos = /iphone|ipad|ipod/i.test(ua);
-  const isSafari = /safari/i.test(ua) && !/crios|fxios|edgios|opios/i.test(ua);
-  return isIos && isSafari;
-}
-
-function subscribeStaticClient(onStoreChange: () => void): () => void {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return () => {};
-  }
-  const media = window.matchMedia("(display-mode: standalone)");
-  media.addEventListener("change", onStoreChange);
-  return () => media.removeEventListener("change", onStoreChange);
-}
-
-function persistDismissal(): void {
-  try {
-    window.localStorage.setItem(DISMISS_STORAGE_KEY, "1");
-    window.dispatchEvent(new Event(DISMISS_EVENT));
-  } catch {
-    window.dispatchEvent(new Event(DISMISS_EVENT));
-  }
+  return `Add ${brandConfig.pwa.shortName} to your Mac Dock for instant 1-click access.`;
 }
 
 /**
- * Renders a compact, dismissible install banner using `brandConfig.shortName` when the browser
- * emits `beforeinstallprompt` or when running in non-standalone iOS Safari.
+ * Mounts global PWA lifecycle listeners (`beforeinstallprompt`, `appinstalled`, engagement timer),
+ * renders the responsive `PwaInstallGuideSheet`, and shows a non-intrusive floating banner only
+ * after meaningful engagement (`>= 2` route visits or `>= 25s` active session).
  */
 export function PwaInstallBanner() {
-  const isDismissed = useSyncExternalStore(subscribeDismissed, readDismissedSnapshot, () => true);
-  const isStandalone = useSyncExternalStore(
-    subscribeStaticClient,
-    readStandaloneSnapshot,
-    () => true
-  );
-  const isIosSafari = useSyncExternalStore(
-    subscribeStaticClient,
-    readIosSafariSnapshot,
-    () => false
-  );
-
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isPrompting, setIsPrompting] = useState(false);
+  const state = usePwaInstall();
+  const pathname = usePathname();
 
   useEffect(() => {
-    function handleBeforeInstallPrompt(event: Event) {
-      event.preventDefault();
-      setDeferredPrompt(event as BeforeInstallPromptEvent);
-    }
-
-    function handleAppInstalled() {
-      setDeferredPrompt(null);
-      persistDismissal();
-    }
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    window.addEventListener("appinstalled", handleAppInstalled);
-    return () => {
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-      window.removeEventListener("appinstalled", handleAppInstalled);
-    };
+    return attachPwaInstallListeners(() => {
+      toast.success(
+        `${brandConfig.pwa.shortName} installed! Open it anytime from your home screen.`
+      );
+    });
   }, []);
 
-  if (isDismissed || isStandalone || (!deferredPrompt && !isIosSafari)) {
-    return null;
-  }
+  useEffect(() => {
+    const routePath = pathname ?? (typeof window !== "undefined" ? window.location.pathname : "/");
+    recordPwaPageView(routePath);
+  }, [pathname]);
+
+  const isEligiblePlatform =
+    state.hasNativePrompt ||
+    state.platform === "ios-safari" ||
+    state.platform === "ios-webview" ||
+    state.platform === "macos-safari";
+
+  const showFloatingBanner =
+    !state.isStandalone &&
+    !state.isInstalled &&
+    !state.isDismissed &&
+    !state.isGuideOpen &&
+    state.isEngaged &&
+    isEligiblePlatform;
 
   async function handleInstallClick() {
-    if (!deferredPrompt) return;
-    setIsPrompting(true);
-    try {
-      await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      if (choice.outcome === "accepted") {
-        persistDismissal();
+    if (state.hasNativePrompt) {
+      const outcome = await triggerNativeInstall();
+      if (outcome === "unavailable") {
+        openInstallGuide();
       }
-      setDeferredPrompt(null);
-    } finally {
-      setIsPrompting(false);
+      return;
     }
+    openInstallGuide();
   }
 
   return (
-    <aside
-      aria-label={`Install ${brandConfig.pwa.shortName}`}
-      className="border-border-subtle bg-surface-raised fixed right-3 bottom-20 left-3 z-40 rounded-[var(--card-radius)] border p-3 shadow-lg sm:right-4 sm:bottom-4 sm:left-auto sm:max-w-sm"
-    >
-      <div className="flex items-start justify-between gap-2.5">
-        <BrandLogo variant="icon" size="sm" decorative className="mt-0.5" />
-        <div className="min-w-0 flex-1">
-          <p className="font-display text-text-primary text-sm font-semibold">
-            Install {brandConfig.pwa.shortName}
-          </p>
-          <p className="text-text-secondary mt-0.5 text-sm leading-snug">
-            {deferredPrompt
-              ? `Add ${brandConfig.pwa.shortName} to your home screen for quick meal ordering.`
-              : `Tap Share then "Add to Home Screen" for quick access to ${brandConfig.pwa.shortName}.`}
-          </p>
-        </div>
+    <>
+      <PwaInstallGuideSheet />
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="md"
-          aria-label="Dismiss install banner"
-          className="min-w-11 shrink-0 px-2"
-          onClick={persistDismissal}
+      {showFloatingBanner ? (
+        <aside
+          data-testid="pwa-install-banner"
+          aria-label={`Install ${brandConfig.pwa.shortName}`}
+          className="border-border-subtle bg-surface-raised pointer-events-auto fixed right-3 bottom-20 left-3 z-[var(--z-sticky)] mx-auto w-auto max-w-md rounded-[var(--card-radius)] border p-3.5 shadow-lg lg:right-4 lg:bottom-4 lg:left-auto lg:w-full"
         >
-          <X aria-hidden="true" className="size-4" />
-        </Button>
-      </div>
+          <div className="flex items-start justify-between gap-2.5">
+            <BrandLogo variant="icon" size="sm" decorative className="mt-0.5" />
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-text-primary text-sm font-semibold">
+                Install {brandConfig.pwa.shortName}
+              </p>
+              <p className="text-text-secondary mt-0.5 text-sm leading-snug">
+                {resolveBannerDescription(state)}
+              </p>
+            </div>
 
-      {deferredPrompt ? (
-        <div className="mt-3 flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            isLoading={isPrompting}
-            onClick={handleInstallClick}
-          >
-            <Download aria-hidden="true" className="size-4" />
-            <span>Install app</span>
-          </Button>
-        </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="md"
+              aria-label="Dismiss install banner"
+              className="min-w-[var(--control-hit-size)] shrink-0 px-0"
+              onClick={dismissInstallBanner}
+            >
+              <X aria-hidden="true" className="size-4" />
+            </Button>
+          </div>
+
+          <div className="mt-3 flex items-center justify-end gap-2">
+            <Button type="button" variant="ghost" size="md" onClick={dismissInstallBanner}>
+              Not now
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              isLoading={state.isPrompting}
+              onClick={() => void handleInstallClick()}
+            >
+              <Download aria-hidden="true" className="size-4" />
+              <span>Install App</span>
+            </Button>
+          </div>
+        </aside>
       ) : null}
-    </aside>
+    </>
   );
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
+import { InstallAppTrigger } from "@/features/pwa/install-app-trigger";
 import { cn } from "@/lib/utils/cn";
 
 export interface BrandFooterProps {
@@ -111,6 +112,7 @@ export function BrandFooter({ compact = false, className }: BrandFooterProps) {
             >
               Help &amp; Support
             </Link>
+            <InstallAppTrigger />
           </nav>
 
           <p className="text-text-tertiary text-xs">
