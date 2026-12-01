@@ -152,7 +152,7 @@ export function KitchenDirectoryFilters({
 
         <nav
           aria-label="Quick directory filters"
-          className="-mx-4 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
+          className="-mx-4 flex min-w-0 flex-1 scrollbar-none items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
         >
           {quickPills.map((pill) => {
             const isPillPending = isPending && optimisticView.pendingKey === pill.id;

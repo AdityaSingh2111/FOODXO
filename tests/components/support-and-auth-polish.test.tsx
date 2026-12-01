@@ -98,9 +98,8 @@ describe("Prompt 17-C Support Hub, Navigation Links & AuthBackButton", () => {
       "/food-safety"
     );
     expect(screen.getAllByRole("link", { name: "Refund policy" })).toHaveLength(2);
-    expect(
-      screen.getByText(/helplines are not configured in this local environment/i)
-    ).toBeVisible();
+    expect(screen.getByText(/Email our support desk and we will respond/i)).toBeVisible();
+    expect(screen.queryByText(/local environment/i)).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
   });
 

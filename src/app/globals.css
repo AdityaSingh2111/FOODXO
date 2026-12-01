@@ -69,8 +69,15 @@
 }
 
 @utility tabular-nums-currency {
-  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @layer base {
@@ -107,16 +114,6 @@
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes heroFloatGentle {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(0, -4px, 0) scale(1.012);
   }
 }
 
@@ -208,11 +205,6 @@
 
   .hero-enter-delay-3 {
     animation-delay: 240ms;
-  }
-
-  .hero-platter-float {
-    animation: heroFloatGentle 5.5s ease-in-out infinite;
-    will-change: transform;
   }
 
   .splash-pulse-ring {

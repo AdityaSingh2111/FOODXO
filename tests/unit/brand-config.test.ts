@@ -15,7 +15,7 @@ import { routes } from "@/config/routes";
 const FORBIDDEN_BRAND_LITERALS = [
   "FOODXO",
   "Good Food. Good Feelings.",
-  "Food Made with Love❤️.",
+  "Freshly cooked in verified neighborhood kitchens.",
   "Homemade Food Marketplace",
   "HomePlate",
   "NIVALA",
@@ -45,7 +45,7 @@ describe("Centralized FOODXO brandConfig & appConfig delegation", () => {
     expect(brandConfig.name).toBe("FOODXO");
     expect(brandConfig.shortName).toBe("FOODXO");
     expect(brandConfig.tagline).toBe("Good Food. Good Feelings.");
-    expect(brandConfig.supportingMessage).toBe("Food Made with Love❤️.");
+    expect(brandConfig.supportingMessage).toBe("Freshly cooked in verified neighborhood kitchens.");
     expect(brandConfig.description).toBe(
       "Discover homemade food from independent home chefs and kitchens."
     );

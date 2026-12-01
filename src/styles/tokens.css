@@ -4,11 +4,9 @@
  * Layer 1 (Primitive) -> Layer 2 (Semantic: Light active, Dark pre-wired) -> Layer 3 (Component).
  */
 
-/* ============================================================================
- * LAYER 1: PRIMITIVE TOKENS (Never referenced directly inside components)
- * ============================================================================ */
+/* === LAYER 1: PRIMITIVE TOKENS (Never referenced directly inside components) === */
 :root {
-  /* Brand terracotta/orange primitives (WCAG AA verified; #D1492B rejected at 4.47:1 on white) */
+  /* Brand terracotta primitives (WCAG AA verified; #D1492B rejected at 4.47:1 on white) */
   --primitive-orange-50: oklch(97.14% 0.0111 31.07); /* #FDF3F1 */
   --primitive-orange-100: oklch(93.45% 0.0288 33.68); /* #FCE3DD */
   --primitive-orange-200: oklch(86.62% 0.0621 33.24); /* #F9C5B9 */
@@ -20,20 +18,21 @@
   --primitive-orange-900: oklch(32.86% 0.1005 33.52); /* #5E1B0D */
   --primitive-orange-950: oklch(24.39% 0.0703 33.84); /* #3B1007 */
 
-  /* Neutral primitives */
+  /* Warm stone/ivory neutral primitives */
   --primitive-neutral-0: oklch(100% 0 0); /* #FFFFFF */
-  --primitive-neutral-50: oklch(98.51% 0 0); /* #FAFAFA */
-  --primitive-neutral-100: oklch(96.74% 0.0013 286.38); /* #F4F4F5 */
-  --primitive-neutral-200: oklch(91.97% 0.004 286.32); /* #E4E4E7 */
-  --primitive-neutral-300: oklch(87.11% 0.0055 286.29); /* #D4D4D8 */
-  --primitive-neutral-400: oklch(71.18% 0.0129 286.07); /* #A1A1AA */
-  --primitive-neutral-450: oklch(63.97% 0.0133 286.02); /* #8B8B94 — 3:1+ UI control borders */
-  --primitive-neutral-500: oklch(54.13% 0.0139 285.93); /* #6E6E77 */
-  --primitive-neutral-600: oklch(44.19% 0.0146 285.79); /* #52525B */
-  --primitive-neutral-700: oklch(37.03% 0.0119 285.81); /* #3F3F46 */
-  --primitive-neutral-800: oklch(27.39% 0.0055 286.03); /* #27272A */
-  --primitive-neutral-900: oklch(21.03% 0.0059 285.89); /* #18181B */
-  --primitive-neutral-950: oklch(14.08% 0.0044 285.82); /* #09090B */
+  --primitive-neutral-25: oklch(97.98% 0.0045 78.3); /* #FAF8F5 */
+  --primitive-neutral-50: oklch(98.48% 0.0013 106.42); /* #FAFAF9 */
+  --primitive-neutral-100: oklch(95.38% 0.008 73.74); /* #F3EFEA */
+  --primitive-neutral-200: oklch(91.53% 0.0126 75.36); /* #E8E2DA */
+  --primitive-neutral-300: oklch(85.73% 0.0157 77.06); /* #D6CFC5 */
+  --primitive-neutral-400: oklch(71.61% 0.0091 56.26); /* #A8A29E */
+  --primitive-neutral-450: oklch(59.72% 0.0135 67.57); /* #857E77 — 3:1+ UI control borders */
+  --primitive-neutral-500: oklch(51.01% 0.0133 71.76); /* #6B655E */
+  --primitive-neutral-600: oklch(44.44% 0.0096 73.64); /* #57534E */
+  --primitive-neutral-700: oklch(37.41% 0.0087 67.56); /* #44403C */
+  --primitive-neutral-800: oklch(26.85% 0.0063 34.3); /* #292524 */
+  --primitive-neutral-900: oklch(21.61% 0.0061 56.04); /* #1C1917 */
+  --primitive-neutral-950: oklch(14.69% 0.0041 49.25); /* #0C0A09 */
 
   /* Semantic status primitives */
   --primitive-green-50: oklch(98.19% 0.0181 155.83); /* #F0FDF4 */
@@ -67,16 +66,18 @@
   --primitive-radius-sm: 0.25rem; /* 4px */
   --primitive-radius-md: 0.375rem; /* 6px */
   --primitive-radius-lg: 0.5rem; /* 8px */
+  --primitive-radius-control: 0.625rem; /* 10px */
   --primitive-radius-xl: 0.75rem; /* 12px */
   --primitive-radius-2xl: 1rem; /* 16px */
   --primitive-radius-full: 9999px;
 
-  /* Shadow primitives */
+  /* Warm elevation shadow primitives */
   --primitive-shadow-none: none;
-  --primitive-shadow-xs: 0 1px 2px 0 rgb(9 9 11 / 0.04);
-  --primitive-shadow-sm: 0 1px 3px 0 rgb(9 9 11 / 0.06), 0 1px 2px -1px rgb(9 9 11 / 0.06);
-  --primitive-shadow-md: 0 4px 6px -1px rgb(9 9 11 / 0.07), 0 2px 4px -2px rgb(9 9 11 / 0.05);
-  --primitive-shadow-lg: 0 10px 15px -3px rgb(9 9 11 / 0.08), 0 4px 6px -4px rgb(9 9 11 / 0.04);
+  --primitive-shadow-xs: 0 1px 2px 0 rgb(28 25 23 / 0.04);
+  --primitive-shadow-sm: 0 2px 10px -2px rgb(28 25 23 / 0.06), 0 1px 3px -1px rgb(28 25 23 / 0.04);
+  --primitive-shadow-md: 0 8px 24px -4px rgb(28 25 23 / 0.09), 0 2px 6px -2px rgb(28 25 23 / 0.04);
+  --primitive-shadow-lg:
+    0 14px 32px -6px rgb(28 25 23 / 0.12), 0 4px 10px -4px rgb(28 25 23 / 0.05);
 
   /* Z-index primitives */
   --primitive-z-base: 0;
@@ -98,9 +99,7 @@
   --primitive-ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* ============================================================================
- * LAYER 2: SEMANTIC TOKENS (Light Mode active on :root)
- * ============================================================================ */
+/* === LAYER 2: SEMANTIC TOKENS (Light Mode active on :root) === */
 :root {
   /* Primary brand intent */
   --color-primary: var(--primitive-orange-600);
@@ -109,9 +108,9 @@
   --color-primary-subtle: var(--primitive-orange-50);
   --color-primary-fg: var(--primitive-neutral-0);
 
-  /* Surfaces */
-  --color-bg: var(--primitive-neutral-0);
-  --color-surface: var(--primitive-neutral-50);
+  /* Surfaces (Warm canvas #FAF8F5 with elevated #FFFFFF cards) */
+  --color-bg: var(--primitive-neutral-25);
+  --color-surface: var(--primitive-neutral-0);
   --color-surface-muted: var(--primitive-neutral-100);
   --color-surface-raised: var(--primitive-neutral-0);
   --color-surface-overlay: var(--primitive-neutral-0);
@@ -135,7 +134,6 @@
   --color-warning-bg: var(--primitive-amber-50);
   --color-error: var(--primitive-red-600);
   --color-error-bg: var(--primitive-red-50);
-  /* Info maps to verified neutral tokens (16.12:1 on #F4F4F5) without inventing unverified hexes */
   --color-info: var(--primitive-neutral-900);
   --color-info-bg: var(--primitive-neutral-100);
 
@@ -156,6 +154,7 @@
   --radius-sm: var(--primitive-radius-sm);
   --radius-md: var(--primitive-radius-md);
   --radius-lg: var(--primitive-radius-lg);
+  --radius-control: var(--primitive-radius-control);
   --radius-xl: var(--primitive-radius-xl);
   --radius-2xl: var(--primitive-radius-2xl);
   --radius-full: var(--primitive-radius-full);
@@ -219,33 +218,31 @@
   --color-focus-ring-offset: var(--primitive-neutral-950);
 }
 
-/* ============================================================================
- * LAYER 3: COMPONENT TOKENS (Scoped component defaults referencing Layer 2)
- * ============================================================================ */
+/* === LAYER 3: COMPONENT TOKENS (Scoped component defaults referencing Layer 2) === */
 :root {
   --focus-ring: var(--color-focus-ring);
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
 
-  --btn-radius: var(--radius-md);
+  --btn-radius: var(--radius-control);
   --btn-height-sm: 2.25rem; /* 36px — desktop compact */
   --btn-height-md: 2.75rem; /* 44px — mobile touch minimum */
   --btn-height-lg: 3rem; /* 48px — Chef / primary CTA touch target */
 
-  --input-radius: var(--radius-md);
+  --input-radius: var(--radius-control);
   --input-height: 2.75rem; /* 44px — mobile touch minimum */
-  --input-bg: var(--color-bg);
+  --input-bg: var(--color-surface);
   --input-border: var(--color-border-control);
   --input-border-error: var(--color-error);
 
-  --textarea-radius: var(--radius-md);
+  --textarea-radius: var(--radius-control);
   --textarea-min-height: 6rem; /* 96px */
 
-  --card-radius: var(--radius-xl);
+  --card-radius: var(--radius-2xl);
   --card-border: var(--color-border-subtle);
   --card-bg: var(--color-surface-raised);
   --card-padding: var(--space-4);
-  --card-shadow: var(--shadow-xs);
+  --card-shadow: var(--shadow-sm);
 
   --badge-radius: var(--radius-full);
 

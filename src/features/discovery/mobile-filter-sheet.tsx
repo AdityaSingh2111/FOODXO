@@ -147,7 +147,7 @@ export function MobileFilterSheet({
           </BottomSheetDescription>
         </BottomSheetHeader>
 
-        <div className="space-y-4 overflow-y-auto px-4 py-2">
+        <div className="space-y-4 py-1">
           <section className="space-y-2">
             <p className="text-text-secondary text-xs font-semibold tracking-wide uppercase">
               Dietary preference
@@ -211,7 +211,7 @@ export function MobileFilterSheet({
           </section>
         </div>
 
-        <BottomSheetFooter className="flex gap-2 px-4 pt-3 pb-6">
+        <BottomSheetFooter className="flex-row items-center gap-2 pt-3 pb-2">
           <Button
             type="button"
             variant="ghost"

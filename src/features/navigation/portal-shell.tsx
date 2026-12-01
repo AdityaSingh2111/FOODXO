@@ -19,7 +19,6 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { BrandFooter } from "@/components/brand/brand-footer";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { OfflineGuardBanner } from "@/components/patterns";
 import { NavigationShell, SubmitButton } from "@/components/ui";
@@ -126,12 +125,7 @@ export function PortalShell({
   );
 
   return (
-    <NavigationShell
-      navItems={items}
-      headerSlot={headerSlot}
-      footerSlot={<BrandFooter />}
-      navAriaLabel={navAriaLabel}
-    >
+    <NavigationShell navItems={items} headerSlot={headerSlot} navAriaLabel={navAriaLabel}>
       <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
         <OfflineGuardBanner />
         {children}

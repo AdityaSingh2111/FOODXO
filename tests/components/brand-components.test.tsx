@@ -63,8 +63,8 @@ describe("BrandLogo, BrandFooter, Portals & System States", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("renders BrandFooter and PortalShell with BrandLogo and passes axe", async () => {
-    const { container } = render(
+  it("renders BrandFooter cleanly and omits consumer footer from PortalShell with zero axe violations", async () => {
+    const portalRender = render(
       <PortalShell
         portalTitle="Chef Portal"
         homeHref="/chef"
@@ -80,9 +80,14 @@ describe("BrandLogo, BrandFooter, Portals & System States", () => {
     for (const link of portalLinks) {
       expect(link).toHaveAttribute("href", "/chef");
     }
+    expect(screen.queryByRole("contentinfo")).toBeNull();
+    expect(await axe(portalRender.container)).toHaveNoViolations();
+    portalRender.unmount();
+
+    const footerRender = render(<BrandFooter />);
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
     expect(screen.getByText(brandConfig.communications.supportLabel)).toBeInTheDocument();
-    expect(await axe(container)).toHaveNoViolations();
+    expect(await axe(footerRender.container)).toHaveNoViolations();
   });
 
   it("renders AuthCardHeader, BrandFooter compact mode, loading.tsx, error.tsx, and not-found.tsx cleanly", async () => {

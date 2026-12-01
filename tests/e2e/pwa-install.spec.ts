@@ -8,7 +8,7 @@ import { brandConfig } from "../../src/config/brand";
 import { assertNoHorizontalOverflow } from "./helpers/e2e-ui";
 
 test.describe("Prompt 18-A & 18-B PWA Splash, Manifest & Install Experience", () => {
-  test("renders Frame-0 SSR terracotta splash, aligns manifest background_color, unmounts cleanly under 2s, and keeps home interactive", async ({
+  test("skips splash on regular web SSR visits, aligns manifest background_color, and keeps home interactive", async ({
     page,
     request,
   }) => {
@@ -24,7 +24,7 @@ test.describe("Prompt 18-A & 18-B PWA Splash, Manifest & Install Experience", ()
     const htmlResponse = await request.get("/");
     expect(htmlResponse.ok()).toBe(true);
     const ssrHtml = await htmlResponse.text();
-    expect(ssrHtml).toContain('data-testid="app-launch-splash"');
+    expect(ssrHtml).not.toContain('data-testid="app-launch-splash"');
     expect(ssrHtml).toContain('name="apple-mobile-web-app-capable" content="yes"');
     expect(ssrHtml).toContain('rel="apple-touch-startup-image"');
 

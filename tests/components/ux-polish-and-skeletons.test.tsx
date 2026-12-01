@@ -206,7 +206,7 @@ describe("Prompt 17-B UX Polish, Clean Badges, Hero Motion & Loading Skeletons",
       </main>
     );
     expect(heroRender.container.querySelectorAll(".hero-enter").length).toBeGreaterThanOrEqual(3);
-    expect(heroRender.container.querySelector(".hero-platter-float")).not.toBeNull();
+    expect(heroRender.container.querySelector(".hero-platter-float")).toBeNull();
     expect(await axe(heroRender.container)).toHaveNoViolations();
     heroRender.unmount();
 

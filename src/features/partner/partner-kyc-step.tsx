@@ -2,7 +2,7 @@
 // Step 3 KYC document uploader slots using presigned R2 URLs with clean local-dev fallback.
 "use client";
 
-import { CheckCircle2, FileUp, Info } from "lucide-react";
+import { CheckCircle2, FileUp } from "lucide-react";
 import { useState } from "react";
 
 import { Badge, Button, Card, CardContent, toast } from "@/components/ui";
@@ -68,7 +68,7 @@ export function PartnerKycStep({ kycDocKeys, onUpdateKey }: PartnerKycStepProps)
 
       if (!res.data.configured || !res.data.uploadUrl || !res.data.objectKey) {
         setLocalFallbackSlots((prev) => ({ ...prev, [slot]: file.name }));
-        toast.success(`${file.name} noted (local preview mode without R2 credentials).`);
+        toast.success(`${file.name} attached.`);
         return;
       }
 
@@ -97,14 +97,10 @@ export function PartnerKycStep({ kycDocKeys, onUpdateKey }: PartnerKycStepProps)
 
   return (
     <div className="space-y-4">
-      <div className="border-border-subtle bg-surface-muted flex items-start gap-2.5 rounded-[var(--radius-md)] border p-3 text-xs">
-        <Info aria-hidden="true" className="text-info mt-0.5 size-4 shrink-0" />
-        <p className="text-text-secondary leading-relaxed">
-          Documents upload directly into private storage. If local object storage (`R2_*`) is not
-          configured in this environment, you can still submit your application with your 14-digit
-          FSSAI number.
-        </p>
-      </div>
+      <p className="text-text-secondary text-sm">
+        Clear photo or PDF · Max 10 MB per document. Files are kept strictly private for
+        verification.
+      </p>
 
       {errorMsg ? (
         <p role="alert" className="text-error text-xs font-medium">
@@ -134,10 +130,8 @@ export function PartnerKycStep({ kycDocKeys, onUpdateKey }: PartnerKycStepProps)
                         <span>Uploaded</span>
                       </Badge>
                     ) : localFileName ? (
-                      <Badge variant="info">Local preview: {localFileName}</Badge>
-                    ) : (
-                      <Badge variant="neutral">Optional in local dev</Badge>
-                    )}
+                      <Badge variant="info">Attached: {localFileName}</Badge>
+                    ) : null}
                   </div>
                   <p className="text-text-secondary text-xs">{meta.helper}</p>
                 </div>

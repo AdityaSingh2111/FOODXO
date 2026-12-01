@@ -6,15 +6,7 @@ import { Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import {
-  Badge,
-  EmptyState,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  toast,
-} from "@/components/ui";
+import { EmptyState, Tabs, TabsContent, TabsList, TabsTrigger, toast } from "@/components/ui";
 import { reviewPartnerApplicationAction } from "@/server/actions/admin-ops.actions";
 
 import { PartnerKycCard } from "./partner-kyc-card";
@@ -24,7 +16,7 @@ import type { ChefApplicationStatus } from "@/lib/validation";
 
 export interface PartnerKycQueueProps {
   readonly initialApplications: readonly PartnerKycQueueItemView[];
-  readonly storageConfigured: boolean;
+  readonly storageConfigured?: boolean | undefined;
 }
 
 const FILTER_TABS: ReadonlyArray<{
@@ -38,7 +30,7 @@ const FILTER_TABS: ReadonlyArray<{
 ];
 
 /** Displays filterable Chef KYC applications with instant atomic approval and kitchen provisioning. */
-export function PartnerKycQueue({ initialApplications, storageConfigured }: PartnerKycQueueProps) {
+export function PartnerKycQueue({ initialApplications }: PartnerKycQueueProps) {
   const router = useRouter();
   const [apps, setApps] = useState<readonly PartnerKycQueueItemView[]>(initialApplications);
   const [submittingId, setSubmittingId] = useState<string | null>(null);
@@ -90,19 +82,14 @@ export function PartnerKycQueue({ initialApplications, storageConfigured }: Part
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
-            Chef KYC Review Queue
-          </h1>
-          <p className="text-text-secondary text-sm">
-            Inspect FSSAI registrations, hygiene sign-offs, and KYC uploads before activating new
-            home kitchens.
-          </p>
-        </div>
-        <Badge variant={storageConfigured ? "success" : "warning"}>
-          {storageConfigured ? "Private R2 storage connected" : "R2 storage not configured locally"}
-        </Badge>
+      <header className="space-y-1">
+        <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+          Chef KYC Review Queue
+        </h1>
+        <p className="text-text-secondary text-sm">
+          Inspect FSSAI registrations, hygiene sign-offs, and KYC uploads before activating new home
+          kitchens.
+        </p>
       </header>
 
       <Tabs defaultValue="submitted" className="space-y-4">
@@ -136,7 +123,6 @@ export function PartnerKycQueue({ initialApplications, storageConfigured }: Part
                   <PartnerKycCard
                     key={app.id}
                     item={app}
-                    storageConfigured={storageConfigured}
                     isSubmitting={submittingId === app.id}
                     onDecision={handleDecision}
                   />

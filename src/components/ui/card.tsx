@@ -16,7 +16,7 @@ export function Card({ className, ...props }: CardProps) {
   return (
     <div
       className={cn(
-        "text-text-primary rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-bg)] shadow-[var(--card-shadow)]",
+        "text-text-primary bg-surface ring-border-subtle/60 rounded-[var(--card-radius)] shadow-[var(--shadow-sm)] ring-1",
         className
       )}
       {...props}

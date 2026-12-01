@@ -137,9 +137,8 @@ describe("Prompt 15-D Admin Ops Command Center UI & Accessibility", () => {
     );
 
     expect(screen.getByText("Annapurna Rasoi")).toBeInTheDocument();
-    expect(screen.getAllByText("R2 storage not configured locally").length).toBeGreaterThanOrEqual(
-      1
-    );
+    expect(screen.queryByText(/R2 storage not configured locally/i)).toBeNull();
+    expect(screen.getByText("FSSAI Certificate: Document not uploaded")).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
 
     fireEvent.click(screen.getByRole("button", { name: "Request Changes" }));

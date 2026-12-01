@@ -2,6 +2,8 @@
 // Domain-agnostic role-aware shell rendering a mobile bottom bar (<1024px) and desktop sidebar (>=1024px).
 "use client";
 
+import Link from "next/link";
+
 import { cn } from "@/lib/utils/cn";
 
 export interface NavigationItem {
@@ -63,7 +65,7 @@ export function NavigationShell({
         ) : null}
         <nav aria-label={`${navAriaLabel} sidebar`} className="flex flex-1 flex-col gap-1 p-3">
           {navItems.map((item) => (
-            <a
+            <Link
               key={item.id}
               href={item.href}
               aria-current={item.isActive ? "page" : undefined}
@@ -90,7 +92,7 @@ export function NavigationShell({
                   {item.badgeCount}
                 </span>
               ) : null}
-            </a>
+            </Link>
           ))}
         </nav>
       </aside>
@@ -122,7 +124,7 @@ export function NavigationShell({
         <ul className="flex items-stretch justify-around px-1">
           {navItems.map((item) => (
             <li key={item.id} className="flex min-w-0 flex-1">
-              <a
+              <Link
                 href={item.href}
                 aria-current={item.isActive ? "page" : undefined}
                 className={cn(
@@ -140,7 +142,7 @@ export function NavigationShell({
                   ) : null}
                 </span>
                 <span className="max-w-full truncate">{item.label}</span>
-              </a>
+              </Link>
             </li>
           ))}
         </ul>

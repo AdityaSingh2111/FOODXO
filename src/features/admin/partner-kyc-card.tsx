@@ -13,7 +13,7 @@ import type { PartnerKycQueueItemView } from "./admin-ops.types";
 
 export interface PartnerKycCardProps {
   readonly item: PartnerKycQueueItemView;
-  readonly storageConfigured: boolean;
+  readonly storageConfigured?: boolean | undefined;
   readonly isSubmitting: boolean;
   readonly onDecision: (
     applicationId: string,
@@ -23,12 +23,7 @@ export interface PartnerKycCardProps {
 }
 
 /** Renders applicant kitchen metadata, guidelines badge, KYC doc links, and review actions. */
-export function PartnerKycCard({
-  item,
-  storageConfigured,
-  isSubmitting,
-  onDecision,
-}: PartnerKycCardProps) {
+export function PartnerKycCard({ item, isSubmitting, onDecision }: PartnerKycCardProps) {
   const [note, setNote] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const statusMeta = APPLICATION_STATUS_META[item.status];
@@ -104,9 +99,6 @@ export function PartnerKycCard({
         <div className="space-y-2">
           <p className="text-text-primary text-xs font-semibold">KYC Documents</p>
           <div className="flex flex-wrap items-center gap-2">
-            {!storageConfigured ? (
-              <Badge variant="warning">R2 storage not configured locally</Badge>
-            ) : null}
             {item.documents.map((doc) => (
               <div key={doc.slot} className="inline-flex items-center gap-1.5">
                 {doc.previewUrl ? (
@@ -119,7 +111,7 @@ export function PartnerKycCard({
                   </Button>
                 ) : (
                   <Badge variant={doc.objectKey ? "info" : "neutral"}>
-                    {doc.label}: {doc.objectKey ? "Attached" : "Not uploaded"}
+                    {doc.label}: {doc.objectKey ? "Attached" : "Document not uploaded"}
                   </Badge>
                 )}
               </div>

@@ -192,9 +192,7 @@ export function SupportHubView() {
                 role="note"
                 className="border-border-subtle bg-bg text-text-secondary rounded-[var(--radius-md)] border px-3.5 py-2.5 text-xs leading-relaxed sm:text-sm"
               >
-                {supportEmail
-                  ? "Phone and WhatsApp helplines are not configured in this local environment. Please email us above or manage active orders directly from Your Orders."
-                  : "Direct email, phone, and WhatsApp helplines are not configured in this local environment yet. Use Your Orders or My Tiffins above for live status and UTR updates."}
+                Need help with an order? Email our support desk and we will respond promptly.
               </p>
             ) : null}
           </CardContent>

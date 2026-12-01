@@ -3,7 +3,7 @@
 // reduced-motion support, and pure-CSS failsafe dismissal.
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { brandConfig } from "@/config/brand";
 import { readIsPwaStandalone } from "@/lib/pwa/pwa-engagement";
@@ -17,23 +17,13 @@ export const SPLASH_HARD_CAP_MS = 1100;
 
 const SPLASH_REDUCED_HOLD_MS = 100;
 
-function hasSeenLaunchSplash(): boolean {
-  if (typeof window === "undefined") {
-    return false;
+function subscribeStandalone(callback: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
   }
-  try {
-    return window.sessionStorage.getItem(LAUNCH_SPLASH_STORAGE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function markLaunchSplashSeen(): void {
-  try {
-    window.sessionStorage.setItem(LAUNCH_SPLASH_STORAGE_KEY, "1");
-  } catch {
-    // Ignore storage quota or private-browsing restrictions cleanly.
-  }
+  const mediaQuery = window.matchMedia("(display-mode: standalone)");
+  mediaQuery.addEventListener("change", callback);
+  return () => mediaQuery.removeEventListener("change", callback);
 }
 
 function prefersReducedMotion(): boolean {
@@ -64,18 +54,20 @@ function SplashEmblemMark({ className }: { readonly className?: string }) {
 }
 
 /**
- * Renders the Frame-0 SSR Bold Terracotta splash overlay across cold loads and standalone PWA
- * launches, morphing out smoothly after hydration without blocking interactions or soft navigation.
+ * Renders the Bold Terracotta splash reveal strictly for standalone installed PWA launches,
+ * keeping SSR and regular web visits at 0ms delay so food content paints immediately.
  */
 export function AppLaunchSplash() {
+  const isStandalone = useSyncExternalStore(subscribeStandalone, readIsPwaStandalone, () => false);
   const [phase, setPhase] = useState<"visible" | "fading" | "done">("visible");
   const [exitMode, setExitMode] = useState<"poised" | "fast">("poised");
 
   useEffect(() => {
-    const alreadyShown = hasSeenLaunchSplash();
-    const isStandalone = readIsPwaStandalone();
-    const reducedMotion = prefersReducedMotion();
+    if (!isStandalone) {
+      return;
+    }
 
+    const reducedMotion = prefersReducedMotion();
     let rafId: number | null = null;
     let holdTimer: number | null = null;
     let doneTimer: number | null = null;
@@ -83,37 +75,24 @@ export function AppLaunchSplash() {
       setPhase("done");
     }, SPLASH_HARD_CAP_MS);
 
-    if (!isStandalone && alreadyShown) {
-      // Schedule via macrotask so initial hydration matches SSR Frame-0 markup identically.
-      holdTimer = window.setTimeout(() => {
+    const startExitSequence = () => {
+      const holdMs = reducedMotion ? SPLASH_REDUCED_HOLD_MS : SPLASH_HOLD_MS;
+      const exitMs = reducedMotion ? SPLASH_FAST_EXIT_MS : SPLASH_MORPH_MS;
+      if (reducedMotion) {
         setExitMode("fast");
+      }
+      holdTimer = window.setTimeout(() => {
         setPhase("fading");
         doneTimer = window.setTimeout(() => {
           setPhase("done");
-        }, SPLASH_FAST_EXIT_MS);
-      }, 0);
+        }, exitMs);
+      }, holdMs);
+    };
+
+    if (typeof window.requestAnimationFrame === "function") {
+      rafId = window.requestAnimationFrame(startExitSequence);
     } else {
-      markLaunchSplashSeen();
-
-      const startExitSequence = () => {
-        const holdMs = reducedMotion ? SPLASH_REDUCED_HOLD_MS : SPLASH_HOLD_MS;
-        const exitMs = reducedMotion ? SPLASH_FAST_EXIT_MS : SPLASH_MORPH_MS;
-        if (reducedMotion) {
-          setExitMode("fast");
-        }
-        holdTimer = window.setTimeout(() => {
-          setPhase("fading");
-          doneTimer = window.setTimeout(() => {
-            setPhase("done");
-          }, exitMs);
-        }, holdMs);
-      };
-
-      if (typeof window.requestAnimationFrame === "function") {
-        rafId = window.requestAnimationFrame(startExitSequence);
-      } else {
-        holdTimer = window.setTimeout(startExitSequence, 16);
-      }
+      holdTimer = window.setTimeout(startExitSequence, 16);
     }
 
     return () => {
@@ -128,9 +107,9 @@ export function AppLaunchSplash() {
         window.clearTimeout(doneTimer);
       }
     };
-  }, []);
+  }, [isStandalone]);
 
-  if (phase === "done") {
+  if (!isStandalone || phase === "done") {
     return null;
   }
 

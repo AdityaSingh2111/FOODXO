@@ -25,7 +25,7 @@ export function CravingChipsRail() {
       <nav
         aria-label="Craving quick filters"
         data-testid="craving-chips-rail"
-        className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0"
+        className="-mx-4 flex scrollbar-none items-center gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0"
       >
         {CRAVING_CHIPS.map((chip) => {
           const Icon = chip.icon;

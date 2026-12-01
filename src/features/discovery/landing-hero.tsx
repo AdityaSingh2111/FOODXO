@@ -75,7 +75,7 @@ export function LandingHero({ localities = [], activeKitchenCount }: LandingHero
         </div>
 
         <div className="hidden lg:col-span-5 lg:block">
-          <Card className="hero-platter-float border-border bg-surface-raised/90 overflow-hidden shadow-md backdrop-blur-sm">
+          <Card className="border-border bg-surface-raised/90 overflow-hidden shadow-md backdrop-blur-sm">
             <div className="from-primary-subtle via-surface to-surface-muted border-border-subtle relative aspect-[16/10] w-full overflow-hidden border-b bg-gradient-to-br">
               <Image
                 unoptimized

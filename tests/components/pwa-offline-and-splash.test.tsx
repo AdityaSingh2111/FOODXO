@@ -19,16 +19,22 @@ import OfflinePage from "@/app/offline/page";
 import { brandConfig } from "@/config/brand";
 import {
   AppLaunchSplash,
-  LAUNCH_SPLASH_STORAGE_KEY,
-  SPLASH_FAST_EXIT_MS,
   SPLASH_HARD_CAP_MS,
   SPLASH_HOLD_MS,
   SPLASH_MORPH_MS,
 } from "@/features/pwa/app-launch-splash";
 import { OfflineRetryButton } from "@/features/pwa/offline-retry-button";
 
-function mockMatchMedia(opts: { readonly standalone?: boolean; readonly reducedMotion?: boolean }) {
-  const { standalone = false, reducedMotion = false } = opts;
+function mockMatchMedia(opts: {
+  readonly standalone?: boolean;
+  readonly navStandalone?: boolean;
+  readonly reducedMotion?: boolean;
+}) {
+  const { standalone = false, navStandalone = false, reducedMotion = false } = opts;
+  Object.defineProperty(window.navigator, "standalone", {
+    configurable: true,
+    value: navStandalone,
+  });
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     writable: true,
@@ -45,7 +51,7 @@ function mockMatchMedia(opts: { readonly standalone?: boolean; readonly reducedM
   });
 }
 
-describe("Offline Fallback & Frame-0 Bold Terracotta Launch Splash", () => {
+describe("Offline Fallback & Standalone-Only PWA Launch Splash", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -69,19 +75,18 @@ describe("Offline Fallback & Frame-0 Bold Terracotta Launch Splash", () => {
     expect(standalone.getAllByRole("button", { name: /Try Again/i }).length).toBeGreaterThan(0);
   });
 
-  it("renders Frame-0 SSR markup with terracotta background and centralised brand copy", () => {
+  it("renders null on SSR and regular web browser visits with 0ms delay", () => {
     const html = renderToString(<AppLaunchSplash />);
-    expect(html).toContain('data-testid="app-launch-splash"');
-    expect(html).toContain('data-state="visible"');
-    expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain(brandConfig.name);
-    expect(html).toContain(brandConfig.tagline);
-    expect(html.toLowerCase()).toContain(brandConfig.theme.themeColor.toLowerCase());
+    expect(html).toBe("");
+
+    mockMatchMedia({ standalone: false, navStandalone: false, reducedMotion: false });
+    const webVisit = render(<AppLaunchSplash />);
+    expect(screen.queryByTestId("app-launch-splash")).toBeNull();
+    webVisit.unmount();
   });
 
-  it("holds for poised 420ms reveal on fresh visit, morphs out smoothly, unmounts cleanly, and passes axe", async () => {
-    window.sessionStorage.clear();
-    mockMatchMedia({ standalone: false, reducedMotion: false });
+  it("renders terracotta splash strictly for standalone PWA launches, morphs out smoothly, and passes axe", async () => {
+    mockMatchMedia({ standalone: true, reducedMotion: false });
     vi.useFakeTimers();
 
     const { container, unmount } = render(
@@ -98,17 +103,15 @@ describe("Offline Fallback & Frame-0 Bold Terracotta Launch Splash", () => {
     expect(splash).toHaveClass("pointer-events-none");
     expect(splash).toHaveAttribute("aria-hidden", "true");
     expect(splash).toHaveAttribute("data-state", "visible");
+    expect(splash).toHaveAttribute("data-exit-mode", "poised");
     expect(splash).toHaveTextContent(brandConfig.name);
     expect(splash).toHaveTextContent(brandConfig.tagline);
-    expect(window.sessionStorage.getItem(LAUNCH_SPLASH_STORAGE_KEY)).toBe("1");
 
-    // Verify axe compliance while the splash overlay is mounted over main content.
     vi.useRealTimers();
     expect(await axe(container)).toHaveNoViolations();
     unmount();
 
     vi.useFakeTimers();
-    window.sessionStorage.clear();
     const secondMount = render(<AppLaunchSplash />);
 
     act(() => vi.advanceTimersByTime(300));
@@ -124,37 +127,20 @@ describe("Offline Fallback & Frame-0 Bold Terracotta Launch Splash", () => {
     secondMount.unmount();
   });
 
-  it("fast-exits in 180ms when sessionStorage is already set, respects reduced motion, and honours standalone & hard cap", () => {
-    window.sessionStorage.setItem(LAUNCH_SPLASH_STORAGE_KEY, "1");
-    mockMatchMedia({ standalone: false, reducedMotion: false });
+  it("supports iOS navigator.standalone, reduced-motion fast exit, and 1100ms hard cap", () => {
+    mockMatchMedia({ standalone: false, navStandalone: true, reducedMotion: true });
     vi.useFakeTimers();
 
-    const repeatVisit = render(<AppLaunchSplash />);
+    const iosStandalone = render(<AppLaunchSplash />);
     expect(screen.getByTestId("app-launch-splash")).toHaveAttribute("data-state", "visible");
-
-    act(() => vi.advanceTimersByTime(10));
-    const fastFading = screen.getByTestId("app-launch-splash");
-    expect(fastFading).toHaveAttribute("data-state", "fading");
-    expect(fastFading).toHaveAttribute("data-exit-mode", "fast");
-    expect(fastFading).toHaveClass("opacity-0", "pointer-events-none");
-
-    act(() => vi.advanceTimersByTime(SPLASH_FAST_EXIT_MS + 20));
+    act(() => vi.advanceTimersByTime(150));
+    const fading = screen.getByTestId("app-launch-splash");
+    expect(fading).toHaveAttribute("data-state", "fading");
+    expect(fading).toHaveAttribute("data-exit-mode", "fast");
+    act(() => vi.advanceTimersByTime(250));
     expect(screen.queryByTestId("app-launch-splash")).toBeNull();
-    repeatVisit.unmount();
+    iosStandalone.unmount();
 
-    // Installed standalone PWA always shows poised launch reveal even with prior sessionStorage flag.
-    window.sessionStorage.setItem(LAUNCH_SPLASH_STORAGE_KEY, "1");
-    mockMatchMedia({ standalone: true, reducedMotion: false });
-    const standaloneVisit = render(<AppLaunchSplash />);
-    act(() => vi.advanceTimersByTime(50));
-    expect(screen.getByTestId("app-launch-splash")).toHaveAttribute("data-exit-mode", "poised");
-    act(() => vi.advanceTimersByTime(SPLASH_HARD_CAP_MS));
-    expect(screen.queryByTestId("app-launch-splash")).toBeNull();
-    standaloneVisit.unmount();
-
-    // Reduced-motion mode avoids scale transforms and stalls still obey the 1100ms hard cap.
-    window.sessionStorage.clear();
-    mockMatchMedia({ standalone: false, reducedMotion: true });
     vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 1);
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
     const stalledVisit = render(<AppLaunchSplash />);
