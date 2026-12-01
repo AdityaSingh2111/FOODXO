@@ -5,7 +5,7 @@
 
 import { Smartphone } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { MoneyDisplay } from "@/components/patterns";
 import {
@@ -20,6 +20,7 @@ import {
   toast,
 } from "@/components/ui";
 import { UpiQrCard } from "@/features/orders/upi-qr-card";
+import { createIdempotencyKey } from "@/lib/utils/idempotency";
 import { submitManualUpiUtrSchema } from "@/lib/validation";
 import { submitManualUpiUtrAction } from "@/server/actions/payments.actions";
 
@@ -62,6 +63,11 @@ export function ManualUpiPanel({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [copiedVpa, setCopiedVpa] = useState(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    idempotencyKeyRef.current ??= createIdempotencyKey();
+  }, []);
 
   async function handleCopyVpa() {
     if (!merchantVpa) {
@@ -81,10 +87,12 @@ export function ManualUpiPanel({
     event.preventDefault();
     setSubmitError(null);
 
+    const idempotencyKey = (idempotencyKeyRef.current ??= createIdempotencyKey());
     const parsed = submitManualUpiUtrSchema.safeParse({
       orderId,
       paymentId,
       utr: utrInput.trim(),
+      idempotencyKey,
     });
 
     if (!parsed.success) {
@@ -215,10 +223,9 @@ export function ManualUpiPanel({
               value={utrInput}
               onChange={(event) => {
                 const digits = event.target.value.replace(/\D/g, "").slice(0, 12);
+                if (digits !== utrInput) idempotencyKeyRef.current = createIdempotencyKey();
                 setUtrInput(digits);
-                if (fieldError) {
-                  setFieldError(null);
-                }
+                if (fieldError) setFieldError(null);
               }}
               error={Boolean(fieldError)}
               aria-describedby={fieldError ? "manual-upi-utr-error" : undefined}

@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Button,
@@ -24,6 +24,7 @@ import {
 } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { PolicyConsentLinks } from "@/features/policies/policy-consent-links";
+import { createIdempotencyKey } from "@/lib/utils/idempotency";
 import { formatInrFromPaise } from "@/lib/utils/money";
 import { createSubscriptionSchema } from "@/lib/validation";
 import { createSubscriptionAction } from "@/server/actions/subscriptions.actions";
@@ -66,13 +67,20 @@ function SubscribePlanForm({
   const [startDate, setStartDate] = useState(defaultStartDate);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    idempotencyKeyRef.current ??= createIdempotencyKey();
+  }, []);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const idempotencyKey = (idempotencyKeyRef.current ??= createIdempotencyKey());
     const parsed = createSubscriptionSchema.safeParse({
       planId: plan.id,
       addressId,
       startDate,
+      idempotencyKey,
     });
     if (!parsed.success) {
       setErrorMsg(parsed.error.issues[0]?.message ?? "Check your address and start date.");

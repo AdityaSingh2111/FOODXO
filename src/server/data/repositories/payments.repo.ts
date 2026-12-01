@@ -5,6 +5,7 @@ import "server-only";
 import { z } from "zod";
 
 import { mapPostgresError } from "@/server/data/pg-error";
+import { invokePostgresRpc } from "@/server/data/rpc-client";
 
 import type { Tables } from "@/server/data/database.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
@@ -12,6 +13,7 @@ import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 export interface SubmitManualUpiUtrInput {
   readonly paymentId: string;
   readonly utr: string;
+  readonly idempotencyKey?: string | undefined;
 }
 
 const submitManualUpiUtrSchema = z.object({
@@ -49,10 +51,16 @@ export async function submitManualUpiUtr(
   client: TypedSupabaseClient,
   input: SubmitManualUpiUtrInput
 ): Promise<SubmitManualUpiUtrResult> {
-  const { data, error } = await client.rpc("rpc_submit_manual_upi_utr", {
-    p_payment_id: input.paymentId,
-    p_utr: input.utr,
-  });
+  const { data, error } = input.idempotencyKey
+    ? await invokePostgresRpc(client, "rpc_submit_manual_upi_utr", {
+        p_payment_id: input.paymentId,
+        p_utr: input.utr,
+        p_idempotency_key: input.idempotencyKey,
+      })
+    : await client.rpc("rpc_submit_manual_upi_utr", {
+        p_payment_id: input.paymentId,
+        p_utr: input.utr,
+      });
 
   if (error) {
     throw mapPostgresError(error, "Unable to submit manual UPI UTR.");

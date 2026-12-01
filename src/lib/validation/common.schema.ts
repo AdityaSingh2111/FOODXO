@@ -44,6 +44,13 @@ export function normalizeIndianPhone(raw: string): string {
 /** Validates standard UUID identifiers. */
 export const uuidSchema = z.uuid("Invalid UUID identifier.");
 
+/** Validates client- or server-generated idempotency keys (8–128 chars, e.g. UUID v4). */
+export const idempotencyKeySchema = z
+  .string()
+  .trim()
+  .min(8, "Idempotency key must be at least 8 characters.")
+  .max(128, "Idempotency key cannot exceed 128 characters.");
+
 /** Strict Indian mobile schema (`+91` followed by 10 digits starting with 6–9). */
 export const indianPhoneSchema = z
   .string()

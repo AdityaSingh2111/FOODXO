@@ -3,6 +3,7 @@
 import "server-only";
 
 import { mapPostgresError } from "@/server/data/pg-error";
+import { invokePostgresRpc } from "@/server/data/rpc-client";
 
 import {
   createSubscriptionRpcSchema,
@@ -135,13 +136,25 @@ export async function listPendingSubscriptionPayments(
 /** Calls `create_tiffin_subscription` RPC atomically computing price and generating schedule. */
 export async function createTiffinSubscriptionRpc(
   client: TypedSupabaseClient,
-  input: { readonly planId: string; readonly addressId: string; readonly startDate: string }
+  input: {
+    readonly planId: string;
+    readonly addressId: string;
+    readonly startDate: string;
+    readonly idempotencyKey?: string | undefined;
+  }
 ): Promise<CreateSubscriptionRpcResult> {
-  const { data, error } = await client.rpc("create_tiffin_subscription", {
-    p_plan_id: input.planId,
-    p_address_id: input.addressId,
-    p_start_date: input.startDate,
-  });
+  const { data, error } = input.idempotencyKey
+    ? await invokePostgresRpc(client, "create_tiffin_subscription", {
+        p_plan_id: input.planId,
+        p_address_id: input.addressId,
+        p_start_date: input.startDate,
+        p_idempotency_key: input.idempotencyKey,
+      })
+    : await client.rpc("create_tiffin_subscription", {
+        p_plan_id: input.planId,
+        p_address_id: input.addressId,
+        p_start_date: input.startDate,
+      });
   if (error) throw mapPostgresError(error, "Unable to create tiffin subscription.");
   return createSubscriptionRpcSchema.parse(data);
 }

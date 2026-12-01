@@ -3,7 +3,7 @@
 // UTR submission records a pending reference only; it never confirms payment.
 import { z } from "zod";
 
-import { uuidSchema } from "@/lib/validation/common.schema";
+import { idempotencyKeySchema, uuidSchema } from "@/lib/validation/common.schema";
 
 const STRICT_12_DIGIT_UTR_REGEX = /^\d{12}$/;
 
@@ -17,6 +17,7 @@ export const submitManualUpiUtrSchema = z.object({
     .string()
     .trim()
     .regex(STRICT_12_DIGIT_UTR_REGEX, "UTR must be an exact 12-digit numeric reference."),
+  idempotencyKey: idempotencyKeySchema.optional(),
 });
 
 export type SubmitManualUpiUtrInput = z.infer<typeof submitManualUpiUtrSchema>;

@@ -120,11 +120,14 @@ describe("Prompt 15-B Tiffin Subscription UI & Accessibility", () => {
     });
 
     await waitFor(() => {
-      expect(createSubMock).toHaveBeenCalledWith({
-        planId: SAMPLE_PLANS[0]?.id,
-        addressId: SAMPLE_ADDRESSES[0]?.id,
-        startDate: "2026-12-01",
-      });
+      expect(createSubMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          planId: SAMPLE_PLANS[0]?.id,
+          addressId: SAMPLE_ADDRESSES[0]?.id,
+          startDate: "2026-12-01",
+          idempotencyKey: expect.stringMatching(/^.{8,128}$/) as unknown as string,
+        })
+      );
       expect(pushMock).toHaveBeenCalledWith("/subscriptions/44444444-4444-4444-8444-444444444444");
     });
   }, 15000);
@@ -164,10 +167,13 @@ describe("Prompt 15-B Tiffin Subscription UI & Accessibility", () => {
     });
 
     await waitFor(() => {
-      expect(submitUtrMock).toHaveBeenCalledWith({
-        subscriptionId: "44444444-4444-4444-8444-444444444444",
-        utr: "412398765432",
-      });
+      expect(submitUtrMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subscriptionId: "44444444-4444-4444-8444-444444444444",
+          utr: "412398765432",
+          idempotencyKey: expect.stringMatching(/^.{8,128}$/) as unknown as string,
+        })
+      );
       expect(refreshMock).toHaveBeenCalled();
     });
   }, 15000);

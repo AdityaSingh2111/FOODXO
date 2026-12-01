@@ -22,6 +22,7 @@ import {
   submitSubscriptionUtrRpc,
   toggleSubscriptionMealSkipRpc,
   verifySubscriptionPaymentRpc,
+  withServerIdempotency,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { getPublicManualUpiInstructions } from "@/server/domains/operations/operations.service";
@@ -107,8 +108,18 @@ export async function createCustomerSubscription(
   client?: TypedSupabaseClient
 ): Promise<CreateSubscriptionRpcResult> {
   const db = client ?? (await createServerSupabaseClient());
-  await authorize({ client: db });
+  const actor = await authorize({ client: db });
   const parsed = createSubscriptionSchema.parse(input);
+
+  if (parsed.idempotencyKey) {
+    return withServerIdempotency(
+      parsed.idempotencyKey,
+      actor.userId,
+      () => createTiffinSubscriptionRpc(db, parsed),
+      { client: db, operation: "subscriptions.create" }
+    );
+  }
+
   return createTiffinSubscriptionRpc(db, parsed);
 }
 
@@ -157,8 +168,18 @@ export async function submitCustomerSubscriptionUtr(
   client?: TypedSupabaseClient
 ): Promise<SubmitSubscriptionUtrRpcResult> {
   const db = client ?? (await createServerSupabaseClient());
-  await authorize({ client: db });
+  const actor = await authorize({ client: db });
   const parsed = submitSubscriptionUtrSchema.parse(input);
+
+  if (parsed.idempotencyKey) {
+    return withServerIdempotency(
+      parsed.idempotencyKey,
+      actor.userId,
+      () => submitSubscriptionUtrRpc(db, parsed),
+      { client: db, operation: "subscriptions.submit_utr" }
+    );
+  }
+
   return submitSubscriptionUtrRpc(db, parsed);
 }
 

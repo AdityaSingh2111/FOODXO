@@ -200,11 +200,14 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
     fireEvent.change(utrInput, { target: { value: "412345678901" } });
     fireEvent.click(screen.getByRole("button", { name: "Submit 12-digit UTR" }));
     await waitFor(() => {
-      expect(submitManualUpiUtrActionMock).toHaveBeenCalledWith({
-        orderId: ORDER_ID,
-        paymentId: PAYMENT_ID,
-        utr: "412345678901",
-      });
+      expect(submitManualUpiUtrActionMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderId: ORDER_ID,
+          paymentId: PAYMENT_ID,
+          utr: "412345678901",
+          idempotencyKey: expect.stringMatching(/^.{8,128}$/) as unknown as string,
+        })
+      );
     });
   });
 });

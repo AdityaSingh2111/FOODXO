@@ -1,6 +1,7 @@
 // src/lib/validation/index.ts
 // Authoritative barrel export for all shared Zod validation schemas and inferred types.
 export {
+  idempotencyKeySchema,
   indianPhoneSchema,
   indianPincodeSchema,
   istDateSchema,

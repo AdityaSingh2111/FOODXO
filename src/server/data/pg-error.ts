@@ -78,7 +78,11 @@ function mapDomainMessage(code: string, combinedText: string): AppError | null {
     );
   }
 
-  if (/inactive user|does not own|not authorised|not authorized|append-only/i.test(combinedText)) {
+  if (
+    /inactive user|does not own|not authorised|not authorized|append-only|belongs to another account|actor mismatch/i.test(
+      combinedText
+    )
+  ) {
     return new AppError("FORBIDDEN", "You do not have permission to perform this action.");
   }
 

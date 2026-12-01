@@ -3,7 +3,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { CutoffCountdownBanner, DietaryMark, MoneyDisplay } from "@/components/patterns";
 import { Card, CardContent, CardHeader, CardTitle, toast } from "@/components/ui";
@@ -12,50 +12,15 @@ import { CheckoutAddressSection } from "@/features/checkout/checkout-address-sec
 import { CheckoutSummaryCard } from "@/features/checkout/checkout-summary-card";
 import { AddressFormModal } from "@/features/identity/address-form-modal";
 import { calculateOrderPricing } from "@/lib/domain/pricing.engine";
+import { createIdempotencyKey } from "@/lib/utils/idempotency";
 import { formatIstServiceDate, formatIstTimeRange } from "@/lib/utils/ist-format";
 import { formatInrFromPaise } from "@/lib/utils/money";
 import { placeOrderAction } from "@/server/actions/checkout.actions";
 
-import type { AddressView, LocalityOption } from "@/features/identity/address-form-modal";
-import type { DietaryType } from "@/lib/validation/catalog.schema";
+import type { CheckoutFlowProps } from "@/features/checkout/checkout-types";
+import type { AddressView } from "@/features/identity/address-form-modal";
 
-export interface CheckoutLineItemView {
-  readonly menuScheduleItemId: string;
-  readonly name: string;
-  readonly portionDescription: string;
-  readonly dietaryType: DietaryType;
-  readonly unitPricePaise: number;
-  readonly packagingFeePaise: number;
-  readonly quantity: number;
-}
-
-export interface CheckoutFlowProps {
-  readonly kitchen: {
-    readonly id: string;
-    readonly slug: string;
-    readonly displayName: string;
-    readonly localityId: string;
-    readonly commissionBps: number;
-  };
-  readonly schedule: {
-    readonly id: string;
-    readonly serviceDate: string;
-    readonly mealSlot: string;
-    readonly orderCutoffAt: string;
-    readonly deliveryWindowStart: string;
-    readonly deliveryWindowEnd: string;
-  };
-  readonly items: readonly CheckoutLineItemView[];
-  readonly initialAddresses: readonly AddressView[];
-  readonly localities: readonly LocalityOption[];
-  readonly pricingConfig: {
-    readonly minOrderPaise: number;
-    readonly deliveryFeePaise: number;
-    readonly freeDeliveryThresholdPaise: number;
-    readonly foodTaxBps: number;
-    readonly deliveryTaxBps: number;
-  };
-}
+export type { CheckoutFlowProps, CheckoutLineItemView } from "@/features/checkout/checkout-types";
 
 /**
  * Displays delivery selection, transparent `calculateOrderPricing()` breakdown, and places
@@ -79,6 +44,10 @@ export function CheckoutFlow({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isPlacing, setIsPlacing] = useState(false);
   const idempotencyKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    idempotencyKeyRef.current ??= createIdempotencyKey();
+  }, []);
 
   const pricingResult = calculateOrderPricing({
     items: items.map((item) => ({
@@ -106,12 +75,7 @@ export function CheckoutFlow({
       return;
     }
 
-    if (!idempotencyKeyRef.current) {
-      idempotencyKeyRef.current =
-        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID()
-          : `chk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    }
+    const idempotencyKey = (idempotencyKeyRef.current ??= createIdempotencyKey());
 
     setIsPlacing(true);
     try {
@@ -123,7 +87,7 @@ export function CheckoutFlow({
           menuScheduleItemId: item.menuScheduleItemId,
           quantity: item.quantity,
         })),
-        idempotencyKey: idempotencyKeyRef.current,
+        idempotencyKey,
       });
 
       if (!result.ok) {

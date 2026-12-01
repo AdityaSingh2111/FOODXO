@@ -3,6 +3,8 @@
 // 12-digit UPI UTR submission, admin verification, and meal skip/rollover actions.
 import { z } from "zod";
 
+import { idempotencyKeySchema } from "@/lib/validation/common.schema";
+
 export const TIFFIN_PLAN_TYPES = ["trial_3d", "weekly_6d", "monthly_24d"] as const;
 export const TIFFIN_MEAL_SLOTS = ["breakfast", "lunch", "dinner"] as const;
 export const TIFFIN_SERVICE_DAYS = ["everyday", "weekdays_6d"] as const;
@@ -50,6 +52,7 @@ export const createSubscriptionSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Start date must use YYYY-MM-DD format."),
+  idempotencyKey: idempotencyKeySchema.optional(),
 });
 
 export type CreateSubscriptionInput = z.infer<typeof createSubscriptionSchema>;
@@ -60,6 +63,7 @@ export const submitSubscriptionUtrSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{12}$/, "Enter a valid 12-digit numeric UPI UTR reference."),
+  idempotencyKey: idempotencyKeySchema.optional(),
 });
 
 export type SubmitSubscriptionUtrInput = z.infer<typeof submitSubscriptionUtrSchema>;

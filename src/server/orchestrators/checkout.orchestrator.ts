@@ -8,9 +8,13 @@ import { z } from "zod";
 import { calculateOrderPricing } from "@/lib/domain/pricing.engine";
 import { AppError } from "@/lib/errors/app-error";
 import { isBeforeCutoff } from "@/lib/utils/time";
-import { uuidSchema } from "@/lib/validation";
+import { idempotencyKeySchema, uuidSchema } from "@/lib/validation";
 import { authorize } from "@/server/auth/authorize";
-import { getScheduleWithItems, reserveAndCreateOrder } from "@/server/data/repositories";
+import {
+  getScheduleWithItems,
+  reserveAndCreateOrder,
+  withServerIdempotency,
+} from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { listCurrentUserAddresses } from "@/server/domains/identity/identity.service";
 import { listActiveKitchensByLocality } from "@/server/domains/kitchens/kitchens.service";
@@ -32,7 +36,7 @@ export const placeManualUpiOrderSchema = z.object({
       })
     )
     .min(1, "Order must include at least one scheduled item."),
-  idempotencyKey: z.string().trim().min(8).max(128),
+  idempotencyKey: idempotencyKeySchema,
 });
 
 export type PlaceManualUpiOrderInput = z.infer<typeof placeManualUpiOrderSchema>;
@@ -44,17 +48,28 @@ export type PlaceManualUpiOrderResult = ReserveAndCreateOrderResult & {
 /**
  * Coordinates end-to-end manual UPI order placement: verifies caller, owned address,
  * active kitchen, schedule cutoff (`isBeforeCutoff`), server-side pricing preview
- * (`calculateOrderPricing`), and atomic DB reservation/creation.
+ * (`calculateOrderPricing`), and atomic DB reservation/creation guarded by `withServerIdempotency`.
  */
 export async function placeManualUpiOrder(
   input: unknown,
   client?: TypedSupabaseClient
 ): Promise<PlaceManualUpiOrderResult> {
   const db = client ?? (await createServerSupabaseClient());
-  await authorize({ client: db });
-
+  const actor = await authorize({ client: db });
   const parsed = placeManualUpiOrderSchema.parse(input);
 
+  return withServerIdempotency(
+    parsed.idempotencyKey,
+    actor.userId,
+    async () => executePlaceManualUpiOrder(db, parsed),
+    { client: db, operation: "checkout.place_order" }
+  );
+}
+
+async function executePlaceManualUpiOrder(
+  db: TypedSupabaseClient,
+  parsed: PlaceManualUpiOrderInput
+): Promise<PlaceManualUpiOrderResult> {
   const [effectiveConfig, addresses, schedule] = await Promise.all([
     getEffectiveRuntimeConfig(db),
     listCurrentUserAddresses(db),

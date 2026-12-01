@@ -4,10 +4,11 @@
 
 import { CheckCircle2, Clock, ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button, Input, toast } from "@/components/ui";
 import { UpiQrCard } from "@/features/orders/upi-qr-card";
+import { createIdempotencyKey } from "@/lib/utils/idempotency";
 import { submitSubscriptionUtrSchema } from "@/lib/validation";
 import { submitSubscriptionUtrAction } from "@/server/actions/subscriptions.actions";
 
@@ -40,6 +41,11 @@ export function SubscriptionUpiPanel({
   const [copiedVpa, setCopiedVpa] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    idempotencyKeyRef.current ??= createIdempotencyKey();
+  }, []);
 
   async function handleCopyVpa() {
     if (!merchantVpa) return;
@@ -55,7 +61,12 @@ export function SubscriptionUpiPanel({
 
   async function handleSubmitUtr(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = submitSubscriptionUtrSchema.safeParse({ subscriptionId, utr: utrInput });
+    const idempotencyKey = (idempotencyKeyRef.current ??= createIdempotencyKey());
+    const parsed = submitSubscriptionUtrSchema.safeParse({
+      subscriptionId,
+      utr: utrInput,
+      idempotencyKey,
+    });
     if (!parsed.success) {
       setErrorMsg(parsed.error.issues[0]?.message ?? "Enter a valid 12-digit numeric UTR.");
       return;
@@ -165,7 +176,11 @@ export function SubscriptionUpiPanel({
             maxLength={12}
             placeholder="e.g. 412398765432"
             value={utrInput}
-            onChange={(e) => setUtrInput(e.target.value.replace(/\D/g, "").slice(0, 12))}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, "").slice(0, 12);
+              if (digits !== utrInput) idempotencyKeyRef.current = createIdempotencyKey();
+              setUtrInput(digits);
+            }}
             required
           />
           <p className="text-text-secondary text-xs">

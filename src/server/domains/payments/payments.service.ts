@@ -11,6 +11,7 @@ import {
   listPendingManualUpiPaymentsWithOrders,
   submitManualUpiUtr,
   verifyManualUpiPayment,
+  withServerIdempotency,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { getAuthorizedOrderDetail } from "@/server/domains/orders/orders.service";
@@ -32,24 +33,36 @@ export async function submitCustomerManualUpiUtr(
   client?: TypedSupabaseClient
 ): Promise<SubmitManualUpiUtrResult> {
   const db = client ?? (await createServerSupabaseClient());
-  await authorize({ client: db });
-
+  const actor = await authorize({ client: db });
   const parsed = submitManualUpiUtrSchema.parse(input);
-  const orderPayment = await getPaymentByOrderId(db, parsed.orderId);
-  if (!orderPayment) {
-    throw new AppError("NOT_FOUND", "Payment record not found for the specified order.");
-  }
-  if (orderPayment.id !== parsed.paymentId) {
-    throw new AppError(
-      "VALIDATION_ERROR",
-      "Payment identifier does not match the specified order."
-    );
+
+  const executeSubmission = async (): Promise<SubmitManualUpiUtrResult> => {
+    const orderPayment = await getPaymentByOrderId(db, parsed.orderId);
+    if (!orderPayment) {
+      throw new AppError("NOT_FOUND", "Payment record not found for the specified order.");
+    }
+    if (orderPayment.id !== parsed.paymentId) {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        "Payment identifier does not match the specified order."
+      );
+    }
+
+    return submitManualUpiUtr(db, {
+      paymentId: parsed.paymentId,
+      utr: parsed.utr,
+      ...(parsed.idempotencyKey ? { idempotencyKey: parsed.idempotencyKey } : {}),
+    });
+  };
+
+  if (parsed.idempotencyKey) {
+    return withServerIdempotency(parsed.idempotencyKey, actor.userId, executeSubmission, {
+      client: db,
+      operation: "payments.submit_utr",
+    });
   }
 
-  return submitManualUpiUtr(db, {
-    paymentId: parsed.paymentId,
-    utr: parsed.utr,
-  });
+  return executeSubmission();
 }
 
 /**

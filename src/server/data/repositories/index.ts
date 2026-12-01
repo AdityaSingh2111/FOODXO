@@ -28,6 +28,14 @@ export type {
 } from "./catalog-discovery.repo";
 
 export {
+  claimIdempotencyKeyRpc,
+  completeIdempotencyKeyRpc,
+  releaseIdempotencyKeyRpc,
+  withServerIdempotency,
+} from "./idempotency.repo";
+export type { ClaimIdempotencyResult, WithServerIdempotencyOptions } from "./idempotency.repo";
+
+export {
   createAddress,
   deleteAddress,
   getProfileById,
