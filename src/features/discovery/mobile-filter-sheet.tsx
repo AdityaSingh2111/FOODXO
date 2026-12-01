@@ -3,7 +3,7 @@
 "use client";
 
 import { SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 
 import {
   Badge,
@@ -16,6 +16,8 @@ import {
   BottomSheetTrigger,
   Button,
 } from "@/components/ui";
+import { collectTransitionPromise } from "@/features/discovery/directory-filter-url";
+import { cn } from "@/lib/utils/cn";
 
 export interface MobileFilterState {
   diet: string | null;
@@ -29,11 +31,50 @@ export interface MobileFilterSheetProps {
   readonly slotFilter: string | null;
   readonly tiffinOnly: boolean;
   readonly sortBy: string | null;
-  readonly onApply: (filters: MobileFilterState) => void;
+  readonly onApply: (filters: MobileFilterState) => void | Promise<void>;
+}
+
+const EMPTY_MOBILE_FILTERS: MobileFilterState = {
+  diet: null,
+  slot: null,
+  tiffin: false,
+  sort: null,
+};
+const SHEET_CHIP_CLASS =
+  "rounded-[var(--badge-radius)] active:scale-95 transition-transform duration-150 motion-reduce:active:scale-100";
+
+function SheetFilterChip({
+  label,
+  active,
+  disabled,
+  onToggle,
+  className,
+}: {
+  readonly label: string;
+  readonly active: boolean;
+  readonly disabled: boolean;
+  readonly onToggle: () => void;
+  readonly className?: string | undefined;
+}) {
+  return (
+    <Button
+      type="button"
+      size="md"
+      disabled={disabled}
+      preventDoubleClick={false}
+      variant={active ? "primary" : "outline"}
+      aria-pressed={active}
+      onClick={onToggle}
+      className={cn(SHEET_CHIP_CLASS, className)}
+    >
+      {label}
+    </Button>
+  );
 }
 
 /**
- * Vaul BottomSheet presenting dietary, meal slot, tiffin subscription, and sort controls on mobile.
+ * Vaul BottomSheet presenting dietary, meal slot, tiffin subscription, and sort controls on mobile
+ * with optimistic chip feedback and transition-locked Apply / Clear actions.
  */
 export function MobileFilterSheet({
   dietFilter,
@@ -43,6 +84,8 @@ export function MobileFilterSheet({
   onApply,
 }: MobileFilterSheetProps) {
   const [open, setOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [pendingAction, setPendingAction] = useOptimistic<"apply" | "clear" | null>(null);
   const [draft, setDraft] = useState<MobileFilterState>({
     diet: dietFilter,
     slot: slotFilter,
@@ -60,16 +103,20 @@ export function MobileFilterSheet({
     setOpen(nextOpen);
   }
 
-  function handleApply() {
-    onApply(draft);
-    setOpen(false);
+  function runSheetTransition(action: "apply" | "clear", filters: MobileFilterState) {
+    startTransition(() => {
+      setPendingAction(action);
+      const pending = collectTransitionPromise([onApply(filters)]);
+      if (pending) return pending.then(() => setOpen(false));
+      setOpen(false);
+      return undefined;
+    });
   }
 
   function handleClear() {
-    const cleared: MobileFilterState = { diet: null, slot: null, tiffin: false, sort: null };
-    setDraft(cleared);
-    onApply(cleared);
-    setOpen(false);
+    // Update local draft prior to startTransition so chips reset at 0ms while navigation settles.
+    setDraft(EMPTY_MOBILE_FILTERS);
+    runSheetTransition("clear", EMPTY_MOBILE_FILTERS);
   }
 
   return (
@@ -92,7 +139,7 @@ export function MobileFilterSheet({
         </Button>
       </BottomSheetTrigger>
 
-      <BottomSheetContent data-testid="mobile-filter-sheet">
+      <BottomSheetContent data-testid="mobile-filter-sheet" aria-busy={isPending || undefined}>
         <BottomSheetHeader>
           <BottomSheetTitle>Filter &amp; sort kitchens</BottomSheetTitle>
           <BottomSheetDescription>
@@ -105,22 +152,17 @@ export function MobileFilterSheet({
             <p className="text-text-secondary text-xs font-semibold tracking-wide uppercase">
               Dietary preference
             </p>
-            <Button
-              type="button"
-              size="md"
-              preventDoubleClick={false}
-              variant={draft.diet === "pure_veg" ? "primary" : "outline"}
-              aria-pressed={draft.diet === "pure_veg"}
-              onClick={() =>
+            <SheetFilterChip
+              label="Pure Veg"
+              active={draft.diet === "pure_veg"}
+              disabled={isPending}
+              onToggle={() =>
                 setDraft((prev) => ({
                   ...prev,
                   diet: prev.diet === "pure_veg" ? null : "pure_veg",
                 }))
               }
-              className="rounded-[var(--badge-radius)]"
-            >
-              Pure Veg
-            </Button>
+            />
           </section>
 
           <section className="space-y-2">
@@ -129,20 +171,16 @@ export function MobileFilterSheet({
             </p>
             <div className="flex flex-wrap gap-2">
               {(["breakfast", "lunch", "dinner"] as const).map((slot) => (
-                <Button
+                <SheetFilterChip
                   key={slot}
-                  type="button"
-                  size="md"
-                  preventDoubleClick={false}
-                  variant={draft.slot === slot ? "primary" : "outline"}
-                  aria-pressed={draft.slot === slot}
-                  onClick={() =>
+                  label={slot}
+                  active={draft.slot === slot}
+                  disabled={isPending}
+                  onToggle={() =>
                     setDraft((prev) => ({ ...prev, slot: prev.slot === slot ? null : slot }))
                   }
-                  className="rounded-[var(--badge-radius)] capitalize"
-                >
-                  {slot}
-                </Button>
+                  className="capitalize"
+                />
               ))}
             </div>
           </section>
@@ -152,39 +190,38 @@ export function MobileFilterSheet({
               Plan &amp; sorting
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="md"
-                preventDoubleClick={false}
-                variant={draft.tiffin ? "primary" : "outline"}
-                aria-pressed={draft.tiffin}
-                onClick={() => setDraft((prev) => ({ ...prev, tiffin: !prev.tiffin }))}
-                className="rounded-[var(--badge-radius)]"
-              >
-                Daily Tiffins
-              </Button>
-              <Button
-                type="button"
-                size="md"
-                preventDoubleClick={false}
-                variant={draft.sort === "price_asc" ? "primary" : "outline"}
-                aria-pressed={draft.sort === "price_asc"}
-                onClick={() =>
+              <SheetFilterChip
+                label="Daily Tiffins"
+                active={draft.tiffin}
+                disabled={isPending}
+                onToggle={() => setDraft((prev) => ({ ...prev, tiffin: !prev.tiffin }))}
+              />
+              <SheetFilterChip
+                label="Lowest Tiffin Price"
+                active={draft.sort === "price_asc"}
+                disabled={isPending}
+                onToggle={() =>
                   setDraft((prev) => ({
                     ...prev,
                     sort: prev.sort === "price_asc" ? null : "price_asc",
                   }))
                 }
-                className="rounded-[var(--badge-radius)]"
-              >
-                Lowest Tiffin Price
-              </Button>
+              />
             </div>
           </section>
         </div>
 
         <BottomSheetFooter className="flex gap-2 px-4 pt-3 pb-6">
-          <Button type="button" variant="ghost" size="md" className="flex-1" onClick={handleClear}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="md"
+            className="flex-1"
+            disabled={isPending}
+            loading={isPending && pendingAction === "clear"}
+            loadingText="Clearing..."
+            onClick={handleClear}
+          >
             Clear All
           </Button>
           <Button
@@ -192,7 +229,10 @@ export function MobileFilterSheet({
             variant="primary"
             size="md"
             className="flex-1"
-            onClick={handleApply}
+            disabled={isPending}
+            loading={isPending && pendingAction === "apply"}
+            loadingText="Applying..."
+            onClick={() => runSheetTransition("apply", draft)}
           >
             Show Kitchens
           </Button>

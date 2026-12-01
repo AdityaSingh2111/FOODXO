@@ -104,7 +104,9 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Open now" }));
     expect(onNavMock).toHaveBeenCalledWith("/kitchens?locality=sector-a&accepting=1");
-    expect(pushMock).toHaveBeenCalledWith("/kitchens?locality=sector-a&accepting=1");
+    expect(pushMock).toHaveBeenCalledWith("/kitchens?locality=sector-a&accepting=1", {
+      scroll: false,
+    });
 
     fireEvent.click(screen.getByRole("button", { name: /^Clear/i }));
     expect(onNavMock).toHaveBeenCalledWith("/kitchens");

@@ -103,3 +103,22 @@ export function getQuickDirectoryPills(state: DirectoryFilterState): readonly Qu
     },
   ];
 }
+
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  if ((typeof value !== "object" && typeof value !== "function") || value === null) {
+    return false;
+  }
+  return "then" in value && typeof value.then === "function";
+}
+
+/**
+ * Normalizes navigation callback results into a single settled `Promise<void>` only when
+ * any callback returned a thenable, keeping synchronous React transitions synchronous.
+ */
+export function collectTransitionPromise(results: readonly unknown[]): Promise<void> | undefined {
+  const thenables = results.filter(isPromiseLike);
+  if (thenables.length === 0) {
+    return undefined;
+  }
+  return Promise.allSettled(thenables).then(() => undefined);
+}

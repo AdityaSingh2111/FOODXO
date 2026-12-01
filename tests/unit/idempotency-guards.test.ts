@@ -47,7 +47,10 @@ function createStatefulIdempotencyClient() {
       const operation = typeof params.p_operation === "string" ? params.p_operation : "";
       if (existing) {
         if (existing.userId !== userId)
-          return reply(null, { code: "42501", message: "Idempotency key belongs to another account" });
+          return reply(null, {
+            code: "42501",
+            message: "Idempotency key belongs to another account",
+          });
         if (existing.operation !== operation)
           return reply(null, { code: "23505", message: "Idempotency key operation mismatch" });
         return reply(
@@ -227,4 +230,3 @@ describe("withServerIdempotency()", () => {
     ).rejects.toMatchObject({ code: "CONFLICT" });
   });
 });
-
