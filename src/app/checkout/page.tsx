@@ -132,6 +132,10 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
     .filter((entry) => entry.menu_items && requestedQuantities.has(entry.id))
     .map((entry) => {
       const dish = entry.menu_items;
+      const remaining = Math.max(
+        0,
+        entry.total_portions - entry.reserved_portions - entry.sold_portions
+      );
       return {
         menuScheduleItemId: entry.id,
         name: dish?.name ?? "Meal item",
@@ -140,6 +144,7 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
         unitPricePaise: entry.override_price_paise ?? dish?.base_price_paise ?? 0,
         packagingFeePaise: dish?.packaging_fee_paise ?? 0,
         quantity: requestedQuantities.get(entry.id) ?? 1,
+        maxAllowed: Math.max(1, Math.min(remaining, entry.max_per_order)),
       };
     });
 

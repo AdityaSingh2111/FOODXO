@@ -85,7 +85,7 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
       /\/images\/meals\/rajma-chawal\.jpg$/
     );
     expect(screen.getByText("Only 3 portions left")).toBeInTheDocument();
-    expect(screen.getByText("450g · Max 4")).toBeInTheDocument();
+    expect(screen.getByText("450g")).toBeInTheDocument();
     expect(screen.getByText("Contains Dairy")).toBeInTheDocument();
 
     const addBtn = screen.getByRole("button", { name: "Add Rajma Chawal Bowl" });
@@ -198,9 +198,12 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
     });
     expect(visibleRegion).not.toHaveAttribute("aria-hidden");
     expect(visibleRegion).toHaveClass(
-      "top-[calc(3.5rem+env(safe-area-inset-top))]",
+      "top-[calc(3.75rem+env(safe-area-inset-top))]",
       "lg:top-[calc(4rem+env(safe-area-inset-top))]"
     );
+    Object.defineProperty(window, "scrollY", { configurable: true, writable: true, value: 240 });
+    fireEvent.scroll(window);
+    expect(visibleRegion).toHaveClass("top-[calc(6.75rem+env(safe-area-inset-top))]");
     expect(screen.getByRole("link", { name: "Back to kitchens" })).toHaveAttribute(
       "href",
       routes.public.kitchens

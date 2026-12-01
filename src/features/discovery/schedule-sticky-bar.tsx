@@ -2,7 +2,8 @@
 // High-contrast floating mobile bottom action bar with integrated slide-up BottomSheet order bag drawer.
 "use client";
 
-import { ChevronUp, ShoppingBag } from "lucide-react";
+import { ArrowRight, ChevronUp, ShoppingBag } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import {
@@ -28,8 +29,15 @@ export type ScheduleStickyBarProps = Omit<LiveOrderBagPanelProps, "showHeader">;
  */
 export function ScheduleStickyBar(props: ScheduleStickyBarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const { kitchenName, selectedCount, subtotalPaise, minOrderPaise, freeDeliveryThresholdPaise } =
-    props;
+  const {
+    kitchenName,
+    selectedCount,
+    subtotalPaise,
+    minOrderPaise,
+    freeDeliveryThresholdPaise,
+    canProceed,
+    checkoutHref,
+  } = props;
   const [prevCount, setPrevCount] = useState(selectedCount);
   const [bumpKey, setBumpKey] = useState(0);
 
@@ -75,17 +83,32 @@ export function ScheduleStickyBar(props: ScheduleStickyBarProps) {
           <p className="truncate text-xs opacity-90">{helperCopy}</p>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="md"
-          onClick={() => setDrawerOpen(true)}
-          className="bg-surface text-primary hover:bg-primary-subtle shrink-0 border-transparent font-bold"
-        >
-          <ShoppingBag aria-hidden="true" className="size-4" />
-          <span>View Bag</span>
-          <ChevronUp aria-hidden="true" className="size-4" />
-        </Button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="md"
+            onClick={() => setDrawerOpen(true)}
+            className="text-primary-fg hover:bg-primary-hover px-2.5 text-xs font-semibold"
+          >
+            <ShoppingBag aria-hidden="true" className="size-3.5" />
+            <span>View Bag</span>
+            <ChevronUp aria-hidden="true" className="size-3.5" />
+          </Button>
+          {canProceed ? (
+            <Button
+              asChild
+              variant="secondary"
+              size="md"
+              className="bg-surface text-primary hover:bg-primary-subtle border-transparent px-3 font-bold"
+            >
+              <Link href={checkoutHref}>
+                <span>Checkout</span>
+                <ArrowRight aria-hidden="true" className="size-3.5" />
+              </Link>
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       <BottomSheet open={drawerOpen} onOpenChange={setDrawerOpen}>

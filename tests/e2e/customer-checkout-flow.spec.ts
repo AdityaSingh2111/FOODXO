@@ -57,7 +57,11 @@ test.describe("Customer cart, checkout & manual UPI UTR flow", () => {
       await expect(page.getByText("Price breakdown")).toBeVisible();
       await assertNoHorizontalOverflow(page);
 
-      await page.getByRole("button", { name: "Proceed to UPI payment" }).click();
+      if (viewportWidth < 1024) {
+        await page.getByRole("button", { name: "Place Order & Pay" }).click();
+      } else {
+        await page.getByRole("button", { name: "Proceed to UPI payment" }).click();
+      }
       await expect(page).toHaveURL(/\/orders\/[0-9a-f-]+$/);
       createdOrderId = page.url().split("/").pop() ?? null;
       await assertNoHorizontalOverflow(page);
@@ -66,8 +70,13 @@ test.describe("Customer cart, checkout & manual UPI UTR flow", () => {
       await expect(
         page.getByRole("heading", { name: "Complete Manual UPI Payment" })
       ).toBeVisible();
+      if (viewportWidth < 640) {
+        await expect(page.getByRole("link", { name: /Pay .* via UPI App/ })).toBeVisible();
+        await page.getByRole("button", { name: /Show QR code/ }).click();
+      } else {
+        await expect(page.getByRole("link", { name: "Pay via UPI App" })).toBeVisible();
+      }
       await expect(page.getByRole("img", { name: "UPI Payment QR Code" })).toBeVisible();
-      await expect(page.getByRole("link", { name: "Pay via UPI App" })).toBeVisible();
 
       const copyButton = page.getByRole("button", { name: "Copy UPI ID" });
       await copyButton.click();

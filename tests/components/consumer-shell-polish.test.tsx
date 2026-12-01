@@ -117,7 +117,11 @@ describe("Prompt 19-A Flagship Consumer Shell Polish", () => {
       </div>
     );
 
-    expect(screen.getByRole("banner")).toHaveClass("sticky", "top-0", "pt-[env(safe-area-inset-top)]");
+    expect(screen.getByRole("banner")).toHaveClass(
+      "sticky",
+      "top-0",
+      "pt-[env(safe-area-inset-top)]"
+    );
     expect(screen.queryByTestId("marketplace-header-spacer")).toBeNull();
     expect(screen.getByTestId("mobile-account-trigger")).toBeInTheDocument();
     expect(screen.getByTestId("header-location-pill")).toHaveTextContent("Select area");

@@ -129,7 +129,9 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
     expect(screen.queryByText("13326011000421")).toBeNull();
     expect(screen.queryByRole("button", { name: "Weekly Menu" })).toBeNull();
     expect(screen.getByTestId("kitchen-tiffin-pill")).toHaveTextContent("Tiffins from ₹115/meal");
-    expect(screen.getByTestId("kitchen-meta-line")).toHaveTextContent("Central Sector Demo · 1.2 km");
+    expect(screen.getByTestId("kitchen-meta-line")).toHaveTextContent(
+      "Central Sector Demo · 1.2 km"
+    );
     expect(screen.getByText("Weekly Tiffins available →")).toBeInTheDocument();
     const fallbackImg = screen.getByRole("img", { name: "Tiffin Ghar Kitchen homestyle kitchen" });
     expect(fallbackImg.getAttribute("src")).toMatch(/\/images\/meals\/.+\.jpg$/);

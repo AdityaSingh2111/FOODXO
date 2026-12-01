@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+// tests/components/sprint3-conversion-ux.test.tsx
+// Component + axe tests covering Sprint 3 KitchenCoverHeader, StorefrontMenuFilters, and DishDetailSheet.
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { axe } from "vitest-axe";
+
+vi.mock("next/link", () => ({
+  default: ({ children, href, ...props }: React.ComponentProps<"a"> & { href: string }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+import { Tabs, TabsContent } from "@/components/ui";
+import { KitchenCoverHeader } from "@/features/discovery/kitchen-cover-header";
+import { ScheduleDishCard } from "@/features/discovery/schedule-dish-card";
+import { StorefrontMenuFilters } from "@/features/discovery/storefront-menu-filters";
+
+const ITEM_ID = "33333333-3333-4333-8333-333333333333";
+
+describe("Prompt 24-C Sprint 3 Storefront Cover, Filters & Dish Detail Sheet", () => {
+  it("renders KitchenCoverHeader compact summary with FSSAI disclosure and zero axe violations", async () => {
+    const { container } = render(
+      <KitchenCoverHeader
+        kitchenName="Tiffin Ghar"
+        kitchenSlug="tiffin-ghar"
+        description="Homestyle North Indian meals."
+        isAcceptingOrders
+        isPureVeg
+        fssaiNumber="21524001000999"
+        localityName="Malviya Nagar"
+        distanceKm={2.4}
+        coverPhotoUrl="/images/kitchens/kitchen-1.jpg"
+        baseUrl="https://example.test"
+      />
+    );
+
+    expect(screen.getByRole("heading", { level: 1, name: "Tiffin Ghar" })).toBeInTheDocument();
+    expect(screen.getByText(/Malviya Nagar/)).toBeInTheDocument();
+    expect(screen.getByText(/2\.4 km/)).toBeInTheDocument();
+    expect(screen.getByText("FSSAI Verified")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Share kitchen" })).toHaveClass(
+      "size-[var(--control-hit-size)]"
+    );
+    expect(screen.getByText(/21524001000999/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("hides redundant dietary group in StorefrontMenuFilters when only All remains", async () => {
+    const { container } = render(
+      <Tabs defaultValue="all">
+        <StorefrontMenuFilters
+          uniqueSlots={["lunch", "dinner"]}
+          dietaryOptions={[{ value: "all", label: "All" }]}
+          dietaryFilter="all"
+          onDietaryChange={vi.fn()}
+        />
+        <TabsContent value="all">All</TabsContent>
+        <TabsContent value="lunch">Lunch</TabsContent>
+        <TabsContent value="dinner">Dinner</TabsContent>
+      </Tabs>
+    );
+
+    expect(screen.getByRole("tablist", { name: "Meal slot filter" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Dietary filter" })).not.toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("opens DishDetailSheet on dish tap and synchronizes stepper increments", async () => {
+    const onAdjust = vi.fn();
+    const { baseElement } = render(
+      <ScheduleDishCard
+        item={{
+          menuScheduleItemId: ITEM_ID,
+          name: "Rajma Chawal Bowl",
+          description: "Slow-simmered red kidney beans with steamed basmati rice.",
+          dietaryType: "veg",
+          portionDescription: "450g",
+          unitPricePaise: 18000,
+          packagingFeePaise: 1500,
+          remainingPortions: 8,
+          maxPerOrder: 4,
+          allergenTags: ["Dairy"],
+          imageUrl: "/images/meals/rajma-chawal.jpg",
+        }}
+        quantity={1}
+        slotDisabled={false}
+        onAdjustQuantity={onAdjust}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "View details for Rajma Chawal Bowl" }));
+    const sheet = await screen.findByTestId("dish-detail-sheet");
+    expect(sheet).toHaveTextContent("Slow-simmered red kidney beans");
+    expect(screen.getByRole("dialog")).toHaveTextContent("+₹15 packaging");
+    expect(await axe(baseElement)).toHaveNoViolations();
+
+    const incButtons = screen.getAllByRole("button", {
+      name: "Increase quantity for Rajma Chawal Bowl",
+    });
+    fireEvent.click(incButtons[incButtons.length - 1] as HTMLElement);
+    expect(onAdjust).toHaveBeenCalledWith(1);
+  });
+});

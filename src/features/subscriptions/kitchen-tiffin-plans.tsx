@@ -124,6 +124,19 @@ export function KitchenTiffinPlans({
             ? WEEKDAY_MENU_ITEMS
             : WEEKDAY_MENU_ITEMS.filter((item) => item.key !== "sun");
 
+          const weekKeys = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+          const parsedStart = new Date(`${defaultStartDate}T00:00:00Z`);
+          const todayKey =
+            weekKeys[((Number.isNaN(parsedStart.getTime()) ? 1 : parsedStart.getUTCDay()) + 6) % 7];
+          const firstIdx = Math.max(
+            0,
+            menuRows.findIndex((item) => item.key === todayKey)
+          );
+          const previewRows = [
+            { prefix: "Today", item: menuRows[firstIdx] },
+            { prefix: "Next", item: menuRows[(firstIdx + 1) % menuRows.length] },
+          ];
+
           return (
             <Card key={plan.id} className="flex flex-col justify-between">
               <CardHeader className="space-y-3">
@@ -134,11 +147,11 @@ export function KitchenTiffinPlans({
                     </Badge>
                     <Badge variant="info">{formatPlanCadenceLabel(serviceDays)}</Badge>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <DietaryMark dietaryType={plan.dietaryType} size="sm" />
-                    <Badge variant="neutral" className="capitalize">
+                    <span className="text-text-secondary text-xs font-medium capitalize">
                       {plan.mealSlot}
-                    </Badge>
+                    </span>
                   </div>
                 </div>
 
@@ -165,12 +178,27 @@ export function KitchenTiffinPlans({
                 </p>
               </CardHeader>
 
-              <CardContent className="pt-0">
-                <div className="border-border-subtle bg-surface-muted rounded-[var(--radius-md)] border p-3">
-                  <p className="text-text-secondary mb-2 text-[11px] font-semibold tracking-wide uppercase">
-                    {showSunday ? "Mon–Sun Rotating Menu" : "Mon–Sat Rotating Menu"}
-                  </p>
-                  <dl className="space-y-1.5 text-xs">
+              <CardContent className="space-y-2.5 pt-0">
+                <div className="bg-surface-muted space-y-1.5 rounded-[var(--radius-md)] p-3 text-xs">
+                  {previewRows.map(({ prefix, item }) =>
+                    item ? (
+                      <div key={prefix} className="grid grid-cols-[5rem_1fr] gap-2">
+                        <span className="text-text-primary font-semibold">
+                          {prefix} ({item.shortLabel})
+                        </span>
+                        <span className="text-text-secondary leading-snug">
+                          {plan.weeklyMenu[item.key] ?? "Chef's Sunday Special"}
+                        </span>
+                      </div>
+                    ) : null
+                  )}
+                </div>
+
+                <details className="border-border-subtle rounded-[var(--radius-md)] border px-3 py-2">
+                  <summary className="text-brand-primary flex min-h-8 cursor-pointer items-center justify-between text-xs font-semibold">
+                    {showSunday ? "See 7-day menu" : "See 6-day menu"}
+                  </summary>
+                  <dl className="border-border-subtle mt-2 space-y-1.5 border-t pt-2 text-xs">
                     {menuRows.map(({ key, shortLabel }) => (
                       <div key={key} className="grid grid-cols-[2.5rem_1fr] gap-2">
                         <dt className="text-text-primary font-semibold">{shortLabel}</dt>
@@ -180,7 +208,7 @@ export function KitchenTiffinPlans({
                       </div>
                     ))}
                   </dl>
-                </div>
+                </details>
               </CardContent>
 
               <CardFooter className="pt-0">

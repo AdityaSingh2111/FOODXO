@@ -6,8 +6,9 @@ import { CheckCircle2, Clock, ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { Button, Input, toast } from "@/components/ui";
+import { toast } from "@/components/ui";
 import { UpiQrCard } from "@/features/orders/upi-qr-card";
+import { UpiUtrForm } from "@/features/orders/upi-utr-form";
 import { createIdempotencyKey } from "@/lib/utils/idempotency";
 import { submitSubscriptionUtrSchema } from "@/lib/validation";
 import { submitSubscriptionUtrAction } from "@/server/actions/subscriptions.actions";
@@ -161,44 +162,23 @@ export function SubscriptionUpiPanel({
         </div>
       )}
 
-      <form
+      <UpiUtrForm
+        inputId="subscription-utr"
+        label="Enter 12-digit UPI UTR number"
+        value={utrInput}
+        onDigitChange={(digits) => {
+          if (digits !== utrInput) idempotencyKeyRef.current = createIdempotencyKey();
+          setUtrInput(digits);
+          if (errorMsg) setErrorMsg(null);
+        }}
         onSubmit={(e) => void handleSubmitUtr(e)}
-        className="border-border-subtle bg-surface space-y-3 rounded-[var(--card-radius)] border p-5"
-      >
-        <div className="space-y-1.5">
-          <label htmlFor="subscription-utr" className="text-text-primary text-sm font-medium">
-            Enter 12-digit UPI UTR number
-          </label>
-          <Input
-            id="subscription-utr"
-            inputMode="numeric"
-            pattern="\d{12}"
-            maxLength={12}
-            placeholder="e.g. 412398765432"
-            value={utrInput}
-            onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, "").slice(0, 12);
-              if (digits !== utrInput) idempotencyKeyRef.current = createIdempotencyKey();
-              setUtrInput(digits);
-            }}
-            required
-          />
-          <p className="text-text-secondary text-xs">
-            Submit your 12-digit transaction reference after paying. Verification happens manually
-            before activation.
-          </p>
-        </div>
-
-        {errorMsg ? (
-          <p role="alert" className="text-error text-xs font-medium">
-            {errorMsg}
-          </p>
-        ) : null}
-
-        <Button type="submit" size="md" isLoading={submitting} disabled={utrInput.length !== 12}>
-          {submitting ? "Submitting UTR…" : "Submit 12-Digit UTR"}
-        </Button>
-      </form>
+        errorMessage={errorMsg}
+        isSubmitting={submitting}
+        submitLabel="Submit 12-Digit UTR"
+        submittingLabel="Submitting UTR…"
+        disableUntilComplete
+        className="border-border-subtle bg-surface rounded-[var(--card-radius)] border p-5"
+      />
     </section>
   );
 }

@@ -5,15 +5,7 @@
 import { ShoppingBag } from "lucide-react";
 import { useState } from "react";
 
-import {
-  Button,
-  EmptyState,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  toast,
-} from "@/components/ui";
+import { EmptyState, Tabs, TabsContent, toast } from "@/components/ui";
 import { runtimeFallbackDefaults } from "@/config/defaults";
 import { LiveOrderBagPanel } from "@/features/discovery/live-order-bag-panel";
 import {
@@ -30,6 +22,7 @@ import {
 } from "@/features/discovery/schedule-cart-state";
 import { ScheduleSlotSection } from "@/features/discovery/schedule-slot-section";
 import { ScheduleStickyBar } from "@/features/discovery/schedule-sticky-bar";
+import { StorefrontMenuFilters } from "@/features/discovery/storefront-menu-filters";
 import { useApplyReorderIntent } from "@/features/discovery/use-apply-reorder-intent";
 import {
   buildCheckoutHref,
@@ -51,20 +44,24 @@ export interface ScheduleCartBuilderProps {
   kitchenSlug?: string | undefined;
   kitchenName: string;
   isAcceptingOrders: boolean;
+  isPureVegKitchen?: boolean | undefined;
+  globalVegMode?: boolean | undefined;
   schedules: readonly KitchenScheduleView[];
   minOrderPaise: number;
   freeDeliveryThresholdPaise?: number | undefined;
 }
 
 /**
- * Displays published schedules inside a 65/35 desktop split-pane layout with unique meal-slot
- * tabs, dietary filter pills, sticky Live Order Bag Sidebar, and mobile BottomSheet drawer.
+ * Displays published schedules inside a 65/35 desktop split-pane layout with a single flat
+ * scrollable slot + dietary bar, sticky Live Order Bag Sidebar, and mobile BottomSheet drawer.
  */
 export function ScheduleCartBuilder({
   kitchenId,
   kitchenSlug,
   kitchenName,
   isAcceptingOrders,
+  isPureVegKitchen = false,
+  globalVegMode = false,
   schedules,
   minOrderPaise,
   freeDeliveryThresholdPaise = runtimeFallbackDefaults.freeDeliveryThresholdPaise,
@@ -143,7 +140,11 @@ export function ScheduleCartBuilder({
     !isAcceptingOrders ||
     !isBeforeCutoff(now, new Date(activeSchedule.orderCutoffAt));
 
-  const dietaryOptions = buildDietaryFilterOptions(schedules);
+  const allDietaryOptions = buildDietaryFilterOptions(schedules);
+  const visibleDietaryOptions =
+    isPureVegKitchen || globalVegMode
+      ? allDietaryOptions.filter((option) => option.value !== "veg")
+      : allDietaryOptions;
   const uniqueSlots = getUniqueMealSlots(schedules);
   const effectiveSlotTab = slotTab === "all" || uniqueSlots.includes(slotTab) ? slotTab : "all";
   const visibleSchedules = filterSchedulesBySlot(schedules, effectiveSlotTab);
@@ -177,35 +178,12 @@ export function ScheduleCartBuilder({
         ) : null}
 
         <Tabs value={effectiveSlotTab} onValueChange={setSlotTab} className="w-full">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <TabsList aria-label="Meal slot filter" className="w-full sm:w-auto">
-              <TabsTrigger value="all" className="flex-none">
-                All
-              </TabsTrigger>
-              {uniqueSlots.map((slot) => (
-                <TabsTrigger key={slot} value={slot} className="flex-none capitalize">
-                  {slot}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-
-            <div role="group" aria-label="Dietary filter" className="flex flex-wrap gap-2">
-              {dietaryOptions.map((option) => (
-                <Button
-                  key={option.value}
-                  type="button"
-                  size="md"
-                  preventDoubleClick={false}
-                  variant={dietaryFilter === option.value ? "primary" : "outline"}
-                  aria-pressed={dietaryFilter === option.value}
-                  onClick={() => setDietaryFilter(option.value)}
-                  className="rounded-[var(--badge-radius)]"
-                >
-                  {option.label}
-                </Button>
-              ))}
-            </div>
-          </div>
+          <StorefrontMenuFilters
+            uniqueSlots={uniqueSlots}
+            dietaryOptions={visibleDietaryOptions}
+            dietaryFilter={dietaryFilter}
+            onDietaryChange={setDietaryFilter}
+          />
 
           {["all", ...uniqueSlots].map((tabValue) => (
             <TabsContent key={tabValue} value={tabValue} className="mt-5 space-y-6">
@@ -235,7 +213,7 @@ export function ScheduleCartBuilder({
       {!isBelowLg ? (
         <section
           aria-labelledby="live-bag-heading"
-          className="border-border bg-surface-raised/85 rounded-[var(--card-radius)] border p-5 shadow-md backdrop-blur-md lg:sticky lg:top-24"
+          className="bg-surface ring-border-subtle/60 rounded-[var(--card-radius)] p-5 shadow-[var(--shadow-sm)] ring-1 lg:sticky lg:top-24"
         >
           <LiveOrderBagPanel {...bagProps} />
         </section>

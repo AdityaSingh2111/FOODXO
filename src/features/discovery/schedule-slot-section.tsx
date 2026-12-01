@@ -1,12 +1,16 @@
 // src/features/discovery/schedule-slot-section.tsx
-// Renders one published meal schedule slot with IST cut-off countdown, dietary filtering, and dish grid.
+// Renders one published meal schedule slot with compact inline IST countdown, dietary filter, and single-column dish list.
 "use client";
 
-import { CutoffCountdownBanner } from "@/components/patterns";
+import { Clock, Lock } from "lucide-react";
+
 import { Button } from "@/components/ui";
 import { formatScheduleLabel } from "@/features/discovery/schedule-cart-helpers";
 import { ScheduleDishCard } from "@/features/discovery/schedule-dish-card";
-import { formatIstServiceDate, formatIstTimeRange } from "@/lib/utils/ist-format";
+import { SlotCountdownText } from "@/features/discovery/slot-countdown-badge";
+import { cn } from "@/lib/utils/cn";
+import { formatIstTimeRange } from "@/lib/utils/ist-format";
+import { isBeforeCutoff, minutesUntil } from "@/lib/utils/time";
 
 import type { ScheduleMenuItemView } from "@/features/discovery/schedule-dish-card";
 import type { DietaryType } from "@/lib/validation/catalog.schema";
@@ -37,7 +41,8 @@ export interface ScheduleSlotSectionProps {
 }
 
 /**
- * Displays a single meal schedule header, live IST cut-off banner, and filtered `ScheduleDishCard` grid.
+ * Displays a single meal schedule header with compact inline cut-off countdown strip and a clean
+ * single-column `ScheduleDishCard` list.
  */
 export function ScheduleSlotSection({
   schedule,
@@ -48,33 +53,61 @@ export function ScheduleSlotSection({
   onAdjustQuantity,
 }: ScheduleSlotSectionProps) {
   const scheduleLabel = formatScheduleLabel(schedule);
-  const calendarDate = formatIstServiceDate(schedule.serviceDate);
-  const showCalendarDate = !scheduleLabel.startsWith(calendarDate);
+  const deliveryWindow = formatIstTimeRange(
+    schedule.deliveryWindowStart,
+    schedule.deliveryWindowEnd
+  );
+  const parsedCutoff = new Date(schedule.orderCutoffAt);
+  const cutoffOpen =
+    !Number.isNaN(parsedCutoff.getTime()) && isBeforeCutoff(new Date(), parsedCutoff);
+  const urgent = cutoffOpen && minutesUntil(new Date(), parsedCutoff) <= 60;
   const filteredItems =
     dietaryFilter === "all"
       ? schedule.items
       : schedule.items.filter((item) => item.dietaryType === dietaryFilter);
 
   return (
-    <section aria-labelledby={`schedule-heading-${schedule.id}`} className="space-y-4">
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+    <section aria-labelledby={`schedule-heading-${schedule.id}`} className="space-y-2.5">
+      <div className="border-border-subtle space-y-1.5 border-b pb-2.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2
             id={`schedule-heading-${schedule.id}`}
-            className="font-display text-text-primary text-lg font-semibold sm:text-xl"
+            className="font-display text-text-primary text-lg font-bold"
           >
             {scheduleLabel}
           </h2>
-          <span className="text-text-secondary text-sm">
-            {showCalendarDate ? `${calendarDate} · ` : ""}
-            Delivery: {formatIstTimeRange(schedule.deliveryWindowStart, schedule.deliveryWindowEnd)}
+          <span className="text-text-secondary text-xs font-medium">{deliveryWindow}</span>
+        </div>
+
+        <div
+          role="status"
+          aria-live="polite"
+          className={cn(
+            "tabular-nums-currency inline-flex items-center gap-1.5 rounded-[var(--badge-radius)] px-2.5 py-1 text-xs font-semibold",
+            !cutoffOpen
+              ? "bg-surface-muted text-text-secondary"
+              : urgent
+                ? "bg-warning-bg text-warning"
+                : "bg-success-bg text-success"
+          )}
+        >
+          {cutoffOpen ? (
+            <Clock aria-hidden="true" className="size-3.5 shrink-0" />
+          ) : (
+            <Lock aria-hidden="true" className="size-3.5 shrink-0" />
+          )}
+          <span suppressHydrationWarning>
+            {cutoffOpen ? (
+              <SlotCountdownText mealSlot={schedule.mealSlot} cutoffAt={schedule.orderCutoffAt} />
+            ) : (
+              "Orders closed for this slot"
+            )}
           </span>
         </div>
-        <CutoffCountdownBanner cutoffAt={schedule.orderCutoffAt} slotLabel={scheduleLabel} />
       </div>
 
       {filteredItems.length === 0 ? (
-        <div className="border-border-subtle bg-surface space-y-3 rounded-[var(--card-radius)] border p-6 text-center">
+        <div className="bg-surface ring-border-subtle/60 space-y-3 rounded-[var(--card-radius)] p-6 text-center shadow-[var(--shadow-sm)] ring-1">
           <p className="text-text-secondary text-sm">
             No dishes match the selected dietary filter in this slot.
           </p>
@@ -83,7 +116,7 @@ export function ScheduleSlotSection({
           </Button>
         </div>
       ) : (
-        <div className="divide-border-subtle divide-y lg:grid lg:grid-cols-2 lg:gap-x-8 lg:divide-y-0">
+        <div className="divide-border-subtle grid grid-cols-1 divide-y">
           {filteredItems.map((item) => (
             <ScheduleDishCard
               key={item.menuScheduleItemId}

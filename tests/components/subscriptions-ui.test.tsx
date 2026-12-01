@@ -109,7 +109,7 @@ describe("Prompt 15-B Tiffin Subscription UI & Accessibility", () => {
     );
 
     expect(screen.getByText("3-Day Trial Lunch Tiffin")).toBeTruthy();
-    expect(screen.getByText("Rajma Chawal & Raita")).toBeTruthy();
+    expect(screen.getAllByText("Rajma Chawal & Raita").length).toBeGreaterThanOrEqual(1);
     expect(await axe(baseElement)).toHaveNoViolations();
 
     fireEvent.click(screen.getByRole("button", { name: /Subscribe/i }));

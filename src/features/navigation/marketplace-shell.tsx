@@ -171,10 +171,7 @@ export function MarketplaceShell({
 
       <main
         id="main-content"
-        className={cn(
-          "mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 pt-3 sm:space-y-8 sm:px-6 lg:px-8 lg:pt-6 lg:pb-12",
-          showMobileBottomNav ? "pb-28" : "pb-16"
-        )}
+        className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 pt-3 pb-28 sm:space-y-8 sm:px-6 lg:px-8 lg:pt-6 lg:pb-12"
       >
         <OfflineGuardBanner />
         {children}

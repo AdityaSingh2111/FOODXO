@@ -9,17 +9,16 @@ import { useEffect, useRef, useState } from "react";
 
 import { MoneyDisplay } from "@/components/patterns";
 import {
-  Button,
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-  Input,
   StatusIndicator,
   toast,
 } from "@/components/ui";
 import { UpiQrCard } from "@/features/orders/upi-qr-card";
+import { UpiUtrForm } from "@/features/orders/upi-utr-form";
 import { createIdempotencyKey } from "@/lib/utils/idempotency";
 import { submitManualUpiUtrSchema } from "@/lib/validation";
 import { submitManualUpiUtrAction } from "@/server/actions/payments.actions";
@@ -200,49 +199,23 @@ export function ManualUpiPanel({
           onCopyVpa={() => void handleCopyVpa()}
         />
 
-        <form noValidate onSubmit={handleSubmit} className="space-y-3">
-          {submitError ? (
-            <div
-              role="alert"
-              className="border-error/30 bg-error-bg text-error rounded-[var(--radius-md)] border px-3 py-2 text-sm font-medium"
-            >
-              {submitError}
-            </div>
-          ) : null}
-
-          <div className="space-y-1.5">
-            <label htmlFor="manual-upi-utr" className="text-text-primary block text-sm font-medium">
-              12-digit UPI UTR reference
-            </label>
-            <Input
-              id="manual-upi-utr"
-              name="utr"
-              type="text"
-              inputMode="numeric"
-              maxLength={12}
-              value={utrInput}
-              onChange={(event) => {
-                const digits = event.target.value.replace(/\D/g, "").slice(0, 12);
-                if (digits !== utrInput) idempotencyKeyRef.current = createIdempotencyKey();
-                setUtrInput(digits);
-                if (fieldError) setFieldError(null);
-              }}
-              error={Boolean(fieldError)}
-              aria-describedby={fieldError ? "manual-upi-utr-error" : undefined}
-              placeholder="123456789012"
-              className="tabular-nums-currency font-mono tracking-wider"
-            />
-            {fieldError ? (
-              <p id="manual-upi-utr-error" role="alert" className="text-error text-xs font-medium">
-                {fieldError}
-              </p>
-            ) : null}
-          </div>
-
-          <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full sm:w-auto">
-            {isSubmitting ? "Submitting UTR..." : "Submit 12-digit UTR"}
-          </Button>
-        </form>
+        <UpiUtrForm
+          inputId="manual-upi-utr"
+          label="12-digit UPI UTR reference"
+          value={utrInput}
+          onDigitChange={(digits) => {
+            if (digits !== utrInput) idempotencyKeyRef.current = createIdempotencyKey();
+            setUtrInput(digits);
+            if (fieldError) setFieldError(null);
+            if (submitError) setSubmitError(null);
+          }}
+          onSubmit={handleSubmit}
+          errorMessage={fieldError}
+          bannerError={submitError}
+          isSubmitting={isSubmitting}
+          submitLabel="Submit 12-digit UTR"
+          submittingLabel="Submitting UTR..."
+        />
       </CardContent>
     </Card>
   );

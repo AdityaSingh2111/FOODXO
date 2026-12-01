@@ -24,13 +24,23 @@ export interface ShareKitchenButtonProps {
   readonly kitchenSlug: string;
   /** Optional canonical origin passed by Server Components for SSR/test determinism. */
   readonly baseUrl?: string | undefined;
+  /** Compact 44x44 icon-only circular variant for photo cover overlays. */
+  readonly iconOnly?: boolean | undefined;
+  /** Optional class override on the share button trigger. */
+  readonly className?: string | undefined;
 }
 
 /**
  * Triggers the native OS share sheet when supported, or opens an accessible fallback menu
  * offering 1-tap WhatsApp sharing (`https://wa.me/...`) and link copying.
  */
-export function ShareKitchenButton({ kitchenName, kitchenSlug, baseUrl }: ShareKitchenButtonProps) {
+export function ShareKitchenButton({
+  kitchenName,
+  kitchenSlug,
+  baseUrl,
+  iconOnly = false,
+  className,
+}: ShareKitchenButtonProps) {
   const [fallbackOpen, setFallbackOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -78,13 +88,14 @@ export function ShareKitchenButton({ kitchenName, kitchenSlug, baseUrl }: ShareK
     <>
       <Button
         type="button"
-        variant="outline"
+        variant={iconOnly ? "ghost" : "outline"}
         size="md"
         onClick={() => void handleShareClick()}
-        aria-label={`Share ${kitchenName}`}
+        aria-label={iconOnly ? "Share kitchen" : `Share ${kitchenName}`}
+        className={className}
       >
         <Share2 aria-hidden="true" className="size-4" />
-        <span>Share Kitchen</span>
+        {iconOnly ? null : <span>Share Kitchen</span>}
       </Button>
 
       <Dialog open={fallbackOpen} onOpenChange={setFallbackOpen}>

@@ -15,6 +15,8 @@ export interface KitchenStorefrontTabsProps {
   readonly kitchenSlug: string;
   readonly kitchenName: string;
   readonly isAcceptingOrders: boolean;
+  readonly isPureVegKitchen?: boolean | undefined;
+  readonly globalVegMode?: boolean | undefined;
   readonly schedules: readonly KitchenScheduleView[];
   readonly minOrderPaise: number;
   readonly freeDeliveryThresholdPaise: number;
@@ -27,12 +29,17 @@ export interface KitchenStorefrontTabsProps {
   readonly initialTab?: "single-meals" | "tiffin-plans" | undefined;
 }
 
+const UNDERLINE_TAB_TRIGGER_CLASS =
+  "min-h-[var(--control-hit-size)] flex-none rounded-none border-b-2 border-transparent bg-transparent px-1 pb-2.5 pt-2 text-sm font-semibold text-text-secondary hover:text-text-primary data-[state=active]:border-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none";
+
 /** Switches smoothly between daily portion booking and Mon-Sat tiffin subscription plans. */
 export function KitchenStorefrontTabs({
   kitchenId,
   kitchenSlug,
   kitchenName,
   isAcceptingOrders,
+  isPureVegKitchen = false,
+  globalVegMode = false,
   schedules,
   minOrderPaise,
   freeDeliveryThresholdPaise,
@@ -45,11 +52,11 @@ export function KitchenStorefrontTabs({
 }: KitchenStorefrontTabsProps) {
   return (
     <Tabs defaultValue={initialTab ?? "single-meals"} className="space-y-4">
-      <TabsList className="w-full max-w-md justify-start">
-        <TabsTrigger value="single-meals" className="min-h-[var(--control-hit-size)] flex-1">
+      <TabsList className="border-border-subtle w-full justify-start gap-6 rounded-none border-0 border-b bg-transparent p-0">
+        <TabsTrigger value="single-meals" className={UNDERLINE_TAB_TRIGGER_CLASS}>
           Single Meals
         </TabsTrigger>
-        <TabsTrigger value="tiffin-plans" className="min-h-[var(--control-hit-size)] flex-1">
+        <TabsTrigger value="tiffin-plans" className={UNDERLINE_TAB_TRIGGER_CLASS}>
           Daily Tiffins{tiffinPlans.length > 0 ? ` (${tiffinPlans.length})` : ""}
         </TabsTrigger>
       </TabsList>
@@ -60,6 +67,8 @@ export function KitchenStorefrontTabs({
           kitchenSlug={kitchenSlug}
           kitchenName={kitchenName}
           isAcceptingOrders={isAcceptingOrders}
+          isPureVegKitchen={isPureVegKitchen}
+          globalVegMode={globalVegMode}
           schedules={schedules}
           minOrderPaise={minOrderPaise}
           freeDeliveryThresholdPaise={freeDeliveryThresholdPaise}

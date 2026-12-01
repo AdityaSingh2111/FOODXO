@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { StatusIndicator } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/utils/cn";
+import { useScrollDirection } from "@/lib/utils/use-scroll-direction";
 
 export interface KitchenStickySubheaderProps {
   /** Storefront kitchen display name shown truncated next to the back action. */
@@ -28,6 +29,7 @@ export function KitchenStickySubheader({
   isAcceptingOrders,
 }: KitchenStickySubheaderProps) {
   const [visible, setVisible] = useState(false);
+  const { isHeaderCollapsed } = useScrollDirection();
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -52,7 +54,10 @@ export function KitchenStickySubheader({
       aria-label={`${kitchenName} quick navigation`}
       aria-hidden={!visible || undefined}
       className={cn(
-        "border-border-subtle bg-surface/95 fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] z-[calc(var(--z-sticky)-1)] border-b backdrop-blur-md transition-all duration-150 lg:top-[calc(4rem+env(safe-area-inset-top))]",
+        "border-border-subtle bg-surface/95 fixed inset-x-0 z-[calc(var(--z-sticky)-1)] border-b backdrop-blur-md transition-all duration-150 lg:top-[calc(4rem+env(safe-area-inset-top))]",
+        isHeaderCollapsed
+          ? "top-[calc(3.75rem+env(safe-area-inset-top))]"
+          : "top-[calc(6.75rem+env(safe-area-inset-top))]",
         visible ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-full opacity-0"
       )}
     >

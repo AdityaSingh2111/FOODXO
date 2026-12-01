@@ -5,16 +5,17 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { CutoffCountdownBanner, DietaryMark, MoneyDisplay } from "@/components/patterns";
-import { Card, CardContent, CardHeader, CardTitle, toast } from "@/components/ui";
+import { CutoffCountdownBanner } from "@/components/patterns";
+import { toast } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { CheckoutAddressSection } from "@/features/checkout/checkout-address-section";
+import { CheckoutEmptyBagCard, CheckoutItemsCard } from "@/features/checkout/checkout-items-card";
 import { CheckoutSummaryCard } from "@/features/checkout/checkout-summary-card";
 import { AddressFormModal } from "@/features/identity/address-form-modal";
+import { adjustSessionCartItemQuantity, readSessionCartSnapshot } from "@/lib/cart/session-cart";
 import { calculateOrderPricing } from "@/lib/domain/pricing.engine";
 import { createIdempotencyKey } from "@/lib/utils/idempotency";
 import { formatIstServiceDate, formatIstTimeRange } from "@/lib/utils/ist-format";
-import { formatInrFromPaise } from "@/lib/utils/money";
 import { placeOrderAction } from "@/server/actions/checkout.actions";
 
 import type { CheckoutFlowProps } from "@/features/checkout/checkout-types";
@@ -40,6 +41,7 @@ export function CheckoutFlow({
   const [selectedAddressId, setSelectedAddressId] = useState<string>(
     matchingInitial?.id ?? initialAddresses[0]?.id ?? ""
   );
+  const [cartItems, setCartItems] = useState(items);
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isPlacing, setIsPlacing] = useState(false);
@@ -49,18 +51,38 @@ export function CheckoutFlow({
     idempotencyKeyRef.current ??= createIdempotencyKey();
   }, []);
 
-  const pricingResult = calculateOrderPricing({
-    items: items.map((item) => ({
-      unitPricePaise: item.unitPricePaise,
-      packagingFeePaise: item.packagingFeePaise,
-      quantity: item.quantity,
-    })),
-    deliveryFeePaise: pricingConfig.deliveryFeePaise,
-    freeDeliveryThresholdPaise: pricingConfig.freeDeliveryThresholdPaise,
-    commissionBps: kitchen.commissionBps,
-    foodTaxBps: pricingConfig.foodTaxBps,
-    deliveryTaxBps: pricingConfig.deliveryTaxBps,
-  });
+  const pricingResult =
+    cartItems.length > 0
+      ? calculateOrderPricing({
+          items: cartItems.map((item) => ({
+            unitPricePaise: item.unitPricePaise,
+            packagingFeePaise: item.packagingFeePaise,
+            quantity: item.quantity,
+          })),
+          deliveryFeePaise: pricingConfig.deliveryFeePaise,
+          freeDeliveryThresholdPaise: pricingConfig.freeDeliveryThresholdPaise,
+          commissionBps: kitchen.commissionBps,
+          foodTaxBps: pricingConfig.foodTaxBps,
+          deliveryTaxBps: pricingConfig.deliveryTaxBps,
+        })
+      : null;
+
+  function handleAdjustQuantity(menuScheduleItemId: string, delta: number) {
+    if (isPlacing) return;
+    setCartItems((prev) =>
+      prev.flatMap((item) => {
+        if (item.menuScheduleItemId !== menuScheduleItemId) return [item];
+        const maxQty = item.maxAllowed ?? Math.max(10, item.quantity);
+        const nextQty = Math.min(maxQty, Math.max(0, item.quantity + delta));
+        return nextQty > 0 ? [{ ...item, quantity: nextQty }] : [];
+      })
+    );
+    if (readSessionCartSnapshot().scheduleId === schedule.id) {
+      adjustSessionCartItemQuantity(menuScheduleItemId, delta);
+    }
+    idempotencyKeyRef.current = createIdempotencyKey();
+    setSubmitError(null);
+  }
 
   function handleSavedAddress(saved: AddressView) {
     setAddresses((prev) => [saved, ...prev.filter((item) => item.id !== saved.id)]);
@@ -70,6 +92,10 @@ export function CheckoutFlow({
 
   async function handlePlaceOrder() {
     setSubmitError(null);
+    if (cartItems.length === 0) {
+      setSubmitError("Add at least one dish before placing your order.");
+      return;
+    }
     if (!selectedAddressId) {
       setSubmitError("Select or add a delivery address before placing your order.");
       return;
@@ -83,7 +109,7 @@ export function CheckoutFlow({
         addressId: selectedAddressId,
         kitchenId: kitchen.id,
         scheduleId: schedule.id,
-        items: items.map((item) => ({
+        items: cartItems.map((item) => ({
           menuScheduleItemId: item.menuScheduleItemId,
           quantity: item.quantity,
         })),
@@ -116,6 +142,10 @@ export function CheckoutFlow({
   const selectedAddress = addresses.find((addr) => addr.id === selectedAddressId) ?? null;
   const localityMismatch =
     selectedAddress !== null && selectedAddress.localityId !== kitchen.localityId;
+
+  if (cartItems.length === 0 || !pricingResult) {
+    return <CheckoutEmptyBagCard kitchenName={kitchen.displayName} kitchenSlug={kitchen.slug} />;
+  }
 
   if (!pricingResult.ok) {
     return (
@@ -166,31 +196,12 @@ export function CheckoutFlow({
             onOpenAddModal={() => setAddressModalOpen(true)}
           />
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Items in your order</CardTitle>
-            </CardHeader>
-            <CardContent className="divide-border-subtle divide-y">
-              {items.map((item) => (
-                <div
-                  key={item.menuScheduleItemId}
-                  className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <DietaryMark dietaryType={item.dietaryType} showLabel={false} />
-                      <p className="text-text-primary text-sm font-semibold">{item.name}</p>
-                    </div>
-                    <p className="text-text-secondary text-xs">
-                      {item.quantity} × {formatInrFromPaise(item.unitPricePaise)} (
-                      {item.portionDescription})
-                    </p>
-                  </div>
-                  <MoneyDisplay amountPaise={item.unitPricePaise * item.quantity} size="sm" />
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+          <CheckoutItemsCard
+            items={cartItems}
+            kitchenSlug={kitchen.slug}
+            disabled={isPlacing}
+            onAdjustQuantity={handleAdjustQuantity}
+          />
         </section>
 
         <section aria-labelledby="checkout-summary-heading" className="lg:col-span-1">
@@ -201,7 +212,7 @@ export function CheckoutFlow({
             breakdown={pricingResult.data}
             minOrderPaise={pricingConfig.minOrderPaise}
             freeDeliveryThresholdPaise={pricingConfig.freeDeliveryThresholdPaise}
-            canSubmit={addresses.length > 0 && !localityMismatch}
+            canSubmit={addresses.length > 0 && !localityMismatch && cartItems.length > 0}
             isSubmitting={isPlacing}
             onSubmit={() => {
               void handlePlaceOrder();

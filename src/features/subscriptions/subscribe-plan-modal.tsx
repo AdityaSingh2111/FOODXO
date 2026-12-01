@@ -8,13 +8,7 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Input,
+  ResponsiveModal,
   Select,
   SelectContent,
   SelectItem,
@@ -24,12 +18,13 @@ import {
 } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { PolicyConsentLinks } from "@/features/policies/policy-consent-links";
+import { TiffinStartDatePicker } from "@/features/subscriptions/tiffin-start-date-picker";
 import { createIdempotencyKey } from "@/lib/utils/idempotency";
 import { formatInrFromPaise } from "@/lib/utils/money";
 import { createSubscriptionSchema } from "@/lib/validation";
 import { createSubscriptionAction } from "@/server/actions/subscriptions.actions";
 
-import { formatPlanCadenceLabel, getSlotCutoffPolicyText } from "./types";
+import { formatPlanCadenceLabel } from "./types";
 
 import type { CustomerAddressOption, TiffinPlanCardItem } from "./types";
 
@@ -148,26 +143,16 @@ function SubscribePlanForm({
             </Select>
           </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="tiffin-start-date" className="text-text-primary text-sm font-medium">
-              {plan.serviceDays === "weekdays_6d"
-                ? "Start date (Sundays skip automatically)"
-                : "Start date (Mon–Sun 7-day service)"}
-            </label>
-            <Input
-              id="tiffin-start-date"
-              type="date"
-              min={defaultStartDate}
-              max={maxStartDate}
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              required
-            />
-            <p className="text-text-secondary text-xs">
-              Skip before {getSlotCutoffPolicyText(plan.mealSlot, plan.cutoffTimeIst)} · Up to{" "}
-              {plan.maxSkips ?? 2} skip rollovers.
-            </p>
-          </div>
+          <TiffinStartDatePicker
+            serviceDays={plan.serviceDays ?? "everyday"}
+            mealSlot={plan.mealSlot}
+            cutoffTimeIst={plan.cutoffTimeIst}
+            maxSkips={plan.maxSkips ?? 2}
+            defaultStartDate={defaultStartDate}
+            maxStartDate={maxStartDate}
+            value={startDate}
+            onChange={setStartDate}
+          />
         </>
       )}
 
@@ -179,7 +164,7 @@ function SubscribePlanForm({
 
       <PolicyConsentLinks prefixText="By subscribing, you accept our" />
 
-      <DialogFooter>
+      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
         <Button type="button" variant="outline" size="md" onClick={onClose} disabled={submitting}>
           Cancel
         </Button>
@@ -188,7 +173,7 @@ function SubscribePlanForm({
             {submitting ? "Creating plan…" : "Continue to UPI Payment"}
           </Button>
         ) : null}
-      </DialogFooter>
+      </div>
     </form>
   );
 }
@@ -207,41 +192,37 @@ export function SubscribePlanModal({
   const loginHref = `${routes.auth.login}?next=${encodeURIComponent(routes.public.kitchen(kitchenSlug))}`;
 
   return (
-    <Dialog open={plan !== null} onOpenChange={(open) => (!open ? onClose() : undefined)}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Start tiffin subscription</DialogTitle>
-          <DialogDescription>
-            Choose your delivery address and starting date. Payment completes via manual UPI QR.
-          </DialogDescription>
-        </DialogHeader>
-
-        {!plan ? null : !isAuthenticated ? (
-          <div className="space-y-4">
-            <p className="text-text-secondary text-sm">
-              Sign in to subscribe to {plan.name} from {kitchenName} and manage meal skips anytime.
-            </p>
-            <DialogFooter>
-              <Button type="button" variant="outline" size="md" onClick={onClose}>
-                Close
-              </Button>
-              <Button asChild size="md">
-                <Link href={loginHref}>Sign in to continue</Link>
-              </Button>
-            </DialogFooter>
+    <ResponsiveModal
+      open={plan !== null}
+      onOpenChange={(open) => (!open ? onClose() : undefined)}
+      title="Start tiffin subscription"
+      description="Choose your delivery address and starting date. Payment completes via manual UPI QR."
+    >
+      {!plan ? null : !isAuthenticated ? (
+        <div className="space-y-4">
+          <p className="text-text-secondary text-sm">
+            Sign in to subscribe to {plan.name} from {kitchenName} and manage meal skips anytime.
+          </p>
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" size="md" onClick={onClose}>
+              Close
+            </Button>
+            <Button asChild size="md">
+              <Link href={loginHref}>Sign in to continue</Link>
+            </Button>
           </div>
-        ) : (
-          <SubscribePlanForm
-            key={plan.id}
-            plan={plan}
-            kitchenName={kitchenName}
-            addresses={addresses}
-            defaultStartDate={defaultStartDate}
-            maxStartDate={maxStartDate}
-            onClose={onClose}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+        </div>
+      ) : (
+        <SubscribePlanForm
+          key={plan.id}
+          plan={plan}
+          kitchenName={kitchenName}
+          addresses={addresses}
+          defaultStartDate={defaultStartDate}
+          maxStartDate={maxStartDate}
+          onClose={onClose}
+        />
+      )}
+    </ResponsiveModal>
   );
 }

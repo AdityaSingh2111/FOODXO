@@ -160,7 +160,10 @@ describe("Prompt 13-A Google OAuth, LoginForm Toggle & MobileBottomNav", () => {
       "href",
       "/addresses"
     );
-    expect(signedInSheet.getByRole("link", { name: /Chef Portal/i })).toHaveAttribute("href", "/chef");
+    expect(signedInSheet.getByRole("link", { name: /Chef Portal/i })).toHaveAttribute(
+      "href",
+      "/chef"
+    );
     expect(signedInSheet.getByRole("link", { name: /Admin Portal/i })).toHaveAttribute(
       "href",
       "/admin"

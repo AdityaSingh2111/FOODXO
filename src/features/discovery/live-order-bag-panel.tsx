@@ -130,10 +130,10 @@ export function LiveOrderBagPanel({
       ) : null}
 
       {entries.length === 0 ? (
-        <div className="border-border-subtle bg-surface/60 rounded-[var(--radius-lg)] border border-dashed px-4 py-6 text-center">
-          <p className="text-text-secondary text-sm font-medium">Your bag is empty</p>
-          <p className="text-text-tertiary mt-1 text-xs">
-            Select portions from an open meal slot to see live pricing and proceed to checkout.
+        <div className="bg-surface-muted/60 space-y-1 rounded-[var(--card-radius)] px-4 py-6 text-center">
+          <p className="text-text-primary text-sm font-medium">Your bag is empty</p>
+          <p className="text-text-secondary text-xs">
+            Add fresh dishes from today&apos;s meal slots.
           </p>
         </div>
       ) : (

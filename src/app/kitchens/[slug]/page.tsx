@@ -1,17 +1,18 @@
 // src/app/kitchens/[slug]/page.tsx
-// Public kitchen detail page with XSS-safe JSON-LD structured data, cut-off banners, and portion cart builder.
-import { ShieldCheck } from "lucide-react";
-import Link from "next/link";
+// Public kitchen detail page with culinary cover banner, tight metadata, and portion cart builder.
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 
-import { Badge, Button, StatusIndicator } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
+import { resolveKitchenPhotoUrl } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
+import { KitchenCoverHeader } from "@/features/discovery/kitchen-cover-header";
 import { KitchenStickySubheader } from "@/features/discovery/kitchen-sticky-subheader";
-import { ShareKitchenButton } from "@/features/discovery/share-kitchen-button";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { KitchenStorefrontTabs } from "@/features/subscriptions/kitchen-storefront-tabs";
 import { readSingleQueryParam } from "@/lib/auth/safe-redirect";
+import { computeHaversineKm } from "@/lib/location/location-cookie";
+import { VEG_MODE_COOKIE_NAME, parseVegModeCookie } from "@/lib/preferences/veg-mode-cookie";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import {
   buildBreadcrumbJsonLd,
@@ -24,6 +25,7 @@ import { listPublishedKitchenSchedulesWithItems } from "@/server/domains/catalog
 import { listCurrentUserAddresses } from "@/server/domains/identity/identity.service";
 import { getActiveKitchenBySlug } from "@/server/domains/kitchens/kitchens.service";
 import { listActiveLocalities } from "@/server/domains/localities/localities.service";
+import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
 import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
 import { listKitchenTiffinPlans } from "@/server/domains/subscriptions/subscriptions.service";
 
@@ -84,7 +86,13 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
     notFound();
   }
 
-  const sessionUser = await getOptionalSessionUser();
+  const [sessionUser, cookieStore, resolvedLocation] = await Promise.all([
+    getOptionalSessionUser(),
+    cookies().catch(() => null),
+    resolveDiscoveryLocation().catch(() => null),
+  ]);
+  const vegModeActive = parseVegModeCookie(cookieStore?.get(VEG_MODE_COOKIE_NAME)?.value);
+
   const [schedulesRaw, localities, effectiveConfig, tiffinPlans, rawAddresses] = await Promise.all([
     listPublishedKitchenSchedulesWithItems(kitchen.id),
     listActiveLocalities(),
@@ -150,6 +158,20 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
       }),
   }));
 
+  const coverPhotoUrl = resolveKitchenPhotoUrl(
+    schedules.flatMap((s) => s.items).find((item) => item.photoUrl)?.photoUrl ?? null,
+    kitchen.slug
+  );
+  const distanceKm =
+    resolvedLocation && kitchen.latitude !== null && kitchen.longitude !== null
+      ? computeHaversineKm(
+          resolvedLocation.lat,
+          resolvedLocation.lng,
+          kitchen.latitude,
+          kitchen.longitude
+        )
+      : null;
+
   return (
     <AuthenticatedMarketplaceShell activeLocalitySlug={locality?.slug}>
       <script
@@ -166,69 +188,26 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
         isAcceptingOrders={kitchen.is_accepting_orders}
       />
 
-      <nav aria-label="Breadcrumb" className="text-text-secondary flex items-center gap-2 text-sm">
-        <Button asChild variant="ghost" size="md" className="px-2">
-          <Link href={routes.public.kitchens}>All kitchens</Link>
-        </Button>
-        {locality ? (
-          <>
-            <span aria-hidden="true">/</span>
-            <Link
-              href={`${routes.public.kitchens}?locality=${encodeURIComponent(locality.slug)}`}
-              className="hover:text-text-primary inline-flex min-h-[var(--control-hit-size)] items-center px-1"
-            >
-              {locality.name}
-            </Link>
-          </>
-        ) : null}
-      </nav>
-
-      <header className="border-border-subtle bg-surface space-y-3 rounded-[var(--card-radius)] border p-5 sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            {locality ? (
-              <p className="text-text-secondary text-xs font-medium tracking-wide uppercase">
-                {locality.name} · {locality.city}
-              </p>
-            ) : null}
-            <h1 className="font-display text-text-primary text-[length:var(--text-editorial)] leading-[var(--text-editorial--line-height)] font-bold tracking-[var(--text-editorial--letter-spacing)]">
-              {kitchen.display_name}
-            </h1>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <StatusIndicator
-              label={kitchen.is_accepting_orders ? "Accepting orders" : "Paused"}
-              tone={kitchen.is_accepting_orders ? "success" : "neutral"}
-            />
-            <ShareKitchenButton
-              kitchenName={kitchen.display_name}
-              kitchenSlug={kitchen.slug}
-              baseUrl={baseUrl}
-            />
-          </div>
-        </div>
-
-        <p className="text-text-secondary max-w-3xl text-sm leading-relaxed sm:text-base">
-          {kitchen.description}
-        </p>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {kitchen.is_pure_veg ? <Badge variant="success">100% Pure Veg Kitchen</Badge> : null}
-          {kitchen.fssai_number ? (
-            <Badge variant="success" className="gap-1.5">
-              <ShieldCheck aria-hidden="true" className="size-3.5" />
-              <span>FSSAI License: {kitchen.fssai_number}</span>
-            </Badge>
-          ) : null}
-        </div>
-      </header>
+      <KitchenCoverHeader
+        kitchenName={kitchen.display_name}
+        kitchenSlug={kitchen.slug}
+        description={kitchen.description}
+        isAcceptingOrders={kitchen.is_accepting_orders}
+        isPureVeg={kitchen.is_pure_veg}
+        fssaiNumber={kitchen.fssai_number}
+        localityName={locality?.name}
+        distanceKm={distanceKm}
+        coverPhotoUrl={coverPhotoUrl}
+        baseUrl={baseUrl}
+      />
 
       <KitchenStorefrontTabs
         kitchenId={kitchen.id}
         kitchenSlug={kitchen.slug}
         kitchenName={kitchen.display_name}
         isAcceptingOrders={kitchen.is_accepting_orders}
+        isPureVegKitchen={kitchen.is_pure_veg}
+        globalVegMode={vegModeActive}
         schedules={schedules}
         minOrderPaise={effectiveConfig.minOrderPaise}
         freeDeliveryThresholdPaise={effectiveConfig.freeDeliveryThresholdPaise}

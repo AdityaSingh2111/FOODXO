@@ -12,6 +12,7 @@ export interface CheckoutLineItemView {
   readonly unitPricePaise: number;
   readonly packagingFeePaise: number;
   readonly quantity: number;
+  readonly maxAllowed?: number | undefined;
 }
 
 export interface CheckoutFlowProps {

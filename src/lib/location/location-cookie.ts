@@ -27,6 +27,19 @@ export function formatDistanceKm(distanceKm: number): string {
 }
 
 /**
+ * Computes straight-line Earth distance in kilometres between two WGS84 coordinates.
+ */
+export function computeHaversineKm(latA: number, lngA: number, latB: number, lngB: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(latB - latA);
+  const dLng = toRad(lngB - lngA);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(latA)) * Math.cos(toRad(latB)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/**
  * Builds the canonical area-and-PIN deduplication key matching SQL `area_key` and Demand Radar bucketing.
  */
 export function buildWaitlistAreaKey(
