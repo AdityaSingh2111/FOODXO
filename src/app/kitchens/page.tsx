@@ -13,10 +13,12 @@ import { VegModeBanner } from "@/features/discovery/veg-mode-banner";
 import { UnserviceableAreaCard } from "@/features/location/unserviceable-area-card";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { readSingleQueryParam } from "@/lib/auth/safe-redirect";
+import { buildWaitlistAreaKey } from "@/lib/location/location-cookie";
 import { VEG_MODE_COOKIE_NAME, parseVegModeCookie } from "@/lib/preferences/veg-mode-cookie";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { getOptionalNavigationSession } from "@/server/auth/session";
 import { listActiveLocalities } from "@/server/domains/localities/localities.service";
+import { hasUserRequestedLocationWaitlist } from "@/server/domains/location/location.service";
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
 import { loadLocationAwareKitchens } from "@/server/orchestrators/discovery.orchestrator";
 
@@ -116,6 +118,13 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
   const hasFilters = Boolean(
     localitySlug || searchQuery || acceptingOnly || dietFilter || slotFilter || tiffinOnly
   );
+  const hasWaitlistRequest =
+    resolvedLocation && discovery.isUnserviceable && session
+      ? await hasUserRequestedLocationWaitlist({
+          areaLabel: resolvedLocation.areaLabel,
+          postalCode: resolvedLocation.postalCode,
+        }).catch(() => false)
+      : false;
 
   return (
     <AuthenticatedMarketplaceShell
@@ -155,11 +164,13 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
         </h2>
         {resolvedLocation && discovery.isUnserviceable ? (
           <UnserviceableAreaCard
+            key={buildWaitlistAreaKey(resolvedLocation.areaLabel, resolvedLocation.postalCode)}
             latitude={resolvedLocation.lat}
             longitude={resolvedLocation.lng}
             areaLabel={resolvedLocation.areaLabel}
             postalCode={resolvedLocation.postalCode}
             userEmail={session?.email ?? null}
+            initialRequested={hasWaitlistRequest}
           />
         ) : filteredKitchens.length === 0 ? (
           <EmptyState

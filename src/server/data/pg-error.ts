@@ -68,7 +68,7 @@ function mapDomainMessage(code: string, combinedText: string): AppError | null {
   }
 
   if (
-    /invalid_state_transition|invalid .*transition|cannot .* from status|not awaiting_payment|must be in requested|must be in approved|cannot be actioned from status/i.test(
+    /invalid_state_transition|invalid .*transition|cannot .* from status|not awaiting_payment|must be in requested|must be in approved|cannot be actioned from status|cannot be edited or resubmitted|submitted or approved application cannot be edited/i.test(
       combinedText
     )
   ) {
@@ -125,6 +125,24 @@ export function mapPostgresError(
         "DUPLICATE_UTR",
         "This 12-digit UTR reference has already been submitted for verification."
       );
+    }
+    if (
+      /waitlist_duplicate_area|uq_location_waitlist_user_area|uq_location_waitlist_email_area/i.test(
+        combinedText
+      )
+    ) {
+      return new AppError("CONFLICT", "You have already requested kitchens for this area.");
+    }
+    if (
+      /duplicate_fssai|uq_chef_onboarding_fssai_active|uq_kitchens_fssai_active/i.test(combinedText)
+    ) {
+      return new AppError(
+        "CONFLICT",
+        "An active chef application or kitchen already uses this FSSAI number."
+      );
+    }
+    if (/chef_kitchen_already_exists/i.test(combinedText)) {
+      return new AppError("CONFLICT", "Your account already owns a registered kitchen.");
     }
     return new AppError("CONFLICT", "A conflicting record already exists.");
   }

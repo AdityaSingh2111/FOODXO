@@ -8,6 +8,7 @@ import { AppError } from "@/lib/errors/app-error";
 import { coordinatesSchema, submitLocationWaitlistSchema } from "@/lib/validation/location.schema";
 import { authorize } from "@/server/auth/authorize";
 import {
+  hasLocationDemandWaitlistRequest,
   insertLocationDemandWaitlist,
   listNearbyActiveKitchens as listNearbyActiveKitchensRepo,
 } from "@/server/data/repositories";
@@ -59,7 +60,8 @@ export async function submitLocationDemandWaitlist(
     }
   }
 
-  const normalizedEmail = parsed.contactEmail?.trim() || sessionEmail?.trim() || null;
+  const normalizedEmail =
+    parsed.contactEmail?.trim().toLowerCase() || sessionEmail?.trim().toLowerCase() || null;
 
   if (!userId && !normalizedEmail) {
     throw new AppError(
@@ -76,4 +78,28 @@ export async function submitLocationDemandWaitlist(
     areaLabel: parsed.areaLabel,
     postalCode: parsed.postalCode?.trim() || null,
   });
+}
+
+/**
+ * Checks whether the active signed-in caller has already submitted a demand waitlist request for an area.
+ */
+export async function hasUserRequestedLocationWaitlist(
+  input: {
+    readonly areaLabel: string;
+    readonly postalCode?: string | null | undefined;
+  },
+  client?: TypedSupabaseClient
+): Promise<boolean> {
+  const cleanArea = input.areaLabel.trim();
+  if (!cleanArea) {
+    return false;
+  }
+
+  const db = client ?? (await createServerSupabaseClient());
+  const { data, error } = await db.auth.getUser();
+  if (error || !data.user) {
+    return false;
+  }
+
+  return hasLocationDemandWaitlistRequest(db, cleanArea, input.postalCode);
 }

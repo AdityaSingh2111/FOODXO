@@ -53,7 +53,11 @@ export {
 
 export { getLocalityById, getLocalityBySlug, listActiveLocalities } from "./localities.repo";
 
-export { insertLocationDemandWaitlist, listNearbyActiveKitchens } from "./location.repo";
+export {
+  hasLocationDemandWaitlistRequest,
+  insertLocationDemandWaitlist,
+  listNearbyActiveKitchens,
+} from "./location.repo";
 export type { InsertLocationWaitlistInput, NearbyActiveKitchenRow } from "./location.repo";
 
 export {
@@ -151,6 +155,7 @@ export type {
 
 export {
   getChefApplicationByUserId,
+  getOwnedKitchenSummaryByUserId,
   listChefPrepSingleOrdersForDate,
   listChefPrepSubscriptionMealsRpc,
   markSubscriptionMealDeliveredRpc,
@@ -162,6 +167,7 @@ export type {
   ChefPrepSingleOrderRow,
   ChefPrepSubscriptionMealRow,
   MarkMealDeliveredRpcResult,
+  OwnedKitchenSummaryRow,
   ReviewChefApplicationRpcResult,
   UpsertChefApplicationRpcResult,
 } from "./partner.repo";

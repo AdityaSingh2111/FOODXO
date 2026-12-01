@@ -739,6 +739,7 @@ export type Database = {
       };
       location_demand_waitlist: {
         Row: {
+          area_key: string;
           area_label: string;
           contact_email: string | null;
           created_at: string;
@@ -2027,6 +2028,10 @@ export type Database = {
         Args: { p_role: Database["public"]["Enums"]["user_role"] };
         Returns: boolean;
       };
+      has_location_demand_waitlist_request: {
+        Args: { p_area_label: string; p_postal_code?: string };
+        Returns: boolean;
+      };
       is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_admin_aal2: { Args: Record<PropertyKey, never>; Returns: boolean };
       list_chef_prep_subscription_meals: {
@@ -2541,6 +2546,16 @@ export type Database = {
       st_wkbtosql: { Args: { wkb: string }; Returns: unknown };
       st_wkttosql: { Args: { "": string }; Returns: unknown };
       st_wrapx: { Args: { geom: unknown; move: number; wrap: number }; Returns: unknown };
+      submit_location_demand_waitlist: {
+        Args: {
+          p_area_label: string;
+          p_contact_email?: string;
+          p_latitude: number;
+          p_longitude: number;
+          p_postal_code?: string;
+        };
+        Returns: Json;
+      };
       submit_subscription_utr: {
         Args: { p_subscription_id: string; p_utr: string };
         Returns: Json;

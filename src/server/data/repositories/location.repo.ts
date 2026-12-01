@@ -1,8 +1,8 @@
 // src/server/data/repositories/location.repo.ts
-// Typed repository for PostGIS nearby kitchen discovery and unserviceable-area waitlist inserts.
+// Typed repository for PostGIS nearby kitchen discovery and deduplicated waitlist RPCs.
 import "server-only";
 
-import crypto from "node:crypto";
+import { z } from "zod";
 
 import { mapPostgresError } from "@/server/data/pg-error";
 
@@ -70,27 +70,52 @@ export async function listNearbyActiveKitchens(
   }));
 }
 
+const waitlistRpcSchema = z.object({
+  id: z.string().uuid(),
+  area_label: z.string(),
+});
+
 /**
- * Inserts an unserviceable-area demand alert entry under RLS without reading back rows.
+ * Inserts a waitlist entry via atomic `submit_location_demand_waitlist` RPC enforcing
+ * one request per account/email per normalized area while preserving strict SELECT RLS.
  */
 export async function insertLocationDemandWaitlist(
   client: TypedSupabaseClient,
   input: InsertLocationWaitlistInput
 ): Promise<{ readonly id: string; readonly areaLabel: string }> {
-  const id = crypto.randomUUID();
-  const { error } = await client.from("location_demand_waitlist").insert({
-    id,
-    user_id: input.userId,
-    contact_email: input.contactEmail,
-    latitude: input.latitude,
-    longitude: input.longitude,
-    area_label: input.areaLabel,
-    postal_code: input.postalCode,
+  const { data, error } = await client.rpc("submit_location_demand_waitlist", {
+    p_latitude: input.latitude,
+    p_longitude: input.longitude,
+    p_area_label: input.areaLabel,
+    ...(input.postalCode ? { p_postal_code: input.postalCode } : {}),
+    ...(input.contactEmail ? { p_contact_email: input.contactEmail } : {}),
   });
 
   if (error) {
     throw mapPostgresError(error, "Unable to save your area demand request.");
   }
 
-  return { id, areaLabel: input.areaLabel };
+  const parsed = waitlistRpcSchema.parse(data);
+  return { id: parsed.id, areaLabel: parsed.area_label };
+}
+
+/**
+ * Returns whether the signed-in caller already submitted a waitlist request for the target area.
+ */
+export async function hasLocationDemandWaitlistRequest(
+  client: TypedSupabaseClient,
+  areaLabel: string,
+  postalCode?: string | null | undefined
+): Promise<boolean> {
+  const cleanPin = postalCode?.trim();
+  const { data, error } = await client.rpc("has_location_demand_waitlist_request", {
+    p_area_label: areaLabel,
+    ...(cleanPin ? { p_postal_code: cleanPin } : {}),
+  });
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to verify area waitlist request status.");
+  }
+
+  return Boolean(data);
 }

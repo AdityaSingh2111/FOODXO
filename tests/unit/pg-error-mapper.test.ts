@@ -40,6 +40,27 @@ describe("mapPostgresError()", () => {
 
     expect(genericDup.code).toBe("CONFLICT");
     expect(genericDup.message).not.toContain("orders_idempotency_key_key");
+
+    const waitlistDup = mapPostgresError({
+      code: "23505",
+      message: "WAITLIST_DUPLICATE_AREA: Kitchens have already been requested for this area",
+    });
+    expect(waitlistDup.code).toBe("CONFLICT");
+    expect(waitlistDup.message).toBe("You have already requested kitchens for this area.");
+
+    const fssaiDup = mapPostgresError({
+      code: "23505",
+      message: 'duplicate key value violates unique constraint "uq_chef_onboarding_fssai_active"',
+    });
+    expect(fssaiDup.code).toBe("CONFLICT");
+    expect(fssaiDup.message).not.toContain("uq_chef_onboarding_fssai_active");
+
+    const ownedKitchenDup = mapPostgresError({
+      code: "23505",
+      message: "CHEF_KITCHEN_ALREADY_EXISTS: Account already owns a registered kitchen",
+    });
+    expect(ownedKitchenDup.code).toBe("CONFLICT");
+    expect(ownedKitchenDup.message).toBe("Your account already owns a registered kitchen.");
   });
 
   it("maps 42501 privilege errors to MFA_REQUIRED or FORBIDDEN", () => {
@@ -100,6 +121,13 @@ describe("mapPostgresError()", () => {
     });
     expect(genericCheck.code).toBe("VALIDATION_ERROR");
     expect(genericCheck.message).not.toContain("chk_orders_grand_total_math");
+
+    expect(
+      mapPostgresError({
+        code: "23514",
+        message: "Application in status rejected cannot be edited or resubmitted",
+      }).code
+    ).toBe("INVALID_STATE_TRANSITION");
   });
 
   it("passes through existing AppError and masks unknown/primitive errors", () => {

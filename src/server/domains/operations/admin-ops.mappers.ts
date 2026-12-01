@@ -2,6 +2,7 @@
 // Pure server-side mappers and aggregators for Admin Ops KYC queue and GPS demand radar.
 import "server-only";
 
+import { buildWaitlistAreaKey } from "@/lib/location/location-cookie";
 import {
   CHEF_APPLICATION_STATUSES,
   GUIDELINES_KEYS,
@@ -163,7 +164,7 @@ export function buildDemandRadarReport(rows: readonly DemandWaitlistRow[]): Dema
   for (const row of rows) {
     const cleanArea = row.area_label.trim();
     const cleanPin = row.postal_code?.trim() || null;
-    const key = `${cleanArea.toLowerCase()}::${cleanPin ?? ""}`;
+    const key = buildWaitlistAreaKey(cleanArea, cleanPin);
     const contactKey = row.user_id ?? row.contact_email?.trim().toLowerCase() ?? row.id;
 
     const existing = buckets.get(key);

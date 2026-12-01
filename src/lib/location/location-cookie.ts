@@ -27,6 +27,18 @@ export function formatDistanceKm(distanceKm: number): string {
 }
 
 /**
+ * Builds the canonical area-and-PIN deduplication key matching SQL `area_key` and Demand Radar bucketing.
+ */
+export function buildWaitlistAreaKey(
+  areaLabel: string,
+  postalCode?: string | null | undefined
+): string {
+  const cleanArea = areaLabel.trim().toLowerCase();
+  const cleanPin = postalCode?.trim() ?? "";
+  return `${cleanArea}::${cleanPin}`;
+}
+
+/**
  * Parses and validates raw JSON or URL-encoded cookie value into a `DeviceLocation`, or `null`.
  */
 export function parseDeviceLocationCookie(

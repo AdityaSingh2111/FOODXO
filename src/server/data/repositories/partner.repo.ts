@@ -13,6 +13,12 @@ export type ChefApplicationRow = Tables<"chef_onboarding_applications"> & {
   readonly localities: { readonly name: string } | null;
 };
 
+export interface OwnedKitchenSummaryRow {
+  readonly id: string;
+  readonly display_name: string;
+  readonly status: string;
+}
+
 export interface ChefPrepSubscriptionMealRow {
   readonly meal_day_id: string;
   readonly subscription_number: string;
@@ -73,6 +79,24 @@ export async function getChefApplicationByUserId(
     .maybeSingle();
 
   if (error) throw mapPostgresError(error, "Unable to load chef application.");
+  return data;
+}
+
+/** Returns the caller's first non-archived owned kitchen summary, or null. */
+export async function getOwnedKitchenSummaryByUserId(
+  client: TypedSupabaseClient,
+  userId: string
+): Promise<OwnedKitchenSummaryRow | null> {
+  const { data, error } = await client
+    .from("kitchens")
+    .select("id, display_name, status")
+    .eq("owner_profile_id", userId)
+    .neq("status", "archived")
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw mapPostgresError(error, "Unable to verify existing kitchen ownership.");
   return data;
 }
 

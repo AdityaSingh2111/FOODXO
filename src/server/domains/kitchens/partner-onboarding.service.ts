@@ -20,6 +20,7 @@ import {
 import { authorize } from "@/server/auth/authorize";
 import {
   getChefApplicationByUserId,
+  getOwnedKitchenSummaryByUserId,
   upsertAndSubmitChefApplicationRpc,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
@@ -56,6 +57,12 @@ export interface PartnerKycUploadUrlResponse {
   readonly uploadUrl: string | null;
   readonly objectKey: string | null;
   readonly expiresInSeconds: number;
+}
+
+export interface OwnedKitchenSummaryView {
+  readonly id: string;
+  readonly displayName: string;
+  readonly status: string;
 }
 
 const DEFAULT_CHECKLIST: GuidelinesChecklist = {
@@ -102,6 +109,21 @@ export async function getCurrentUserChefApplication(
   const actor = await authorize({ client: db });
   const row = await getChefApplicationByUserId(db, actor.userId);
   return row ? mapApplicationRow(row) : null;
+}
+
+/** Returns the signed-in user's active owned kitchen summary when already onboarded, or null. */
+export async function getCurrentUserOwnedKitchen(
+  client?: TypedSupabaseClient
+): Promise<OwnedKitchenSummaryView | null> {
+  const db = client ?? (await createServerSupabaseClient());
+  const actor = await authorize({ client: db });
+  const row = await getOwnedKitchenSummaryByUserId(db, actor.userId);
+  if (!row) return null;
+  return {
+    id: row.id,
+    displayName: row.display_name,
+    status: row.status,
+  };
 }
 
 /** Validates guidelines checklist & 14-digit FSSAI, then saves draft or submits for admin review. */

@@ -105,12 +105,21 @@ export function KycStatusTracker({ application, onEditResubmit }: KycStatusTrack
                 <span>Open Chef Portal</span>
               </Link>
             </Button>
-          ) : needsChanges || isRejected ? (
+          ) : needsChanges ? (
             <Button type="button" size="md" onClick={onEditResubmit}>
               Edit &amp; Resubmit
             </Button>
+          ) : isRejected ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-text-secondary text-sm">
+                This application was not approved and cannot be resubmitted from this account.
+              </p>
+              <Button asChild variant="outline" size="md">
+                <Link href={routes.public.support}>Contact Support</Link>
+              </Button>
+            </div>
           ) : (
-            <p className="text-text-secondary text-xs">
+            <p className="text-text-secondary text-sm">
               Our operations team reviews FSSAI details and KYC uploads within 24–48 hours.
             </p>
           )}

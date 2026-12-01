@@ -174,6 +174,36 @@ describe.skipIf(!localSupabase)(
       });
       expect(badChecklist.error).not.toBeNull();
 
+      // Existing kitchen owner (chef@demo.local) cannot submit a second kitchen application.
+      const existingOwnerRes = await chefClient.rpc("upsert_and_submit_chef_application", {
+        p_kitchen_name: "Second Kitchen Attempt",
+        p_locality_id: localityId,
+        p_address_line: "123 Home Lane",
+        p_latitude: 28.6139,
+        p_longitude: 77.209,
+        p_delivery_radius_km: 5,
+        p_fssai_number: "13326077009999",
+        p_cuisine_summary: "Daily thalis and rice bowls",
+        p_guidelines_checklist: ALL_GUIDELINES,
+        p_submit: true,
+      });
+      expect(existingOwnerRes.error).not.toBeNull();
+
+      // Duplicate FSSAI already belonging to an active kitchen is rejected.
+      const dupFssaiRes = await applicantClient.rpc("upsert_and_submit_chef_application", {
+        p_kitchen_name: "Duplicate FSSAI Kitchen",
+        p_locality_id: localityId,
+        p_address_line: "123 Home Lane",
+        p_latitude: 28.6139,
+        p_longitude: 77.209,
+        p_delivery_radius_km: 5,
+        p_fssai_number: "13326011000421",
+        p_cuisine_summary: "Daily thalis and rice bowls",
+        p_guidelines_checklist: ALL_GUIDELINES,
+        p_submit: true,
+      });
+      expect(dupFssaiRes.error).not.toBeNull();
+
       const { data: submittedRaw, error: submitErr } = await applicantClient.rpc(
         "upsert_and_submit_chef_application",
         {
@@ -271,6 +301,61 @@ describe.skipIf(!localSupabase)(
         .parse(deliveredRaw);
       expect(delivered.status).toBe("delivered");
       expect(delivered.remaining_credits).toBe((todaySub?.remaining_credits ?? 3) - 1);
+
+      // Rejected applicant cannot resubmit via upsert_and_submit_chef_application.
+      const rejTag = crypto.randomUUID().slice(0, 8);
+      const rejEmail = `int-rejected-${rejTag}@demo.local`;
+      const rejUserRes = await svcClient.auth.admin.createUser({
+        email: rejEmail,
+        password: DEMO_PASSWORD,
+        email_confirm: true,
+        user_metadata: { full_name: "Rejected Applicant" },
+      });
+      const rejUserId = rejUserRes.data.user?.id ?? "";
+      expect(rejUserId).toBeTruthy();
+
+      try {
+        const rejClient = createScopedClient(localSupabase!.url, localSupabase!.anonKey);
+        await signInWithRetry(rejClient, rejEmail, DEMO_PASSWORD);
+
+        const rejSubmit = await rejClient.rpc("upsert_and_submit_chef_application", {
+          p_kitchen_name: "Rejected Kitchen",
+          p_locality_id: localityId,
+          p_address_line: "99 Test Lane",
+          p_latitude: 28.6139,
+          p_longitude: 77.209,
+          p_delivery_radius_km: 5,
+          p_fssai_number: "13326077005678",
+          p_cuisine_summary: "Daily thalis and rotis",
+          p_guidelines_checklist: ALL_GUIDELINES,
+          p_submit: true,
+        });
+        expect(rejSubmit.error).toBeNull();
+        const rejApp = z.object({ application_id: z.string().uuid() }).parse(rejSubmit.data);
+
+        const rejDecision = await adminClient.rpc("review_chef_application", {
+          p_application_id: rejApp.application_id,
+          p_decision: "rejected",
+          p_note: "Failed compliance inspection",
+        });
+        expect(rejDecision.error).toBeNull();
+
+        const resubmitAfterReject = await rejClient.rpc("upsert_and_submit_chef_application", {
+          p_kitchen_name: "Rejected Kitchen Retry",
+          p_locality_id: localityId,
+          p_address_line: "99 Test Lane",
+          p_latitude: 28.6139,
+          p_longitude: 77.209,
+          p_delivery_radius_km: 5,
+          p_fssai_number: "13326077005678",
+          p_cuisine_summary: "Daily thalis and rotis",
+          p_guidelines_checklist: ALL_GUIDELINES,
+          p_submit: true,
+        });
+        expect(resubmitAfterReject.error).not.toBeNull();
+      } finally {
+        await svcClient.auth.admin.deleteUser(rejUserId);
+      }
     }, 25000);
   }
 );

@@ -237,5 +237,72 @@ describe.skipIf(!localSupabase)(
       expect(svcRows).toHaveLength(1);
       expect(svcRows?.[0]?.contact_email).toBe(guestEmail);
     });
+
+    it("enforces 1 waitlist request per account per area via RPC while allowing different areas", async () => {
+      const custClient = createScopedClient(localSupabase!.url, localSupabase!.anonKey);
+      const { error: signInErr } = await custClient.auth.signInWithPassword({
+        email: "customer@demo.local",
+        password: "Password123!",
+      });
+      expect(signInErr).toBeNull();
+
+      try {
+        const areaA = `Waitlist Area A ${runTag}`;
+        const areaB = `Waitlist Area B ${runTag}`;
+
+        const firstRes = await custClient.rpc("submit_location_demand_waitlist", {
+          p_latitude: 19.076,
+          p_longitude: 72.8777,
+          p_area_label: areaA,
+          p_postal_code: "400020",
+          p_contact_email: "customer@demo.local",
+        });
+        expect(firstRes.error).toBeNull();
+        const firstParsed = z
+          .object({ id: z.string().uuid(), area_label: z.string() })
+          .parse(firstRes.data);
+        createdWaitlistIds.push(firstParsed.id);
+
+        const hasAreaA = await custClient.rpc("has_location_demand_waitlist_request", {
+          p_area_label: `  ${areaA.toLowerCase()}  `,
+          p_postal_code: "400020",
+        });
+        expect(hasAreaA.error).toBeNull();
+        expect(hasAreaA.data).toBe(true);
+
+        // Duplicate request from the same account in the same area (even with another email) fails.
+        const dupRes = await custClient.rpc("submit_location_demand_waitlist", {
+          p_latitude: 19.0761,
+          p_longitude: 72.8778,
+          p_area_label: areaA,
+          p_postal_code: "400020",
+          p_contact_email: `alt-${runTag}@demo.local`,
+        });
+        expect(dupRes.error).not.toBeNull();
+
+        // Different area for the same account succeeds.
+        const secondAreaRes = await custClient.rpc("submit_location_demand_waitlist", {
+          p_latitude: 19.0596,
+          p_longitude: 72.8295,
+          p_area_label: areaB,
+          p_postal_code: "400050",
+          p_contact_email: "customer@demo.local",
+        });
+        expect(secondAreaRes.error).toBeNull();
+        const secondParsed = z
+          .object({ id: z.string().uuid(), area_label: z.string() })
+          .parse(secondAreaRes.data);
+        createdWaitlistIds.push(secondParsed.id);
+
+        const hasUnrequested = await custClient.rpc("has_location_demand_waitlist_request", {
+          p_area_label: `Unrequested Area ${runTag}`,
+          p_postal_code: "400001",
+        });
+        expect(hasUnrequested.error).toBeNull();
+        expect(hasUnrequested.data).toBe(false);
+      } finally {
+        await custClient.auth.signOut();
+      }
+    });
   }
 );

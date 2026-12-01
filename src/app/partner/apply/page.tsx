@@ -8,7 +8,10 @@ import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-market
 import { PartnerApplyClient } from "@/features/partner/partner-apply-client";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { requireAuthenticatedUser } from "@/server/auth/session";
-import { getCurrentUserChefApplication } from "@/server/domains/kitchens/partner-onboarding.service";
+import {
+  getCurrentUserChefApplication,
+  getCurrentUserOwnedKitchen,
+} from "@/server/domains/kitchens/partner-onboarding.service";
 import { listActiveLocalities } from "@/server/domains/localities/localities.service";
 
 import type { Metadata } from "next";
@@ -26,8 +29,9 @@ export const metadata: Metadata = buildPageMetadata({
 export default async function PartnerApplyPage() {
   await requireAuthenticatedUser(routes.public.partnerApply);
 
-  const [application, localities] = await Promise.all([
+  const [application, existingKitchen, localities] = await Promise.all([
     getCurrentUserChefApplication(),
+    getCurrentUserOwnedKitchen(),
     listActiveLocalities(),
   ]);
 
@@ -41,6 +45,7 @@ export default async function PartnerApplyPage() {
 
       <PartnerApplyClient
         application={application}
+        existingKitchen={existingKitchen}
         localities={localities.map((l) => ({
           id: l.id,
           name: l.name,

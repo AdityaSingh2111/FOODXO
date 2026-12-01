@@ -53,6 +53,7 @@ vi.mock("@/server/actions/partner.actions", () => ({
 import { DailyPrepSheet } from "@/features/chef/daily-prep-sheet";
 import { ChefOnboardingWizard } from "@/features/partner/chef-onboarding-wizard";
 import { KycStatusTracker } from "@/features/partner/kyc-status-tracker";
+import { PartnerApplyClient } from "@/features/partner/partner-apply-client";
 import { EMPTY_GUIDELINES_CHECKLIST } from "@/features/partner/types";
 
 import type { DailyPrepSheetView } from "@/features/chef/daily-prep-sheet";
@@ -218,7 +219,55 @@ describe("Prompt 15-C Partner Onboarding & Daily Prep UI + Accessibility", () =>
     );
     expect(screen.getByRole("link", { name: "Open Chef Portal" })).toHaveAttribute("href", "/chef");
     expect(await axe(container)).toHaveNoViolations();
+
+    rerender(
+      <KycStatusTracker
+        application={{
+          ...BASE_APP,
+          status: "rejected",
+          adminNote: "Invalid FSSAI document",
+        }}
+        onEditResubmit={onEdit}
+      />
+    );
+    expect(screen.getByText("Application rejected")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit & Resubmit" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Contact Support" })).toHaveAttribute(
+      "href",
+      "/support"
+    );
+    expect(await axe(container)).toHaveNoViolations();
   }, 15000);
+
+  it("blocks PartnerApplyClient onboarding wizard when account already manages a kitchen", async () => {
+    const { container } = render(
+      <main>
+        <h1>Partner Application</h1>
+        <h2>Kitchen status</h2>
+        <PartnerApplyClient
+          application={null}
+          existingKitchen={{
+            id: "k-1",
+            displayName: "Tiffin Ghar Kitchen",
+            status: "approved",
+          }}
+          localities={[
+            {
+              id: "11111111-1111-4111-8111-111111111111",
+              name: "Central Sector Demo",
+              city: "New Delhi",
+              slug: "central-sector-demo",
+            },
+          ]}
+        />
+      </main>
+    );
+
+    expect(screen.getByText("Tiffin Ghar Kitchen")).toBeVisible();
+    expect(screen.queryByText("Home Chef Onboarding Application")).toBeNull();
+    expect(screen.getByRole("link", { name: "Open Chef Portal" })).toHaveAttribute("href", "/chef");
+    expect(await axe(container)).toHaveNoViolations();
+  });
 
   it("renders DailyPrepSheet KPI totals, skipped indicator, and triggers Mark Delivered cleanly", async () => {
     markDeliveredMock.mockResolvedValue({

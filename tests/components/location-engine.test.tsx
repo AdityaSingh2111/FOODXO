@@ -241,4 +241,58 @@ describe("Prompt 15-A Location Engine Components & Accessibility", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(/Request saved!/i);
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it("hydrates pre-requested area state, allows requesting a different area, and handles CONFLICT gracefully", async () => {
+    submitWaitlistMock.mockResolvedValue({
+      ok: false,
+      error: {
+        code: "CONFLICT",
+        message: "You have already requested kitchens for this area.",
+      },
+    });
+
+    const { container, rerender } = render(
+      <main>
+        <h1>Home kitchens directory</h1>
+        <h2>Nearby kitchens</h2>
+        <UnserviceableAreaCard
+          latitude={19.076}
+          longitude={72.8777}
+          areaLabel="Marine Lines, Mumbai"
+          postalCode="400020"
+          userEmail="foodie@example.test"
+          initialRequested
+        />
+      </main>
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent(/Request already saved!/i);
+    expect(screen.queryByRole("button", { name: "Notify Me When We Launch" })).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+
+    // Switching to a different area with initialRequested=false unlocks the form (1 request per account per area).
+    rerender(
+      <main>
+        <h1>Home kitchens directory</h1>
+        <h2>Nearby kitchens</h2>
+        <UnserviceableAreaCard
+          latitude={18.5204}
+          longitude={73.8567}
+          areaLabel="Kothrud, Pune"
+          postalCode="411038"
+          userEmail="foodie@example.test"
+          initialRequested={false}
+        />
+      </main>
+    );
+
+    const submitBtn = screen.getByRole("button", { name: "Notify Me When We Launch" });
+    expect(submitBtn).toBeVisible();
+    await act(async () => {
+      fireEvent.click(submitBtn);
+    });
+
+    expect(await screen.findByRole("status")).toHaveTextContent(/Request already saved!/i);
+    expect(await axe(container)).toHaveNoViolations();
+  });
 });

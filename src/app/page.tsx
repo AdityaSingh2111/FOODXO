@@ -14,12 +14,14 @@ import { LandingHowItWorks } from "@/features/discovery/landing-how-it-works";
 import { LandingTrustStrip } from "@/features/discovery/landing-trust-strip";
 import { UnserviceableAreaCard } from "@/features/location/unserviceable-area-card";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
+import { buildWaitlistAreaKey } from "@/lib/location/location-cookie";
 import { VEG_MODE_COOKIE_NAME, parseVegModeCookie } from "@/lib/preferences/veg-mode-cookie";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { buildOrganizationJsonLd, serializeJsonLd } from "@/lib/seo/structured-data";
 import { getOptionalNavigationSession } from "@/server/auth/session";
 import { listPublicKitchens } from "@/server/domains/kitchens/kitchens.service";
 import { listActiveLocalities } from "@/server/domains/localities/localities.service";
+import { hasUserRequestedLocationWaitlist } from "@/server/domains/location/location.service";
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
 import { loadLocationAwareKitchens } from "@/server/orchestrators/discovery.orchestrator";
 
@@ -67,6 +69,13 @@ export default async function HomePage() {
     : discovery.items;
   const featuredKitchens = filteredItems.slice(0, 6);
   const organizationJsonLd = buildOrganizationJsonLd();
+  const hasWaitlistRequest =
+    resolvedLocation && discovery.isUnserviceable && session
+      ? await hasUserRequestedLocationWaitlist({
+          areaLabel: resolvedLocation.areaLabel,
+          postalCode: resolvedLocation.postalCode,
+        }).catch(() => false)
+      : false;
 
   return (
     <AuthenticatedMarketplaceShell locationLabel={resolvedLocation?.areaLabel}>
@@ -100,11 +109,13 @@ export default async function HomePage() {
 
         {resolvedLocation && discovery.isUnserviceable ? (
           <UnserviceableAreaCard
+            key={buildWaitlistAreaKey(resolvedLocation.areaLabel, resolvedLocation.postalCode)}
             latitude={resolvedLocation.lat}
             longitude={resolvedLocation.lng}
             areaLabel={resolvedLocation.areaLabel}
             postalCode={resolvedLocation.postalCode}
             userEmail={session?.email ?? null}
+            initialRequested={hasWaitlistRequest}
           />
         ) : featuredKitchens.length === 0 ? (
           <EmptyState

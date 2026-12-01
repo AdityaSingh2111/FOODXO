@@ -4,11 +4,13 @@
 
 import { BellRing, CheckCircle2, MapPinOff } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { Button, Card, CardContent, CardHeader, CardTitle, Input } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { clearDeviceLocation } from "@/lib/location/device-location";
+import { buildWaitlistAreaKey } from "@/lib/location/location-cookie";
 import { submitLocationWaitlistAction } from "@/server/actions/location.actions";
 
 export interface UnserviceableAreaCardProps {
@@ -22,6 +24,8 @@ export interface UnserviceableAreaCardProps {
   readonly postalCode?: string | null | undefined;
   /** Pre-filled signed-in user email if authenticated. */
   readonly userEmail?: string | null | undefined;
+  /** Whether the signed-in account already requested kitchens for this area. */
+  readonly initialRequested?: boolean | undefined;
 }
 
 /**
@@ -34,11 +38,19 @@ export function UnserviceableAreaCard({
   areaLabel,
   postalCode,
   userEmail,
+  initialRequested = false,
 }: UnserviceableAreaCardProps) {
+  const router = useRouter();
+  const areaKey = buildWaitlistAreaKey(areaLabel, postalCode);
   const [email, setEmail] = useState(userEmail ?? "");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [submittedArea, setSubmittedArea] = useState<string | null>(null);
+  const [submittedAreaKey, setSubmittedAreaKey] = useState<string | null>(
+    initialRequested ? areaKey : null
+  );
+  const [alreadyExistsFeedback, setAlreadyExistsFeedback] = useState(initialRequested);
   const [isPending, startTransition] = useTransition();
+
+  const isAlreadyRequested = Boolean(initialRequested) || submittedAreaKey === areaKey;
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,11 +72,19 @@ export function UnserviceableAreaCard({
       });
 
       if (!result.ok) {
+        if (result.error.code === "CONFLICT") {
+          setSubmittedAreaKey(areaKey);
+          setAlreadyExistsFeedback(true);
+          router.refresh();
+          return;
+        }
         setErrorMessage(result.error.message);
         return;
       }
 
-      setSubmittedArea(result.data.areaLabel);
+      setSubmittedAreaKey(areaKey);
+      setAlreadyExistsFeedback(false);
+      router.refresh();
     });
   }
 
@@ -91,14 +111,16 @@ export function UnserviceableAreaCard({
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {submittedArea ? (
+        {isAlreadyRequested ? (
           <div
             role="status"
             className="border-success/30 bg-success-bg text-success flex items-center gap-2 rounded-[var(--radius-md)] border px-3.5 py-3 text-sm font-medium"
           >
             <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
             <span>
-              Request saved! We&apos;ll email you when home kitchens open in {submittedArea}.
+              {alreadyExistsFeedback || initialRequested
+                ? `Request already saved! We'll email you when home kitchens open in ${areaLabel}.`
+                : `Request saved! We'll email you when home kitchens open in ${areaLabel}.`}
             </span>
           </div>
         ) : (
