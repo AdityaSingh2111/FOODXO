@@ -8,7 +8,7 @@ import { generateTotpCode, resetAdminMfaFactors } from "./helpers/e2e-mfa";
 import { assertNoHorizontalOverflow, signInViaLoginForm } from "./helpers/e2e-ui";
 
 test.describe("Governance Policy Pages & Admin Pro-Rata Refund Calculator", () => {
-  test("navigates via BrandFooter links to /terms, /refund-policy, and /food-safety cleanly", async ({
+  test("navigates via BrandFooter links to /terms, /privacy-policy, /refund-policy, and /food-safety cleanly", async ({
     page,
   }) => {
     await page.goto("/kitchens");
@@ -20,6 +20,11 @@ test.describe("Governance Policy Pages & Admin Pro-Rata Refund Calculator", () =
     await expect(page.getByText("8:00 PM IST prior day")).toBeVisible();
     await expect(page.getByText("9:00 AM IST same day")).toBeVisible();
     await expect(page.getByText("4:00 PM IST same day")).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+
+    await page.getByRole("contentinfo").getByRole("link", { name: "Privacy Policy" }).click();
+    await expect(page).toHaveURL(/\/privacy-policy$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Privacy Policy" })).toBeVisible();
     await assertNoHorizontalOverflow(page);
 
     await page.getByRole("contentinfo").getByRole("link", { name: "Refund Policy" }).click();

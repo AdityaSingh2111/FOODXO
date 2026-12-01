@@ -38,6 +38,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.5,
     },
     {
+      url: `${baseUrl}${routes.public.privacyPolicy}`,
+      changeFrequency: "monthly",
+      priority: 0.5,
+    },
+    {
       url: `${baseUrl}${routes.public.refundPolicy}`,
       changeFrequency: "monthly",
       priority: 0.5,

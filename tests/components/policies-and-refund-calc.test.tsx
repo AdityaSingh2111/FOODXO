@@ -38,6 +38,7 @@ vi.mock("@/server/actions/refunds.actions", () => ({
 import { BrandFooter } from "@/components/brand/brand-footer";
 import { SubscriptionRefundCalculator } from "@/features/admin/subscription-refund-calculator";
 import { FoodSafetyView } from "@/features/policies/food-safety-view";
+import { PrivacyPolicyView } from "@/features/policies/privacy-policy-view";
 import { RefundPolicyView } from "@/features/policies/refund-policy-view";
 import { TermsPolicyView } from "@/features/policies/terms-view";
 
@@ -67,12 +68,21 @@ describe("Governance Policy Views, BrandFooter & SubscriptionRefundCalculator", 
     vi.clearAllMocks();
   });
 
-  it("renders Terms, Refund Policy, and Food Safety policy views with 0 axe violations", async () => {
+  it("renders Terms, Privacy Policy, Refund Policy, and Food Safety policy views with 0 axe violations", async () => {
     const termsRender = render(<TermsPolicyView />);
     expect(screen.getByRole("heading", { level: 1, name: "Terms of Service" })).toBeInTheDocument();
     expect(screen.getByText("8:00 PM IST prior day")).toBeInTheDocument();
     expect(await axe(termsRender.container)).toHaveNoViolations();
     termsRender.unmount();
+
+    const privacyRender = render(<PrivacyPolicyView />);
+    expect(screen.getByRole("heading", { level: 1, name: "Privacy Policy" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    expect(await axe(privacyRender.container)).toHaveNoViolations();
+    privacyRender.unmount();
 
     const refundRender = render(<RefundPolicyView />);
     expect(
@@ -89,9 +99,13 @@ describe("Governance Policy Views, BrandFooter & SubscriptionRefundCalculator", 
     expect(await axe(safetyRender.container)).toHaveNoViolations();
   }, 15000);
 
-  it("renders BrandFooter links to /terms, /refund-policy, and /food-safety cleanly", async () => {
+  it("renders BrandFooter links to /terms, /privacy-policy, /refund-policy, and /food-safety cleanly", async () => {
     const { container } = render(<BrandFooter />);
     expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute(
+      "href",
+      "/privacy-policy"
+    );
     expect(screen.getByRole("link", { name: "Refund Policy" })).toHaveAttribute(
       "href",
       "/refund-policy"

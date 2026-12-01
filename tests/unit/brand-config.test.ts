@@ -92,6 +92,7 @@ describe("Centralized FOODXO brandConfig & appConfig delegation", () => {
     expect(brandConfig.communications.whatsappUrl).toBeNull();
     expect(brandConfig.communications.supportHours).toBe("7:00 AM – 10:00 PM IST, Everyday");
     expect(routes.public.support).toBe("/support");
+    expect(routes.public.privacyPolicy).toBe("/privacy-policy");
   });
 
   it("delegates appConfig identity fields directly to brandConfig", () => {

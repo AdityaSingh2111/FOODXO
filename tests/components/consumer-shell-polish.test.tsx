@@ -87,7 +87,14 @@ describe("Prompt 19-A Flagship Consumer Shell Polish", () => {
     for (const r of ["/", "/kitchens", "/orders", "/subscriptions"]) {
       expect(isTopLevelMobileNavRoute(r)).toBe(true);
     }
-    for (const r of ["/kitchens/demo", "/checkout", "/orders/123", "/support", "/terms"]) {
+    for (const r of [
+      "/kitchens/demo",
+      "/checkout",
+      "/orders/123",
+      "/support",
+      "/terms",
+      "/privacy-policy",
+    ]) {
       expect(isTopLevelMobileNavRoute(r)).toBe(false);
     }
 
@@ -188,6 +195,7 @@ describe("Prompt 19-A Flagship Consumer Shell Polish", () => {
       [`Cook with ${brandConfig.name}`, "/partner"],
       ["Chef Login", "/chef"],
       ["Terms", "/terms"],
+      ["Privacy Policy", "/privacy-policy"],
       ["Refund Policy", "/refund-policy"],
       ["Food Safety", "/food-safety"],
     ] as const;

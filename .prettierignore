@@ -30,3 +30,5 @@ next-env.d.ts
 # OS / IDE junk
 .DS_Store
 Thumbs.db
+
+public/google*.html

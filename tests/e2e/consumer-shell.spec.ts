@@ -73,6 +73,7 @@ test.describe("Prompt 19-A & 19-B Flagship Consumer Shell & Food-First Discovery
       [`Cook with ${brandConfig.name}`, "/partner"],
       ["Chef Login", "/chef"],
       ["Terms", "/terms"],
+      ["Privacy Policy", "/privacy-policy"],
       ["Refund Policy", "/refund-policy"],
       ["Food Safety", "/food-safety"],
     ] as const) {

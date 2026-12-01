@@ -8,7 +8,7 @@ import { routes } from "@/config/routes";
 import { cn } from "@/lib/utils/cn";
 
 export interface PolicyShellSectionProps {
-  readonly activePolicy: "terms" | "refund-policy" | "food-safety";
+  readonly activePolicy: "terms" | "privacy-policy" | "refund-policy" | "food-safety";
   readonly badgeLabel: string;
   readonly headingId: string;
   readonly title: string;
@@ -19,6 +19,7 @@ export interface PolicyShellSectionProps {
 
 const POLICY_TABS = [
   { key: "terms", label: "Terms of Service", href: routes.public.terms },
+  { key: "privacy-policy", label: "Privacy Policy", href: routes.public.privacyPolicy },
   { key: "refund-policy", label: "Refund Policy", href: routes.public.refundPolicy },
   { key: "food-safety", label: "Food Safety", href: routes.public.foodSafety },
 ] as const;

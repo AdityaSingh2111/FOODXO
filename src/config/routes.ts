@@ -18,7 +18,7 @@ export const routes = {
     partnerApply: "/partner/apply",
     menu: "/menu",
     about: "/about",
-    privacy: "/privacy",
+    privacyPolicy: "/privacy-policy",
     terms: "/terms",
     refundPolicy: "/refund-policy",
     foodSafety: "/food-safety",

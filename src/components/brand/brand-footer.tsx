@@ -31,6 +31,7 @@ const HELP_LEGAL_LINKS = [
   { label: `Cook with ${brandConfig.name}`, href: routes.public.partner },
   { label: "Chef Login", href: routes.chef.dashboard },
   { label: "Terms", href: routes.public.terms },
+  { label: "Privacy Policy", href: routes.public.privacyPolicy },
   { label: "Refund Policy", href: routes.public.refundPolicy },
   { label: "Food Safety", href: routes.public.foodSafety },
 ] as const;
