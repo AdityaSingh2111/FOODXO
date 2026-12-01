@@ -26,6 +26,8 @@ import type { ActiveOrderPillData } from "@/features/orders/active-order-pill";
 export interface MarketplaceShellProps {
   /** Whether the visitor holds an authenticated Supabase SSR session. */
   isAuthenticated: boolean;
+  /** Optional signed-in full name rendered in the account menu. */
+  userName?: string | null | undefined;
   /** Optional signed-in email rendered in the account menu. */
   userEmail?: string | null | undefined;
   /** Live active roles determining Chef/Admin quick switchers. */
@@ -63,6 +65,7 @@ function isRouteActive(pathname: string, href: string): boolean {
  */
 export function MarketplaceShell({
   isAuthenticated,
+  userName,
   userEmail,
   roles = [],
   localities = [],
@@ -160,6 +163,7 @@ export function MarketplaceShell({
         initialLocationLabel={initialLocationLabel}
         initialSearchQuery={initialSearchQuery}
         isAuthenticated={isAuthenticated}
+        userName={userName}
         userEmail={userEmail}
         roles={roles}
         initialVegMode={initialVegMode}
@@ -193,7 +197,12 @@ export function MarketplaceShell({
 
       <BrandFooter hasBottomNav={showMobileBottomNav} />
 
-      <MobileBottomNav isAuthenticated={isAuthenticated} userEmail={userEmail} roles={roles} />
+      <MobileBottomNav
+        isAuthenticated={isAuthenticated}
+        userName={userName}
+        userEmail={userEmail}
+        roles={roles}
+      />
     </div>
   );
 }

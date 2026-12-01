@@ -29,7 +29,12 @@ export interface SessionUserSummary {
 }
 
 export interface NavigationSessionSummary extends SessionUserSummary {
+  readonly fullName: string | null;
   readonly roles: readonly UserRole[];
+}
+
+function normalizeDisplayName(raw: unknown): string {
+  return typeof raw === "string" ? raw.trim().slice(0, 100) : "";
 }
 
 function resolveOAuthDisplayName(metadata: unknown): string {
@@ -37,13 +42,18 @@ function resolveOAuthDisplayName(metadata: unknown): string {
     return "";
   }
   const record = metadata as Record<string, unknown>; // Safe: narrowed non-null metadata object.
-  const rawName =
-    typeof record.full_name === "string"
-      ? record.full_name
-      : typeof record.name === "string"
-        ? record.name
-        : "";
-  return rawName.trim().slice(0, 100);
+  const directCandidates = [record.full_name, record.name];
+  for (const candidate of directCandidates) {
+    const normalized = normalizeDisplayName(candidate);
+    if (normalized.length > 0) {
+      return normalized;
+    }
+  }
+
+  const givenName = normalizeDisplayName(record.given_name);
+  const familyName = normalizeDisplayName(record.family_name);
+  const combined = [givenName, familyName].filter((part) => part.length > 0).join(" ");
+  return combined.slice(0, 100);
 }
 
 /**
@@ -56,9 +66,10 @@ async function ensureOAuthProfileAndCustomerRole(userId: string, metadata: unkno
   }
 
   const svc = createServiceRoleClient();
+  const displayName = resolveOAuthDisplayName(metadata);
   const { data: existingProfile, error: profileReadError } = await svc
     .from("profiles")
-    .select("id")
+    .select("id, full_name")
     .eq("id", userId)
     .maybeSingle();
 
@@ -70,13 +81,22 @@ async function ensureOAuthProfileAndCustomerRole(userId: string, metadata: unkno
     const { error: upsertError } = await svc.from("profiles").upsert(
       {
         id: userId,
-        full_name: resolveOAuthDisplayName(metadata),
+        full_name: displayName,
         is_active: true,
       },
       { onConflict: "id", ignoreDuplicates: true }
     );
     if (upsertError) {
       throw upsertError;
+    }
+  } else if (existingProfile.full_name.trim().length === 0 && displayName.length > 0) {
+    // Backfill empty OAuth/signup profile names without overwriting user-edited names.
+    const { error: updateError } = await svc
+      .from("profiles")
+      .update({ full_name: displayName })
+      .eq("id", userId);
+    if (updateError) {
+      throw updateError;
     }
   }
 
@@ -202,17 +222,21 @@ export async function getOptionalNavigationSession(): Promise<NavigationSessionS
       return null;
     }
 
-    const { data: roleRows } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("profile_id", user.id)
-      .is("revoked_at", null);
+    const [rolesResult, profileResult] = await Promise.all([
+      supabase.from("user_roles").select("role").eq("profile_id", user.id).is("revoked_at", null),
+      supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
+    ]);
 
-    const roles = (roleRows ?? []).map((row) => row.role);
+    const roles = (rolesResult.data ?? []).map((row) => row.role);
+    const dbFullName = normalizeDisplayName(profileResult.data?.full_name);
+    // Display-only fallback when profile row is empty or still provisioning; roles remain DB-only.
+    const resolvedFullName =
+      dbFullName.length > 0 ? dbFullName : resolveOAuthDisplayName(user.user_metadata);
 
     return {
       userId: user.id,
       email: user.email ?? null,
+      fullName: resolvedFullName.length > 0 ? resolvedFullName : null,
       roles,
     };
   } catch {

@@ -50,6 +50,7 @@ export async function AuthenticatedMarketplaceShell({
   return (
     <MarketplaceShell
       isAuthenticated={session !== null}
+      userName={session?.fullName ?? null}
       userEmail={session?.email ?? null}
       roles={session?.roles ?? []}
       localities={localities}

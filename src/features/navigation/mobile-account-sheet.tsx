@@ -26,6 +26,8 @@ export interface MobileAccountSheetProps {
   readonly open: boolean;
   /** Callback invoked when open state changes. */
   readonly onOpenChange: (open: boolean) => void;
+  /** Signed-in full name shown prominently in the sheet header. */
+  readonly userName?: string | null | undefined;
   /** Signed-in user email shown in the sheet description. */
   readonly userEmail?: string | null | undefined;
   /** Verified active roles unlocking Chef and Admin portal links. */
@@ -44,11 +46,14 @@ const ACCOUNT_SHEET_LINKS = [
 export function MobileAccountSheet({
   open,
   onOpenChange,
+  userName,
   userEmail,
   roles = [],
 }: MobileAccountSheetProps) {
   const isChef = roles.includes("chef");
   const isAdmin = roles.includes("admin");
+  const trimmedName = userName?.trim() || null;
+  const trimmedEmail = userEmail?.trim() || null;
   const closeSheet = () => onOpenChange(false);
 
   return (
@@ -57,8 +62,11 @@ export function MobileAccountSheet({
         <BottomSheetHeader>
           <BrandLogo variant="full" size="sm" decorative className="mb-1" />
           <BottomSheetTitle>Your {brandConfig.name} account</BottomSheetTitle>
-          <BottomSheetDescription>
-            {userEmail ?? "Manage delivery addresses, orders, and portals."}
+          {trimmedName ? (
+            <p className="text-text-primary truncate text-base font-semibold">{trimmedName}</p>
+          ) : null}
+          <BottomSheetDescription className="truncate">
+            {trimmedEmail ?? "Manage delivery addresses, orders, and portals."}
           </BottomSheetDescription>
         </BottomSheetHeader>
 

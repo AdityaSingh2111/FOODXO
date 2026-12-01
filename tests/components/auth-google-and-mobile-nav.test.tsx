@@ -143,13 +143,15 @@ describe("Prompt 13-A Google OAuth, LoginForm Toggle & MobileBottomNav", () => {
     rerender(
       <MobileBottomNav
         isAuthenticated
+        userName="Meera Nair"
         userEmail="chef.admin@homefood.test"
         roles={["customer", "chef", "admin"]}
       />
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Account" }));
-    expect(await screen.findByText("chef.admin@homefood.test")).toBeInTheDocument();
+    expect(await screen.findByText("Meera Nair")).toBeInTheDocument();
+    expect(screen.getByText("chef.admin@homefood.test")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Saved addresses" })).toHaveAttribute(
       "href",
       "/addresses"
@@ -158,5 +160,16 @@ describe("Prompt 13-A Google OAuth, LoginForm Toggle & MobileBottomNav", () => {
     expect(screen.getByRole("link", { name: /Admin Portal/i })).toHaveAttribute("href", "/admin");
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
     expect(await axe(baseElement)).toHaveNoViolations();
+
+    // Falls back cleanly to email when userName is omitted or blank.
+    rerender(
+      <MobileBottomNav
+        isAuthenticated
+        userName="   "
+        userEmail="fallback.only@homefood.test"
+        roles={["customer"]}
+      />
+    );
+    expect(await screen.findByText("fallback.only@homefood.test")).toBeInTheDocument();
   });
 });

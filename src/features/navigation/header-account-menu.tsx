@@ -27,7 +27,9 @@ export type MarketplaceAccountRole = "customer" | "chef" | "admin" | "delivery_o
 export interface HeaderAccountMenuProps {
   /** Whether the visitor holds an active authenticated session. */
   readonly isAuthenticated: boolean;
-  /** Optional signed-in email surfaced cleanly in the menu header. */
+  /** Optional signed-in full name surfaced prominently in the menu header. */
+  readonly userName?: string | null | undefined;
+  /** Optional signed-in email surfaced as secondary identity or fallback in the menu header. */
   readonly userEmail?: string | null | undefined;
   /** Active database-verified roles controlling Chef/Admin one-click portal switchers. */
   readonly roles?: readonly MarketplaceAccountRole[] | undefined;
@@ -39,6 +41,7 @@ export interface HeaderAccountMenuProps {
  */
 export function HeaderAccountMenu({
   isAuthenticated,
+  userName,
   userEmail,
   roles = [],
 }: HeaderAccountMenuProps) {
@@ -82,6 +85,9 @@ export function HeaderAccountMenu({
 
   const isChef = roles.includes("chef");
   const isAdmin = roles.includes("admin");
+  const trimmedName = userName?.trim() || null;
+  const trimmedEmail = userEmail?.trim() || null;
+  const primaryIdentity = trimmedName ?? trimmedEmail;
 
   return (
     <div ref={containerRef} className="relative">
@@ -118,10 +124,13 @@ export function HeaderAccountMenu({
           aria-label="Account navigation menu"
           className="border-border bg-surface-overlay absolute right-0 z-[var(--z-dropdown)] mt-2 w-64 rounded-[var(--card-radius)] border p-2 shadow-lg"
         >
-          {userEmail ? (
+          {primaryIdentity ? (
             <div className="border-border-subtle mb-1.5 border-b px-3 py-2">
               <p className="text-text-tertiary text-xs">Signed in as</p>
-              <p className="text-text-primary truncate text-sm font-medium">{userEmail}</p>
+              <p className="text-text-primary truncate text-sm font-semibold">{primaryIdentity}</p>
+              {trimmedName && trimmedEmail ? (
+                <p className="text-text-secondary truncate text-xs">{trimmedEmail}</p>
+              ) : null}
             </div>
           ) : null}
 

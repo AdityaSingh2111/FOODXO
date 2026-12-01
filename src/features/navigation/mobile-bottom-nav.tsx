@@ -16,6 +16,8 @@ import type { MarketplaceAccountRole } from "@/features/navigation/header-accoun
 export interface MobileBottomNavProps {
   /** Whether the visitor holds an authenticated session. */
   readonly isAuthenticated: boolean;
+  /** Signed-in full name shown inside the account sheet. */
+  readonly userName?: string | null | undefined;
   /** Signed-in email shown inside the account sheet. */
   readonly userEmail?: string | null | undefined;
   /** Active database-verified roles controlling portal shortcuts inside the sheet. */
@@ -69,7 +71,12 @@ function ActiveTabIndicator() {
  * Route-aware glassmorphic bottom navigation bar (`lg:hidden`) respecting safe-area bottom insets
  * and rendering a Vaul `BottomSheet` for signed-in addresses, role switchers, and Sign Out.
  */
-export function MobileBottomNav({ isAuthenticated, userEmail, roles = [] }: MobileBottomNavProps) {
+export function MobileBottomNav({
+  isAuthenticated,
+  userName,
+  userEmail,
+  roles = [],
+}: MobileBottomNavProps) {
   const pathname = usePathname() ?? routes.public.home;
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -152,6 +159,7 @@ export function MobileBottomNav({ isAuthenticated, userEmail, roles = [] }: Mobi
         <MobileAccountSheet
           open={sheetOpen}
           onOpenChange={setSheetOpen}
+          userName={userName}
           userEmail={userEmail}
           roles={roles}
         />

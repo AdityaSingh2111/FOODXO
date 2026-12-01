@@ -82,6 +82,7 @@ describe("Prompt 12-A / 17-A MarketplaceHeader & Dual Shell", () => {
         activeLocalitySlug="indiranagar"
         onLocalityChange={onLocalityChangeMock}
         isAuthenticated
+        userName="Meera Nair"
         userEmail="chef.admin@homefood.test"
         roles={["customer", "chef", "admin"]}
         cartCount={2}
@@ -115,6 +116,7 @@ describe("Prompt 12-A / 17-A MarketplaceHeader & Dual Shell", () => {
     expect(pushMock).toHaveBeenCalledWith("/kitchens?locality=koramangala");
 
     clickBtn("Open account menu");
+    expect(screen.getByText("Meera Nair")).toBeInTheDocument();
     expect(screen.getByText("chef.admin@homefood.test")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Chef Portal" })).toHaveAttribute("href", "/chef");
     expect(screen.getByRole("link", { name: "Admin Portal" })).toHaveAttribute("href", "/admin");

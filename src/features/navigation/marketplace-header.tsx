@@ -44,6 +44,8 @@ export interface MarketplaceHeaderProps {
   readonly onLocalityChange?: ((localitySlug: string) => void) | undefined;
   /** Whether the visitor holds an authenticated SSR session. */
   readonly isAuthenticated: boolean;
+  /** Signed-in full name displayed inside the role-aware account menu. */
+  readonly userName?: string | null | undefined;
   /** Signed-in email displayed inside the role-aware account menu. */
   readonly userEmail?: string | null | undefined;
   /** Active roles unlocking Chef and Admin quick portal switchers. */
@@ -67,6 +69,7 @@ export function MarketplaceHeader({
   initialSearchQuery,
   onLocalityChange,
   isAuthenticated,
+  userName,
   userEmail,
   roles = [],
   cartCount,
@@ -195,6 +198,7 @@ export function MarketplaceHeader({
                 <div className="hidden lg:block">
                   <HeaderAccountMenu
                     isAuthenticated={isAuthenticated}
+                    userName={userName}
                     userEmail={userEmail}
                     roles={roles}
                   />

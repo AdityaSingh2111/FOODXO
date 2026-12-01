@@ -184,9 +184,16 @@ describe("Prompt 17-C Support Hub, Navigation Links & AuthBackButton", () => {
     footerRender.unmount();
 
     const menuRender = render(
-      <HeaderAccountMenu isAuthenticated userEmail="customer@example.test" roles={["customer"]} />
+      <HeaderAccountMenu
+        isAuthenticated
+        userName="Aarav Customer"
+        userEmail="customer@example.test"
+        roles={["customer"]}
+      />
     );
     fireEvent.click(menuRender.getByRole("button", { name: "Open account menu" }));
+    expect(menuRender.getByText("Aarav Customer")).toBeInTheDocument();
+    expect(menuRender.getByText("customer@example.test")).toBeInTheDocument();
     expect(menuRender.getByRole("link", { name: "Help & Support" })).toHaveAttribute(
       "href",
       "/support"
@@ -194,10 +201,24 @@ describe("Prompt 17-C Support Hub, Navigation Links & AuthBackButton", () => {
     expect(await axe(menuRender.container)).toHaveNoViolations();
     menuRender.unmount();
 
+    const fallbackMenuRender = render(
+      <HeaderAccountMenu isAuthenticated userEmail="only.email@example.test" roles={["customer"]} />
+    );
+    fireEvent.click(fallbackMenuRender.getByRole("button", { name: "Open account menu" }));
+    expect(fallbackMenuRender.getByText("only.email@example.test")).toBeInTheDocument();
+    expect(await axe(fallbackMenuRender.container)).toHaveNoViolations();
+    fallbackMenuRender.unmount();
+
     const navRender = render(
-      <MobileBottomNav isAuthenticated userEmail="customer@example.test" roles={["customer"]} />
+      <MobileBottomNav
+        isAuthenticated
+        userName="Aarav Customer"
+        userEmail="customer@example.test"
+        roles={["customer"]}
+      />
     );
     fireEvent.click(navRender.getByRole("button", { name: "Account" }));
+    expect(await navRender.findByText("Aarav Customer")).toBeInTheDocument();
     expect(await navRender.findByRole("link", { name: "Help & Support" })).toHaveAttribute(
       "href",
       "/support"
