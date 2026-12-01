@@ -20,6 +20,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/location/device-location", () => ({ clearDeviceLocation: vi.fn() }));
 
+import { resolveKitchenPhotoUrl } from "@/config/meal-photos";
 import { CravingChipsRail } from "@/features/discovery/craving-chips-rail";
 import { KitchenCard } from "@/features/discovery/kitchen-card";
 import { KitchenDirectoryFilters } from "@/features/discovery/kitchen-directory-filters";
@@ -124,10 +125,50 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
     expect(screen.queryByText(/FSSAI Reg:/i)).toBeNull();
     expect(screen.queryByText("13326011000421")).toBeNull();
     expect(screen.getByTestId("kitchen-tiffin-pill")).toHaveTextContent("Tiffins from ₹115/meal");
+    const fallbackImg = screen.getByRole("img", { name: "Tiffin Ghar Kitchen homestyle kitchen" });
+    expect(fallbackImg.getAttribute("src")).toMatch(/\/images\/meals\/.+\.jpg$/);
     expect(await axe(container)).toHaveNoViolations();
 
     fireEvent.click(screen.getByRole("button", { name: "Weekly Menu" }));
     expect(await screen.findByText("Dal Tadka + Jeera Rice")).toBeVisible();
+    expect(
+      screen
+        .getByRole("img", { name: "Lunch thali preview from Tiffin Ghar Kitchen" })
+        .getAttribute("src")
+    ).toMatch(/\/images\/meals\/.+\.jpg$/);
+  });
+
+  it("prefers custom coverPhotoUrl in resolveKitchenPhotoUrl & KitchenCard and falls back cleanly to /images/meals/*.jpg", async () => {
+    const customUrl = "https://cdn.example.test/kitchens/custom-cover.jpg";
+    expect(resolveKitchenPhotoUrl(customUrl, "tiffin-ghar-demo")).toBe(customUrl);
+    expect(resolveKitchenPhotoUrl("   ", "tiffin-ghar-demo")).toMatch(/^\/images\/meals\/.+\.jpg$/);
+    expect(resolveKitchenPhotoUrl(null, "tiffin-ghar-demo")).toBe(
+      resolveKitchenPhotoUrl(undefined, "tiffin-ghar-demo")
+    );
+
+    const { container } = render(
+      <main>
+        <h1>Home Kitchens</h1>
+        <h2>Featured</h2>
+        <KitchenCard
+          kitchen={{
+            id: "k-custom",
+            slug: "spice-hearth-demo",
+            displayName: "Spice Hearth Kitchen",
+            description: "Regional thalis prepared fresh.",
+            isAcceptingOrders: true,
+            fssaiNumber: "13326011000892",
+            coverPhotoUrl: customUrl,
+          }}
+        />
+      </main>
+    );
+
+    const photoFrame = screen.getByTestId("kitchen-card-photo");
+    const img = screen.getByRole("img", { name: "Spice Hearth Kitchen homestyle kitchen" });
+    expect(photoFrame).toContainElement(img);
+    expect(img).toHaveAttribute("src", customUrl);
+    expect(await axe(container)).toHaveNoViolations();
   });
 
   it("renders borderless KitchenDirectoryFilters with Clear, Open now, Daily Tiffins, and kitchen count", async () => {
@@ -171,6 +212,13 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
       "/kitchens"
     );
     expect(screen.queryByRole("link", { name: "Partner as a Home Chef" })).toBeNull();
+    expect(
+      screen
+        .getByRole("img", {
+          name: "Overhead spread of warm Indian home-cooked dishes, dal, paneer, and phulkas",
+        })
+        .getAttribute("src")
+    ).toMatch(/\/images\/meals\/kitchen-hero-platter\.jpg$/);
     expect(await axe(container)).toHaveNoViolations();
   });
 });

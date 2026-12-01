@@ -144,6 +144,8 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
           ),
           maxPerOrder: item.max_per_order,
           imageUrl: dish?.photo_url ?? null,
+          photoUrl: dish?.photo_url ?? null,
+          category: dish?.category ?? schedule.meal_slot,
         };
       }),
   }));

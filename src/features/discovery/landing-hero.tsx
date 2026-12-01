@@ -1,11 +1,12 @@
 // src/features/discovery/landing-hero.tsx
 // Compact food-first consumer hero keeping live kitchens above or near the mobile fold.
 import { Clock, ShieldCheck } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 
-import { CulinaryArtwork } from "@/components/patterns";
 import { Badge, Button, Card, CardContent } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
+import { CURATED_MEAL_PHOTOS } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
 
 export interface LandingLocalityPill {
@@ -75,8 +76,17 @@ export function LandingHero({ localities = [], activeKitchenCount }: LandingHero
 
         <div className="hidden lg:col-span-5 lg:block">
           <Card className="hero-platter-float border-border bg-surface-raised/90 overflow-hidden shadow-md backdrop-blur-sm">
-            <div className="from-primary-subtle via-surface to-surface-muted border-border-subtle relative aspect-[16/10] w-full border-b bg-gradient-to-br p-4">
-              <CulinaryArtwork variant="hero-platter" />
+            <div className="from-primary-subtle via-surface to-surface-muted border-border-subtle relative aspect-[16/10] w-full overflow-hidden border-b bg-gradient-to-br">
+              <Image
+                unoptimized
+                fill
+                loading="eager"
+                decoding="sync"
+                src={CURATED_MEAL_PHOTOS.kitchenHeroPlatter}
+                alt="Overhead spread of warm Indian home-cooked dishes, dal, paneer, and phulkas"
+                sizes="(max-width: 1024px) 0px, 40vw"
+                className="object-cover"
+              />
             </div>
 
             <CardContent className="space-y-2 p-4">

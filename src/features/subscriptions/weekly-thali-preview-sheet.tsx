@@ -2,9 +2,12 @@
 // Responsive Mon-Sun weekly menu preview modal with today highlight and ?tab=plans deep-link.
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 
 import { Badge, Button, ResponsiveModal } from "@/components/ui";
+import { resolveDishPhotoUrl } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
 import { formatInrFromPaise } from "@/lib/utils/money";
 
@@ -22,6 +25,8 @@ export interface WeeklyThaliPreviewSheetProps {
   readonly kitchenSlug: string;
   readonly preview: WeeklyThaliPreviewData;
   readonly lowestPerMealPaise: number | null;
+  readonly coverPhotoUrl?: string | null | undefined;
+  readonly coverImageUrl?: string | null | undefined;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }
@@ -57,11 +62,18 @@ export function WeeklyThaliPreviewSheet({
   kitchenSlug,
   preview,
   lowestPerMealPaise,
+  coverPhotoUrl,
+  coverImageUrl,
   open,
   onOpenChange,
 }: WeeklyThaliPreviewSheetProps) {
+  const [imageFailed, setImageFailed] = useState(false);
   const todayKey = getTodayIstKey();
   const slotLabel = SLOT_LABELS[preview.mealSlot];
+  const resolvedPhotoUrl = resolveDishPhotoUrl(
+    coverPhotoUrl ?? coverImageUrl,
+    `${preview.planName}-${preview.mealSlot}`
+  );
   const hasSunday = preview.serviceDays === "everyday" || Boolean(preview.menu.sun);
   const visibleRows = hasSunday
     ? WEEKDAY_LABELS.filter((row) => Boolean(preview.menu[row.key]))
@@ -90,6 +102,21 @@ export function WeeklyThaliPreviewSheet({
         </div>
       }
     >
+      {!imageFailed ? (
+        <div className="border-border-subtle bg-surface-muted relative mb-3 aspect-[16/9] max-h-36 w-full overflow-hidden rounded-[var(--card-radius)] border">
+          <Image
+            unoptimized
+            fill
+            loading="eager"
+            decoding="sync"
+            src={resolvedPhotoUrl}
+            alt={`${slotLabel} thali preview from ${kitchenName}`}
+            sizes="(max-width: 640px) 100vw, 480px"
+            className="object-cover"
+            onError={() => setImageFailed(true)}
+          />
+        </div>
+      ) : null}
       <ul className="space-y-2" aria-label="Weekly tiffin menu">
         {visibleRows.map(({ key, label }) => {
           const isToday = key === todayKey;

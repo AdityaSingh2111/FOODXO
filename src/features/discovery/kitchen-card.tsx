@@ -9,6 +9,7 @@ import { useState } from "react";
 
 import { CulinaryArtwork, DietaryMark } from "@/components/patterns";
 import { Badge, Button, Card, CardDescription, CardTitle, StatusIndicator } from "@/components/ui";
+import { resolveKitchenPhotoUrl } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
 import { SlotCountdownBadge } from "@/features/discovery/slot-countdown-badge";
 import { WeeklyThaliPreviewSheet } from "@/features/subscriptions/weekly-thali-preview-sheet";
@@ -30,6 +31,7 @@ export interface PublicKitchenCardData {
   readonly nextSlotLabel?: string | null | undefined;
   readonly nextCutoffAt?: string | null | undefined;
   readonly coverImageUrl?: string | null | undefined;
+  readonly coverPhotoUrl?: string | null | undefined;
   readonly isPureVeg?: boolean | undefined;
   readonly dietaryTypes?: readonly DietaryType[] | undefined;
   readonly hasTiffinPlans?: boolean | undefined;
@@ -60,7 +62,11 @@ export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
 
-  const showPhoto = Boolean(kitchen.coverImageUrl) && !imageFailed;
+  const resolvedPhotoUrl = resolveKitchenPhotoUrl(
+    kitchen.coverPhotoUrl ?? kitchen.coverImageUrl,
+    kitchen.slug
+  );
+  const showPhoto = !imageFailed;
   const dietaryList = kitchen.dietaryTypes ?? [];
   const showTiffinPill =
     Boolean(kitchen.hasTiffinPlans) &&
@@ -77,13 +83,13 @@ export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
           data-testid="kitchen-card-photo"
           className="from-primary-subtle via-surface-muted to-surface relative aspect-[16/10] w-full overflow-hidden bg-gradient-to-br"
         >
-          {showPhoto && kitchen.coverImageUrl ? (
+          {showPhoto ? (
             <Image
               unoptimized
               fill
               loading="eager"
               decoding="sync"
-              src={kitchen.coverImageUrl}
+              src={resolvedPhotoUrl}
               alt={`${kitchen.displayName} homestyle kitchen`}
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
               className="object-cover"
@@ -223,6 +229,7 @@ export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
           kitchenSlug={kitchen.slug}
           preview={kitchen.weeklyMenuPreview}
           lowestPerMealPaise={kitchen.lowestPerMealPaise ?? null}
+          coverPhotoUrl={kitchen.coverPhotoUrl ?? kitchen.coverImageUrl ?? null}
           open={previewOpen}
           onOpenChange={setPreviewOpen}
         />

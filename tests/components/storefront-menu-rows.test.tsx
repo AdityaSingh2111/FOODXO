@@ -14,6 +14,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+import { resolveDishPhotoUrl } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
 import { KitchenStickySubheader } from "@/features/discovery/kitchen-sticky-subheader";
 import { ScheduleDishCard } from "@/features/discovery/schedule-dish-card";
@@ -80,6 +81,9 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Rajma Chawal Bowl" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Rajma Chawal Bowl" }).getAttribute("src")).toMatch(
+      /\/images\/meals\/rajma-chawal\.jpg$/
+    );
     expect(screen.getByText("Only 3 portions left")).toBeInTheDocument();
     expect(screen.getByText("450g · Max 4")).toBeInTheDocument();
     expect(screen.getByText("Contains Dairy")).toBeInTheDocument();
@@ -125,6 +129,52 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
 
     expect(screen.getByText("Sold out")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add Rajma Chawal Bowl" })).toBeDisabled();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("prefers custom photoUrl in resolveDishPhotoUrl & ScheduleDishCard and falls back deterministically to /images/meals/*.jpg", async () => {
+    const customUrl = "https://cdn.example.test/kitchens/k1/dishes/custom-thali.jpg";
+    expect(resolveDishPhotoUrl(customUrl, "Breakfast Box-breakfast")).toBe(customUrl);
+    expect(resolveDishPhotoUrl(null, "Morning Meal-breakfast")).toBe(
+      "/images/meals/aloo-paratha.jpg"
+    );
+    expect(resolveDishPhotoUrl("", "Evening Curry-dinner")).toBe(
+      "/images/meals/paneer-lababdar.jpg"
+    );
+    expect(resolveDishPhotoUrl(undefined, "Chef Special")).toMatch(/^\/images\/meals\/.+\.jpg$/);
+
+    const { container } = render(
+      <main>
+        <h1>Menu</h1>
+        <h2>Meal Slots</h2>
+        <ScheduleDishCard
+          item={{ ...SAMPLE_DISH, photoUrl: customUrl, category: "dinner" }}
+          quantity={0}
+          slotDisabled={false}
+          onAdjustQuantity={vi.fn()}
+        />
+        <ScheduleDishCard
+          item={{
+            ...SAMPLE_DISH,
+            menuScheduleItemId: "msi-breakfast",
+            name: "Ghar Special",
+            category: "breakfast",
+            imageUrl: null,
+          }}
+          quantity={0}
+          slotDisabled={false}
+          onAdjustQuantity={vi.fn()}
+        />
+      </main>
+    );
+
+    expect(screen.getByRole("img", { name: "Rajma Chawal Bowl" })).toHaveAttribute(
+      "src",
+      customUrl
+    );
+    expect(screen.getByRole("img", { name: "Ghar Special" }).getAttribute("src")).toMatch(
+      /\/images\/meals\/aloo-paratha\.jpg$/
+    );
     expect(await axe(container)).toHaveNoViolations();
   });
 

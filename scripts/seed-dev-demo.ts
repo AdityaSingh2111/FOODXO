@@ -95,7 +95,7 @@ export const DEMO_KITCHENS = [
         allergenTags: ["peanuts", "dairy"],
         basePricePaise: 9500,
         packagingFeePaise: 1000,
-        photoUrl: "/images/demo/tiffin-thali.svg",
+        photoUrl: "/images/meals/aloo-paratha.jpg",
       },
       {
         name: "Rajma Chawal Comfort Bowl",
@@ -107,7 +107,7 @@ export const DEMO_KITCHENS = [
         allergenTags: ["dairy"],
         basePricePaise: 14000,
         packagingFeePaise: 1000,
-        photoUrl: "/images/demo/rajma-chawal.svg",
+        photoUrl: "/images/meals/rajma-chawal.jpg",
       },
       {
         name: "Homestyle Dal Tadka & Phulka Thali",
@@ -119,7 +119,7 @@ export const DEMO_KITCHENS = [
         allergenTags: ["gluten", "dairy"],
         basePricePaise: 16000,
         packagingFeePaise: 1500,
-        photoUrl: "/images/demo/dal-tadka.svg",
+        photoUrl: "/images/meals/dal-tadka-roti.jpg",
       },
       {
         name: "Palak Paneer & Phulka Dinner Thali",
@@ -131,6 +131,7 @@ export const DEMO_KITCHENS = [
         allergenTags: ["dairy", "gluten"],
         basePricePaise: 17500,
         packagingFeePaise: 1500,
+        photoUrl: "/images/meals/paneer-lababdar.jpg",
       },
       {
         name: "Jeera Aloo & Moong Khichdi",
@@ -142,6 +143,7 @@ export const DEMO_KITCHENS = [
         allergenTags: ["dairy"],
         basePricePaise: 11500,
         packagingFeePaise: 1000,
+        photoUrl: "/images/meals/veg-thali.jpg",
       },
     ],
   },
@@ -169,7 +171,7 @@ export const DEMO_KITCHENS = [
         allergenTags: ["dairy", "gluten"],
         basePricePaise: 15500,
         packagingFeePaise: 1000,
-        photoUrl: "/images/demo/paneer-masala.svg",
+        photoUrl: "/images/meals/paneer-lababdar.jpg",
       },
       {
         name: "Masala Omelette & Roasted Pav",
@@ -180,7 +182,7 @@ export const DEMO_KITCHENS = [
         allergenTags: ["egg", "gluten", "dairy"],
         basePricePaise: 11000,
         packagingFeePaise: 1000,
-        photoUrl: "/images/demo/spice-hearth-cover.svg",
+        photoUrl: "/images/meals/aloo-paratha.jpg",
       },
       {
         name: "Malabar Fish Curry & Red Rice",
@@ -192,6 +194,7 @@ export const DEMO_KITCHENS = [
         allergenTags: ["fish"],
         basePricePaise: 23500,
         packagingFeePaise: 2000,
+        photoUrl: "/images/meals/kitchen-hero-platter.jpg",
       },
       {
         name: "Palak Chana Masala Bowl",
@@ -203,21 +206,26 @@ export const DEMO_KITCHENS = [
         allergenTags: ["gluten"],
         basePricePaise: 14500,
         packagingFeePaise: 1000,
+        photoUrl: "/images/meals/dal-tadka-roti.jpg",
       },
     ],
   },
 ] as const;
 
 /**
- * Local demo dish photo URLs served from public/images/demo/. Keyed by dish name.
+ * Local demo dish photo URLs served from public/images/meals/. Keyed by dish name.
  * Used by the seed to assign photo_url to menu_items so photo-first cards render immediately in dev.
  */
 export const DEMO_DISH_PHOTO_URLS: Readonly<Record<string, string>> = {
-  "Poha, Sprouts & Masala Chai Box": "/images/demo/tiffin-thali.svg",
-  "Rajma Chawal Comfort Bowl": "/images/demo/rajma-chawal.svg",
-  "Homestyle Dal Tadka & Phulka Thali": "/images/demo/dal-tadka.svg",
-  "Paneer Bhurji Millet Wraps": "/images/demo/paneer-masala.svg",
-  "Masala Omelette & Roasted Pav": "/images/demo/spice-hearth-cover.svg",
+  "Poha, Sprouts & Masala Chai Box": "/images/meals/aloo-paratha.jpg",
+  "Rajma Chawal Comfort Bowl": "/images/meals/rajma-chawal.jpg",
+  "Homestyle Dal Tadka & Phulka Thali": "/images/meals/dal-tadka-roti.jpg",
+  "Palak Paneer & Phulka Dinner Thali": "/images/meals/paneer-lababdar.jpg",
+  "Jeera Aloo & Moong Khichdi": "/images/meals/veg-thali.jpg",
+  "Paneer Bhurji Millet Wraps": "/images/meals/paneer-lababdar.jpg",
+  "Masala Omelette & Roasted Pav": "/images/meals/aloo-paratha.jpg",
+  "Malabar Fish Curry & Red Rice": "/images/meals/kitchen-hero-platter.jpg",
+  "Palak Chana Masala Bowl": "/images/meals/dal-tadka-roti.jpg",
 };
 
 export const DEMO_ORDER_KEYS = {

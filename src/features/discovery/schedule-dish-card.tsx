@@ -8,6 +8,7 @@ import { useState } from "react";
 
 import { CulinaryArtwork, DietaryMark, MoneyDisplay } from "@/components/patterns";
 import { Badge } from "@/components/ui";
+import { resolveDishPhotoUrl } from "@/config/meal-photos";
 import { cn } from "@/lib/utils/cn";
 
 import type { DietaryType } from "@/lib/validation/catalog.schema";
@@ -25,11 +26,15 @@ export interface ScheduleMenuItemView {
   readonly remainingPortions: number;
   readonly maxPerOrder: number;
   readonly imageUrl?: string | null | undefined;
+  readonly photoUrl?: string | null | undefined;
+  readonly category?: string | null | undefined;
 }
 
 export interface ScheduleDishCardProps {
   /** Dish entry bound to a published meal schedule. */
   readonly item: ScheduleMenuItemView;
+  /** Meal slot context (`breakfast`, `lunch`, `snacks`, `dinner`) used for photo fallback matching. */
+  readonly mealSlot?: string | undefined;
   /** Currently selected portion count for this dish. */
   readonly quantity: number;
   /** Disables ordering interactions when slot cutoff passed or kitchen paused. */
@@ -56,6 +61,7 @@ const ARTWORK_BY_DIET = {
  */
 export function ScheduleDishCard({
   item,
+  mealSlot,
   quantity,
   slotDisabled,
   onAdjustQuantity,
@@ -65,7 +71,11 @@ export function ScheduleDishCard({
   const cap = Math.max(0, Math.min(item.remainingPortions, item.maxPerOrder));
   const soldOut = item.remainingPortions <= 0;
   const lowStock = !soldOut && item.remainingPortions <= 5;
-  const showPhoto = Boolean(item.imageUrl) && !imageFailed;
+  const resolvedPhotoUrl = resolveDishPhotoUrl(
+    item.photoUrl ?? item.imageUrl,
+    `${item.name}-${item.category ?? mealSlot ?? ""}`
+  );
+  const showPhoto = !imageFailed;
   const addDisabled = slotDisabled || cap <= 0;
 
   return (
@@ -128,13 +138,13 @@ export function ScheduleDishCard({
             soldOut && "grayscale"
           )}
         >
-          {showPhoto && item.imageUrl ? (
+          {showPhoto ? (
             <Image
               unoptimized
               fill
               loading="eager"
               decoding="sync"
-              src={item.imageUrl}
+              src={resolvedPhotoUrl}
               alt={item.name}
               sizes="108px"
               className="object-cover"

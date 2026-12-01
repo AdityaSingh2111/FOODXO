@@ -88,6 +88,7 @@ export function ScheduleSlotSection({
             <ScheduleDishCard
               key={item.menuScheduleItemId}
               item={item}
+              mealSlot={schedule.mealSlot}
               quantity={selectedQuantities?.[item.menuScheduleItemId] ?? 0}
               slotDisabled={slotDisabled}
               onAdjustQuantity={(delta) => onAdjustQuantity(item, delta)}

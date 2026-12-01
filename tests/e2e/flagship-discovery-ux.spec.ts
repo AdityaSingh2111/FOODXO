@@ -158,7 +158,7 @@ test.describe("Prompt 17-A Consolidated Header Search, Active Areas Single Sourc
     await page.goto("/kitchens");
     await expect(page.getByRole("heading", { name: "Tiffin Ghar Kitchen" })).toBeVisible();
 
-    const demoImgs = page.locator('img[src*="/images/demo/"]');
+    const demoImgs = page.locator('img[src*="/images/meals/"]');
     const count = await demoImgs.count();
     expect(count).toBeGreaterThan(0);
     for (let i = 0; i < count; i += 1) {
@@ -170,7 +170,7 @@ test.describe("Prompt 17-A Consolidated Header Search, Active Areas Single Sourc
     await assertNoHorizontalOverflow(page);
 
     await page.goto("/kitchens/tiffin-ghar-demo");
-    const dishImgs = page.locator('img[src*="/images/demo/"]');
+    const dishImgs = page.locator('img[src*="/images/meals/"]');
     const dishImgCount = await dishImgs.count();
     expect(dishImgCount).toBeGreaterThan(0);
     await dishImgs.first().scrollIntoViewIfNeeded();

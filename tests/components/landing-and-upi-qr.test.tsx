@@ -111,7 +111,7 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("renders dietary CulinaryArtwork fallback SVG inside ScheduleDishCard when photo is absent", async () => {
+  it("renders curated meal photography inside ScheduleDishCard when photo is absent and falls back to CulinaryArtwork on error", async () => {
     const { container } = render(
       <main>
         <h1>Menu</h1>
@@ -137,8 +137,12 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
       </main>
     );
 
-    expect(container.querySelector("svg circle")).not.toBeNull();
+    const img = screen.getByRole("img", { name: "Ghar Ka Thali" });
+    expect(img.getAttribute("src")).toMatch(/\/images\/meals\/veg-thali\.jpg$/);
     expect(await axe(container)).toHaveNoViolations();
+
+    fireEvent.error(img);
+    expect(container.querySelector("svg circle")).not.toBeNull();
   });
 
   it("renders scannable UPI QR Code SVG, Copy ID, UPI deep link, validates 12-digit UTR, and passes axe", async () => {
