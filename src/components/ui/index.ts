@@ -62,6 +62,9 @@ export type { ErrorStateProps } from "./error-state";
 export { Input } from "./input";
 export type { InputProps } from "./input";
 
+export { LinkPendingOverlay, LinkPendingPulse, LinkPendingSpinner } from "./link-pending-indicator";
+export type { LinkPendingIndicatorProps } from "./link-pending-indicator";
+
 export { NavigationShell } from "./navigation-shell";
 export type { NavigationItem, NavigationShellProps } from "./navigation-shell";
 
@@ -85,6 +88,9 @@ export type { SkeletonProps } from "./skeleton";
 
 export { StatusIndicator, statusIndicatorVariants } from "./status-indicator";
 export type { StatusIndicatorProps } from "./status-indicator";
+
+export { SubmitButton } from "./submit-button";
+export type { SubmitButtonProps } from "./submit-button";
 
 export { Switch } from "./switch";
 export type { SwitchProps } from "./switch";

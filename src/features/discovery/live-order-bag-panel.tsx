@@ -162,6 +162,7 @@ export function LiveOrderBagPanel({
                     type="button"
                     variant="outline"
                     size="md"
+                    preventDoubleClick={false}
                     disabled={slotDisabled || quantity <= 0}
                     onClick={() => onAdjustQuantity(item, -1)}
                     aria-label={`Remove one ${item.name} from bag`}
@@ -179,6 +180,7 @@ export function LiveOrderBagPanel({
                     type="button"
                     variant="outline"
                     size="md"
+                    preventDoubleClick={false}
                     disabled={slotDisabled || quantity >= cap}
                     onClick={() => onAdjustQuantity(item, 1)}
                     aria-label={`Add one more ${item.name} in bag`}

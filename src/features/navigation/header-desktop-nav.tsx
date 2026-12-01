@@ -4,6 +4,7 @@
 
 import Link from "next/link";
 
+import { LinkPendingSpinner } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/utils/cn";
 
@@ -43,13 +44,14 @@ export function HeaderDesktopNav({ pathname }: HeaderDesktopNavProps) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "focus-visible:outline-focus-ring inline-flex min-h-[var(--btn-height-md)] items-center rounded-[var(--radius-md)] px-2 text-sm font-medium whitespace-nowrap transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 xl:px-3",
+              "focus-visible:outline-focus-ring inline-flex min-h-[var(--btn-height-md)] items-center gap-1.5 rounded-[var(--radius-md)] px-2 text-sm font-medium whitespace-nowrap transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 xl:px-3",
               active
                 ? "bg-primary-subtle text-primary font-semibold"
                 : "text-text-secondary hover:bg-surface-muted hover:text-text-primary"
             )}
           >
-            {item.label}
+            <span>{item.label}</span>
+            <LinkPendingSpinner />
           </Link>
         );
       })}

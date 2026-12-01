@@ -108,6 +108,7 @@ export function MobileFilterSheet({
             <Button
               type="button"
               size="md"
+              preventDoubleClick={false}
               variant={draft.diet === "pure_veg" ? "primary" : "outline"}
               aria-pressed={draft.diet === "pure_veg"}
               onClick={() =>
@@ -132,6 +133,7 @@ export function MobileFilterSheet({
                   key={slot}
                   type="button"
                   size="md"
+                  preventDoubleClick={false}
                   variant={draft.slot === slot ? "primary" : "outline"}
                   aria-pressed={draft.slot === slot}
                   onClick={() =>
@@ -153,6 +155,7 @@ export function MobileFilterSheet({
               <Button
                 type="button"
                 size="md"
+                preventDoubleClick={false}
                 variant={draft.tiffin ? "primary" : "outline"}
                 aria-pressed={draft.tiffin}
                 onClick={() => setDraft((prev) => ({ ...prev, tiffin: !prev.tiffin }))}
@@ -163,6 +166,7 @@ export function MobileFilterSheet({
               <Button
                 type="button"
                 size="md"
+                preventDoubleClick={false}
                 variant={draft.sort === "price_asc" ? "primary" : "outline"}
                 aria-pressed={draft.sort === "price_asc"}
                 onClick={() =>

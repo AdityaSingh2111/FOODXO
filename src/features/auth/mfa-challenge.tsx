@@ -10,13 +10,13 @@ import { useState } from "react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { OfflineGuardBanner } from "@/components/patterns";
 import {
-  Button,
   Card,
   CardContent,
   CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
+  SubmitButton,
   toast,
 } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
@@ -185,9 +185,9 @@ export function MfaChallenge({ initialMode, existingFactorId, nextPath }: MfaCha
             AAL2 verified session required for admin tools.
           </p>
           <form action={signOutAction}>
-            <Button type="submit" variant="ghost" size="md">
+            <SubmitButton variant="ghost" size="md" pendingLabel="Signing out…">
               Sign out
-            </Button>
+            </SubmitButton>
           </form>
         </CardFooter>
       </Card>

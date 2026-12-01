@@ -14,6 +14,7 @@ import {
   BottomSheetHeader,
   BottomSheetTitle,
   Button,
+  SubmitButton,
 } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
@@ -114,15 +115,15 @@ export function MobileAccountSheet({
           ) : null}
 
           <form action={signOutAction} className="border-border-subtle border-t pt-2">
-            <Button
-              type="submit"
+            <SubmitButton
               variant="ghost"
               size="md"
+              pendingLabel="Signing out…"
               className="text-error hover:bg-error-bg w-full justify-start gap-2.5"
             >
               <LogOut aria-hidden="true" className="size-4" />
               <span>Sign out</span>
-            </Button>
+            </SubmitButton>
           </form>
         </nav>
       </BottomSheetContent>

@@ -22,7 +22,7 @@ import { usePathname } from "next/navigation";
 import { BrandFooter } from "@/components/brand/brand-footer";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { OfflineGuardBanner } from "@/components/patterns";
-import { Button, NavigationShell } from "@/components/ui";
+import { NavigationShell, SubmitButton } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { signOutAction } from "@/server/actions/auth.actions";
 
@@ -117,10 +117,10 @@ export function PortalShell({
       </Link>
 
       <form action={signOutAction} className="shrink-0">
-        <Button type="submit" variant="ghost" size="md" aria-label="Sign out">
+        <SubmitButton variant="ghost" size="md" aria-label="Sign out">
           <LogOut aria-hidden="true" className="size-4" />
           <span className="lg:hidden">Sign out</span>
-        </Button>
+        </SubmitButton>
       </form>
     </div>
   );

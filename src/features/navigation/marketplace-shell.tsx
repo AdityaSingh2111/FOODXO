@@ -9,7 +9,7 @@ import { usePathname } from "next/navigation";
 import { BrandFooter } from "@/components/brand/brand-footer";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { OfflineGuardBanner } from "@/components/patterns";
-import { Button, NavigationShell } from "@/components/ui";
+import { Button, NavigationShell, SubmitButton } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { MarketplaceHeader } from "@/features/navigation/marketplace-header";
@@ -125,9 +125,9 @@ export function MarketplaceShell({
         </Link>
         {isAuthenticated ? (
           <form action={signOutAction} className="shrink-0">
-            <Button type="submit" variant="ghost" size="md" aria-label="Sign out">
+            <SubmitButton variant="ghost" size="md" aria-label="Sign out">
               <LogOut aria-hidden="true" className="size-4" />
-            </Button>
+            </SubmitButton>
           </form>
         ) : (
           <Button asChild variant="outline" size="md" className="shrink-0">

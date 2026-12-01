@@ -195,6 +195,7 @@ export function ScheduleCartBuilder({
                   key={option.value}
                   type="button"
                   size="md"
+                  preventDoubleClick={false}
                   variant={dietaryFilter === option.value ? "primary" : "outline"}
                   aria-pressed={dietaryFilter === option.value}
                   onClick={() => setDietaryFilter(option.value)}

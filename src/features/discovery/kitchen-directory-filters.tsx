@@ -122,6 +122,7 @@ export function KitchenDirectoryFilters({
               type="button"
               variant={pill.active ? "primary" : "outline"}
               size="md"
+              preventDoubleClick={false}
               aria-pressed={pill.active}
               onClick={() => pushState({ ...currentState, ...pill.patch }, true)}
               className={PILL_CLASS}

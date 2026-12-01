@@ -8,7 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { Button } from "@/components/ui";
+import { Button, LinkPendingSpinner } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { GlobalCartDrawer } from "@/features/cart/global-cart-drawer";
@@ -140,9 +140,10 @@ export function MarketplaceHeader({
                 href={routes.public.home}
                 aria-label={brandConfig.name}
                 tabIndex={shouldCollapseRow1 ? -1 : undefined}
-                className="text-text-primary focus-visible:outline-focus-ring col-start-1 row-start-1 inline-flex min-h-[var(--control-hit-size)] shrink-0 items-center rounded-[var(--radius-md)] pr-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 lg:order-1"
+                className="text-text-primary focus-visible:outline-focus-ring col-start-1 row-start-1 inline-flex min-h-[var(--control-hit-size)] shrink-0 items-center gap-1.5 rounded-[var(--radius-md)] pr-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 lg:order-1"
               >
                 <BrandLogo variant="full" size="sm" decorative />
+                <LinkPendingSpinner />
               </Link>
 
               <button

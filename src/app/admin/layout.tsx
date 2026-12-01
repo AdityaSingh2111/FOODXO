@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { Button, ErrorState } from "@/components/ui";
+import { Button, ErrorState, SubmitButton } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { PortalShell } from "@/features/navigation/portal-shell";
@@ -70,9 +70,9 @@ export default async function AdminPortalLayout({ children }: { children: React.
                 <Link href={routes.public.home}>Return to {brandConfig.name}</Link>
               </Button>
               <form action={signOutAction}>
-                <Button type="submit" variant="ghost" size="md">
+                <SubmitButton variant="ghost" size="md" pendingLabel="Signing out…">
                   Sign out
-                </Button>
+                </SubmitButton>
               </form>
             </div>
           }

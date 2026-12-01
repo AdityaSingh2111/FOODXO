@@ -17,7 +17,7 @@ import {
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { Badge, Button } from "@/components/ui";
+import { Badge, Button, SubmitButton } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/utils/cn";
 import { signOutAction } from "@/server/actions/auth.actions";
@@ -196,15 +196,15 @@ export function HeaderAccountMenu({
 
           <div className="border-border-subtle mt-1.5 border-t pt-1.5">
             <form action={signOutAction}>
-              <Button
-                type="submit"
+              <SubmitButton
                 variant="ghost"
                 size="md"
+                pendingLabel="Signing out…"
                 className="text-text-secondary hover:text-error w-full justify-start"
               >
                 <LogOut aria-hidden="true" className="size-4" />
                 <span>Sign out</span>
-              </Button>
+              </SubmitButton>
             </form>
           </div>
         </div>

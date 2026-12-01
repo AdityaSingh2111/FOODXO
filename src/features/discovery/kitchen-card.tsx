@@ -8,7 +8,15 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { CulinaryArtwork, DietaryMark } from "@/components/patterns";
-import { Badge, Button, Card, CardDescription, CardTitle, StatusIndicator } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  CardDescription,
+  CardTitle,
+  LinkPendingOverlay,
+  StatusIndicator,
+} from "@/components/ui";
 import { resolveKitchenPhotoUrl } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
 import { SlotCountdownBadge } from "@/features/discovery/slot-countdown-badge";
@@ -77,7 +85,7 @@ export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
     <>
       <Card
         data-testid="kitchen-card"
-        className="bg-surface relative flex flex-col overflow-hidden rounded-[20px] border-0 shadow-sm transition-all duration-150 hover:shadow-md active:scale-[0.985] motion-reduce:transform-none motion-reduce:active:scale-100"
+        className="bg-surface relative flex flex-col overflow-hidden rounded-[20px] border-0 shadow-sm transition-all duration-150 hover:shadow-md active:scale-[0.99] motion-reduce:transform-none motion-reduce:active:scale-100"
       >
         <div
           data-testid="kitchen-card-photo"
@@ -157,6 +165,7 @@ export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
                 className="focus-visible:outline-focus-ring rounded-[var(--radius-sm)] after:absolute after:inset-0 after:z-[1] focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 {kitchen.displayName}
+                <LinkPendingOverlay />
               </Link>
             </CardTitle>
 

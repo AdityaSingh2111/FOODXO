@@ -7,6 +7,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
+import { LinkPendingPulse } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { MobileAccountSheet } from "@/features/navigation/mobile-account-sheet";
 import { cn } from "@/lib/utils/cn";
@@ -114,6 +115,7 @@ export function MobileBottomNav({
                 )}
               >
                 {active ? <ActiveTabIndicator /> : null}
+                <LinkPendingPulse />
                 <Icon aria-hidden="true" className="size-4" />
                 <span>{tab.label}</span>
               </Link>
@@ -148,6 +150,7 @@ export function MobileBottomNav({
               )}
             >
               {isAccountActive ? <ActiveTabIndicator /> : null}
+              <LinkPendingPulse />
               <User aria-hidden="true" className="size-4" />
               <span>Account</span>
             </Link>
