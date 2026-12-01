@@ -110,6 +110,10 @@ describe("Prompt 19-A Flagship Consumer Shell Polish", () => {
       </div>
     );
 
+    expect(screen.getByRole("banner")).toHaveClass("pt-[env(safe-area-inset-top)]");
+    expect(screen.getByTestId("marketplace-header-spacer")).toHaveClass(
+      "h-[calc(var(--control-hit-size)*2+1.5rem+1px+env(safe-area-inset-top))]"
+    );
     expect(screen.getByTestId("header-location-pill")).toHaveTextContent("Select area");
     expect(screen.getByRole("button", { name: "Tap" })).toHaveClass("active:scale-[0.97]");
 

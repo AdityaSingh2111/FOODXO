@@ -71,7 +71,7 @@ export function generateMetadata(): Metadata {
     appleWebApp: {
       capable: true,
       title: brandConfig.pwa.shortName,
-      statusBarStyle: "black-translucent",
+      statusBarStyle: "default", // Ensures dark system status icons stay legible over the light app header surface
       startupImage: appleStartupImages,
     },
     other: {

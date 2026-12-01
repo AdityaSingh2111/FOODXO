@@ -52,7 +52,7 @@ export function KitchenStickySubheader({
       aria-label={`${kitchenName} quick navigation`}
       aria-hidden={!visible || undefined}
       className={cn(
-        "border-border-subtle bg-surface/95 fixed inset-x-0 top-14 z-[calc(var(--z-sticky)-1)] border-b backdrop-blur-md transition-all duration-150 lg:top-16",
+        "border-border-subtle bg-surface/95 fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] z-[calc(var(--z-sticky)-1)] border-b backdrop-blur-md transition-all duration-150 lg:top-[calc(4rem+env(safe-area-inset-top))]",
         visible ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-full opacity-0"
       )}
     >

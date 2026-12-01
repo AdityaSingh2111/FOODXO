@@ -116,9 +116,10 @@ export function MarketplaceHeader({
     <>
       <div
         aria-hidden="true"
-        className="h-[calc(var(--control-hit-size)*2+1.5rem+1px)] shrink-0 lg:hidden"
+        data-testid="marketplace-header-spacer"
+        className="h-[calc(var(--control-hit-size)*2+1.5rem+1px+env(safe-area-inset-top))] w-full shrink-0 lg:hidden"
       />
-      <header className="border-border bg-surface/85 fixed inset-x-0 top-0 z-[var(--z-sticky)] w-full border-b backdrop-blur-md lg:sticky">
+      <header className="border-border bg-surface/85 fixed inset-x-0 top-0 z-[var(--z-sticky)] w-full border-b pt-[env(safe-area-inset-top)] backdrop-blur-md lg:sticky">
         <div className="mx-auto flex w-full max-w-7xl flex-col px-3 py-2 sm:px-6 lg:h-16 lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between lg:gap-2.5 lg:px-8 lg:py-0 xl:gap-3">
           <div
             data-testid="header-row-1"
