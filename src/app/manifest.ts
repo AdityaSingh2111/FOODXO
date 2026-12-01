@@ -18,7 +18,7 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     orientation: "portrait",
     theme_color: brandConfig.theme.themeColor,
-    background_color: brandConfig.theme.backgroundColor,
+    background_color: brandConfig.theme.themeColor,
     icons: [
       {
         src: brandConfig.identity.icons.pwa192,

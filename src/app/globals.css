@@ -113,16 +113,38 @@
 
 @keyframes splashRingPulse {
   0% {
-    transform: scale(0.92);
-    opacity: 0.75;
+    transform: scale(0.94);
+    opacity: 0.65;
   }
   70% {
-    transform: scale(1.18);
+    transform: scale(1.26);
     opacity: 0;
   }
   100% {
-    transform: scale(1.18);
+    transform: scale(1.26);
     opacity: 0;
+  }
+}
+
+@keyframes splashEmblemSettle {
+  from {
+    opacity: 0.92;
+    transform: translate3d(0, 4px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes splashFailsafeFade {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
   }
 }
 
@@ -150,6 +172,20 @@
   }
 
   .splash-pulse-ring {
-    animation: splashRingPulse 1.4s var(--ease-standard) infinite;
+    animation: splashRingPulse 1.5s var(--ease-standard) infinite;
+  }
+
+  .splash-emblem-settle {
+    animation: splashEmblemSettle 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .splash-failsafe {
+    animation: splashFailsafeFade 380ms ease-out 2.2s forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-failsafe {
+    animation: splashFailsafeFade 0.01ms linear 2.2s forwards;
   }
 }

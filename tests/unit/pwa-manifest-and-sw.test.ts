@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import manifest from "@/app/manifest";
 import { brandConfig } from "@/config/brand";
+import { appleStartupImages } from "@/config/pwa-splash-images";
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -36,7 +37,7 @@ describe("PWA Manifest & Icons", () => {
     expect(data.display).toBe("standalone");
     expect(data.orientation).toBe("portrait");
     expect(data.theme_color).toBe(brandConfig.theme.themeColor);
-    expect(data.background_color).toBe(brandConfig.theme.backgroundColor);
+    expect(data.background_color).toBe(brandConfig.theme.themeColor);
 
     const serialized = JSON.stringify(data);
     expect(serialized).not.toMatch(/HomePlate|NIVALA|HomeFood/i);
@@ -89,6 +90,29 @@ describe("PWA Manifest & Icons", () => {
       width: 180,
       height: 180,
     });
+  });
+
+  it("exposes iOS apple-touch-startup-image entries whose generated PNG files exist with exact portrait dimensions", () => {
+    expect(appleStartupImages.length).toBeGreaterThanOrEqual(15);
+
+    for (const entry of appleStartupImages) {
+      expect(entry.url).toMatch(/^\/splash\/apple-splash-(\d+)x(\d+)\.png$/);
+      expect(entry.media).toMatch(
+        /device-width:\s*\d+px.*device-height:\s*\d+px.*-webkit-device-pixel-ratio:\s*[23].*orientation:\s*portrait/
+      );
+
+      const match = /^\/splash\/apple-splash-(\d+)x(\d+)\.png$/.exec(entry.url);
+      expect(match).not.toBeNull();
+      const expectedWidth = Number(match?.[1]);
+      const expectedHeight = Number(match?.[2]);
+
+      const diskPath = path.resolve("public", entry.url.slice(1));
+      expect(fs.existsSync(diskPath), `Missing iOS splash asset: ${diskPath}`).toBe(true);
+      expect(readPngDimensions(diskPath)).toEqual({
+        width: expectedWidth,
+        height: expectedHeight,
+      });
+    }
   });
 });
 

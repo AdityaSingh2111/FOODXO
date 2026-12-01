@@ -5,6 +5,7 @@ import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 
 import { Toaster } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
+import { appleStartupImages } from "@/config/pwa-splash-images";
 import { AppLaunchSplash } from "@/features/pwa/app-launch-splash";
 import { PwaInstallBanner } from "@/features/pwa/pwa-install-banner";
 import { PwaRegister } from "@/features/pwa/pwa-register";
@@ -69,8 +70,12 @@ export function generateMetadata(): Metadata {
     },
     appleWebApp: {
       capable: true,
-      statusBarStyle: "default",
       title: brandConfig.pwa.shortName,
+      statusBarStyle: "black-translucent",
+      startupImage: appleStartupImages,
+    },
+    other: {
+      "apple-mobile-web-app-capable": "yes",
     },
   };
 }
