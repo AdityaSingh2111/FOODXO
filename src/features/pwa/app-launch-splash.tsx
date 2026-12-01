@@ -146,7 +146,7 @@ export function AppLaunchSplash() {
           "radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 64%)",
       }}
       className={cn(
-        "bg-primary splash-failsafe pointer-events-none fixed inset-0 z-[var(--z-tooltip)] flex flex-col items-center justify-between px-6 text-white will-change-[opacity,transform] select-none",
+        "bg-primary splash-failsafe pointer-events-none fixed inset-0 z-[var(--z-tooltip)] flex flex-col items-center justify-between px-6 text-white select-none will-change-[opacity,transform]",
         exitMode === "fast"
           ? "transition-opacity duration-[180ms] ease-out motion-reduce:duration-100"
           : "transition-[opacity,transform] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-opacity motion-reduce:duration-150",
