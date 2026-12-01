@@ -17,7 +17,7 @@ import type { VariantProps } from "class-variance-authority";
 export const buttonVariants = cva(
   [
     "inline-flex items-center justify-center gap-2 rounded-[var(--btn-radius)] font-sans font-semibold",
-    "transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
+    "transition-transform duration-100 ease-[var(--ease-standard)] active:scale-[0.97] motion-reduce:transform-none motion-reduce:active:scale-100",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
     "disabled:pointer-events-none disabled:opacity-50",
     "aria-disabled:pointer-events-none aria-disabled:opacity-50",

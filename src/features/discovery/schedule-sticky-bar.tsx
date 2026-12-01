@@ -14,6 +14,7 @@ import {
   Button,
 } from "@/components/ui";
 import { LiveOrderBagPanel } from "@/features/discovery/live-order-bag-panel";
+import { useRegisterFloatingDock } from "@/lib/ui/floating-dock-store";
 import { formatInrFromPaise } from "@/lib/utils/money";
 
 import type { LiveOrderBagPanelProps } from "@/features/discovery/live-order-bag-panel";
@@ -28,6 +29,8 @@ export function ScheduleStickyBar(props: ScheduleStickyBarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { kitchenName, selectedCount, subtotalPaise, minOrderPaise, freeDeliveryThresholdPaise } =
     props;
+
+  useRegisterFloatingDock(selectedCount > 0);
 
   if (selectedCount <= 0) {
     return null;
@@ -50,7 +53,7 @@ export function ScheduleStickyBar(props: ScheduleStickyBarProps) {
       <div
         role="region"
         aria-label="Mobile order bag bar"
-        className="bg-text-primary text-bg border-text-primary/15 fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] flex items-center justify-between gap-3 rounded-[var(--card-radius)] border px-4 py-3 shadow-lg lg:hidden"
+        className="bg-text-primary text-bg border-text-primary/15 fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] flex items-center justify-between gap-3 rounded-[var(--card-radius)] border px-4 py-3 shadow-lg lg:hidden"
       >
         <div className="min-w-0 space-y-0.5">
           <p className="text-sm font-semibold">

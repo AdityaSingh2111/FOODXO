@@ -9,6 +9,7 @@ import { useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { useRegisterFloatingDock } from "@/lib/ui/floating-dock-store";
 
 import type { OrderStatus } from "@/lib/domain/state-machines";
 
@@ -77,10 +78,9 @@ function isOrderDismissed(orderId: string | undefined): boolean {
 }
 
 /**
- * High-contrast floating live order tracker bar offering 1-tap access to `/orders/[id]`
- * while staying clear of MobileBottomNav, checkout flows, and storefront sticky bars.
+ * Reactive check determining whether `ActiveOrderPill` should render on the current route.
  */
-export function ActiveOrderPill({ order }: ActiveOrderPillProps) {
+export function useActiveOrderPillVisible(order: ActiveOrderPillData | null | undefined): boolean {
   const pathname = usePathname() ?? routes.public.home;
   const orderId = order?.id;
 
@@ -90,7 +90,18 @@ export function ActiveOrderPill({ order }: ActiveOrderPillProps) {
     () => false
   );
 
-  if (!order || isDismissed || shouldHideTrackerOnPath(pathname)) {
+  return Boolean(order) && !isDismissed && !shouldHideTrackerOnPath(pathname);
+}
+
+/**
+ * High-contrast floating live order tracker bar offering 1-tap access to `/orders/[id]`
+ * while staying clear of MobileBottomNav, checkout flows, and storefront sticky bars.
+ */
+export function ActiveOrderPill({ order }: ActiveOrderPillProps) {
+  const isVisible = useActiveOrderPillVisible(order);
+  useRegisterFloatingDock(isVisible);
+
+  if (!order || !isVisible) {
     return null;
   }
 

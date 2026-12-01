@@ -88,6 +88,15 @@
       -apple-system,
       sans-serif;
   }
+
+  a,
+  button,
+  [role="button"],
+  [role="switch"],
+  summary {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
 }
 
 @keyframes heroFadeSlideUp {
@@ -148,6 +157,18 @@
   }
 }
 
+@keyframes cartBadgeBump {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .hero-enter {
     animation: heroFadeSlideUp 420ms var(--ease-standard) both;
@@ -181,6 +202,11 @@
 
   .splash-failsafe {
     animation: splashFailsafeFade 380ms ease-out 2.2s forwards;
+  }
+
+  .cart-badge-bump {
+    animation: cartBadgeBump 180ms var(--ease-standard) both;
+    will-change: transform;
   }
 }
 

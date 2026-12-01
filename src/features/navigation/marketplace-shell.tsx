@@ -13,8 +13,9 @@ import { Button, NavigationShell } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { MarketplaceHeader } from "@/features/navigation/marketplace-header";
-import { MobileBottomNav } from "@/features/navigation/mobile-bottom-nav";
-import { ActiveOrderPill } from "@/features/orders/active-order-pill";
+import { MobileBottomNav, isTopLevelMobileNavRoute } from "@/features/navigation/mobile-bottom-nav";
+import { MobileFloatingCartBar } from "@/features/navigation/mobile-floating-cart-bar";
+import { ActiveOrderPill, useActiveOrderPillVisible } from "@/features/orders/active-order-pill";
 import { signOutAction } from "@/server/actions/auth.actions";
 
 import type { NavigationItem } from "@/components/ui";
@@ -75,6 +76,8 @@ export function MarketplaceShell({
   children,
 }: MarketplaceShellProps) {
   const pathname = usePathname() ?? routes.public.home;
+  const showMobileBottomNav = isTopLevelMobileNavRoute(pathname);
+  const hasVisibleActiveOrder = useActiveOrderPillVisible(activeOrder);
 
   if (layout === "sidebar") {
     const navItems: readonly NavigationItem[] = [
@@ -171,12 +174,24 @@ export function MarketplaceShell({
       </main>
 
       {floatingSlot ? (
-        <div className="sticky bottom-20 z-[var(--z-sticky)] px-4 lg:bottom-3">{floatingSlot}</div>
+        <div
+          className={
+            showMobileBottomNav
+              ? "sticky bottom-20 z-[var(--z-sticky)] px-4 lg:bottom-3"
+              : "sticky bottom-3 z-[var(--z-sticky)] px-4"
+          }
+        >
+          {floatingSlot}
+        </div>
       ) : (
         <ActiveOrderPill order={activeOrder} />
       )}
 
-      <BrandFooter />
+      <MobileFloatingCartBar
+        enabled={showMobileBottomNav && !floatingSlot && !hasVisibleActiveOrder}
+      />
+
+      <BrandFooter hasBottomNav={showMobileBottomNav} />
 
       <MobileBottomNav isAuthenticated={isAuthenticated} userEmail={userEmail} roles={roles} />
     </div>

@@ -79,7 +79,9 @@ export function BottomSheetContent({
             <X className="size-4" aria-hidden="true" />
           </DrawerPrimitive.Close>
         ) : null}
-        <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">{children}</div>
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto overscroll-y-contain px-4 pb-4">
+          {children}
+        </div>
       </DrawerPrimitive.Content>
     </BottomSheetPortal>
   );

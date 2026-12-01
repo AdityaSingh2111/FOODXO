@@ -165,7 +165,7 @@ describe("GlobalCartDrawer, HeaderSearchBar, and Sliding VegModeToggle", () => {
       <HeaderSearchBar activeLocalitySlug="central-sector-demo" />
     );
     const input = screen.getByRole("searchbox", { name: "Search dishes or kitchens" });
-    expect(input).toHaveAttribute("placeholder", "Search dal, paneer, thali, or kitchens...");
+    expect(input).toHaveAttribute("placeholder", 'Search "Dal Tadka"');
     expect(await axe(container)).toHaveNoViolations();
 
     fireEvent.submit(screen.getByRole("search", { name: "Search dishes or kitchens" }));

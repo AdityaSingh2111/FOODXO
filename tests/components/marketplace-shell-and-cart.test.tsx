@@ -90,8 +90,9 @@ describe("Prompt 12-A / 17-A MarketplaceHeader & Dual Shell", () => {
     );
     for (const [label, href] of [
       [brandConfig.name, "/"],
-      ["Explore", "/"],
+      ["Home", "/"],
       ["Kitchens", "/kitchens"],
+      ["Tiffins", "/subscriptions"],
       ["Orders", "/orders"],
     ] as const) {
       expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", href);

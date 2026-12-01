@@ -6,6 +6,7 @@ import { useSyncExternalStore } from "react";
 
 const BELOW_MD_MEDIA_QUERY = "(max-width: 767px)";
 const BELOW_LG_MEDIA_QUERY = "(max-width: 1023px)";
+const REDUCED_MOTION_MEDIA_QUERY = "(prefers-reduced-motion: reduce)";
 
 function createMediaQuerySubscriber(query: string): (callback: () => void) => () => void {
   return (callback: () => void) => {
@@ -27,6 +28,7 @@ function getMediaQuerySnapshot(query: string): boolean {
 
 const subscribeBelowMd = createMediaQuerySubscriber(BELOW_MD_MEDIA_QUERY);
 const subscribeBelowLg = createMediaQuerySubscriber(BELOW_LG_MEDIA_QUERY);
+const subscribeReducedMotion = createMediaQuerySubscriber(REDUCED_MOTION_MEDIA_QUERY);
 
 /**
  * Tracks `< 768px` (`< md`) viewport breakpoints cleanly without SSR hydration mismatches.
@@ -46,6 +48,17 @@ export function useIsBelowLgViewport(): boolean {
   return useSyncExternalStore(
     subscribeBelowLg,
     () => getMediaQuerySnapshot(BELOW_LG_MEDIA_QUERY),
+    () => false
+  );
+}
+
+/**
+ * Tracks `(prefers-reduced-motion: reduce)` cleanly without SSR hydration mismatches.
+ */
+export function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeReducedMotion,
+    () => getMediaQuerySnapshot(REDUCED_MOTION_MEDIA_QUERY),
     () => false
   );
 }

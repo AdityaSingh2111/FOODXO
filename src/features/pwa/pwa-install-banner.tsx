@@ -18,6 +18,7 @@ import {
   triggerNativeInstall,
   usePwaInstall,
 } from "@/lib/pwa/pwa-install-store";
+import { useHasActiveFloatingDock } from "@/lib/ui/floating-dock-store";
 
 import type { PwaInstallState } from "@/lib/pwa/pwa-install-store";
 
@@ -41,6 +42,7 @@ function resolveBannerDescription(state: PwaInstallState): string {
  */
 export function PwaInstallBanner() {
   const state = usePwaInstall();
+  const hasActiveFloatingDock = useHasActiveFloatingDock();
   const pathname = usePathname();
 
   useEffect(() => {
@@ -63,6 +65,7 @@ export function PwaInstallBanner() {
     state.platform === "macos-safari";
 
   const showFloatingBanner =
+    !hasActiveFloatingDock &&
     !state.isStandalone &&
     !state.isInstalled &&
     !state.isDismissed &&
