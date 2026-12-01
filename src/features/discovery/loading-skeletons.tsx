@@ -17,11 +17,16 @@ export function MarketplaceLoadingShell({ label, children }: MarketplaceLoadingS
   return (
     <div
       role="status"
+      aria-busy="true"
       aria-live="polite"
       aria-label={label}
       className="bg-bg flex min-h-screen w-full flex-col"
     >
-      <div className="border-border bg-surface/85 sticky top-0 z-[var(--z-sticky)] w-full border-b">
+      <span className="sr-only">{label}</span>
+      <div
+        aria-hidden="true"
+        className="border-border bg-surface/85 sticky top-0 z-[var(--z-sticky)] w-full border-b"
+      >
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:h-16 lg:px-8 lg:py-0">
           <div className="flex items-center gap-3">
             <BrandLogo variant="full" size="sm" decorative />
@@ -35,9 +40,9 @@ export function MarketplaceLoadingShell({ label, children }: MarketplaceLoadingS
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 pt-6 pb-10 sm:px-6 sm:pt-8 lg:px-8 lg:pb-12">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 pt-6 pb-24 sm:px-6 sm:pt-8 lg:px-8 lg:pb-12">
         {children}
-      </div>
+      </main>
     </div>
   );
 }

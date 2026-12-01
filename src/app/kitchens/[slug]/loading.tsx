@@ -17,7 +17,7 @@ function DishRowSkeleton() {
         <Skeleton className="h-3.5 w-1/2" />
       </div>
       <div className="relative w-[108px] shrink-0 pb-5">
-        <Skeleton className="size-[108px] rounded-2xl" />
+        <Skeleton className="h-[108px] w-[108px] rounded-2xl" />
         <Skeleton className="absolute bottom-0 left-1/2 h-11 w-24 -translate-x-1/2 rounded-xl" />
       </div>
     </div>
@@ -51,18 +51,20 @@ export default function KitchenStorefrontLoading() {
           <Skeleton className="h-6 w-36 rounded-[var(--badge-radius)]" />
           <Skeleton className="h-6 w-48 rounded-[var(--badge-radius)]" />
         </div>
+        <Skeleton className="h-9 w-full max-w-md rounded-[var(--radius-md)]" />
       </div>
 
       <Skeleton className="h-12 w-full max-w-md rounded-[var(--radius-lg)]" />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] lg:items-start">
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Skeleton className="h-12 w-72 rounded-[var(--radius-lg)]" />
-            <div className="flex gap-2">
-              <Skeleton className="h-11 w-16 rounded-[var(--badge-radius)]" />
-              <Skeleton className="h-11 w-24 rounded-[var(--badge-radius)]" />
-              <Skeleton className="h-11 w-16 rounded-[var(--badge-radius)]" />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+        <div className="min-w-0 space-y-5 lg:col-span-8">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <Skeleton className="h-12 w-full max-w-xs rounded-[var(--radius-lg)]" />
+            <div className="flex items-center gap-2 overflow-hidden">
+              <Skeleton className="h-11 w-16 shrink-0 rounded-[var(--badge-radius)]" />
+              <Skeleton className="h-11 w-24 shrink-0 rounded-[var(--badge-radius)]" />
+              <Skeleton className="h-11 w-16 shrink-0 rounded-[var(--badge-radius)]" />
+              <Skeleton className="h-11 w-20 shrink-0 rounded-[var(--badge-radius)]" />
             </div>
           </div>
 
@@ -76,7 +78,7 @@ export default function KitchenStorefrontLoading() {
           </div>
         </div>
 
-        <div className="border-border bg-surface-raised hidden space-y-4 rounded-[var(--card-radius)] border p-5 lg:block">
+        <div className="border-border bg-surface-raised hidden space-y-4 rounded-[var(--card-radius)] border p-5 lg:col-span-4 lg:block">
           <Skeleton className="h-6 w-32" />
           <Skeleton className="h-14 w-full rounded-[var(--radius-lg)]" />
           <Skeleton className="h-24 w-full rounded-[var(--radius-lg)]" />
