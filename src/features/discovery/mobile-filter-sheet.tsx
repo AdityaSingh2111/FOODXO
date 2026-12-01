@@ -158,7 +158,7 @@ export function MobileFilterSheet({
                 onClick={() => setDraft((prev) => ({ ...prev, tiffin: !prev.tiffin }))}
                 className="rounded-[var(--badge-radius)]"
               >
-                Tiffin Plans
+                Daily Tiffins
               </Button>
               <Button
                 type="button"

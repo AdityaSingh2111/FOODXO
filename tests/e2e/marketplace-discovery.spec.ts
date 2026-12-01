@@ -24,7 +24,7 @@ test.describe("Marketplace public discovery, GlobalCartDrawer, mobile nav & auth
     await expect(page.getByText(brandConfig.description).first()).toBeVisible();
     await expect(page.getByRole("contentinfo")).toBeVisible();
 
-    const orderCta = page.getByRole("link", { name: "Order Fresh Meals" });
+    const orderCta = page.getByRole("link", { name: "Explore Kitchens" });
     await expect(orderCta).toBeVisible();
     await expect(page.getByTestId("slot-countdown-badge").first()).toBeVisible();
     if (isMobile) {
@@ -96,9 +96,7 @@ test.describe("Marketplace public discovery, GlobalCartDrawer, mobile nav & auth
       .click();
 
     await expect(page).toHaveURL(/\/kitchens\?locality=central-sector-demo/);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Home kitchens directory" })
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Home Kitchens" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Tiffin Ghar Kitchen" })).toBeVisible();
     await assertNoHorizontalOverflow(page);
 
@@ -110,7 +108,7 @@ test.describe("Marketplace public discovery, GlobalCartDrawer, mobile nav & auth
       .click();
     await expect(page).toHaveURL(/\/kitchens$/);
 
-    const acceptingToggle = page.getByRole("button", { name: "Accepting Orders Now" });
+    const acceptingToggle = page.getByRole("button", { name: "Open now" });
     await acceptingToggle.click();
     await expect(page).toHaveURL(/accepting=1/);
     await expect(acceptingToggle).toHaveAttribute("aria-pressed", "true");
@@ -121,8 +119,8 @@ test.describe("Marketplace public discovery, GlobalCartDrawer, mobile nav & auth
     await expect(page.getByRole("heading", { name: "Tiffin Ghar Kitchen" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Spice Hearth Home Kitchen" })).toHaveCount(0);
 
-    // Click into kitchen detail storefront, add a dish, and verify populated GlobalCartDrawer
-    await page.getByRole("link", { name: "View Menu & Meal Slots" }).first().click();
+    // Click into kitchen detail storefront via tappable KitchenCard, add a dish, and verify GlobalCartDrawer
+    await page.getByRole("link", { name: "Tiffin Ghar Kitchen" }).first().click();
     await expect(page).toHaveURL(/\/kitchens\/tiffin-ghar-demo$/);
     await expect(
       page.getByRole("heading", { level: 1, name: "Tiffin Ghar Kitchen" })

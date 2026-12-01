@@ -25,8 +25,8 @@ import type { Metadata } from "next";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Home kitchens directory",
-  description: "Browse verified neighbourhood home kitchens, FSSAI credentials, and daily menus.",
+  title: "Home Kitchens",
+  description: "Fresh home-cooked meals and daily tiffins from verified kitchens near you.",
   canonicalPath: routes.public.kitchens,
 });
 
@@ -123,14 +123,14 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
       locationLabel={resolvedLocation?.areaLabel}
       initialSearchQuery={searchQuery}
     >
-      <header className="space-y-2">
+      <header className="space-y-1.5">
         <h1 className="font-display text-text-primary text-[length:var(--text-editorial)] leading-[var(--text-editorial--line-height)] font-bold tracking-[var(--text-editorial--letter-spacing)]">
-          Home kitchens directory
+          Home Kitchens
         </h1>
         <p className="text-text-secondary max-w-2xl text-sm leading-relaxed sm:text-base">
           {resolvedLocation
-            ? `Showing verified kitchens delivering to ${resolvedLocation.areaLabel}.`
-            : "Pick a verified kitchen near you and order fresh slots before cut-off."}
+            ? `Delivering to ${resolvedLocation.areaLabel}`
+            : "Fresh home-cooked meals and daily tiffins near you."}
         </p>
       </header>
 
@@ -167,13 +167,13 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
             title="No kitchens found"
             description={
               hasFilters
-                ? "No approved kitchens matched your current search or filters."
-                : "No approved kitchens are currently published."
+                ? "Try clearing a filter or searching another dish."
+                : "Verified home kitchens in your area will appear here soon."
             }
             action={
               hasFilters ? (
                 <Button asChild variant="outline" size="md">
-                  <Link href={routes.public.kitchens}>Reset All Filters</Link>
+                  <Link href={routes.public.kitchens}>Clear</Link>
                 </Button>
               ) : undefined
             }

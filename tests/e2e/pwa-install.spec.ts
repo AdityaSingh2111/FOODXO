@@ -29,14 +29,14 @@ test.describe("Prompt 18-A & 18-B PWA Splash, Manifest & Install Experience", ()
     expect(ssrHtml).toContain('rel="apple-touch-startup-image"');
 
     await page.goto("/");
-    await expect(page.getByRole("link", { name: "Order Fresh Meals" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Explore Kitchens" })).toBeVisible();
     await expect(page.getByTestId("app-launch-splash")).toHaveCount(0, { timeout: 2_000 });
     await assertNoHorizontalOverflow(page);
 
     // Reloading in the same tab fast-exits and leaves the page unobstructed.
     await page.reload();
     await expect(page.getByTestId("app-launch-splash")).toHaveCount(0, { timeout: 2_000 });
-    await expect(page.getByRole("link", { name: "Order Fresh Meals" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Explore Kitchens" })).toBeVisible();
     await assertNoHorizontalOverflow(page);
   });
 
@@ -47,7 +47,7 @@ test.describe("Prompt 18-A & 18-B PWA Splash, Manifest & Install Experience", ()
     const isMobile = (viewport?.width ?? 1440) < 768;
 
     await page.goto("/");
-    await expect(page.getByRole("link", { name: "Order Fresh Meals" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Explore Kitchens" })).toBeVisible();
     await expect(page.getByTestId("app-launch-splash")).toHaveCount(0, { timeout: 2_000 });
 
     // Auto-banner MUST NOT appear on initial load at t = 0.

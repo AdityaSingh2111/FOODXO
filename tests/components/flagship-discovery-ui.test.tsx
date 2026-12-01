@@ -83,7 +83,7 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
   it("renders photo-first KitchenCard with R2 photo fallback, Pure Veg DietaryMark, tiffin pill, dish badge & real Weekly Menu sheet", async () => {
     const { container } = render(
       <main>
-        <h1>Home kitchens directory</h1>
+        <h1>Home Kitchens</h1>
         <h2>Featured</h2>
         <KitchenCard
           kitchen={{
@@ -149,11 +149,11 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("syncs filter pills (Pure Veg, Tiffin Plans, Lunch, Dinner, Accepting Orders Now) without duplicate locality nav", async () => {
+  it("syncs filter pills (Pure Veg, Daily Tiffins, Lunch, Dinner, Open now) without duplicate locality nav", async () => {
     const onNav = vi.fn();
     const { container } = render(
       <main>
-        <h1>Home kitchens directory</h1>
+        <h1>Home Kitchens</h1>
         <KitchenDirectoryFilters
           activeLocalitySlug={null}
           searchQuery=""
@@ -175,7 +175,7 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pure Veg" }));
     expect(onNav).toHaveBeenCalledWith("/kitchens?diet=pure_veg");
 
-    fireEvent.click(screen.getByRole("button", { name: "Tiffin Plans" }));
+    fireEvent.click(screen.getByRole("button", { name: "Daily Tiffins" }));
     expect(onNav).toHaveBeenCalledWith("/kitchens?tiffin=1");
 
     fireEvent.click(screen.getByRole("button", { name: "Lunch" }));

@@ -13,9 +13,7 @@ test.describe("Prompt 15-E / 17-A Flagship Discovery UI/UX", () => {
     const isMobile = (viewport?.width ?? 1440) < 768;
 
     await page.goto("/kitchens");
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Home kitchens directory" })
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Home Kitchens" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Tiffin Ghar Kitchen" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Spice Hearth Home Kitchen" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Filter kitchens by locality" })).toHaveCount(
@@ -46,10 +44,10 @@ test.describe("Prompt 15-E / 17-A Flagship Discovery UI/UX", () => {
 
       const sheet = page.getByTestId("mobile-filter-sheet");
       await expect(sheet).toBeVisible();
-      await sheet.getByRole("button", { name: "Tiffin Plans" }).click();
+      await sheet.getByRole("button", { name: "Daily Tiffins" }).click();
       await sheet.getByRole("button", { name: "Show Kitchens" }).click();
     } else {
-      const tiffinPill = page.getByRole("button", { name: "Tiffin Plans" });
+      const tiffinPill = page.getByRole("button", { name: "Daily Tiffins" });
       await expect(tiffinPill).toBeVisible();
       await tiffinPill.click();
     }
@@ -82,11 +80,11 @@ test.describe("Prompt 15-E / 17-A Flagship Discovery UI/UX", () => {
     await assertNoHorizontalOverflow(page);
   });
 
-  test("Pure Veg & Reset All Filters controls work smoothly with zero horizontal overflow", async ({
+  test("Pure Veg & Clear filter controls work smoothly with zero horizontal overflow", async ({
     page,
   }) => {
     await page.goto("/kitchens");
-    await expect(page.getByRole("button", { name: "Accepting Orders Now" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open now" })).toBeVisible();
 
     await page.getByRole("button", { name: "Pure Veg" }).click();
     await expect(page).toHaveURL(/diet=pure_veg/);
@@ -95,7 +93,7 @@ test.describe("Prompt 15-E / 17-A Flagship Discovery UI/UX", () => {
       "true"
     );
 
-    const resetBtn = page.getByRole("button", { name: /Reset All Filters/i }).first();
+    const resetBtn = page.getByRole("button", { name: /^Clear/i }).first();
     await expect(resetBtn).toBeVisible();
     await resetBtn.click();
 
@@ -107,7 +105,7 @@ test.describe("Prompt 15-E / 17-A Flagship Discovery UI/UX", () => {
 });
 
 test.describe("Prompt 17-A Consolidated Header Search, Active Areas Single Source & Demo Images", () => {
-  test("Order Fresh Meals CTA stays above fold, header search is visible, and duplicate area blocks are absent on /", async ({
+  test("Explore Kitchens CTA stays above fold, header search is visible, and duplicate area blocks are absent on /", async ({
     page,
     viewport,
   }) => {
@@ -115,7 +113,7 @@ test.describe("Prompt 17-A Consolidated Header Search, Active Areas Single Sourc
     await assertNoHorizontalOverflow(page);
 
     const viewportHeight = viewport?.height ?? 844;
-    const ctaLink = page.getByRole("link", { name: "Order Fresh Meals" });
+    const ctaLink = page.getByRole("link", { name: "Explore Kitchens" });
     await expect(ctaLink).toBeVisible();
     const ctaBox = await ctaLink.boundingBox();
     expect((ctaBox?.y ?? 0) + (ctaBox?.height ?? 0)).toBeLessThanOrEqual(viewportHeight);

@@ -67,7 +67,7 @@ export function getQuickDirectoryPills(state: DirectoryFilterState): readonly Qu
     },
     {
       id: "tiffin",
-      label: "Tiffin Plans",
+      label: "Daily Tiffins",
       active: state.tiffin,
       patch: { tiffin: !state.tiffin },
     },
@@ -91,7 +91,7 @@ export function getQuickDirectoryPills(state: DirectoryFilterState): readonly Qu
     },
     {
       id: "accepting",
-      label: "Accepting Orders Now",
+      label: "Open now",
       active: state.accepting,
       patch: { accepting: !state.accepting },
     },

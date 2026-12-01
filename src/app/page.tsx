@@ -1,12 +1,13 @@
 // src/app/page.tsx
-// Public marketplace landing page wired to brandConfig, PostGIS radius discovery, and Pure Veg Mode.
-import { UtensilsCrossed } from "lucide-react";
+// Food-first marketplace homepage surfacing craving chips and live kitchens ahead of trust/partner sections.
+import { ChefHat, UtensilsCrossed } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 
 import { Button, EmptyState } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
+import { CravingChipsRail } from "@/features/discovery/craving-chips-rail";
 import { KitchenCard } from "@/features/discovery/kitchen-card";
 import { LandingHero } from "@/features/discovery/landing-hero";
 import { LandingHowItWorks } from "@/features/discovery/landing-how-it-works";
@@ -38,7 +39,7 @@ export function generateMetadata(): Metadata {
 }
 
 /**
- * Public discovery entry showcasing editorial hero, trust strip, and radius-sorted kitchens.
+ * Food-first discovery entry prioritizing compact hero, craving chips, and live home kitchens.
  */
 export default async function HomePage() {
   const [resolvedLocation, session, localities, allKitchens, cookieStore] = await Promise.all([
@@ -78,9 +79,7 @@ export default async function HomePage() {
         activeKitchenCount={visibleKitchens.length}
       />
 
-      <LandingTrustStrip />
-
-      <LandingHowItWorks />
+      <CravingChipsRail />
 
       <section aria-labelledby="featured-kitchens-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -88,11 +87,13 @@ export default async function HomePage() {
             id="featured-kitchens-heading"
             className="font-display text-text-primary text-xl font-bold"
           >
-            {resolvedLocation ? `Kitchens near ${resolvedLocation.areaLabel}` : "Featured kitchens"}
+            {resolvedLocation
+              ? `Kitchens near ${resolvedLocation.areaLabel}`
+              : "Popular home kitchens"}
           </h2>
           {visibleKitchens.length > 0 ? (
             <Button asChild variant="ghost" size="md">
-              <Link href={routes.public.kitchens}>View all kitchens</Link>
+              <Link href={routes.public.kitchens}>See all</Link>
             </Button>
           ) : null}
         </div>
@@ -111,8 +112,8 @@ export default async function HomePage() {
             title={vegModeActive ? "No Pure Veg kitchens live yet" : "No kitchens live yet"}
             description={
               vegModeActive
-                ? "Turn off Veg Mode in the header to explore all verified home kitchens."
-                : "Verified home chefs in your area will appear here shortly."
+                ? "Turn off Veg Mode in the header to see all nearby home kitchens."
+                : "Verified home kitchens in your area will appear here soon."
             }
           />
         ) : (
@@ -122,6 +123,33 @@ export default async function HomePage() {
             ))}
           </div>
         )}
+      </section>
+
+      <LandingTrustStrip />
+
+      <LandingHowItWorks />
+
+      <section
+        aria-labelledby="partner-callout-heading"
+        className="border-border-subtle bg-surface flex flex-col items-start justify-between gap-4 rounded-[var(--card-radius)] border p-5 sm:flex-row sm:items-center sm:p-6"
+      >
+        <div className="space-y-1">
+          <h2
+            id="partner-callout-heading"
+            className="font-display text-text-primary text-lg font-bold"
+          >
+            Cook with {brandConfig.name}
+          </h2>
+          <p className="text-text-secondary text-sm">
+            Share fresh homestyle meals and daily tiffins with neighbours on your own schedule.
+          </p>
+        </div>
+        <Button asChild variant="outline" size="md" className="shrink-0">
+          <Link href={routes.public.partner}>
+            <ChefHat aria-hidden="true" className="size-4" />
+            <span>Apply as a Home Chef</span>
+          </Link>
+        </Button>
       </section>
     </AuthenticatedMarketplaceShell>
   );

@@ -66,12 +66,12 @@ describe("Storefront Editorial Landing & Upgraded Cards", () => {
     expect(screen.getByText(brandConfig.supportingMessage)).toBeVisible();
     expect(screen.getByText(brandConfig.description)).toBeVisible();
     for (const [label, href] of [
-      ["Order Fresh Meals", "/kitchens"],
-      ["Partner as a Home Chef", "/partner"],
-      ["View Menu & Meal Slots", "/kitchens/tiffin-ghar-demo"],
+      ["Explore Kitchens", "/kitchens"],
+      ["Tiffin Ghar Kitchen", "/kitchens/tiffin-ghar-demo"],
     ] as const) {
       expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", href);
     }
+    expect(screen.queryByRole("link", { name: "Partner as a Home Chef" })).toBeNull();
     expect(
       screen.queryByRole("navigation", { name: "Quick locality selector" })
     ).not.toBeInTheDocument();
@@ -88,7 +88,6 @@ describe("Storefront Editorial Landing & Upgraded Cards", () => {
   });
 
   it("renders ScheduleDishCard with imageUrl preview, CulinaryArtwork fallback, scarcity badges, and zero axe violations", async () => {
-    const onAdjustMock = vi.fn();
     const DISH_1 = {
       menuScheduleItemId: "msi-1",
       name: "Rajma Chawal Bowl",
@@ -113,20 +112,11 @@ describe("Storefront Editorial Landing & Upgraded Cards", () => {
       maxPerOrder: 4,
       imageUrl: null,
     };
+    const sharedDishProps = { slotDisabled: false, onAdjustQuantity: vi.fn() };
     const { container } = render(
       <main className="grid gap-4 sm:grid-cols-2">
-        <ScheduleDishCard
-          item={DISH_1}
-          quantity={1}
-          slotDisabled={false}
-          onAdjustQuantity={onAdjustMock}
-        />
-        <ScheduleDishCard
-          item={DISH_2}
-          quantity={0}
-          slotDisabled={false}
-          onAdjustQuantity={onAdjustMock}
-        />
+        <ScheduleDishCard item={DISH_1} quantity={1} {...sharedDishProps} />
+        <ScheduleDishCard item={DISH_2} quantity={0} {...sharedDishProps} />
       </main>
     );
 

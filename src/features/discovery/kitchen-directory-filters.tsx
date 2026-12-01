@@ -22,13 +22,13 @@ export interface KitchenDirectoryFiltersProps {
   readonly activeLocalitySlug: string | null;
   /** Active keyword search query (`""` when empty). */
   readonly searchQuery: string;
-  /** Whether `"Accepting Orders Now"` filter (`?accepting=1`) is enabled. */
+  /** Whether `"Open now"` filter (`?accepting=1`) is enabled. */
   readonly acceptingOnly: boolean;
   /** Active dietary filter (`"pure_veg"` or `null`). */
   readonly dietFilter?: string | null | undefined;
   /** Active meal slot filter (`"lunch"`, `"dinner"`, or `null`). */
   readonly slotFilter?: string | null | undefined;
-  /** Whether `"Tiffin Plans"` (`?tiffin=1`) filter is enabled. */
+  /** Whether `"Daily Tiffins"` (`?tiffin=1`) filter is enabled. */
   readonly tiffinOnly?: boolean | undefined;
   /** Active sort order (`"nearest"`, `"price_asc"`, or `null`). */
   readonly sortBy?: string | null | undefined;
@@ -100,7 +100,7 @@ export function KitchenDirectoryFilters({
   );
 
   return (
-    <div className="border-border-subtle bg-surface space-y-3 rounded-[var(--card-radius)] border p-4 sm:p-5">
+    <div className="border-border-subtle space-y-2.5 border-b pb-3">
       <div className="flex items-center gap-2">
         <div className="md:hidden">
           <MobileFilterSheet
@@ -114,7 +114,7 @@ export function KitchenDirectoryFilters({
 
         <nav
           aria-label="Quick directory filters"
-          className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1"
+          className="-mx-4 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
         >
           {quickPills.map((pill) => (
             <Button
@@ -137,7 +137,7 @@ export function KitchenDirectoryFilters({
           aria-live="polite"
           className="text-text-secondary tabular-nums-currency text-xs font-medium"
         >
-          Showing {matchedCount} {matchedCount === 1 ? "verified kitchen" : "verified kitchens"}
+          {matchedCount} {matchedCount === 1 ? "kitchen near you" : "kitchens near you"}
         </p>
 
         {activeFilterCount > 0 ? (
@@ -152,7 +152,7 @@ export function KitchenDirectoryFilters({
             className="text-text-secondary shrink-0 gap-1.5"
           >
             <RotateCcw aria-hidden="true" className="size-3.5" />
-            <span>Reset All Filters</span>
+            <span>Clear</span>
             <Badge variant="neutral" className="tabular-nums-currency">
               {activeFilterCount}
             </Badge>

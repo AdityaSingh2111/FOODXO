@@ -1,14 +1,14 @@
 // tests/e2e/consumer-shell.spec.ts
-// Playwright E2E verifying route-aware MobileBottomNav, scroll-collapsing header, 2-column footer,
-// and 44px+ hit targets across 1440x900 desktop and 390x844 (plus 360px base) mobile viewports.
+// Playwright E2E verifying route-aware MobileBottomNav, collapsing header, food-first homepage,
+// craving chips rail, 2-column footer, and 44px+ targets across 1440x900, 390x844, and 360x800.
 import { expect, test } from "@playwright/test";
 
 import { brandConfig } from "../../src/config/brand";
 
 import { assertNoHorizontalOverflow } from "./helpers/e2e-ui";
 
-test.describe("Prompt 19-A Flagship Consumer Shell", () => {
-  test("verifies route-aware bottom nav, collapsing header, rotating search, and 2-column footer", async ({
+test.describe("Prompt 19-A & 19-B Flagship Consumer Shell & Food-First Discovery", () => {
+  test("verifies food-first homepage, craving chips, collapsing header, route-aware nav, and 2-column footer", async ({
     page,
     viewport,
   }) => {
@@ -26,6 +26,20 @@ test.describe("Prompt 19-A Flagship Consumer Shell", () => {
     const searchInput = page.getByRole("searchbox", { name: "Search dishes or kitchens" });
     await expect(searchInput).toBeVisible();
     expect((await searchInput.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    // Food-first homepage order: CravingChipsRail + Kitchens section appear above How it works
+    const chipsRail = page.getByTestId("craving-chips-rail");
+    await expect(chipsRail).toBeVisible();
+    const tiffinsChip = chipsRail.getByRole("link", { name: "Daily Tiffins" });
+    expect((await tiffinsChip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    const kitchensHeading = page.getByRole("heading", {
+      name: /Popular home kitchens|Kitchens near/,
+    });
+    const howItWorksHeading = page.getByRole("heading", { name: "How it works" });
+    const kitchensBox = await kitchensHeading.boundingBox();
+    const howBox = await howItWorksHeading.boundingBox();
+    expect(kitchensBox?.y ?? 0).toBeLessThan(howBox?.y ?? 0);
 
     const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
     if (isMobile) {
@@ -73,6 +87,16 @@ test.describe("Prompt 19-A Flagship Consumer Shell", () => {
       await page.setViewportSize({ width: 390, height: 844 });
     }
 
+    // CravingChipsRail navigates cleanly to filtered /kitchens
+    await page.goto("/");
+    await page
+      .getByTestId("craving-chips-rail")
+      .getByRole("link", { name: "Daily Tiffins" })
+      .click();
+    await expect(page).toHaveURL(/\/kitchens\?tiffin=1$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Home Kitchens" })).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+
     // Deep routes hide MobileBottomNav cleanly
     await page.goto("/support");
     await expect(page.getByRole("heading", { level: 1, name: "Help & Support Hub" })).toBeVisible();
@@ -80,15 +104,13 @@ test.describe("Prompt 19-A Flagship Consumer Shell", () => {
     await assertNoHorizontalOverflow(page);
 
     await page.goto("/kitchens");
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Home kitchens directory" })
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Home Kitchens" })).toBeVisible();
     if (isMobile) {
       await expect(mobileNav).toBeVisible();
     }
-    const storefrontLink = page.getByRole("link", { name: "View Menu & Meal Slots" }).first();
-    if ((await storefrontLink.count()) > 0) {
-      await storefrontLink.click();
+    const firstCardLink = page.getByTestId("kitchen-card").first().getByRole("link").first();
+    if ((await firstCardLink.count()) > 0) {
+      await firstCardLink.click();
       await expect(page).toHaveURL(/\/kitchens\/.+/);
       await expect(mobileNav).toHaveCount(0);
       await assertNoHorizontalOverflow(page);

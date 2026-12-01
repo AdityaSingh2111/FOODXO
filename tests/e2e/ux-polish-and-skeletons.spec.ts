@@ -50,8 +50,8 @@ test.describe("Prompt 17-B Slot Deduplication, Clean Card Badges & Route Skeleto
 
     await expect(photoFrame).toBeVisible();
     await expect(firstLiveRow).toBeVisible();
-    await expect(firstLiveRow.getByText(/Accepting orders|Paused/)).toBeVisible();
-    await expect(photoFrame.getByText("Accepting orders")).toHaveCount(0);
+    await expect(firstLiveRow.getByText(/Open now|Paused/)).toBeVisible();
+    await expect(photoFrame.getByText("Open now")).toHaveCount(0);
     await expect(photoFrame.getByTestId("slot-countdown-badge")).toHaveCount(0);
 
     const photoBox = await photoFrame.boundingBox();
@@ -69,7 +69,7 @@ test.describe("Prompt 17-B Slot Deduplication, Clean Card Badges & Route Skeleto
     page,
   }) => {
     await page.goto("/");
-    const orderMealsCta = page.getByRole("link", { name: "Order Fresh Meals" });
+    const orderMealsCta = page.getByRole("link", { name: "Explore Kitchens" });
     await expect(orderMealsCta).toBeVisible();
 
     await expect(page.getByTestId("app-launch-splash")).toHaveCount(0, { timeout: 5_000 });
@@ -87,9 +87,7 @@ test.describe("Prompt 17-B Slot Deduplication, Clean Card Badges & Route Skeleto
 
     await orderMealsCta.click();
     await expect(page).toHaveURL(/\/kitchens$/);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Home kitchens directory" })
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Home Kitchens" })).toBeVisible();
     await assertNoHorizontalOverflow(page);
 
     await page.unroute("**/kitchens*");
@@ -97,7 +95,7 @@ test.describe("Prompt 17-B Slot Deduplication, Clean Card Badges & Route Skeleto
       .getByTestId("kitchen-card")
       .filter({ hasText: "Tiffin Ghar Kitchen" })
       .first()
-      .getByRole("link", { name: "View Menu & Meal Slots" })
+      .getByRole("link", { name: "Tiffin Ghar Kitchen" })
       .click();
     await expect(page).toHaveURL(/\/kitchens\/tiffin-ghar-demo$/);
     await expect(page.getByRole("tablist", { name: "Meal slot filter" })).toBeVisible();

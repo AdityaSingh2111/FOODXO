@@ -17,15 +17,15 @@ export default function KitchensDirectoryLoading() {
         <Skeleton className="h-5 w-full max-w-xl" />
       </div>
 
-      <div className="border-border-subtle bg-surface space-y-3 rounded-[var(--card-radius)] border p-4 sm:p-5">
+      <div className="border-border-subtle space-y-2.5 border-b pb-3">
         <div className="flex flex-wrap gap-2">
           <Skeleton className="h-11 w-28 rounded-[var(--badge-radius)]" />
           <Skeleton className="h-11 w-24 rounded-[var(--badge-radius)]" />
           <Skeleton className="h-11 w-28 rounded-[var(--badge-radius)]" />
           <Skeleton className="h-11 w-24 rounded-[var(--badge-radius)]" />
-          <Skeleton className="h-11 w-36 rounded-[var(--badge-radius)]" />
+          <Skeleton className="h-11 w-32 rounded-[var(--badge-radius)]" />
         </div>
-        <Skeleton className="h-4 w-44" />
+        <Skeleton className="h-4 w-40" />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

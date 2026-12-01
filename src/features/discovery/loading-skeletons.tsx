@@ -1,7 +1,7 @@
 // src/features/discovery/loading-skeletons.tsx
 // Shared layout-matched skeleton building blocks for Next.js App Router loading.tsx boundaries.
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { Card, CardContent, CardFooter, CardHeader, Skeleton } from "@/components/ui";
+import { Card, CardHeader, Skeleton } from "@/components/ui";
 
 export interface MarketplaceLoadingShellProps {
   /** Accessible status label announced while the route segment streams. */
@@ -43,28 +43,25 @@ export function MarketplaceLoadingShell({ label, children }: MarketplaceLoadingS
 }
 
 /**
- * Card placeholder matching photo-first `KitchenCard` geometry (16/10 media + live status row).
+ * Card placeholder matching borderless tappable `KitchenCard` geometry (16/10 media + 2-line body).
  */
 export function KitchenCardSkeleton() {
   return (
-    <Card className="overflow-hidden">
+    <Card className="bg-surface overflow-hidden rounded-[20px] border-0 shadow-sm">
       <Skeleton className="aspect-[16/10] w-full rounded-none" />
-      <CardHeader className="gap-2.5 pb-2">
+      <CardHeader className="gap-2.5 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <Skeleton className="h-6 w-2/3" />
+          <Skeleton className="h-4 w-20" />
+        </div>
         <div className="flex items-center gap-2">
-          <Skeleton className="h-6 w-28 rounded-[var(--badge-radius)]" />
+          <Skeleton className="h-6 w-24 rounded-[var(--badge-radius)]" />
           <Skeleton className="h-6 w-32 rounded-[var(--badge-radius)]" />
         </div>
-        <Skeleton className="h-6 w-3/4" />
         <Skeleton className="h-4 w-1/2" />
         <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-5/6" />
+        <Skeleton className="h-4 w-4/5" />
       </CardHeader>
-      <CardContent className="pt-0">
-        <Skeleton className="h-3.5 w-36" />
-      </CardContent>
-      <CardFooter className="border-border-subtle border-t pt-3">
-        <Skeleton className="h-11 w-full rounded-[var(--btn-radius)]" />
-      </CardFooter>
     </Card>
   );
 }

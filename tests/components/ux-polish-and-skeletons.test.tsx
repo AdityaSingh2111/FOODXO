@@ -161,7 +161,7 @@ describe("Prompt 17-B UX Polish, Clean Badges, Hero Motion & Loading Skeletons",
     const cutoff = new Date(Date.now() + 25 * 60_000).toISOString();
     const { container } = render(
       <main>
-        <h1>Home kitchens directory</h1>
+        <h1>Home Kitchens</h1>
         <h2>Featured</h2>
         <KitchenCard
           kitchen={{
@@ -187,11 +187,11 @@ describe("Prompt 17-B UX Polish, Clean Badges, Hero Motion & Loading Skeletons",
     expect(photoFrame).not.toBeNull();
     expect(photoFrame).toHaveTextContent("Pure Veg");
     expect(photoFrame).toHaveTextContent("1.8 km away");
-    expect(photoFrame).not.toHaveTextContent("Accepting orders");
+    expect(photoFrame).not.toHaveTextContent("Open now");
     expect(photoFrame).not.toHaveTextContent(/Lunch closes in/i);
 
     const liveStatusRow = screen.getByTestId("kitchen-live-status-row");
-    expect(liveStatusRow).toHaveTextContent("Accepting orders");
+    expect(liveStatusRow).toHaveTextContent("Open now");
     expect(liveStatusRow).toHaveTextContent(/Lunch closes in \d+m/);
     expect(await axe(container)).toHaveNoViolations();
   });

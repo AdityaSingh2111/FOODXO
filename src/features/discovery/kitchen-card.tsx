@@ -1,6 +1,5 @@
 // src/features/discovery/kitchen-card.tsx
-// Photo-first kitchen card with CSP-safe R2 image / CulinaryArtwork fallback, dietary marks,
-// tiffin pricing pill, dish-match highlight, and Weekly Menu preview trigger.
+// Borderless tappable food-first kitchen card with photo scrim pricing, FSSAI Verified shield, and Weekly Menu sheet.
 "use client";
 
 import { CalendarDays, MapPin, Navigation, ShieldCheck, Sparkles } from "lucide-react";
@@ -9,17 +8,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { CulinaryArtwork, DietaryMark } from "@/components/patterns";
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  StatusIndicator,
-} from "@/components/ui";
+import { Badge, Button, Card, CardDescription, CardTitle, StatusIndicator } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { SlotCountdownBadge } from "@/features/discovery/slot-countdown-badge";
 import { WeeklyThaliPreviewSheet } from "@/features/subscriptions/weekly-thali-preview-sheet";
@@ -64,8 +53,8 @@ export interface KitchenCardProps {
 }
 
 /**
- * Photo-first discovery card with FSSAI badge, dietary classification, starting tiffin price pill,
- * optional matched-dish pill, and 44px+ touch-target actions.
+ * Borderless tappable discovery card elevating the entire surface as a link to `/kitchens/[slug]`,
+ * with bottom scrim tiffin pricing, `FSSAI Verified` shield, and a 44px+ `Weekly Menu` trigger.
  */
 export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -82,11 +71,11 @@ export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
     <>
       <Card
         data-testid="kitchen-card"
-        className="hover:border-border-control/70 flex flex-col justify-between overflow-hidden transition-shadow duration-[var(--duration-fast)] hover:shadow-md"
+        className="bg-surface relative flex flex-col overflow-hidden rounded-[20px] border-0 shadow-sm transition-all duration-150 hover:shadow-md active:scale-[0.985] motion-reduce:transform-none motion-reduce:active:scale-100"
       >
         <div
           data-testid="kitchen-card-photo"
-          className="from-primary-subtle via-surface-muted to-surface border-border-subtle relative aspect-[16/10] w-full overflow-hidden border-b bg-gradient-to-br"
+          className="from-primary-subtle via-surface-muted to-surface relative aspect-[16/10] w-full overflow-hidden bg-gradient-to-br"
         >
           {showPhoto && kitchen.coverImageUrl ? (
             <Image
@@ -141,15 +130,44 @@ export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
               </Badge>
             ) : null}
           </div>
+
+          {showTiffinPill && kitchen.lowestPerMealPaise ? (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] flex items-end bg-gradient-to-t from-black/65 via-black/20 to-transparent px-3 pt-8 pb-2.5">
+              <span
+                data-testid="kitchen-tiffin-pill"
+                className="tabular-nums-currency inline-flex items-center rounded-[var(--badge-radius)] bg-black/65 px-2.5 py-0.5 text-xs font-semibold text-white"
+              >
+                Tiffins from {formatInrFromPaise(kitchen.lowestPerMealPaise)}/meal
+              </span>
+            </div>
+          ) : null}
         </div>
 
-        <CardHeader className="gap-2 pb-2">
+        <div className="flex flex-1 flex-col space-y-2 p-4">
+          <div className="flex items-start justify-between gap-2">
+            <CardTitle className="min-w-0 truncate text-base sm:text-lg">
+              <Link
+                href={routes.public.kitchen(kitchen.slug)}
+                className="focus-visible:outline-focus-ring rounded-[var(--radius-sm)] after:absolute after:inset-0 after:z-[1] focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                {kitchen.displayName}
+              </Link>
+            </CardTitle>
+
+            {kitchen.fssaiNumber ? (
+              <span className="text-success inline-flex shrink-0 items-center gap-1 text-xs font-semibold">
+                <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" />
+                <span>FSSAI Verified</span>
+              </span>
+            ) : null}
+          </div>
+
           <div
             data-testid="kitchen-live-status-row"
             className="flex flex-wrap items-center gap-1.5"
           >
             <StatusIndicator
-              label={kitchen.isAcceptingOrders ? "Accepting orders" : "Paused"}
+              label={kitchen.isAcceptingOrders ? "Open now" : "Paused"}
               tone={kitchen.isAcceptingOrders ? "success" : "neutral"}
             />
             {kitchen.isAcceptingOrders && kitchen.nextSlotLabel && kitchen.nextCutoffAt ? (
@@ -159,63 +177,44 @@ export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
               />
             ) : null}
           </div>
-          <CardTitle className="truncate">{kitchen.displayName}</CardTitle>
+
           {kitchen.localityName ? (
             <p className="text-text-secondary flex items-center gap-1 text-xs font-medium">
               <MapPin aria-hidden="true" className="size-3 shrink-0" />
               <span className="truncate">{kitchen.localityName}</span>
             </p>
           ) : null}
-          {showTiffinPill || matchedDishLabel ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {showTiffinPill && kitchen.lowestPerMealPaise ? (
-                <Badge
-                  variant="accent"
-                  data-testid="kitchen-tiffin-pill"
-                  className="tabular-nums-currency"
-                >
-                  Tiffins from {formatInrFromPaise(kitchen.lowestPerMealPaise)}/meal
-                </Badge>
-              ) : null}
+
+          <CardDescription className="line-clamp-2 leading-relaxed">
+            {kitchen.description}
+          </CardDescription>
+
+          {matchedDishLabel || kitchen.weeklyMenuPreview ? (
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
               {matchedDishLabel ? (
                 <Badge variant="info" className="gap-1">
                   <Sparkles aria-hidden="true" className="size-3" />
                   <span>Serves: {matchedDishLabel}</span>
                 </Badge>
+              ) : (
+                <span />
+              )}
+
+              {kitchen.weeklyMenuPreview ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="md"
+                  onClick={() => setPreviewOpen(true)}
+                  className="text-primary bg-primary-subtle/75 hover:bg-primary-subtle relative z-[2] shrink-0 gap-1.5 rounded-[var(--badge-radius)] px-3"
+                >
+                  <CalendarDays aria-hidden="true" className="size-4" />
+                  <span>Weekly Menu</span>
+                </Button>
               ) : null}
             </div>
           ) : null}
-          <CardDescription className="line-clamp-3 leading-relaxed">
-            {kitchen.description}
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent className="pt-0">
-          {kitchen.fssaiNumber ? (
-            <p className="tabular-nums-currency text-text-tertiary flex items-center gap-1 text-xs">
-              <ShieldCheck aria-hidden="true" className="text-success size-3.5 shrink-0" />
-              <span>FSSAI Reg: {kitchen.fssaiNumber}</span>
-            </p>
-          ) : null}
-        </CardContent>
-
-        <CardFooter className="border-border-subtle bg-surface flex flex-col gap-2 border-t pt-3">
-          {kitchen.weeklyMenuPreview ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={() => setPreviewOpen(true)}
-              className="w-full"
-            >
-              <CalendarDays aria-hidden="true" className="size-4" />
-              <span>Weekly Menu</span>
-            </Button>
-          ) : null}
-          <Button asChild size="md" className="w-full">
-            <Link href={routes.public.kitchen(kitchen.slug)}>View Menu &amp; Meal Slots</Link>
-          </Button>
-        </CardFooter>
+        </div>
       </Card>
 
       {kitchen.weeklyMenuPreview ? (
