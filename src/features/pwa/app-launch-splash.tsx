@@ -146,7 +146,7 @@ export function AppLaunchSplash() {
           "radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 64%)",
       }}
       className={cn(
-        "bg-primary splash-failsafe pointer-events-none fixed inset-0 z-[var(--z-tooltip)] flex flex-col items-center justify-between px-6 text-white select-none will-change-[opacity,transform]",
+        "bg-primary splash-failsafe pointer-events-none fixed inset-0 z-[var(--z-tooltip)] flex items-center justify-center px-6 text-white will-change-[opacity,transform] select-none",
         exitMode === "fast"
           ? "transition-opacity duration-[180ms] ease-out motion-reduce:duration-100"
           : "transition-[opacity,transform] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-opacity motion-reduce:duration-150",
@@ -157,28 +157,26 @@ export function AppLaunchSplash() {
           : "scale-100 opacity-100"
       )}
     >
-      <div aria-hidden="true" className="h-8" />
-
-      <div className="splash-emblem-settle flex flex-1 flex-col items-center justify-center gap-5">
-        <div className="relative flex size-24 items-center justify-center sm:size-28">
+      <div className="relative flex flex-col items-center">
+        <div className="relative flex size-28 items-center justify-center">
           <span
             aria-hidden="true"
             className="splash-pulse-ring absolute -inset-3 rounded-full border-2 border-white/30 bg-white/10"
           />
           <span
             aria-hidden="true"
-            className="relative flex size-24 items-center justify-center rounded-full border border-white/25 bg-white/12 shadow-sm sm:size-28"
+            className="relative flex size-28 items-center justify-center rounded-full border border-white/25 bg-white/12 shadow-sm"
           >
-            <SplashEmblemMark className="size-14 text-white sm:size-16" />
+            <SplashEmblemMark className="size-16 text-white" />
           </span>
         </div>
 
-        <span className="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+        <span className="splash-wordmark-enter font-display absolute top-full mt-5 text-3xl font-extrabold tracking-tight whitespace-nowrap text-white sm:text-4xl">
           {brandConfig.name}
         </span>
       </div>
 
-      <div className="pb-[max(2rem,env(safe-area-inset-bottom))]">
+      <div className="absolute inset-x-0 bottom-0 px-6 pb-[max(2rem,env(safe-area-inset-bottom))]">
         <p className="text-center text-xs font-semibold tracking-[0.2em] text-white/80 uppercase">
           {brandConfig.tagline}
         </p>

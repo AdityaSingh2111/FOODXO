@@ -106,8 +106,8 @@ function renderSplashPng(width, height, dpr) {
   solidRow[2] = bgG;
   solidRow[3] = bgB;
 
-  const markDiameter = 96 * dpr;
-  const haloRadius = 60 * dpr;
+  const markDiameter = 64 * dpr;
+  const haloRadius = 56 * dpr;
   const scale = markDiameter / 64;
   const cx = width / 2;
   const cy = height / 2;

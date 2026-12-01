@@ -82,6 +82,7 @@ export function generateMetadata(): Metadata {
 
 export const viewport: Viewport = {
   themeColor: brandConfig.theme.themeColor,
+  viewportFit: "cover",
 };
 
 interface RootLayoutProps {
