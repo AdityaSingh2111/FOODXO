@@ -65,6 +65,7 @@ test.describe("Prompt 19-A & 19-B Flagship Consumer Shell & Food-First Discovery
     const footer = page.getByRole("contentinfo");
     await footer.scrollIntoViewIfNeeded();
     for (const [label, href] of [
+      [`${brandConfig.name} home`, "/"],
       ["Home Kitchens", "/kitchens"],
       ["Daily Tiffins", "/subscriptions"],
       ["Track Orders", "/orders"],

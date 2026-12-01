@@ -36,7 +36,7 @@ const HELP_LEGAL_LINKS = [
 ] as const;
 
 /**
- * Renders structured `brandConfig` identity, 2-column consumer links, and low-contrast sign-off band.
+ * Renders `brandConfig` description, 2-column consumer links, and low-contrast sign-off band linked to home.
  */
 export function BrandFooter({ compact = false, hasBottomNav = true, className }: BrandFooterProps) {
   const supportEmail = brandConfig.communications.supportEmail;
@@ -71,16 +71,9 @@ export function BrandFooter({ compact = false, hasBottomNav = true, className }:
     >
       <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between lg:gap-12">
-          <div className="max-w-sm space-y-2.5">
-            <Link
-              href={routes.public.home}
-              aria-label={`${brandConfig.name} home`}
-              className="focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center rounded-[var(--radius-md)] focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              <BrandLogo variant="full" size="sm" showTagline decorative />
-            </Link>
-            <p className="text-text-secondary text-sm leading-relaxed">{brandConfig.description}</p>
-          </div>
+          <p className="text-text-secondary max-w-sm text-sm leading-relaxed">
+            {brandConfig.description}
+          </p>
 
           <nav
             aria-label="Footer navigation"
@@ -131,10 +124,14 @@ export function BrandFooter({ compact = false, hasBottomNav = true, className }:
         </div>
 
         <div className="border-border-subtle mt-8 flex flex-col gap-3 border-t pt-6 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1">
-            <p className="font-display text-text-tertiary text-2xl font-extrabold tracking-tight sm:text-3xl">
+          <div className="flex flex-col items-start">
+            <Link
+              href={routes.public.home}
+              aria-label={`${brandConfig.name} home`}
+              className="font-display text-text-tertiary hover:text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center rounded-[var(--radius-md)] text-2xl font-extrabold tracking-tight transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:text-3xl"
+            >
               {brandConfig.name}
-            </p>
+            </Link>
             <p className="text-text-tertiary text-sm">{brandConfig.supportingMessage}</p>
           </div>
 

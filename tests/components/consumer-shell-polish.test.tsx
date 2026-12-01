@@ -196,7 +196,14 @@ describe("Prompt 19-A Flagship Consumer Shell Polish", () => {
     }
 
     expect(screen.getByRole("button", { name: "Install App" })).toBeVisible();
+    expect(screen.getByText(brandConfig.description)).toBeVisible();
     expect(screen.getByText(brandConfig.supportingMessage)).toBeVisible();
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getAllByText(brandConfig.name)).toHaveLength(1);
+    expect(screen.getByRole("link", { name: `${brandConfig.name} home` })).toHaveAttribute(
+      "href",
+      "/"
+    );
     expect(await axe(container)).toHaveNoViolations();
 
     rerender(<BrandFooter hasBottomNav={false} />);
