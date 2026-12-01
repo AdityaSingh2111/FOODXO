@@ -1,6 +1,6 @@
 // src/app/loading.tsx
-// Homepage App Router loading boundary mirroring food-first hero, craving chips, and kitchen grid.
-import { Card, CardContent, Skeleton } from "@/components/ui";
+// Homepage App Router loading boundary mirroring food-first hero, circular craving tiles, and kitchen shelf.
+import { Skeleton } from "@/components/ui";
 import {
   KitchenCardSkeleton,
   MarketplaceLoadingShell,
@@ -12,45 +12,32 @@ import {
 export default function RootLoading() {
   return (
     <MarketplaceLoadingShell label="Loading page">
-      <div className="border-border-subtle bg-surface rounded-[var(--card-radius)] border p-4 sm:p-6 lg:p-8">
-        <div className="grid gap-5 lg:grid-cols-12 lg:items-center lg:gap-8">
-          <div className="space-y-3 lg:col-span-7">
-            <div className="flex items-center gap-2">
-              <Skeleton className="h-6 w-32 rounded-[var(--badge-radius)]" />
-              <Skeleton className="h-4 w-40" />
-            </div>
-            <Skeleton className="h-10 w-5/6 sm:h-12" />
-            <Skeleton className="h-5 w-full max-w-lg" />
-            <Skeleton className="h-12 w-44 rounded-[var(--btn-radius)]" />
-          </div>
+      <div className="bg-surface ring-border-subtle/60 overflow-hidden rounded-[var(--card-radius)] shadow-[var(--shadow-sm)] ring-1 lg:grid lg:grid-cols-12">
+        <div className="space-y-3 p-5 sm:p-6 lg:col-span-7 lg:p-8">
+          <Skeleton className="h-6 w-36 rounded-[var(--badge-radius)]" />
+          <Skeleton className="h-9 w-5/6 sm:h-11" />
+          <Skeleton className="h-5 w-full max-w-md" />
+          <Skeleton className="h-12 w-40 rounded-[var(--btn-radius)]" />
+        </div>
+        <Skeleton className="hidden min-h-[296px] w-full rounded-none lg:col-span-5 lg:block" />
+      </div>
 
-          <div className="hidden lg:col-span-5 lg:block">
-            <Card className="overflow-hidden">
-              <Skeleton className="aspect-[16/10] w-full rounded-none" />
-              <CardContent className="space-y-2 p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <Skeleton className="h-5 w-36" />
-                  <Skeleton className="h-5 w-24 rounded-[var(--badge-radius)]" />
-                </div>
-                <Skeleton className="h-14 w-full rounded-[var(--radius-lg)]" />
-              </CardContent>
-            </Card>
-          </div>
+      <div className="space-y-2.5">
+        <Skeleton className="h-5 w-44" />
+        <div className="flex gap-3.5 overflow-hidden py-1">
+          {[1, 2, 3, 4, 5, 6].map((item) => (
+            <div key={item} className="flex min-w-[72px] shrink-0 flex-col items-center gap-1.5">
+              <Skeleton className="size-16 rounded-full" />
+              <Skeleton className="h-3 w-14" />
+            </div>
+          ))}
         </div>
       </div>
 
-      <div className="flex gap-2 overflow-hidden py-1">
-        <Skeleton className="h-11 w-32 shrink-0 rounded-[var(--badge-radius)]" />
-        <Skeleton className="h-11 w-28 shrink-0 rounded-[var(--badge-radius)]" />
-        <Skeleton className="h-11 w-28 shrink-0 rounded-[var(--badge-radius)]" />
-        <Skeleton className="h-11 w-28 shrink-0 rounded-[var(--badge-radius)]" />
-        <Skeleton className="h-11 w-24 shrink-0 rounded-[var(--badge-radius)]" />
-      </div>
-
-      <div className="space-y-4">
+      <div className="space-y-3.5">
         <div className="flex items-center justify-between">
-          <Skeleton className="h-7 w-48" />
-          <Skeleton className="h-10 w-20 rounded-[var(--btn-radius)]" />
+          <Skeleton className="h-6 w-48" />
+          <Skeleton className="h-5 w-28" />
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <KitchenCardSkeleton />
@@ -59,12 +46,6 @@ export default function RootLoading() {
             <KitchenCardSkeleton />
           </div>
         </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Skeleton className="h-24 w-full rounded-[var(--card-radius)]" />
-        <Skeleton className="h-24 w-full rounded-[var(--card-radius)]" />
-        <Skeleton className="h-24 w-full rounded-[var(--card-radius)]" />
       </div>
     </MarketplaceLoadingShell>
   );

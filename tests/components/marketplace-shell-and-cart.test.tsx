@@ -115,7 +115,12 @@ describe("Prompt 12-A / 17-A MarketplaceHeader & Dual Shell", () => {
     expect(onLocalityChangeMock).toHaveBeenCalledWith("koramangala");
     expect(pushMock).toHaveBeenCalledWith("/kitchens?locality=koramangala");
 
-    clickBtn("Open account menu");
+    expect(screen.getByTestId("mobile-account-trigger")).toHaveTextContent("MN");
+
+    const accountBtn = getBtn("Open account menu");
+    expect(accountBtn).toHaveTextContent("MN");
+    expect(accountBtn).toHaveTextContent("Meera");
+    fireEvent.click(accountBtn);
     expect(screen.getByText("Meera Nair")).toBeInTheDocument();
     expect(screen.getByText("chef.admin@homefood.test")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Chef Portal" })).toHaveAttribute("href", "/chef");

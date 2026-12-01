@@ -80,7 +80,7 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
     cleanup();
   });
 
-  it("renders photo-first KitchenCard with R2 photo fallback, Pure Veg DietaryMark, tiffin pill, dish badge & real Weekly Menu sheet", async () => {
+  it("renders 3-line KitchenCard with photo error fallback, Pure Veg pill, tiffin scrim & Popular dish footer", async () => {
     const { container } = render(
       <main>
         <h1>Home Kitchens</h1>
@@ -108,7 +108,8 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
     expect(coverImg).toHaveAttribute("src", "https://cdn.example.test/kitchens/k1/cover.webp");
     expect(screen.getByText("Pure Veg")).toBeInTheDocument();
     expect(screen.getByTestId("kitchen-tiffin-pill")).toHaveTextContent("Tiffins from ₹115/meal");
-    expect(screen.getByText("Serves: Dal Tadka Thali")).toBeInTheDocument();
+    expect(screen.getByText("Popular: Dal Tadka Thali")).toBeInTheDocument();
+    expect(screen.getByTestId("kitchen-status-indicator")).toHaveTextContent("Open");
     expect(await axe(container)).toHaveNoViolations();
 
     // Photo load error falls back gracefully to local CulinaryArtwork SVG
@@ -117,14 +118,6 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
       screen.queryByRole("img", { name: "Tiffin Ghar Kitchen homestyle kitchen" })
     ).not.toBeInTheDocument();
     expect(container.querySelector("svg circle")).not.toBeNull();
-
-    // Clicking Weekly Menu opens real WeeklyThaliPreviewSheet dialog
-    fireEvent.click(screen.getByRole("button", { name: /weekly menu/i }));
-    expect(await screen.findByText("Dal Tadka + Rice + 2 Phulkas")).toBeVisible();
-    expect(screen.getByRole("link", { name: /view plans & subscribe/i })).toHaveAttribute(
-      "href",
-      "/kitchens/tiffin-ghar-demo?tab=plans"
-    );
   });
 
   it("debounces HeaderSearchBar input by 200ms on /kitchens and handles Clear search cleanly", async () => {
@@ -149,7 +142,7 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("syncs filter pills (Pure Veg, Daily Tiffins, Lunch, Dinner, Open now) without duplicate locality nav", async () => {
+  it("syncs filter pills (Daily Tiffins, Lunch, Dinner, Open now, Lowest Price) without duplicate Pure Veg or locality nav", async () => {
     const onNav = vi.fn();
     const { container } = render(
       <main>
@@ -171,9 +164,7 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
     expect(
       screen.queryByRole("navigation", { name: "Filter kitchens by locality" })
     ).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Pure Veg" }));
-    expect(onNav).toHaveBeenCalledWith("/kitchens?diet=pure_veg");
+    expect(screen.queryByRole("button", { name: "Pure Veg" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Daily Tiffins" }));
     expect(onNav).toHaveBeenCalledWith("/kitchens?tiffin=1");
@@ -184,7 +175,7 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dinner" }));
     expect(onNav).toHaveBeenCalledWith("/kitchens?slot=dinner");
 
-    fireEvent.click(screen.getByRole("button", { name: "Lowest Tiffin Price" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lowest Price" }));
     expect(onNav).toHaveBeenCalledWith("/kitchens?sort=price_asc");
     expect(await axe(container)).toHaveNoViolations();
   });

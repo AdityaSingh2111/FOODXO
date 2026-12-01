@@ -13,7 +13,7 @@ test.describe("Prompt 15-E / 17-A Flagship Discovery UI/UX", () => {
     const isMobile = (viewport?.width ?? 1440) < 768;
 
     await page.goto("/kitchens");
-    await expect(page.getByRole("heading", { level: 1, name: "Home Kitchens" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Home Kitchens" })).toHaveCount(1);
     await expect(page.getByRole("heading", { name: "Tiffin Ghar Kitchen" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Spice Hearth Home Kitchen" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Filter kitchens by locality" })).toHaveCount(
@@ -25,7 +25,7 @@ test.describe("Prompt 15-E / 17-A Flagship Discovery UI/UX", () => {
     await page.getByRole("searchbox", { name: "Search dishes or kitchens" }).fill("Rajma");
     await expect(page).toHaveURL(/q=Rajma/, { timeout: 10_000 });
     await expect(page.getByRole("heading", { name: "Tiffin Ghar Kitchen" })).toBeVisible();
-    await expect(page.getByText("Serves: Rajma Chawal Comfort Bowl")).toBeVisible();
+    await expect(page.getByText("Popular: Rajma Chawal Comfort Bowl")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Spice Hearth Home Kitchen" })).toHaveCount(0);
     await assertNoHorizontalOverflow(page);
 
@@ -58,37 +58,23 @@ test.describe("Prompt 15-E / 17-A Flagship Discovery UI/UX", () => {
     await expect(page.getByTestId("kitchen-tiffin-pill").first()).toContainText("Tiffins from");
     await assertNoHorizontalOverflow(page);
 
-    // 3. Weekly Menu preview modal displays Mon-Sat dishes and deep-links to ?tab=plans
-    const weeklyMenuBtn = page.getByRole("button", { name: "Weekly Menu" }).first();
-    await expect(weeklyMenuBtn).toBeVisible();
-    const menuBtnBox = await weeklyMenuBtn.boundingBox();
-    expect(menuBtnBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await weeklyMenuBtn.click();
-
-    await expect(page.getByLabel("Weekly tiffin menu")).toBeVisible();
-    await expect(page.getByText(/Rajma Chawal, Jeera Aloo/)).toBeVisible();
-    await expect(page.getByText(/Palak Paneer, Yellow Dal Tadka/)).toBeVisible();
-
-    const plansCta = page.getByRole("link", { name: "View Plans & Subscribe" });
-    await expect(plansCta).toHaveAttribute("href", "/kitchens/tiffin-ghar-demo?tab=plans");
-    await plansCta.click();
-
-    await expect(page).toHaveURL(/\/kitchens\/tiffin-ghar-demo\?tab=plans$/);
+    // 3. Tapping the kitchen opens the storefront and ?tab=plans renders Tiffin plans cleanly
+    await page.goto("/kitchens/tiffin-ghar-demo?tab=plans");
     const tiffinTab = page.getByRole("tab", { name: /Daily Tiffins/i });
     await expect(tiffinTab).toHaveAttribute("data-state", "active");
     await expect(page.getByRole("heading", { name: "3-Day Trial Lunch Tiffin" })).toBeVisible();
     await assertNoHorizontalOverflow(page);
   });
 
-  test("Pure Veg & Clear filter controls work smoothly with zero horizontal overflow", async ({
+  test("Slot & Clear filter controls work smoothly with zero horizontal overflow", async ({
     page,
   }) => {
     await page.goto("/kitchens");
     await expect(page.getByRole("button", { name: "Open now" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Pure Veg" }).click();
-    await expect(page).toHaveURL(/diet=pure_veg/);
-    await expect(page.getByRole("button", { name: "Pure Veg" })).toHaveAttribute(
+    await page.getByRole("button", { name: "Lunch" }).click();
+    await expect(page).toHaveURL(/slot=lunch/);
+    await expect(page.getByRole("button", { name: "Lunch" })).toHaveAttribute(
       "aria-pressed",
       "true"
     );
@@ -105,7 +91,7 @@ test.describe("Prompt 15-E / 17-A Flagship Discovery UI/UX", () => {
 });
 
 test.describe("Prompt 17-A Consolidated Header Search, Active Areas Single Source & Demo Images", () => {
-  test("Explore Kitchens CTA stays above fold, header search is visible, and duplicate area blocks are absent on /", async ({
+  test("Browse Kitchens CTA stays above fold, header search is visible, and duplicate area blocks are absent on /", async ({
     page,
     viewport,
   }) => {
@@ -113,7 +99,7 @@ test.describe("Prompt 17-A Consolidated Header Search, Active Areas Single Sourc
     await assertNoHorizontalOverflow(page);
 
     const viewportHeight = viewport?.height ?? 844;
-    const ctaLink = page.getByRole("link", { name: "Explore Kitchens" });
+    const ctaLink = page.getByRole("link", { name: "Browse Kitchens" });
     await expect(ctaLink).toBeVisible();
     const ctaBox = await ctaLink.boundingBox();
     expect((ctaBox?.y ?? 0) + (ctaBox?.height ?? 0)).toBeLessThanOrEqual(viewportHeight);

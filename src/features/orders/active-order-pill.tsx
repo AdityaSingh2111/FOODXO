@@ -24,6 +24,8 @@ export interface ActiveOrderPillData {
 export interface ActiveOrderPillProps {
   /** Active in-flight order resolved cleanly server-side, or null/undefined when absent. */
   readonly order: ActiveOrderPillData | null | undefined;
+  /** When true, renders in-flow inside a shared floating dock stack rather than fixed positioning. */
+  readonly docked?: boolean | undefined;
 }
 
 const DISMISS_KEY_PREFIX = "homefood.dismiss-active-order.";
@@ -97,7 +99,7 @@ export function useActiveOrderPillVisible(order: ActiveOrderPillData | null | un
  * High-contrast floating live order tracker bar offering 1-tap access to `/orders/[id]`
  * while staying clear of MobileBottomNav, checkout flows, and storefront sticky bars.
  */
-export function ActiveOrderPill({ order }: ActiveOrderPillProps) {
+export function ActiveOrderPill({ order, docked = false }: ActiveOrderPillProps) {
   const isVisible = useActiveOrderPillVisible(order);
   useRegisterFloatingDock(isVisible);
 
@@ -122,7 +124,11 @@ export function ActiveOrderPill({ order }: ActiveOrderPillProps) {
   return (
     <aside
       aria-label="Active order tracker"
-      className="fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] lg:inset-x-auto lg:right-6 lg:bottom-6 lg:w-full lg:max-w-sm"
+      className={
+        docked
+          ? "pointer-events-auto w-full lg:max-w-sm lg:self-end"
+          : "fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] lg:inset-x-auto lg:right-6 lg:bottom-6 lg:w-full lg:max-w-sm"
+      }
     >
       <div className="border-border-control bg-surface-raised/95 flex items-center justify-between gap-3 rounded-[var(--card-radius)] border p-3 shadow-lg backdrop-blur-md">
         <div className="flex min-w-0 items-center gap-3">

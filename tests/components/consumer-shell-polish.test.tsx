@@ -98,18 +98,18 @@ describe("Prompt 19-A Flagship Consumer Shell Polish", () => {
       expect(isTopLevelMobileNavRoute(r)).toBe(false);
     }
 
-    const { rerender, baseElement } = render(<MobileBottomNav isAuthenticated={false} />);
+    const { rerender, baseElement } = render(<MobileBottomNav />);
     expect(screen.getByRole("navigation", { name: "Mobile navigation" })).toBeVisible();
     expect(await axe(baseElement)).toHaveNoViolations();
 
     for (const hiddenRoute of ["/kitchens/demo", "/checkout", "/support"]) {
       pathnameRef.current = hiddenRoute;
-      rerender(<MobileBottomNav isAuthenticated={false} />);
+      rerender(<MobileBottomNav />);
       expect(screen.queryByRole("navigation", { name: "Mobile navigation" })).toBeNull();
     }
   });
 
-  it("applies micro-physics on Button and BottomSheet, collapses mobile Row 1 on scroll, and bumps Cart badge", async () => {
+  it("applies micro-physics on Button and BottomSheet, collapses sticky mobile Row 1 on scroll, and bumps Cart badge", async () => {
     const { container } = render(
       <div>
         <MarketplaceHeader isAuthenticated={false} />
@@ -117,10 +117,9 @@ describe("Prompt 19-A Flagship Consumer Shell Polish", () => {
       </div>
     );
 
-    expect(screen.getByRole("banner")).toHaveClass("pt-[env(safe-area-inset-top)]");
-    expect(screen.getByTestId("marketplace-header-spacer")).toHaveClass(
-      "h-[calc(var(--control-hit-size)*2+1.5rem+1px+env(safe-area-inset-top))]"
-    );
+    expect(screen.getByRole("banner")).toHaveClass("sticky", "top-0", "pt-[env(safe-area-inset-top)]");
+    expect(screen.queryByTestId("marketplace-header-spacer")).toBeNull();
+    expect(screen.getByTestId("mobile-account-trigger")).toBeInTheDocument();
     expect(screen.getByTestId("header-location-pill")).toHaveTextContent("Select area");
     expect(screen.getByRole("button", { name: "Tap" })).toHaveClass("active:scale-[0.97]");
 

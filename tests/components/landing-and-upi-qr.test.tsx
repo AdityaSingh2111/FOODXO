@@ -34,7 +34,6 @@ vi.mock("@/server/actions/payments.actions", () => ({
 import { brandConfig } from "@/config/brand";
 import { KitchenDirectoryFilters } from "@/features/discovery/kitchen-directory-filters";
 import { LandingHero } from "@/features/discovery/landing-hero";
-import { LandingHowItWorks } from "@/features/discovery/landing-how-it-works";
 import { LandingTrustStrip } from "@/features/discovery/landing-trust-strip";
 import { ScheduleDishCard } from "@/features/discovery/schedule-dish-card";
 import { ManualUpiPanel } from "@/features/orders/manual-upi-panel";
@@ -51,7 +50,7 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
     });
   });
 
-  it("renders asymmetric split LandingHero, CulinaryArtwork, 3-step timeline, FAQ Accordion, and passes axe", async () => {
+  it("renders visual food LandingHero and slim borderless LandingTrustStrip and passes axe", async () => {
     const { container } = render(
       <main>
         <LandingHero
@@ -59,30 +58,24 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
           activeKitchenCount={4}
         />
         <LandingTrustStrip />
-        <LandingHowItWorks />
       </main>
     );
 
     expect(screen.getByRole("heading", { level: 1, name: brandConfig.tagline })).toBeVisible();
-    expect(screen.getByText(brandConfig.supportingMessage)).toBeVisible();
     expect(screen.getByText(brandConfig.description)).toBeVisible();
-    expect(screen.getByRole("link", { name: "Explore Kitchens" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Browse Kitchens" })).toHaveAttribute(
       "href",
       "/kitchens"
     );
     expect(screen.queryByRole("link", { name: "Partner as a Home Chef" })).toBeNull();
-    expect(screen.getByText("4 Verified kitchens")).toBeInTheDocument();
-    expect(screen.getByText("1 Area live")).toBeInTheDocument();
-
-    expect(
-      screen.getByText(/fresh groceries are prepped only for confirmed orders/i)
-    ).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: /How are home kitchens verified/i }));
-    expect(screen.getByText(/active FSSAI registration/i)).toBeVisible();
+    expect(screen.getByText("1 Neighborhood Live")).toBeInTheDocument();
+    expect(screen.getByText("FSSAI Verified Kitchens")).toBeVisible();
+    expect(screen.getByText("Cooked Fresh per Slot")).toBeVisible();
+    expect(screen.getByText("Direct Neighborhood Delivery")).toBeVisible();
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("syncs KitchenDirectoryFilters (accepting toggle, pure veg pill, reset) without duplicate locality/search bars and passes axe", async () => {
+  it("syncs KitchenDirectoryFilters (accepting toggle, reset) with concise count caption and passes axe", async () => {
     const onNavMock = vi.fn();
     const { container } = render(
       <main>
@@ -97,7 +90,7 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
       </main>
     );
 
-    expect(screen.getByText("3 kitchens near you")).toBeInTheDocument();
+    expect(screen.getByText("3 kitchens")).toBeInTheDocument();
     expect(
       screen.queryByRole("navigation", { name: "Filter kitchens by locality" })
     ).not.toBeInTheDocument();

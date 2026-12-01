@@ -18,51 +18,47 @@ test.describe("Marketplace public discovery, GlobalCartDrawer, mobile nav & auth
 
     await page.goto("/");
 
-    await expect(page.getByRole("link", { name: brandConfig.name, exact: true })).toBeVisible();
+    if (!isMobile) {
+      await expect(page.getByRole("link", { name: brandConfig.name, exact: true })).toBeVisible();
+    }
     await expect(page.getByRole("heading", { level: 1, name: brandConfig.tagline })).toBeVisible();
-    await expect(page.getByText(brandConfig.supportingMessage).first()).toBeVisible();
     await expect(page.getByText(brandConfig.description).first()).toBeVisible();
     await expect(page.getByRole("contentinfo")).toBeVisible();
 
-    const orderCta = page.getByRole("link", { name: "Explore Kitchens" });
+    const orderCta = page.getByRole("link", { name: "Browse Kitchens" });
     await expect(orderCta).toBeVisible();
-    await expect(page.getByTestId("slot-countdown-badge").first()).toBeVisible();
     if (isMobile) {
       const box = await orderCta.boundingBox();
       expect(box).not.toBeNull();
       expect((box?.y ?? 999) + (box?.height ?? 0)).toBeLessThanOrEqual(844);
     }
 
-    // Header Cart button opens GlobalCartDrawer empty state cleanly
     const cartBtn = page.getByTestId("header-cart-button");
-    await expect(cartBtn).toBeVisible();
-    await cartBtn.click();
-    const emptyDrawer = page.getByTestId("global-cart-drawer");
-    await expect(emptyDrawer).toBeVisible();
-    await expect(
-      emptyDrawer.getByText(
-        "Your tiffin box is empty — pick fresh homestyle meals or a daily tiffin plan"
-      )
-    ).toBeVisible();
-    await expect(emptyDrawer.getByRole("link", { name: "Browse Kitchens" })).toHaveAttribute(
-      "href",
-      "/kitchens"
-    );
-    await page.keyboard.press("Escape");
-    await expect(emptyDrawer).toHaveCount(0);
+    if (!isMobile) {
+      await expect(cartBtn).toBeVisible();
+      await cartBtn.click();
+      const emptyDrawer = page.getByTestId("global-cart-drawer");
+      await expect(emptyDrawer).toBeVisible();
+      await expect(
+        emptyDrawer.getByText(
+          "Your tiffin box is empty — pick fresh homestyle meals or a daily tiffin plan"
+        )
+      ).toBeVisible();
+      await expect(emptyDrawer.getByRole("link", { name: "Browse Kitchens" })).toHaveAttribute(
+        "href",
+        "/kitchens"
+      );
+      await page.keyboard.press("Escape");
+      await expect(emptyDrawer).toHaveCount(0);
+    }
     await assertNoHorizontalOverflow(page);
 
-    // Trust pillars & interactive FAQ accordion
-    await expect(page.getByRole("heading", { name: "FSSAI-Verified Home Kitchens" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Cooked Fresh After You Order" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Zero Surge Fees — Direct UPI" })).toBeVisible();
+    // Slim borderless trust strip
+    await expect(page.getByText("FSSAI Verified Kitchens")).toBeVisible();
+    await expect(page.getByText("Cooked Fresh per Slot")).toBeVisible();
+    await expect(page.getByText("Direct Neighborhood Delivery")).toBeVisible();
 
-    const upiFaqTrigger = page.getByRole("button", { name: "How does UPI payment work?" });
-    await upiFaqTrigger.click();
-    await expect(upiFaqTrigger).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByText(/submit the 12-digit UTR reference/i)).toBeVisible();
-
-    // Check MobileBottomNav on mobile OR desktop Account nav
+    // Check MobileBottomNav + MobileAccountTrigger on mobile OR desktop Sign in
     if (isMobile) {
       const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
       await expect(mobileNav).toBeVisible();
@@ -70,7 +66,12 @@ test.describe("Marketplace public discovery, GlobalCartDrawer, mobile nav & auth
         "aria-current",
         "page"
       );
-      await mobileNav.getByRole("link", { name: "Account" }).click();
+      await expect(mobileNav.getByRole("link", { name: "Tiffins" })).toHaveAttribute(
+        "href",
+        "/subscriptions"
+      );
+      await page.getByTestId("mobile-account-trigger").click();
+      await page.getByTestId("mobile-account-sheet").getByRole("link", { name: "Sign in" }).click();
     } else {
       await page.getByRole("link", { name: "Sign in" }).click();
     }
@@ -96,7 +97,7 @@ test.describe("Marketplace public discovery, GlobalCartDrawer, mobile nav & auth
       .click();
 
     await expect(page).toHaveURL(/\/kitchens\?locality=central-sector-demo/);
-    await expect(page.getByRole("heading", { level: 1, name: "Home Kitchens" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Home Kitchens" })).toHaveCount(1);
     await expect(page.getByRole("heading", { name: "Tiffin Ghar Kitchen" })).toBeVisible();
     await assertNoHorizontalOverflow(page);
 
@@ -127,23 +128,25 @@ test.describe("Marketplace public discovery, GlobalCartDrawer, mobile nav & auth
     ).toBeVisible();
 
     await page.getByRole("button", { name: "Add Rajma Chawal Comfort Bowl" }).first().click();
-    await cartBtn.click();
-    const populatedDrawer = page.getByTestId("global-cart-drawer");
-    await expect(populatedDrawer).toBeVisible();
-    await expect(populatedDrawer.getByText(/Tiffin Ghar Kitchen/)).toBeVisible();
-    await expect(populatedDrawer.getByText("Rajma Chawal Comfort Bowl")).toBeVisible();
-    await expect(
-      populatedDrawer.getByRole("link", { name: "Proceed to Checkout" })
-    ).toHaveAttribute("href", /\/checkout\?/);
-    await assertNoHorizontalOverflow(page);
+    if (!isMobile) {
+      await cartBtn.click();
+      const populatedDrawer = page.getByTestId("global-cart-drawer");
+      await expect(populatedDrawer).toBeVisible();
+      await expect(populatedDrawer.getByText(/Tiffin Ghar Kitchen/)).toBeVisible();
+      await expect(populatedDrawer.getByText("Rajma Chawal Comfort Bowl")).toBeVisible();
+      await expect(
+        populatedDrawer.getByRole("link", { name: "Proceed to Checkout" })
+      ).toHaveAttribute("href", /\/checkout\?/);
+      await assertNoHorizontalOverflow(page);
 
-    await populatedDrawer.getByRole("button", { name: "Clear bag" }).click();
-    await expect(
-      populatedDrawer.getByText(
-        "Your tiffin box is empty — pick fresh homestyle meals or a daily tiffin plan"
-      )
-    ).toBeVisible();
-    await page.keyboard.press("Escape");
+      await populatedDrawer.getByRole("button", { name: "Clear bag" }).click();
+      await expect(
+        populatedDrawer.getByText(
+          "Your tiffin box is empty — pick fresh homestyle meals or a daily tiffin plan"
+        )
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
 
     const shareButton = page.getByRole("button", { name: "Share Tiffin Ghar Kitchen" });
     await expect(shareButton).toBeVisible();

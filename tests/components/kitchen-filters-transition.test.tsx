@@ -103,28 +103,28 @@ describe("Prompt 22-D Optimistic useTransition Filter & Clear States", () => {
     expect(screen.queryByRole("button", { name: /^Clear/i })).not.toBeInTheDocument();
     expect(toolbar).not.toHaveAttribute("aria-busy");
 
-    const pureVegBtn = getBtn("Pure Veg");
+    const lunchBtn = getBtn("Lunch");
     const tiffinBtn = getBtn("Daily Tiffins");
 
-    fireEvent.click(pureVegBtn);
-    expect(pushMock).toHaveBeenCalledWith("/kitchens?diet=pure_veg", { scroll: false });
+    fireEvent.click(lunchBtn);
+    expect(pushMock).toHaveBeenCalledWith("/kitchens?slot=lunch", { scroll: false });
     expect(toolbar).toHaveAttribute("aria-busy", "true");
-    expect(pureVegBtn).toHaveAttribute("aria-pressed", "true");
-    expect(pureVegBtn).toHaveAttribute("aria-busy", "true");
-    expect(pureVegBtn.querySelector("svg.animate-spin")).not.toBeNull();
+    expect(lunchBtn).toHaveAttribute("aria-pressed", "true");
+    expect(lunchBtn).toHaveAttribute("aria-busy", "true");
+    expect(lunchBtn.querySelector("svg.animate-spin")).not.toBeNull();
     expect(tiffinBtn).toHaveAttribute("aria-pressed", "false");
     expect(getBtn(/^Clear/i)).toBeDisabled();
 
-    // Multi-click while pending stacks onto optimistic state instead of dropping Pure Veg.
+    // Multi-click while pending stacks onto optimistic state instead of dropping Lunch.
     fireEvent.click(tiffinBtn);
-    expect(pushMock).toHaveBeenCalledWith("/kitchens?diet=pure_veg&tiffin=1", { scroll: false });
-    expect(pureVegBtn).toHaveAttribute("aria-pressed", "true");
+    expect(pushMock).toHaveBeenCalledWith("/kitchens?slot=lunch&tiffin=1", { scroll: false });
+    expect(lunchBtn).toHaveAttribute("aria-pressed", "true");
     expect(tiffinBtn).toHaveAttribute("aria-pressed", "true");
     expect(tiffinBtn.querySelector("svg.animate-spin")).not.toBeNull();
     expect(await axe(container)).toHaveNoViolations();
 
     await settle(nav1, nav2);
-    rerender(renderFilters({ dietFilter: "pure_veg", tiffinOnly: true }));
+    rerender(renderFilters({ slotFilter: "lunch", tiffinOnly: true }));
     expect(toolbar).not.toHaveAttribute("aria-busy");
     expect(tiffinBtn.querySelector("svg.animate-spin")).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
@@ -148,13 +148,13 @@ describe("Prompt 22-D Optimistic useTransition Filter & Clear States", () => {
     );
     const toolbar = screen.getByTestId("kitchen-directory-filters");
     const clearBtn = getBtn(/^Clear/i);
-    expect(getBtn("Pure Veg")).toHaveAttribute("aria-pressed", "true");
+    expect(getBtn("Lunch")).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(clearBtn);
     expect(clearDeviceLocationMock).toHaveBeenCalledTimes(1);
     expect(pushMock).toHaveBeenCalledWith("/kitchens", { scroll: false });
     expect(toolbar).toHaveAttribute("aria-busy", "true");
-    expect(getBtn("Pure Veg")).toHaveAttribute("aria-pressed", "false");
+    expect(getBtn("Lunch")).toHaveAttribute("aria-pressed", "false");
     expect(getBtn("Open now")).toHaveAttribute("aria-pressed", "false");
     expect(clearBtn).toBeDisabled();
     expect(clearBtn).toHaveAttribute("aria-busy", "true");

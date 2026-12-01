@@ -27,19 +27,19 @@ test.describe("Prompt 19-A & 19-B Flagship Consumer Shell & Food-First Discovery
     await expect(searchInput).toBeVisible();
     expect((await searchInput.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 
-    // Food-first homepage order: CravingChipsRail + Kitchens section appear above How it works
+    // Food-first homepage order: CravingChipsRail + Kitchens shelf appear cleanly above trust strip
     const chipsRail = page.getByTestId("craving-chips-rail");
     await expect(chipsRail).toBeVisible();
     const tiffinsChip = chipsRail.getByRole("link", { name: "Daily Tiffins" });
     expect((await tiffinsChip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 
     const kitchensHeading = page.getByRole("heading", {
-      name: /Popular home kitchens|Kitchens near/,
+      name: /Open & Cooking|Popular home kitchens|Kitchens near/,
     });
-    const howItWorksHeading = page.getByRole("heading", { name: "How it works" });
+    const trustText = page.getByText("FSSAI Verified Kitchens");
     const kitchensBox = await kitchensHeading.boundingBox();
-    const howBox = await howItWorksHeading.boundingBox();
-    expect(kitchensBox?.y ?? 0).toBeLessThan(howBox?.y ?? 0);
+    const trustBox = await trustText.boundingBox();
+    expect(kitchensBox?.y ?? 0).toBeLessThan(trustBox?.y ?? 0);
 
     const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
     if (isMobile) {
@@ -96,7 +96,7 @@ test.describe("Prompt 19-A & 19-B Flagship Consumer Shell & Food-First Discovery
       .getByRole("link", { name: "Daily Tiffins" })
       .click();
     await expect(page).toHaveURL(/\/kitchens\?tiffin=1$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Home Kitchens" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Home Kitchens" })).toHaveCount(1);
     await assertNoHorizontalOverflow(page);
 
     // Deep routes hide MobileBottomNav cleanly
@@ -106,7 +106,7 @@ test.describe("Prompt 19-A & 19-B Flagship Consumer Shell & Food-First Discovery
     await assertNoHorizontalOverflow(page);
 
     await page.goto("/kitchens");
-    await expect(page.getByRole("heading", { level: 1, name: "Home Kitchens" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Home Kitchens" })).toHaveCount(1);
     if (isMobile) {
       await expect(mobileNav).toBeVisible();
     }

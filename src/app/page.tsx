@@ -1,5 +1,5 @@
 // src/app/page.tsx
-// Food-first marketplace homepage surfacing craving chips and live kitchens ahead of trust/partner sections.
+// Food-first marketplace homepage with visual banner, circular craving rail, and snap-scroll nearby shelf.
 import { ChefHat, UtensilsCrossed } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -10,7 +10,6 @@ import { routes } from "@/config/routes";
 import { CravingChipsRail } from "@/features/discovery/craving-chips-rail";
 import { KitchenCard } from "@/features/discovery/kitchen-card";
 import { LandingHero } from "@/features/discovery/landing-hero";
-import { LandingHowItWorks } from "@/features/discovery/landing-how-it-works";
 import { LandingTrustStrip } from "@/features/discovery/landing-trust-strip";
 import { UnserviceableAreaCard } from "@/features/location/unserviceable-area-card";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
@@ -90,20 +89,23 @@ export default async function HomePage() {
 
       <CravingChipsRail />
 
-      <section aria-labelledby="featured-kitchens-heading" className="space-y-4">
+      <section aria-labelledby="featured-kitchens-heading" className="space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2
             id="featured-kitchens-heading"
-            className="font-display text-text-primary text-xl font-bold"
+            className="font-display text-text-primary text-lg font-bold sm:text-xl"
           >
             {resolvedLocation
-              ? `Kitchens near ${resolvedLocation.areaLabel}`
-              : "Popular home kitchens"}
+              ? `Open & Cooking in ${resolvedLocation.areaLabel}`
+              : "Open & Cooking Nearby"}
           </h2>
           {visibleKitchens.length > 0 ? (
-            <Button asChild variant="ghost" size="md">
-              <Link href={routes.public.kitchens}>See all</Link>
-            </Button>
+            <Link
+              href={routes.public.kitchens}
+              className="text-primary hover:text-primary-hover focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              See all kitchens →
+            </Link>
           ) : null}
         </div>
 
@@ -128,9 +130,14 @@ export default async function HomePage() {
             }
           />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="-mx-4 flex snap-x snap-mandatory scrollbar-none gap-3.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-3">
             {featuredKitchens.map((kitchen) => (
-              <KitchenCard key={kitchen.id} kitchen={kitchen} />
+              <div
+                key={kitchen.id}
+                className="w-[82vw] max-w-[320px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+              >
+                <KitchenCard kitchen={kitchen} />
+              </div>
             ))}
           </div>
         )}
@@ -138,11 +145,9 @@ export default async function HomePage() {
 
       <LandingTrustStrip />
 
-      <LandingHowItWorks />
-
       <section
         aria-labelledby="partner-callout-heading"
-        className="border-border-subtle bg-surface flex flex-col items-start justify-between gap-4 rounded-[var(--card-radius)] border p-5 sm:flex-row sm:items-center sm:p-6"
+        className="bg-surface ring-border-subtle/60 flex flex-col items-start justify-between gap-4 rounded-[var(--card-radius)] p-5 shadow-[var(--shadow-sm)] ring-1 sm:flex-row sm:items-center sm:p-6"
       >
         <div className="space-y-1">
           <h2

@@ -47,6 +47,7 @@ vi.mock("@/server/actions/auth.actions", () => ({
 
 import { GoogleOAuthButton } from "@/features/auth/google-oauth-button";
 import { LoginForm } from "@/features/auth/login-form";
+import { MobileAccountSheet } from "@/features/navigation/mobile-account-sheet";
 import { MobileBottomNav } from "@/features/navigation/mobile-bottom-nav";
 
 describe("Prompt 13-A Google OAuth, LoginForm Toggle & MobileBottomNav", () => {
@@ -131,17 +132,21 @@ describe("Prompt 13-A Google OAuth, LoginForm Toggle & MobileBottomNav", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("renders active tabs and Account BottomSheet portals on MobileBottomNav with zero axe violations", async () => {
-    const { rerender, baseElement } = render(<MobileBottomNav isAuthenticated={false} />);
+  it("renders aligned 4-tab MobileBottomNav and borderless MobileAccountSheet with zero axe violations", async () => {
+    const { baseElement } = render(<MobileBottomNav />);
 
-    expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Kitchens" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Tiffins" })).toHaveAttribute("href", "/subscriptions");
     expect(screen.getByRole("link", { name: "Orders" })).toHaveAttribute("href", "/orders");
-    expect(screen.getByRole("link", { name: "Account" })).toHaveAttribute("href", "/auth/login");
+    expect(screen.queryByRole("link", { name: "Account" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Account" })).toBeNull();
     expect(await axe(baseElement)).toHaveNoViolations();
 
-    rerender(
-      <MobileBottomNav
+    const signedInSheet = render(
+      <MobileAccountSheet
+        open
+        onOpenChange={vi.fn()}
         isAuthenticated
         userName="Meera Nair"
         userEmail="chef.admin@homefood.test"
@@ -149,27 +154,41 @@ describe("Prompt 13-A Google OAuth, LoginForm Toggle & MobileBottomNav", () => {
       />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Account" }));
-    expect(await screen.findByText("Meera Nair")).toBeInTheDocument();
-    expect(screen.getByText("chef.admin@homefood.test")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Saved addresses" })).toHaveAttribute(
+    expect(signedInSheet.getByRole("heading", { name: "Meera Nair" })).toBeInTheDocument();
+    expect(signedInSheet.getByText("chef.admin@homefood.test")).toBeInTheDocument();
+    expect(signedInSheet.getByRole("link", { name: "Saved addresses" })).toHaveAttribute(
       "href",
       "/addresses"
     );
-    expect(screen.getByRole("link", { name: /Chef Portal/i })).toHaveAttribute("href", "/chef");
-    expect(screen.getByRole("link", { name: /Admin Portal/i })).toHaveAttribute("href", "/admin");
-    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
-    expect(await axe(baseElement)).toHaveNoViolations();
+    expect(signedInSheet.getByRole("link", { name: /Chef Portal/i })).toHaveAttribute("href", "/chef");
+    expect(signedInSheet.getByRole("link", { name: /Admin Portal/i })).toHaveAttribute(
+      "href",
+      "/admin"
+    );
+    expect(signedInSheet.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(await axe(signedInSheet.baseElement)).toHaveNoViolations();
 
-    // Falls back cleanly to email when userName is omitted or blank.
-    rerender(
-      <MobileBottomNav
+    // Falls back cleanly to email when userName is omitted or blank, and renders guest Sign in CTA.
+    signedInSheet.rerender(
+      <MobileAccountSheet
+        open
+        onOpenChange={vi.fn()}
         isAuthenticated
         userName="   "
         userEmail="fallback.only@homefood.test"
         roles={["customer"]}
       />
     );
-    expect(await screen.findByText("fallback.only@homefood.test")).toBeInTheDocument();
+    expect(
+      signedInSheet.getByRole("heading", { name: "fallback.only@homefood.test" })
+    ).toBeInTheDocument();
+
+    signedInSheet.rerender(
+      <MobileAccountSheet open onOpenChange={vi.fn()} isAuthenticated={false} />
+    );
+    expect(signedInSheet.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/auth/login"
+    );
   });
 });

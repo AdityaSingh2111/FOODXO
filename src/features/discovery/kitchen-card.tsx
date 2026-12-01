@@ -1,27 +1,18 @@
 // src/features/discovery/kitchen-card.tsx
-// Borderless tappable food-first kitchen card with photo scrim pricing, FSSAI Verified shield, and Weekly Menu sheet.
+// Minimal Zomato-grade 3-line discovery card linking cleanly to /kitchens/[slug].
 "use client";
 
-import { CalendarDays, MapPin, Navigation, ShieldCheck, Sparkles } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 
 import { CulinaryArtwork, DietaryMark } from "@/components/patterns";
-import {
-  Badge,
-  Button,
-  Card,
-  CardDescription,
-  CardTitle,
-  LinkPendingOverlay,
-  StatusIndicator,
-} from "@/components/ui";
+import { Card, CardTitle, LinkPendingOverlay } from "@/components/ui";
 import { resolveKitchenPhotoUrl } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
-import { SlotCountdownBadge } from "@/features/discovery/slot-countdown-badge";
-import { WeeklyThaliPreviewSheet } from "@/features/subscriptions/weekly-thali-preview-sheet";
-import { formatDistanceKm } from "@/lib/location/location-cookie";
+import { SlotCountdownText } from "@/features/discovery/slot-countdown-badge";
+import { cn } from "@/lib/utils/cn";
 import { formatInrFromPaise } from "@/lib/utils/money";
 
 import type { TiffinMealSlot, TiffinServiceDays, WeeklyMenu } from "@/lib/validation";
@@ -63,11 +54,10 @@ export interface KitchenCardProps {
 }
 
 /**
- * Borderless tappable discovery card elevating the entire surface as a link to `/kitchens/[slug]`,
- * with bottom scrim tiffin pricing, `FSSAI Verified` shield, and a 44px+ `Weekly Menu` trigger.
+ * Clean 3-line discovery card displaying unobstructed food photography, at most one top-left
+ * diet pill, conditional bottom-left tiffin rate scrim, verified shield, and concise metadata.
  */
 export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
-  const [previewOpen, setPreviewOpen] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
 
   const resolvedPhotoUrl = resolveKitchenPhotoUrl(
@@ -76,90 +66,83 @@ export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
   );
   const showPhoto = !imageFailed;
   const dietaryList = kitchen.dietaryTypes ?? [];
-  const showTiffinPill =
+  const showTiffinScrim =
     Boolean(kitchen.hasTiffinPlans) &&
     typeof kitchen.lowestPerMealPaise === "number" &&
     kitchen.lowestPerMealPaise > 0;
+  const formattedDistance =
+    typeof kitchen.distanceKm === "number" && Number.isFinite(kitchen.distanceKm)
+      ? `${kitchen.distanceKm.toFixed(1)} km`
+      : null;
+  const showCutoffCountdown = Boolean(
+    kitchen.isAcceptingOrders && kitchen.nextSlotLabel && kitchen.nextCutoffAt
+  );
+  const showMetaLine = Boolean(kitchen.localityName || formattedDistance || showCutoffCountdown);
+  const showTiffinFooter = Boolean(kitchen.hasTiffinPlans || kitchen.weeklyMenuPreview);
 
   return (
-    <>
-      <Card
-        data-testid="kitchen-card"
-        className="bg-surface relative flex flex-col overflow-hidden rounded-[20px] border-0 shadow-sm transition-all duration-150 hover:shadow-md active:scale-[0.99] motion-reduce:transform-none motion-reduce:active:scale-100"
+    <Card
+      data-testid="kitchen-card"
+      className="bg-surface ring-border-subtle/50 relative flex flex-col overflow-hidden rounded-[var(--card-radius)] border-0 shadow-[var(--shadow-sm)] ring-1 transition-all duration-150 hover:shadow-[var(--shadow-md)] active:scale-[0.99] motion-reduce:transform-none motion-reduce:active:scale-100"
+    >
+      <div
+        data-testid="kitchen-card-photo"
+        className="from-primary-subtle via-surface-muted to-surface relative aspect-[16/9] w-full overflow-hidden bg-gradient-to-br"
       >
-        <div
-          data-testid="kitchen-card-photo"
-          className="from-primary-subtle via-surface-muted to-surface relative aspect-[16/10] w-full overflow-hidden bg-gradient-to-br"
-        >
-          {showPhoto ? (
-            <Image
-              unoptimized
-              fill
-              loading="eager"
-              decoding="sync"
-              src={resolvedPhotoUrl}
-              alt={`${kitchen.displayName} homestyle kitchen`}
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              className="object-cover"
-              onError={() => setImageFailed(true)}
-            />
-          ) : (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 flex items-center justify-center px-6 py-3 opacity-90"
-            >
-              <CulinaryArtwork variant="kitchen-banner" />
-            </div>
-          )}
-
-          <div className="relative z-[1] flex items-start justify-between gap-2 p-3">
-            <div>
-              {kitchen.isPureVeg ? (
-                <Badge variant="success" className="bg-surface-overlay/95 gap-1.5 shadow-xs">
-                  <DietaryMark dietaryType="veg" showLabel={false} size="sm" />
-                  <span>Pure Veg</span>
-                </Badge>
-              ) : dietaryList.length > 0 ? (
-                <span className="bg-surface-overlay/95 border-border-subtle inline-flex items-center gap-1.5 rounded-[var(--badge-radius)] border px-2 py-0.5 shadow-xs">
-                  {dietaryList.map((type) => (
-                    <DietaryMark
-                      key={type}
-                      dietaryType={type}
-                      showLabel={dietaryList.length === 1}
-                      size="sm"
-                    />
-                  ))}
-                </span>
-              ) : null}
-            </div>
-
-            {typeof kitchen.distanceKm === "number" && Number.isFinite(kitchen.distanceKm) ? (
-              <Badge
-                variant="accent"
-                data-testid="kitchen-distance-badge"
-                className="bg-surface-overlay/95 gap-1 tabular-nums shadow-xs"
-              >
-                <Navigation aria-hidden="true" className="size-3" />
-                <span>{formatDistanceKm(kitchen.distanceKm)}</span>
-              </Badge>
-            ) : null}
+        {showPhoto ? (
+          <Image
+            unoptimized
+            fill
+            loading="eager"
+            decoding="sync"
+            src={resolvedPhotoUrl}
+            alt={`${kitchen.displayName} homestyle kitchen`}
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            className="object-cover"
+            onError={() => setImageFailed(true)}
+          />
+        ) : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center px-6 py-3 opacity-90"
+          >
+            <CulinaryArtwork variant="kitchen-banner" />
           </div>
+        )}
 
-          {showTiffinPill && kitchen.lowestPerMealPaise ? (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] flex items-end bg-gradient-to-t from-black/65 via-black/20 to-transparent px-3 pt-8 pb-2.5">
-              <span
-                data-testid="kitchen-tiffin-pill"
-                className="tabular-nums-currency inline-flex items-center rounded-[var(--badge-radius)] bg-black/65 px-2.5 py-0.5 text-xs font-semibold text-white"
-              >
-                Tiffins from {formatInrFromPaise(kitchen.lowestPerMealPaise)}/meal
-              </span>
-            </div>
-          ) : null}
-        </div>
+        {kitchen.isPureVeg ? (
+          <div className="relative z-[1] p-2.5">
+            <span className="bg-surface/95 text-success inline-flex items-center gap-1 rounded-[var(--badge-radius)] px-2 py-0.5 text-[11px] font-semibold shadow-xs backdrop-blur-xs">
+              <DietaryMark dietaryType="veg" showLabel={false} size="sm" />
+              <span>Pure Veg</span>
+            </span>
+          </div>
+        ) : dietaryList.length > 0 ? (
+          <div className="relative z-[1] p-2.5">
+            <span className="bg-surface/95 inline-flex items-center gap-1 rounded-[var(--badge-radius)] px-1.5 py-0.5 shadow-xs backdrop-blur-xs">
+              {dietaryList.map((type) => (
+                <DietaryMark key={type} dietaryType={type} showLabel={false} size="sm" />
+              ))}
+            </span>
+          </div>
+        ) : null}
 
-        <div className="flex flex-1 flex-col space-y-2 p-4">
-          <div className="flex items-start justify-between gap-2">
-            <CardTitle className="min-w-0 truncate text-base sm:text-lg">
+        {showTiffinScrim && kitchen.lowestPerMealPaise ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] flex items-end bg-gradient-to-t from-black/75 via-black/35 to-transparent px-3 pt-8 pb-2.5">
+            <span
+              data-testid="kitchen-tiffin-pill"
+              className="tabular-nums-currency inline-flex items-center rounded-[var(--badge-radius)] bg-black/65 px-2.5 py-0.5 text-xs font-semibold text-white"
+            >
+              Tiffins from {formatInrFromPaise(kitchen.lowestPerMealPaise)}/meal
+            </span>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="flex flex-1 flex-col space-y-1.5 p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <CardTitle className="text-text-primary min-w-0 truncate text-base font-bold">
               <Link
                 href={routes.public.kitchen(kitchen.slug)}
                 className="focus-visible:outline-focus-ring rounded-[var(--radius-sm)] after:absolute after:inset-0 after:z-[1] focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -170,79 +153,66 @@ export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
             </CardTitle>
 
             {kitchen.fssaiNumber ? (
-              <span className="text-success inline-flex shrink-0 items-center gap-1 text-xs font-semibold">
-                <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" />
-                <span>FSSAI Verified</span>
+              <span
+                role="img"
+                aria-label="FSSAI verified"
+                title="FSSAI verified"
+                className="text-success inline-flex shrink-0 items-center"
+              >
+                <ShieldCheck aria-hidden="true" className="size-4" />
               </span>
             ) : null}
           </div>
 
-          <div
-            data-testid="kitchen-live-status-row"
-            className="flex flex-wrap items-center gap-1.5"
+          <span
+            data-testid="kitchen-status-indicator"
+            className={cn(
+              "inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold",
+              kitchen.isAcceptingOrders
+                ? "text-success"
+                : "bg-surface-muted text-text-secondary rounded-[var(--badge-radius)] px-2 py-0.5 font-medium"
+            )}
           >
-            <StatusIndicator
-              label={kitchen.isAcceptingOrders ? "Open now" : "Paused"}
-              tone={kitchen.isAcceptingOrders ? "success" : "neutral"}
-            />
-            {kitchen.isAcceptingOrders && kitchen.nextSlotLabel && kitchen.nextCutoffAt ? (
-              <SlotCountdownBadge
-                mealSlot={kitchen.nextSlotLabel}
-                cutoffAt={kitchen.nextCutoffAt}
-              />
-            ) : null}
-          </div>
-
-          {kitchen.localityName ? (
-            <p className="text-text-secondary flex items-center gap-1 text-xs font-medium">
-              <MapPin aria-hidden="true" className="size-3 shrink-0" />
-              <span className="truncate">{kitchen.localityName}</span>
-            </p>
-          ) : null}
-
-          <CardDescription className="line-clamp-2 leading-relaxed">
-            {kitchen.description}
-          </CardDescription>
-
-          {matchedDishLabel || kitchen.weeklyMenuPreview ? (
-            <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
-              {matchedDishLabel ? (
-                <Badge variant="info" className="gap-1">
-                  <Sparkles aria-hidden="true" className="size-3" />
-                  <span>Serves: {matchedDishLabel}</span>
-                </Badge>
-              ) : (
-                <span />
-              )}
-
-              {kitchen.weeklyMenuPreview ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="md"
-                  onClick={() => setPreviewOpen(true)}
-                  className="text-primary bg-primary-subtle/75 hover:bg-primary-subtle relative z-[2] shrink-0 gap-1.5 rounded-[var(--badge-radius)] px-3"
-                >
-                  <CalendarDays aria-hidden="true" className="size-4" />
-                  <span>Weekly Menu</span>
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
+            {kitchen.isAcceptingOrders ? (
+              <>
+                <span aria-hidden="true" className="bg-success size-2 rounded-full" />
+                <span>Open</span>
+              </>
+            ) : (
+              <span>Paused</span>
+            )}
+          </span>
         </div>
-      </Card>
 
-      {kitchen.weeklyMenuPreview ? (
-        <WeeklyThaliPreviewSheet
-          kitchenName={kitchen.displayName}
-          kitchenSlug={kitchen.slug}
-          preview={kitchen.weeklyMenuPreview}
-          lowestPerMealPaise={kitchen.lowestPerMealPaise ?? null}
-          coverPhotoUrl={kitchen.coverPhotoUrl ?? kitchen.coverImageUrl ?? null}
-          open={previewOpen}
-          onOpenChange={setPreviewOpen}
-        />
-      ) : null}
-    </>
+        {showMetaLine ? (
+          <p
+            data-testid="kitchen-meta-line"
+            className="text-text-secondary tabular-nums-currency truncate text-sm"
+          >
+            {kitchen.localityName ? <span>{kitchen.localityName}</span> : null}
+            {kitchen.localityName && formattedDistance ? <span aria-hidden="true"> · </span> : null}
+            {formattedDistance ? (
+              <span data-testid="kitchen-distance-text">{formattedDistance}</span>
+            ) : null}
+            {(kitchen.localityName || formattedDistance) && showCutoffCountdown ? (
+              <span aria-hidden="true"> · </span>
+            ) : null}
+            {showCutoffCountdown && kitchen.nextSlotLabel && kitchen.nextCutoffAt ? (
+              <SlotCountdownText mealSlot={kitchen.nextSlotLabel} cutoffAt={kitchen.nextCutoffAt} />
+            ) : null}
+          </p>
+        ) : null}
+
+        {matchedDishLabel ? (
+          <p className="text-text-primary truncate pt-0.5 text-xs font-medium">
+            Popular: {matchedDishLabel}
+          </p>
+        ) : showTiffinFooter ? (
+          <p className="border-border-subtle/70 text-primary mt-auto truncate border-t pt-2 text-xs font-semibold">
+            Weekly Tiffins available →
+          </p>
+        ) : null}
+      </div>
+    </Card>
   );
 }

@@ -94,7 +94,7 @@ describe("Prompt 19-A Single Floating Dock Coordination", () => {
     cleanup();
   });
 
-  it("renders floating View Cart Bar on top-level mobile routes, defers to ActiveOrderPill, and suppresses PwaInstallBanner", async () => {
+  it("stacks floating View Cart Bar and ActiveOrderPill cleanly without colliding PwaInstallBanner popups", async () => {
     syncSessionCart(
       KITCHEN_ID,
       LUNCH_ID,
@@ -121,10 +121,6 @@ describe("Prompt 19-A Single Floating Dock Coordination", () => {
     expect(screen.getByTestId("mobile-floating-cart-bar")).toHaveTextContent("2 items · ₹280");
     expect(screen.queryByTestId("pwa-install-banner")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "View Cart" }));
-    expect(await screen.findByTestId("global-cart-drawer")).toBeVisible();
-    fireEvent.keyDown(document, { key: "Escape" });
-
     const activeOrder = {
       id: "ord-1",
       orderNumber: "ORD-1",
@@ -140,13 +136,19 @@ describe("Prompt 19-A Single Floating Dock Coordination", () => {
         <PwaInstallBanner />
       </>
     );
+    const dockContainer = screen.getByTestId("mobile-bottom-dock");
+    expect(dockContainer).toHaveClass("flex-col", "gap-2");
     expect(screen.getByRole("complementary", { name: "Active order tracker" })).toBeVisible();
-    expect(screen.queryByTestId("mobile-floating-cart-bar")).toBeNull();
+    expect(screen.getByTestId("mobile-floating-cart-bar")).toBeVisible();
     expect(screen.queryByTestId("pwa-install-banner")).toBeNull();
+    expect(await axe(baseElement)).toHaveNoViolations();
+
+    fireEvent.click(screen.getByRole("button", { name: "View Cart" }));
+    expect(await screen.findByTestId("global-cart-drawer")).toBeVisible();
     expect(await axe(baseElement)).toHaveNoViolations();
   });
 
-  it("registers ScheduleStickyBar at bottom edge and suppresses PwaInstallBanner whenever any dock is active", () => {
+  it("mounts ScheduleStickyBar and PwaInstallGuideSheet listeners with zero popup interference", () => {
     pathnameRef.current = "/kitchens/tiffin-ghar-demo";
     const { rerender } = render(
       <main>
@@ -180,6 +182,6 @@ describe("Prompt 19-A Single Floating Dock Coordination", () => {
         <PwaInstallBanner />
       </main>
     );
-    expect(screen.getByTestId("pwa-install-banner")).toBeVisible();
+    expect(screen.queryByTestId("pwa-install-banner")).toBeNull();
   });
 });

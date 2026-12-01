@@ -48,24 +48,19 @@ export function MarketplaceLoadingShell({ label, children }: MarketplaceLoadingS
 }
 
 /**
- * Card placeholder matching borderless tappable `KitchenCard` geometry (16/10 media + 2-line body).
+ * Card placeholder matching streamlined 3-line `KitchenCard` geometry (`16/9` photo + 3 lines).
  */
 export function KitchenCardSkeleton() {
   return (
-    <Card className="bg-surface overflow-hidden rounded-[20px] border-0 shadow-sm">
-      <Skeleton className="aspect-[16/10] w-full rounded-none" />
-      <CardHeader className="gap-2.5 p-4">
+    <Card className="bg-surface ring-border-subtle/50 overflow-hidden rounded-[var(--card-radius)] border-0 shadow-[var(--shadow-sm)] ring-1">
+      <Skeleton className="aspect-[16/9] w-full rounded-none" />
+      <CardHeader className="space-y-2 p-3.5">
         <div className="flex items-center justify-between gap-2">
-          <Skeleton className="h-6 w-2/3" />
-          <Skeleton className="h-4 w-20" />
+          <Skeleton className="h-5 w-2/3" />
+          <Skeleton className="h-4 w-12" />
         </div>
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-6 w-24 rounded-[var(--badge-radius)]" />
-          <Skeleton className="h-6 w-32 rounded-[var(--badge-radius)]" />
-        </div>
-        <Skeleton className="h-4 w-1/2" />
-        <Skeleton className="h-4 w-full" />
         <Skeleton className="h-4 w-4/5" />
+        <Skeleton className="h-3.5 w-1/2" />
       </CardHeader>
     </Card>
   );

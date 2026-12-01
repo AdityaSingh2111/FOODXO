@@ -40,7 +40,7 @@ import { brandConfig } from "@/config/brand";
 import { GOVERNANCE_POLICY_CONSTANTS, SLOT_GOVERNANCE_RULES } from "@/config/policies";
 import { AuthBackButton } from "@/features/auth/auth-back-button";
 import { HeaderAccountMenu } from "@/features/navigation/header-account-menu";
-import { MobileBottomNav } from "@/features/navigation/mobile-bottom-nav";
+import { MobileAccountSheet } from "@/features/navigation/mobile-account-sheet";
 import { SupportFaqAccordion } from "@/features/support/support-faq-accordion";
 import { SupportHubView } from "@/features/support/support-hub-view";
 
@@ -173,7 +173,7 @@ describe("Prompt 17-C Support Hub, Navigation Links & AuthBackButton", () => {
     expect(waitBtn).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("wires Help & Support (/support) in BrandFooter, HeaderAccountMenu, MobileBottomNav, and SupportLoading", async () => {
+  it("wires Help & Support (/support) in BrandFooter, HeaderAccountMenu, MobileAccountSheet, and SupportLoading", async () => {
     const footerRender = render(<BrandFooter />);
     expect(footerRender.getByRole("link", { name: "Help & Support" })).toHaveAttribute(
       "href",
@@ -208,22 +208,20 @@ describe("Prompt 17-C Support Hub, Navigation Links & AuthBackButton", () => {
     expect(await axe(fallbackMenuRender.container)).toHaveNoViolations();
     fallbackMenuRender.unmount();
 
-    const navRender = render(
-      <MobileBottomNav
+    const sheetRender = render(
+      <MobileAccountSheet
+        open
+        onOpenChange={vi.fn()}
         isAuthenticated
         userName="Aarav Customer"
         userEmail="customer@example.test"
         roles={["customer"]}
       />
     );
-    fireEvent.click(navRender.getByRole("button", { name: "Account" }));
-    expect(await navRender.findByText("Aarav Customer")).toBeInTheDocument();
-    expect(await navRender.findByRole("link", { name: "Help & Support" })).toHaveAttribute(
-      "href",
-      "/support"
-    );
-    expect(await axe(navRender.baseElement)).toHaveNoViolations();
-    navRender.unmount();
+    expect(sheetRender.getByRole("heading", { name: "Aarav Customer" })).toBeInTheDocument();
+    expect(sheetRender.getByRole("link", { name: /Help/i })).toHaveAttribute("href", "/support");
+    expect(await axe(sheetRender.baseElement)).toHaveNoViolations();
+    sheetRender.unmount();
 
     const loadingRender = render(<SupportLoading />);
     expect(loadingRender.getByRole("status", { name: "Loading support hub" })).toBeInTheDocument();

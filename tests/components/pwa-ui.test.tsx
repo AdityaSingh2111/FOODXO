@@ -23,7 +23,6 @@ import { brandConfig } from "@/config/brand";
 import { PwaInstallBanner } from "@/features/pwa/pwa-install-banner";
 import { PwaInstallGuideSheet } from "@/features/pwa/pwa-install-guide-sheet";
 import {
-  PWA_DISMISS_UNTIL_STORAGE_KEY,
   PWA_ENGAGEMENT_DELAY_MS,
   openInstallGuide,
   recordPwaPageView,
@@ -101,7 +100,7 @@ describe("PWA Install Banner, Guide Sheet & Footer Trigger Accessibility", () =>
     vi.restoreAllMocks();
   });
 
-  it("suppresses auto-banner at t=0, displays after engagement, triggers native install + toast, and persists 7-day dismissal", async () => {
+  it("mounts native install listeners without colliding bottom popups and installs cleanly via Footer or GuideSheet", async () => {
     vi.useFakeTimers();
     const toastSpy = vi.spyOn(toast, "success");
     const firstMount = render(
@@ -109,37 +108,28 @@ describe("PWA Install Banner, Guide Sheet & Footer Trigger Accessibility", () =>
         <main>
           <h1>Marketplace Home</h1>
         </main>
+        <BrandFooter />
         <PwaInstallBanner />
       </div>
     );
 
     const promptEvt = createBeforeInstallPromptEvent("accepted");
-    act(() => window.dispatchEvent(promptEvt));
+    act(() => {
+      window.dispatchEvent(promptEvt);
+      vi.advanceTimersByTime(PWA_ENGAGEMENT_DELAY_MS);
+      recordPwaPageView("/kitchens");
+    });
     expect(screen.queryByTestId("pwa-install-banner")).toBeNull();
-    act(() => vi.advanceTimersByTime(PWA_ENGAGEMENT_DELAY_MS));
-    const installBtn = screen.getByRole("button", { name: /Install App/i });
-    expect(screen.getByText(`Install ${brandConfig.shortName}`)).toBeInTheDocument();
     vi.useRealTimers();
     expect(await axe(firstMount.container)).toHaveNoViolations();
+
     await act(async () => {
-      fireEvent.click(installBtn);
+      fireEvent.click(screen.getByRole("button", { name: "Install App" }));
       await promptEvt.userChoice;
       window.dispatchEvent(new Event("appinstalled"));
     });
     expect(promptEvt.prompt).toHaveBeenCalledTimes(1);
     expect(toastSpy).toHaveBeenCalled();
-    expect(screen.queryByTestId("pwa-install-banner")).toBeNull();
-    firstMount.unmount();
-
-    window.sessionStorage.clear();
-    resetPwaInstallStoreForTests();
-    render(<PwaInstallBanner />);
-    act(() => {
-      window.dispatchEvent(createBeforeInstallPromptEvent("dismissed"));
-      recordPwaPageView("/kitchens");
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
-    expect(window.localStorage.getItem(PWA_DISMISS_UNTIL_STORAGE_KEY)).toBeTruthy();
     expect(screen.queryByTestId("pwa-install-banner")).toBeNull();
   });
 

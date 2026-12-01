@@ -2,10 +2,19 @@
 // Vaul BottomSheet account menu surfaced from MobileBottomNav with customer links, role portals, and sign out.
 "use client";
 
-import { CalendarDays, ChefHat, LifeBuoy, LogOut, MapPin, ShieldCheck } from "lucide-react";
+import {
+  CalendarDays,
+  ChefHat,
+  ChevronRight,
+  LifeBuoy,
+  LogIn,
+  LogOut,
+  MapPin,
+  Receipt,
+  ShieldCheck,
+} from "lucide-react";
 import Link from "next/link";
 
-import { BrandLogo } from "@/components/brand/brand-logo";
 import {
   Badge,
   BottomSheet,
@@ -18,6 +27,7 @@ import {
 } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
+import { InstallAppTrigger } from "@/features/pwa/install-app-trigger";
 import { signOutAction } from "@/server/actions/auth.actions";
 
 import type { MarketplaceAccountRole } from "@/features/navigation/header-account-menu";
@@ -27,6 +37,8 @@ export interface MobileAccountSheetProps {
   readonly open: boolean;
   /** Callback invoked when open state changes. */
   readonly onOpenChange: (open: boolean) => void;
+  /** Whether the visitor holds an authenticated session. */
+  readonly isAuthenticated?: boolean | undefined;
   /** Signed-in full name shown prominently in the sheet header. */
   readonly userName?: string | null | undefined;
   /** Signed-in user email shown in the sheet description. */
@@ -35,96 +47,130 @@ export interface MobileAccountSheetProps {
   readonly roles?: readonly MarketplaceAccountRole[] | undefined;
 }
 
-const ACCOUNT_SHEET_LINKS = [
+const SIGNED_IN_LINKS = [
+  { label: "Your orders", href: routes.customer.orders, icon: Receipt },
   { label: "My Tiffins", href: routes.customer.subscriptions, icon: CalendarDays },
   { label: "Saved addresses", href: routes.customer.addresses, icon: MapPin },
   { label: "Help & Support", href: routes.public.support, icon: LifeBuoy },
 ] as const;
 
+const ROW_CLASS =
+  "text-text-primary hover:text-primary active:bg-surface-muted/60 focus-visible:outline-focus-ring flex min-h-[48px] w-full items-center justify-between gap-3 px-1 py-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2";
+
 /**
- * Mobile bottom-sheet account drawer providing customer navigation, role-gated portals, and sign out.
+ * Clean borderless bottom-sheet account menu launched from the mobile header avatar trigger.
  */
 export function MobileAccountSheet({
   open,
   onOpenChange,
+  isAuthenticated = true,
   userName,
   userEmail,
   roles = [],
 }: MobileAccountSheetProps) {
-  const isChef = roles.includes("chef");
-  const isAdmin = roles.includes("admin");
+  const isChef = isAuthenticated && roles.includes("chef");
+  const isAdmin = isAuthenticated && roles.includes("admin");
   const trimmedName = userName?.trim() || null;
   const trimmedEmail = userEmail?.trim() || null;
   const closeSheet = () => onOpenChange(false);
 
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange}>
-      <BottomSheetContent>
+      <BottomSheetContent data-testid="mobile-account-sheet">
         <BottomSheetHeader>
-          <BrandLogo variant="full" size="sm" decorative className="mb-1" />
-          <BottomSheetTitle>Your {brandConfig.name} account</BottomSheetTitle>
-          {trimmedName ? (
-            <p className="text-text-primary truncate text-base font-semibold">{trimmedName}</p>
-          ) : null}
+          <BottomSheetTitle className="truncate">
+            {isAuthenticated
+              ? (trimmedName ?? trimmedEmail ?? "Account")
+              : `Welcome to ${brandConfig.name}`}
+          </BottomSheetTitle>
           <BottomSheetDescription className="truncate">
-            {trimmedEmail ?? "Manage delivery addresses, orders, and portals."}
+            {isAuthenticated
+              ? trimmedName && trimmedEmail
+                ? trimmedEmail
+                : "Manage orders, tiffins, and saved addresses."
+              : "Sign in to track orders, save addresses, and manage daily tiffins."}
           </BottomSheetDescription>
         </BottomSheetHeader>
 
-        <nav aria-label="Mobile account links" className="flex flex-col gap-2">
-          {ACCOUNT_SHEET_LINKS.map((item) => {
+        {!isAuthenticated ? (
+          <div className="py-1">
+            <Button asChild size="md" className="w-full">
+              <Link href={routes.auth.login} onClick={closeSheet}>
+                <LogIn aria-hidden="true" className="size-4" />
+                <span>Sign in</span>
+              </Link>
+            </Button>
+          </div>
+        ) : null}
+
+        <nav
+          aria-label="Mobile account links"
+          className="divide-border-subtle/70 flex flex-col divide-y"
+        >
+          {(isAuthenticated
+            ? SIGNED_IN_LINKS
+            : [{ label: "Help & Support", href: routes.public.support, icon: LifeBuoy }]
+          ).map((item) => {
             const Icon = item.icon;
             return (
-              <Button
-                key={item.href}
-                asChild
-                variant="outline"
-                size="md"
-                className="w-full justify-start gap-2.5"
-              >
-                <Link href={item.href} onClick={closeSheet}>
-                  <Icon aria-hidden="true" className="size-4" />
+              <Link key={item.href} href={item.href} onClick={closeSheet} className={ROW_CLASS}>
+                <span className="inline-flex items-center gap-3">
+                  <Icon aria-hidden="true" className="text-text-secondary size-4 shrink-0" />
                   <span>{item.label}</span>
-                </Link>
-              </Button>
+                </span>
+                <ChevronRight aria-hidden="true" className="text-text-tertiary size-4 shrink-0" />
+              </Link>
             );
           })}
 
           {isChef ? (
-            <Button asChild variant="secondary" size="md" className="w-full justify-between">
-              <Link href={routes.chef.dashboard} onClick={closeSheet}>
-                <span className="inline-flex items-center gap-2.5">
-                  <ChefHat aria-hidden="true" className="size-4" />
-                  <span>Chef Portal</span>
-                </span>
+            <Link href={routes.chef.dashboard} onClick={closeSheet} className={ROW_CLASS}>
+              <span className="inline-flex items-center gap-3">
+                <ChefHat aria-hidden="true" className="text-primary size-4 shrink-0" />
+                <span className="text-primary font-semibold">Chef Portal</span>
+              </span>
+              <span className="inline-flex items-center gap-2">
                 <Badge variant="accent">Chef</Badge>
-              </Link>
-            </Button>
+                <ChevronRight aria-hidden="true" className="text-text-tertiary size-4 shrink-0" />
+              </span>
+            </Link>
           ) : null}
 
           {isAdmin ? (
-            <Button asChild variant="secondary" size="md" className="w-full justify-between">
-              <Link href={routes.admin.dashboard} onClick={closeSheet}>
-                <span className="inline-flex items-center gap-2.5">
-                  <ShieldCheck aria-hidden="true" className="size-4" />
-                  <span>Admin Portal</span>
-                </span>
+            <Link href={routes.admin.dashboard} onClick={closeSheet} className={ROW_CLASS}>
+              <span className="inline-flex items-center gap-3">
+                <ShieldCheck aria-hidden="true" className="text-primary size-4 shrink-0" />
+                <span className="text-primary font-semibold">Admin Portal</span>
+              </span>
+              <span className="inline-flex items-center gap-2">
                 <Badge variant="accent">Admin</Badge>
-              </Link>
-            </Button>
+                <ChevronRight aria-hidden="true" className="text-text-tertiary size-4 shrink-0" />
+              </span>
+            </Link>
           ) : null}
 
-          <form action={signOutAction} className="border-border-subtle border-t pt-2">
-            <SubmitButton
-              variant="ghost"
-              size="md"
-              pendingLabel="Signing out…"
-              className="text-error hover:bg-error-bg w-full justify-start gap-2.5"
-            >
-              <LogOut aria-hidden="true" className="size-4" />
-              <span>Sign out</span>
-            </SubmitButton>
-          </form>
+          <div className="py-0.5">
+            <InstallAppTrigger
+              className="min-h-[48px] w-full justify-between px-1 py-3 text-sm"
+              trailingSlot={
+                <ChevronRight aria-hidden="true" className="text-text-tertiary size-4 shrink-0" />
+              }
+            />
+          </div>
+
+          {isAuthenticated ? (
+            <form action={signOutAction} className="pt-1">
+              <SubmitButton
+                variant="ghost"
+                size="md"
+                pendingLabel="Signing out…"
+                className="text-error hover:bg-error-bg min-h-[48px] w-full justify-start gap-3 px-1"
+              >
+                <LogOut aria-hidden="true" className="size-4" />
+                <span>Sign out</span>
+              </SubmitButton>
+            </form>
+          ) : null}
         </nav>
       </BottomSheetContent>
     </BottomSheet>

@@ -73,16 +73,11 @@ export function formatSlotCountdown(
   };
 }
 
-/**
- * Renders live slot cut-off countdown badges (`< 60m`, `1-6h`, `> 6h`, `Closed`) without SSR
- * hydration drift by deferring wall-clock delta calculation until mount unless `nowIso` is supplied.
- */
-export function SlotCountdownBadge({
-  mealSlot,
-  cutoffAt,
-  nowIso,
-  className,
-}: SlotCountdownBadgeProps) {
+function useSlotCountdownDisplay(
+  mealSlot: string,
+  cutoffAt: string,
+  nowIso?: string
+): SlotCountdownDisplay {
   const fixedNowMs = nowIso ? Date.parse(nowIso) : null;
   const [mountedNowMs, setMountedNowMs] = useState<number | null>(null);
 
@@ -98,10 +93,34 @@ export function SlotCountdownBadge({
 
   const effectiveNow = fixedNowMs ?? mountedNowMs;
   const slotTitle = titleCaseSlot(mealSlot);
-  const display: SlotCountdownDisplay =
-    effectiveNow === null
-      ? { variant: "success", label: `Open for ${slotTitle}` }
-      : formatSlotCountdown(mealSlot, cutoffAt, effectiveNow);
+  return effectiveNow === null
+    ? { variant: "success", label: `Open for ${slotTitle}` }
+    : formatSlotCountdown(mealSlot, cutoffAt, effectiveNow);
+}
+
+/**
+ * Hydration-safe inline slot countdown text rendered inside 3-line `KitchenCard` metadata lines.
+ */
+export function SlotCountdownText({
+  mealSlot,
+  cutoffAt,
+  nowIso,
+}: Omit<SlotCountdownBadgeProps, "className">) {
+  const display = useSlotCountdownDisplay(mealSlot, cutoffAt, nowIso);
+  return <span>{display.label}</span>;
+}
+
+/**
+ * Renders live slot cut-off countdown badges (`< 60m`, `1-6h`, `> 6h`, `Closed`) without SSR
+ * hydration drift by deferring wall-clock delta calculation until mount unless `nowIso` is supplied.
+ */
+export function SlotCountdownBadge({
+  mealSlot,
+  cutoffAt,
+  nowIso,
+  className,
+}: SlotCountdownBadgeProps) {
+  const display = useSlotCountdownDisplay(mealSlot, cutoffAt, nowIso);
 
   return (
     <Badge

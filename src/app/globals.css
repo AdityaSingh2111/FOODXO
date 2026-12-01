@@ -184,46 +184,53 @@
   }
 }
 
+@keyframes dropdownPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translate3d(0, -4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
 .link-pending-reveal {
   opacity: 0;
   animation: linkPendingReveal 150ms var(--ease-standard) 100ms forwards;
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .dropdown-enter {
+    transform-origin: top right;
+    animation: dropdownPopIn 150ms var(--ease-standard) both;
+  }
   .hero-enter {
     animation: heroFadeSlideUp 420ms var(--ease-standard) both;
     will-change: transform, opacity;
   }
-
   .hero-enter-delay-1 {
     animation-delay: 80ms;
   }
-
   .hero-enter-delay-2 {
     animation-delay: 160ms;
   }
-
   .hero-enter-delay-3 {
     animation-delay: 240ms;
   }
-
   .splash-pulse-ring {
     animation: splashRingPulse 1.5s var(--ease-standard) infinite;
   }
-
   .splash-wordmark-enter {
     animation: splashWordmarkEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
-
   .splash-failsafe {
     animation: splashFailsafeFade 380ms ease-out 2.2s forwards;
   }
-
   .cart-badge-bump {
     animation: cartBadgeBump 180ms var(--ease-standard) both;
     will-change: transform;
   }
-
   .link-pending-bar {
     width: 40%;
     animation: linkPendingBarSlide 1.1s var(--ease-standard) infinite;

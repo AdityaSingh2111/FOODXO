@@ -188,7 +188,7 @@ export function KitchenDirectoryFilters({
           aria-live="polite"
           className="text-text-secondary tabular-nums-currency text-xs font-medium"
         >
-          {matchedCount} {matchedCount === 1 ? "kitchen near you" : "kitchens near you"}
+          {matchedCount} {matchedCount === 1 ? "kitchen" : "kitchens"}
         </p>
 
         {showClearButton ? (

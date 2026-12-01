@@ -170,17 +170,16 @@ describe("Prompt 15-A Location Engine Components & Accessibility", () => {
     expect(await axe(baseElement)).toHaveNoViolations();
   });
 
-  it("renders distance badge on KitchenCard cleanly with zero axe violations", async () => {
+  it("renders distance inside KitchenCard metadata line cleanly with zero axe violations", async () => {
     const { container } = render(
       <main>
-        <h1>Home kitchens directory</h1>
         <h2>Nearby kitchens</h2>
         <KitchenCard
           kitchen={{
             id: "k-1",
             slug: "tiffin-ghar-demo",
             displayName: "Tiffin Ghar Kitchen",
-            description: "Fresh daily homestyle tiffins.",
+            description: "Fresh tiffins.",
             isAcceptingOrders: true,
             fssaiNumber: "13326011000421",
             localityName: "Central Sector Demo",
@@ -189,8 +188,9 @@ describe("Prompt 15-A Location Engine Components & Accessibility", () => {
         />
       </main>
     );
-
-    expect(screen.getByTestId("kitchen-distance-badge")).toHaveTextContent("1.4 km away");
+    const meta = screen.getByTestId("kitchen-meta-line");
+    expect(meta).toHaveTextContent("Central Sector Demo · 1.4 km");
+    expect(screen.getByTestId("kitchen-card-photo")).not.toHaveTextContent("1.4 km");
     expect(await axe(container)).toHaveNoViolations();
   });
 

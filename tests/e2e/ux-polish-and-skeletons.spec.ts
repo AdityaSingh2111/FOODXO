@@ -37,7 +37,7 @@ test.describe("Prompt 17-B Slot Deduplication, Clean Card Badges & Route Skeleto
     await assertNoHorizontalOverflow(page);
   });
 
-  test("kitchen cards place status & countdown badges in a clean row below the food photo", async ({
+  test("kitchen cards place status & countdown in clean 3-line body below the food photo", async ({
     page,
   }) => {
     await page.goto("/kitchens");
@@ -46,16 +46,15 @@ test.describe("Prompt 17-B Slot Deduplication, Clean Card Badges & Route Skeleto
     const firstCard = page.getByTestId("kitchen-card").first();
     await expect(firstCard).toBeVisible();
     const photoFrame = firstCard.getByTestId("kitchen-card-photo");
-    const firstLiveRow = firstCard.getByTestId("kitchen-live-status-row");
+    const statusIndicator = firstCard.getByTestId("kitchen-status-indicator");
 
     await expect(photoFrame).toBeVisible();
-    await expect(firstLiveRow).toBeVisible();
-    await expect(firstLiveRow.getByText(/Open now|Paused/)).toBeVisible();
-    await expect(photoFrame.getByText("Open now")).toHaveCount(0);
-    await expect(photoFrame.getByTestId("slot-countdown-badge")).toHaveCount(0);
+    await expect(statusIndicator).toBeVisible();
+    await expect(statusIndicator).toHaveText(/Open|Paused/);
+    await expect(photoFrame.getByText("Open")).toHaveCount(0);
 
     const photoBox = await photoFrame.boundingBox();
-    const statusBox = await firstLiveRow.boundingBox();
+    const statusBox = await statusIndicator.boundingBox();
     expect(photoBox).not.toBeNull();
     expect(statusBox).not.toBeNull();
     expect(statusBox?.y ?? 0).toBeGreaterThanOrEqual(
@@ -65,11 +64,11 @@ test.describe("Prompt 17-B Slot Deduplication, Clean Card Badges & Route Skeleto
     await assertNoHorizontalOverflow(page);
   });
 
-  test("renders non-blocking sessionStorage splash once, streams loading skeletons, and keeps /subscriptions clean", async ({
+  test("renders non-blocking splash, streams loading skeletons, and keeps /subscriptions clean", async ({
     page,
   }) => {
     await page.goto("/");
-    const orderMealsCta = page.getByRole("link", { name: "Explore Kitchens" });
+    const orderMealsCta = page.getByRole("link", { name: "Browse Kitchens" });
     await expect(orderMealsCta).toBeVisible();
 
     await expect(page.getByTestId("app-launch-splash")).toHaveCount(0, { timeout: 5_000 });
@@ -87,7 +86,7 @@ test.describe("Prompt 17-B Slot Deduplication, Clean Card Badges & Route Skeleto
 
     await orderMealsCta.click();
     await expect(page).toHaveURL(/\/kitchens$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Home Kitchens" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Home Kitchens" })).toHaveCount(1);
     await assertNoHorizontalOverflow(page);
 
     await page.unroute("**/kitchens*");

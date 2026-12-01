@@ -222,7 +222,7 @@ describe("Prompt 22-A Double-Click Lock, SubmitButton & useLinkStatus Feedback",
           </Link>
           <KitchenCard kitchen={SAMPLE_KITCHEN} />
         </main>
-        <MobileBottomNav isAuthenticated={false} />
+        <MobileBottomNav />
       </div>
     );
     const { container, rerender } = render(renderHarness());

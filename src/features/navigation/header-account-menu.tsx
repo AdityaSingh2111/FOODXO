@@ -19,6 +19,10 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { Badge, Button, SubmitButton } from "@/components/ui";
 import { routes } from "@/config/routes";
+import {
+  formatAccountInitials,
+  resolveAccountFirstName,
+} from "@/features/navigation/account-identity";
 import { cn } from "@/lib/utils/cn";
 import { signOutAction } from "@/server/actions/auth.actions";
 
@@ -88,6 +92,8 @@ export function HeaderAccountMenu({
   const trimmedName = userName?.trim() || null;
   const trimmedEmail = userEmail?.trim() || null;
   const primaryIdentity = trimmedName ?? trimmedEmail;
+  const initials = formatAccountInitials(trimmedName, trimmedEmail);
+  const firstName = resolveAccountFirstName(trimmedName, trimmedEmail);
 
   return (
     <div ref={containerRef} className="relative">
@@ -99,10 +105,15 @@ export function HeaderAccountMenu({
         aria-controls={menuPanelId}
         aria-label="Open account menu"
         onClick={() => setOpen((prev) => !prev)}
-        className="gap-2"
+        className="gap-2 rounded-[var(--badge-radius)] pr-2.5 pl-1.5"
       >
-        <User aria-hidden="true" className="size-4" />
-        <span className="hidden sm:inline">Account</span>
+        <span
+          aria-hidden="true"
+          className="bg-primary-subtle text-primary inline-flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+        >
+          {initials ?? <User className="size-3.5" />}
+        </span>
+        <span className="max-w-24 truncate text-sm font-semibold">{firstName}</span>
         {isAdmin || isChef ? (
           <Badge variant="accent" className="hidden px-1.5 py-0 text-[10px] xl:inline-flex">
             {isAdmin ? "Admin" : "Chef"}
@@ -122,7 +133,7 @@ export function HeaderAccountMenu({
           id={menuPanelId}
           role="region"
           aria-label="Account navigation menu"
-          className="border-border bg-surface-overlay absolute right-0 z-[var(--z-dropdown)] mt-2 w-64 rounded-[var(--card-radius)] border p-2 shadow-lg"
+          className="dropdown-enter border-border bg-surface-overlay absolute right-0 z-[var(--z-dropdown)] mt-2 w-64 rounded-[var(--card-radius)] border p-2 shadow-lg"
         >
           {primaryIdentity ? (
             <div className="border-border-subtle mb-1.5 border-b px-3 py-2">

@@ -9,7 +9,6 @@ import { Button, EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { KitchenCard } from "@/features/discovery/kitchen-card";
 import { KitchenDirectoryFilters } from "@/features/discovery/kitchen-directory-filters";
-import { VegModeBanner } from "@/features/discovery/veg-mode-banner";
 import { UnserviceableAreaCard } from "@/features/location/unserviceable-area-card";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { readSingleQueryParam } from "@/lib/auth/safe-redirect";
@@ -132,18 +131,7 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
       locationLabel={resolvedLocation?.areaLabel}
       initialSearchQuery={searchQuery}
     >
-      <header className="space-y-1.5">
-        <h1 className="font-display text-text-primary text-[length:var(--text-editorial)] leading-[var(--text-editorial--line-height)] font-bold tracking-[var(--text-editorial--letter-spacing)]">
-          Home Kitchens
-        </h1>
-        <p className="text-text-secondary max-w-2xl text-sm leading-relaxed sm:text-base">
-          {resolvedLocation
-            ? `Delivering to ${resolvedLocation.areaLabel}`
-            : "Fresh home-cooked meals and daily tiffins near you."}
-        </p>
-      </header>
-
-      <VegModeBanner initialVegMode={vegModeActive} />
+      <h1 className="sr-only">Home Kitchens</h1>
 
       <KitchenDirectoryFilters
         activeLocalitySlug={matchedLocality?.slug ?? null}

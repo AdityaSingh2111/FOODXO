@@ -2,20 +2,22 @@
 // Frosted-glass sticky header with borderless location trigger, mobile scroll-collapsing Row 1, search, Veg toggle, and cart drawer.
 "use client";
 
-import { ChevronDown, MapPin, ShoppingBag } from "lucide-react";
+import { ChevronDown, MapPin } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { Button, LinkPendingSpinner } from "@/components/ui";
+import { LinkPendingSpinner } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { GlobalCartDrawer } from "@/features/cart/global-cart-drawer";
 import { LocationPickerSheet } from "@/features/location/location-picker-sheet";
 import { HeaderAccountMenu } from "@/features/navigation/header-account-menu";
+import { HeaderCartButton } from "@/features/navigation/header-cart-button";
 import { HeaderDesktopNav } from "@/features/navigation/header-desktop-nav";
 import { HeaderSearchBar } from "@/features/navigation/header-search-bar";
+import { MobileAccountTrigger } from "@/features/navigation/mobile-account-trigger";
 import { VegModeToggle } from "@/features/navigation/veg-mode-toggle";
 import { useSessionCartSummary } from "@/lib/cart/session-cart";
 import { useDeviceLocation } from "@/lib/location/device-location";
@@ -86,6 +88,7 @@ export function MarketplaceHeader({
   const [selectedLocality, setSelectedLocality] = useState(activeLocalitySlug ?? "all");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
 
   const effectiveLocality = activeLocalitySlug ?? selectedLocality;
   const activeLocalityName = localities.find((loc) => loc.slug === effectiveLocality)?.name;
@@ -103,7 +106,8 @@ export function MarketplaceHeader({
     }
   }
 
-  const shouldCollapseRow1 = isBelowLg && isHeaderCollapsed && !pickerOpen && !cartOpen;
+  const shouldCollapseRow1 =
+    isBelowLg && isHeaderCollapsed && !pickerOpen && !cartOpen && !accountOpen;
 
   function handleLocalitySelection(nextSlug: string) {
     setSelectedLocality(nextSlug);
@@ -116,128 +120,105 @@ export function MarketplaceHeader({
   }
 
   return (
-    <>
-      <div
-        aria-hidden="true"
-        data-testid="marketplace-header-spacer"
-        className="h-[calc(var(--control-hit-size)*2+1.5rem+1px+env(safe-area-inset-top))] w-full shrink-0 lg:hidden"
-      />
-      <header className="border-border bg-surface/85 fixed inset-x-0 top-0 z-[var(--z-sticky)] w-full border-b pt-[env(safe-area-inset-top)] backdrop-blur-md lg:sticky">
-        <div className="mx-auto flex w-full max-w-7xl flex-col px-3 py-2 sm:px-6 lg:h-16 lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between lg:gap-2.5 lg:px-8 lg:py-0 xl:gap-3">
-          <div
-            data-testid="header-row-1"
-            data-collapsed={shouldCollapseRow1 ? "true" : "false"}
-            aria-hidden={shouldCollapseRow1 || undefined}
-            className={cn(
-              "grid transition-[grid-template-rows,opacity,margin] duration-[var(--duration-base)] ease-[var(--ease-standard)] motion-reduce:transition-none lg:contents",
-              shouldCollapseRow1
-                ? "pointer-events-none mb-0 grid-rows-[0fr] opacity-0 lg:pointer-events-auto lg:opacity-100"
-                : "mb-2 grid-rows-[1fr] opacity-100 lg:mb-0"
-            )}
-          >
-            <div className="grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 overflow-hidden lg:contents">
-              <Link
-                href={routes.public.home}
-                aria-label={brandConfig.name}
-                tabIndex={shouldCollapseRow1 ? -1 : undefined}
-                className="text-text-primary focus-visible:outline-focus-ring col-start-1 row-start-1 inline-flex min-h-[var(--control-hit-size)] shrink-0 items-center gap-1.5 rounded-[var(--radius-md)] pr-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 lg:order-1"
-              >
-                <BrandLogo variant="full" size="sm" decorative />
-                <LinkPendingSpinner />
-              </Link>
+    <header className="border-border bg-surface/90 sticky top-0 z-[var(--z-sticky)] w-full border-b pt-[env(safe-area-inset-top)] backdrop-blur-md">
+      <div className="mx-auto flex w-full max-w-7xl flex-col px-3 py-2 sm:px-6 lg:h-16 lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between lg:gap-2.5 lg:px-8 lg:py-0 xl:gap-3">
+        <div
+          data-testid="header-row-1"
+          data-collapsed={shouldCollapseRow1 ? "true" : "false"}
+          aria-hidden={shouldCollapseRow1 || undefined}
+          className={cn(
+            "grid transition-[grid-template-rows,opacity,margin] duration-[var(--duration-base)] ease-[var(--ease-standard)] motion-reduce:transition-none lg:contents",
+            shouldCollapseRow1
+              ? "pointer-events-none mb-0 grid-rows-[0fr] opacity-0 lg:pointer-events-auto lg:opacity-100"
+              : "mb-1.5 grid-rows-[1fr] opacity-100 lg:mb-0"
+          )}
+        >
+          <div className="flex min-h-0 items-center justify-between gap-2 overflow-hidden lg:contents">
+            <Link
+              href={routes.public.home}
+              aria-label={brandConfig.name}
+              tabIndex={shouldCollapseRow1 ? -1 : undefined}
+              className="text-text-primary focus-visible:outline-focus-ring hidden min-h-[var(--control-hit-size)] shrink-0 items-center gap-1.5 rounded-[var(--radius-md)] pr-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 lg:order-1 lg:inline-flex"
+            >
+              <BrandLogo variant="full" size="sm" decorative />
+              <LinkPendingSpinner />
+            </Link>
 
-              <button
-                type="button"
-                onClick={() => setPickerOpen(true)}
-                tabIndex={shouldCollapseRow1 ? -1 : undefined}
-                aria-haspopup="dialog"
-                aria-expanded={pickerOpen}
-                aria-label={`Select delivery location (${locationPillLabel})`}
-                data-testid="header-location-pill"
-                className="text-text-primary hover:bg-surface-muted/75 focus-visible:outline-focus-ring col-start-2 row-start-1 inline-flex min-h-[var(--control-hit-size)] w-full min-w-0 items-center justify-start gap-1 rounded-[var(--radius-lg)] px-1.5 text-sm font-semibold transition-[background-color,transform] duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98] motion-reduce:transform-none motion-reduce:transition-none motion-reduce:active:scale-100 sm:px-2 lg:order-2 lg:w-auto lg:max-w-36 lg:flex-none xl:max-w-44"
-              >
-                <MapPin aria-hidden="true" className="text-primary size-4 shrink-0" />
-                <span className="truncate">{locationPillLabel}</span>
-                <ChevronDown aria-hidden="true" className="text-text-tertiary size-4 shrink-0" />
-              </button>
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              tabIndex={shouldCollapseRow1 ? -1 : undefined}
+              aria-haspopup="dialog"
+              aria-expanded={pickerOpen}
+              aria-label={`Select delivery location (${locationPillLabel})`}
+              data-testid="header-location-pill"
+              className="text-text-primary hover:bg-surface-muted/75 focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] min-w-0 flex-1 items-center justify-start gap-1.5 rounded-[var(--radius-lg)] px-1.5 text-sm font-semibold transition-[background-color,transform] duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98] motion-reduce:transform-none motion-reduce:transition-none motion-reduce:active:scale-100 sm:px-2 lg:order-2 lg:w-auto lg:max-w-36 lg:flex-none xl:max-w-44"
+            >
+              <MapPin aria-hidden="true" className="text-primary size-4 shrink-0" />
+              <span className="truncate">{locationPillLabel}</span>
+              <ChevronDown aria-hidden="true" className="text-text-tertiary size-4 shrink-0" />
+            </button>
 
-              <div className="col-start-3 row-start-1 flex shrink-0 items-center justify-end gap-2 lg:order-6">
-                <Button
-                  type="button"
-                  variant={effectiveCartCount > 0 ? "primary" : "secondary"}
-                  size="md"
-                  onClick={() => setCartOpen(true)}
-                  tabIndex={shouldCollapseRow1 ? -1 : undefined}
-                  aria-haspopup="dialog"
-                  aria-expanded={cartOpen}
-                  data-testid="header-cart-button"
-                  aria-label={
-                    effectiveCartCount > 0
-                      ? `Cart (${effectiveCartCount} ${effectiveCartCount === 1 ? "item" : "items"})`
-                      : "Cart (empty)"
-                  }
-                  className="min-w-[var(--control-hit-size)] gap-1.5 rounded-[var(--badge-radius)] px-2.5 sm:gap-2 sm:px-3"
-                >
-                  <ShoppingBag aria-hidden="true" className="size-4 shrink-0" />
-                  <span className="hidden sm:inline">Cart</span>
-                  <span
-                    key={cartBumpKey}
-                    data-testid="header-cart-badge"
-                    aria-hidden="true"
-                    className={cn(
-                      "tabular-nums-currency inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold",
-                      effectiveCartCount > 0
-                        ? "bg-bg text-primary"
-                        : "bg-border-subtle text-text-primary",
-                      cartBumpKey > 0 && "cart-badge-bump"
-                    )}
-                  >
-                    {effectiveCartCount}
-                  </span>
-                </Button>
+            <div className="flex shrink-0 items-center justify-end gap-2 lg:order-6">
+              <MobileAccountTrigger
+                open={accountOpen}
+                onOpenChange={setAccountOpen}
+                isAuthenticated={isAuthenticated}
+                userName={userName}
+                userEmail={userEmail}
+                roles={roles}
+                collapsed={shouldCollapseRow1}
+              />
 
-                <div className="hidden lg:block">
-                  <HeaderAccountMenu
-                    isAuthenticated={isAuthenticated}
-                    userName={userName}
-                    userEmail={userEmail}
-                    roles={roles}
-                  />
-                </div>
+              <HeaderCartButton
+                count={effectiveCartCount}
+                bumpKey={cartBumpKey}
+                open={cartOpen}
+                collapsed={shouldCollapseRow1}
+                onClick={() => setCartOpen(true)}
+              />
+
+              <div className="hidden lg:block">
+                <HeaderAccountMenu
+                  isAuthenticated={isAuthenticated}
+                  userName={userName}
+                  userEmail={userEmail}
+                  roles={roles}
+                />
               </div>
             </div>
           </div>
-
-          <div className="flex min-w-0 items-center gap-2 lg:contents">
-            <HeaderSearchBar
-              initialQuery={initialSearchQuery}
-              activeLocalitySlug={effectiveLocality !== "all" ? effectiveLocality : undefined}
-              className="min-w-0 flex-1 lg:order-3 lg:max-w-xs xl:max-w-sm"
-            />
-
-            <div className="shrink-0 lg:order-5">
-              <VegModeToggle initialVegMode={initialVegMode} />
-            </div>
-          </div>
-
-          <HeaderDesktopNav pathname={pathname} />
         </div>
 
-        <LocationPickerSheet
-          open={pickerOpen}
-          onOpenChange={setPickerOpen}
-          localities={localities}
-          activeLocalitySlug={effectiveLocality}
-          onLocalityChange={handleLocalitySelection}
-        />
+        <div className="flex min-w-0 items-center gap-2 lg:contents">
+          <HeaderSearchBar
+            initialQuery={initialSearchQuery}
+            activeLocalitySlug={effectiveLocality !== "all" ? effectiveLocality : undefined}
+            className="min-w-0 flex-1 lg:order-3 lg:max-w-xs xl:max-w-sm"
+          />
 
-        <GlobalCartDrawer
-          open={cartOpen}
-          onOpenChange={setCartOpen}
-          fallbackCount={cartCount}
-          fallbackCheckoutHref={cartHref}
-        />
-      </header>
-    </>
+          <div className="shrink-0 lg:order-5">
+            <VegModeToggle initialVegMode={initialVegMode} />
+          </div>
+        </div>
+
+        <HeaderDesktopNav pathname={pathname} />
+      </div>
+
+      <LocationPickerSheet
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        localities={localities}
+        activeLocalitySlug={effectiveLocality}
+        onLocalityChange={handleLocalitySelection}
+      />
+
+      <GlobalCartDrawer
+        open={cartOpen}
+        onOpenChange={setCartOpen}
+        fallbackCount={cartCount}
+        fallbackCheckoutHref={cartHref}
+      />
+    </header>
   );
 }

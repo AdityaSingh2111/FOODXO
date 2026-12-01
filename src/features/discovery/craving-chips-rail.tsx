@@ -1,45 +1,93 @@
 // src/features/discovery/craving-chips-rail.tsx
-// Horizontally scrollable edge-bleeding craving chips linking directly into filtered /kitchens discovery.
-import { CalendarDays, Clock, Coffee, Leaf, Moon, Sun, UtensilsCrossed } from "lucide-react";
+// Zomato-style photographic circular craving rail linking directly into filtered /kitchens discovery.
+import Image from "next/image";
 import Link from "next/link";
 
+import { CURATED_MEAL_PHOTOS } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
 
-const CRAVING_CHIPS = [
-  { label: "Daily Tiffins", href: `${routes.public.kitchens}?tiffin=1`, icon: CalendarDays },
-  { label: "Pure Veg", href: `${routes.public.kitchens}?diet=pure_veg`, icon: Leaf },
-  { label: "Open Now", href: `${routes.public.kitchens}?accepting=1`, icon: Clock },
-  { label: "Breakfast", href: `${routes.public.kitchens}?slot=breakfast`, icon: Coffee },
-  { label: "Lunch", href: `${routes.public.kitchens}?slot=lunch`, icon: Sun },
-  { label: "Dinner", href: `${routes.public.kitchens}?slot=dinner`, icon: Moon },
-  { label: "Thali", href: `${routes.public.kitchens}?q=Thali`, icon: UtensilsCrossed },
+const CRAVING_TILES = [
+  {
+    label: "Daily Tiffins",
+    href: `${routes.public.kitchens}?tiffin=1`,
+    photo: CURATED_MEAL_PHOTOS.vegThali,
+  },
+  {
+    label: "Homestyle Thali",
+    href: `${routes.public.kitchens}?q=Thali`,
+    photo: CURATED_MEAL_PHOTOS.kitchenHeroPlatter,
+  },
+  {
+    label: "Lunch Specials",
+    href: `${routes.public.kitchens}?slot=lunch`,
+    photo: CURATED_MEAL_PHOTOS.rajmaChawal,
+  },
+  {
+    label: "Dinner Meals",
+    href: `${routes.public.kitchens}?slot=dinner`,
+    photo: CURATED_MEAL_PHOTOS.paneerLababdar,
+  },
+  {
+    label: "Parathas",
+    href: `${routes.public.kitchens}?q=Paratha`,
+    photo: CURATED_MEAL_PHOTOS.alooParatha,
+  },
+  {
+    label: "Dal & Roti",
+    href: `${routes.public.kitchens}?q=Dal`,
+    photo: CURATED_MEAL_PHOTOS.dalTadkaRoti,
+  },
+  {
+    label: "Breakfast",
+    href: `${routes.public.kitchens}?slot=breakfast`,
+    photo: CURATED_MEAL_PHOTOS.alooParatha,
+  },
+  {
+    label: "Pure Veg",
+    href: `${routes.public.kitchens}?diet=pure_veg`,
+    photo: CURATED_MEAL_PHOTOS.vegThali,
+  },
 ] as const;
 
 /**
- * Edge-bleeding horizontal rail of 44px+ tappable craving chips placed immediately beneath
- * `LandingHero` so diners jump into filtered meals with one tap.
+ * Horizontal snap-scroll rail of 64px circular meal photos above concise labels, letting diners
+ * tap straight into filtered meals above or near the mobile fold.
  */
 export function CravingChipsRail() {
   return (
-    <section aria-label="Browse by craving">
+    <section aria-labelledby="craving-rail-heading" className="space-y-2.5">
+      <h2
+        id="craving-rail-heading"
+        className="font-display text-text-primary text-base font-bold sm:text-lg"
+      >
+        What are you craving?
+      </h2>
       <nav
         aria-label="Craving quick filters"
         data-testid="craving-chips-rail"
-        className="-mx-4 flex scrollbar-none items-center gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0"
+        className="-mx-4 flex snap-x snap-mandatory scrollbar-none gap-3.5 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0"
       >
-        {CRAVING_CHIPS.map((chip) => {
-          const Icon = chip.icon;
-          return (
-            <Link
-              key={chip.label}
-              href={chip.href}
-              className="bg-surface border-border-subtle/80 text-text-primary hover:border-primary/40 hover:bg-primary-subtle/40 focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] shrink-0 items-center gap-1.5 rounded-[var(--badge-radius)] border px-3.5 text-sm font-medium whitespace-nowrap shadow-xs transition-transform duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.96] motion-reduce:transform-none motion-reduce:active:scale-100"
-            >
-              <Icon aria-hidden="true" className="text-primary size-4 shrink-0" />
-              <span>{chip.label}</span>
-            </Link>
-          );
-        })}
+        {CRAVING_TILES.map((tile) => (
+          <Link
+            key={tile.label}
+            href={tile.href}
+            className="focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] min-w-[72px] shrink-0 snap-start flex-col items-center gap-1.5 rounded-[var(--radius-md)] py-1 text-center transition-transform duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-95 motion-reduce:transform-none motion-reduce:active:scale-100"
+          >
+            <span className="bg-surface-muted ring-border-subtle/70 relative h-16 w-16 overflow-hidden rounded-full shadow-sm ring-1">
+              <Image
+                unoptimized
+                fill
+                src={tile.photo}
+                alt=""
+                sizes="64px"
+                className="object-cover"
+              />
+            </span>
+            <span className="text-text-primary text-xs leading-tight font-medium whitespace-nowrap">
+              {tile.label}
+            </span>
+          </Link>
+        ))}
       </nav>
     </section>
   );

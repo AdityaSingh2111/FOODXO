@@ -25,9 +25,9 @@ test.describe("Device Location Engine (GPS, Distance Badges & Waitlist)", () => 
     await expect(page).toHaveURL(/\/kitchens\?lat=28\.622900&lng=77\.218000/);
     await expect(page.getByRole("heading", { name: "Tiffin Ghar Kitchen" })).toBeVisible();
 
-    const distanceBadge = page.getByTestId("kitchen-distance-badge").first();
-    await expect(distanceBadge).toBeVisible();
-    await expect(distanceBadge).toHaveText(/\d+\.\d km away/);
+    const distanceText = page.getByTestId("kitchen-distance-text").first();
+    await expect(distanceText).toBeVisible();
+    await expect(distanceText).toHaveText(/\d+\.\d km/);
 
     await assertNoHorizontalOverflow(page);
   });

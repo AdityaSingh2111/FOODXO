@@ -14,13 +14,15 @@ import { formatInrFromPaise } from "@/lib/utils/money";
 export interface MobileFloatingCartBarProps {
   /** True only on top-level mobile nav routes when no higher-priority dock or slot is active. */
   readonly enabled: boolean;
+  /** When true, renders in-flow inside a shared floating dock stack rather than fixed positioning. */
+  readonly docked?: boolean | undefined;
 }
 
 /**
  * Compact terracotta floating cart dock rendered above `MobileBottomNav` on top-level routes
- * whenever the session cart holds items and no competing floating bar is displayed.
+ * whenever the session cart holds items.
  */
-export function MobileFloatingCartBar({ enabled }: MobileFloatingCartBarProps) {
+export function MobileFloatingCartBar({ enabled, docked = false }: MobileFloatingCartBarProps) {
   const sessionCart = useSessionCartSummary();
   const isBelowLg = useIsBelowLgViewport();
   const [cartOpen, setCartOpen] = useState(false);
@@ -38,7 +40,11 @@ export function MobileFloatingCartBar({ enabled }: MobileFloatingCartBarProps) {
         <aside
           aria-label="Cart summary bar"
           data-testid="mobile-floating-cart-bar"
-          className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] lg:hidden"
+          className={
+            docked
+              ? "pointer-events-auto w-full lg:hidden"
+              : "fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] lg:hidden"
+          }
         >
           <div className="bg-primary text-primary-fg border-primary-hover/30 flex items-center justify-between gap-3 rounded-[var(--card-radius)] border px-4 py-2.5 shadow-lg">
             <div className="min-w-0">

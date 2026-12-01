@@ -38,34 +38,37 @@ export function VegModeToggle({ initialVegMode = false, onVegModeChange }: VegMo
       data-testid="veg-mode-toggle"
       onClick={handleToggle}
       className={cn(
-        "focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--badge-radius)] border px-2.5 shadow-xs transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none",
+        "focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] min-w-[var(--control-hit-size)] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[var(--radius-control)] border px-1.5 py-1 shadow-xs transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none lg:flex-row lg:gap-1.5 lg:rounded-[var(--badge-radius)] lg:px-2.5 lg:py-0",
         vegMode
           ? "border-success bg-success-bg text-success"
-          : "border-border bg-bg text-text-primary hover:bg-surface-muted"
+          : "border-border bg-surface text-text-primary hover:bg-surface-muted"
       )}
     >
       <span
         aria-hidden="true"
-        className="border-success bg-bg inline-flex size-3.5 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-[1.5px]"
+        className="border-success bg-bg hidden size-3.5 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-[1.5px] lg:inline-flex"
       >
         <span className="bg-success size-1.5 rounded-full" />
       </span>
 
-      <span aria-hidden="true" className="text-xs font-bold tracking-wide">
+      <span
+        aria-hidden="true"
+        className="order-2 text-[9px] leading-none font-bold tracking-wider uppercase lg:order-none lg:text-xs lg:tracking-wide"
+      >
         VEG
       </span>
 
       <span
         aria-hidden="true"
         className={cn(
-          "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none",
+          "relative order-1 inline-flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition-colors duration-[var(--duration-fast)] motion-reduce:transition-none lg:order-none lg:h-5 lg:w-9",
           vegMode ? "bg-success" : "bg-border"
         )}
       >
         <span
           className={cn(
-            "bg-primary-fg size-4 rounded-full shadow-xs transition-transform duration-[var(--duration-fast)] motion-reduce:transition-none",
-            vegMode ? "translate-x-4" : "translate-x-0"
+            "bg-primary-fg size-3 rounded-full shadow-xs transition-transform duration-[var(--duration-fast)] motion-reduce:transition-none lg:size-4",
+            vegMode ? "translate-x-3 lg:translate-x-4" : "translate-x-0"
           )}
         />
       </span>

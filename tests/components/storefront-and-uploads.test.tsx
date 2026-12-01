@@ -30,12 +30,11 @@ import { ChefKycUploader } from "@/features/chef/chef-kyc-uploader";
 import { DishPhotoUploader } from "@/features/chef/dish-photo-uploader";
 import { KitchenCard } from "@/features/discovery/kitchen-card";
 import { LandingHero } from "@/features/discovery/landing-hero";
-import { LandingHowItWorks } from "@/features/discovery/landing-how-it-works";
 import { LandingTrustStrip } from "@/features/discovery/landing-trust-strip";
 import { ScheduleDishCard } from "@/features/discovery/schedule-dish-card";
 
 describe("Storefront Editorial Landing & Upgraded Cards", () => {
-  it("renders editorial hero, trust strip, 3-step guide, and upgraded KitchenCard cleanly with zero axe violations", async () => {
+  it("renders visual food hero, slim trust strip, and 3-line KitchenCard cleanly with zero axe violations", async () => {
     const { container } = render(
       <main className="space-y-8">
         <LandingHero
@@ -45,8 +44,8 @@ describe("Storefront Editorial Landing & Upgraded Cards", () => {
           ]}
         />
         <LandingTrustStrip />
-        <LandingHowItWorks />
         <section aria-label="Featured kitchens">
+          <h2 className="sr-only">Featured kitchens</h2>
           <KitchenCard
             kitchen={{
               id: "k-1",
@@ -63,10 +62,9 @@ describe("Storefront Editorial Landing & Upgraded Cards", () => {
     );
 
     expect(screen.getByRole("heading", { level: 1, name: brandConfig.tagline })).toBeVisible();
-    expect(screen.getByText(brandConfig.supportingMessage)).toBeVisible();
     expect(screen.getByText(brandConfig.description)).toBeVisible();
     for (const [label, href] of [
-      ["Explore Kitchens", "/kitchens"],
+      ["Browse Kitchens", "/kitchens"],
       ["Tiffin Ghar Kitchen", "/kitchens/tiffin-ghar-demo"],
     ] as const) {
       expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", href);
@@ -77,10 +75,9 @@ describe("Storefront Editorial Landing & Upgraded Cards", () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("search")).not.toBeInTheDocument();
     for (const label of [
-      "FSSAI-Verified Home Kitchens",
-      "Cooked Fresh After You Order",
-      "Zero Surge Fees — Direct UPI",
-      "Pick Area & Meal Slot",
+      "FSSAI Verified Kitchens",
+      "Cooked Fresh per Slot",
+      "Direct Neighborhood Delivery",
     ]) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }

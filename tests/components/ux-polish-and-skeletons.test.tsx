@@ -157,7 +157,7 @@ describe("Prompt 17-B UX Polish, Clean Badges, Hero Motion & Loading Skeletons",
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("places StatusIndicator & SlotCountdownBadge in a clean row below the KitchenCard image frame", async () => {
+  it("places Open status, locality, distance, and slot countdown cleanly in 3-line KitchenCard", async () => {
     const cutoff = new Date(Date.now() + 25 * 60_000).toISOString();
     const { container } = render(
       <main>
@@ -183,16 +183,15 @@ describe("Prompt 17-B UX Polish, Clean Badges, Hero Motion & Loading Skeletons",
       </main>
     );
 
-    const photoFrame = container.querySelector(".aspect-\\[16\\/10\\]");
+    const photoFrame = container.querySelector(".aspect-\\[16\\/9\\]");
     expect(photoFrame).not.toBeNull();
     expect(photoFrame).toHaveTextContent("Pure Veg");
-    expect(photoFrame).toHaveTextContent("1.8 km away");
-    expect(photoFrame).not.toHaveTextContent("Open now");
+    expect(photoFrame).not.toHaveTextContent("1.8 km");
     expect(photoFrame).not.toHaveTextContent(/Lunch closes in/i);
 
-    const liveStatusRow = screen.getByTestId("kitchen-live-status-row");
-    expect(liveStatusRow).toHaveTextContent("Open now");
-    expect(liveStatusRow).toHaveTextContent(/Lunch closes in \d+m/);
+    expect(screen.getByTestId("kitchen-status-indicator")).toHaveTextContent("Open");
+    const metaLine = screen.getByTestId("kitchen-meta-line");
+    expect(metaLine).toHaveTextContent(/Central Sector Demo · 1\.8 km · Lunch closes in \d+m/);
     expect(await axe(container)).toHaveNoViolations();
   });
 

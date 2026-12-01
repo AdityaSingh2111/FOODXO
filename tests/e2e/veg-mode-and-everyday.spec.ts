@@ -22,9 +22,6 @@ test.describe("Global Pure Veg Mode & 7-Day Everyday Tiffins", () => {
 
     await vegSwitch.click();
     await expect(vegSwitch).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByTestId("veg-mode-banner")).toContainText(
-      "Pure Veg Mode active — showing 100% vegetarian kitchens only"
-    );
     await expect(page.getByRole("heading", { name: "Tiffin Ghar Kitchen" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Spice Hearth Home Kitchen" })).toHaveCount(0);
     await assertNoHorizontalOverflow(page);
@@ -34,15 +31,13 @@ test.describe("Global Pure Veg Mode & 7-Day Everyday Tiffins", () => {
       "aria-checked",
       "true"
     );
-    await expect(page.getByTestId("veg-mode-banner")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Spice Hearth Home Kitchen" })).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Turn off" }).click();
+    await vegSwitch.click();
     await expect(page.getByRole("switch", { name: "Veg Mode" })).toHaveAttribute(
       "aria-checked",
       "false"
     );
-    await expect(page.getByTestId("veg-mode-banner")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Spice Hearth Home Kitchen" })).toBeVisible();
     await assertNoHorizontalOverflow(page);
   });

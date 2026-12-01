@@ -2,7 +2,7 @@
 // tests/components/food-first-discovery.test.tsx
 // Component interaction and vitest-axe WCAG checks for Prompt 19-B food-first discovery UI.
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
@@ -62,7 +62,7 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
     cleanup();
   });
 
-  it("renders CravingChipsRail with 7 44px+ craving links and zero axe violations", async () => {
+  it("renders CravingChipsRail with 8 photographic 64px craving tiles and zero axe violations", async () => {
     const { container } = render(
       <main>
         <h1>Home</h1>
@@ -70,29 +70,32 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
       </main>
     );
 
+    expect(screen.getByRole("heading", { level: 2, name: "What are you craving?" })).toBeVisible();
     const expectedChips = [
       ["Daily Tiffins", "/kitchens?tiffin=1"],
-      ["Pure Veg", "/kitchens?diet=pure_veg"],
-      ["Open Now", "/kitchens?accepting=1"],
+      ["Homestyle Thali", "/kitchens?q=Thali"],
+      ["Lunch Specials", "/kitchens?slot=lunch"],
+      ["Dinner Meals", "/kitchens?slot=dinner"],
+      ["Parathas", "/kitchens?q=Paratha"],
+      ["Dal & Roti", "/kitchens?q=Dal"],
       ["Breakfast", "/kitchens?slot=breakfast"],
-      ["Lunch", "/kitchens?slot=lunch"],
-      ["Dinner", "/kitchens?slot=dinner"],
-      ["Thali", "/kitchens?q=Thali"],
+      ["Pure Veg", "/kitchens?diet=pure_veg"],
     ] as const;
 
     for (const [label, href] of expectedChips) {
       const link = screen.getByRole("link", { name: label });
       expect(link).toHaveAttribute("href", href);
       expect(link).toHaveClass("min-h-[var(--control-hit-size)]");
+      expect(link.querySelector(".rounded-full.h-16.w-16")).not.toBeNull();
     }
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("renders borderless tappable KitchenCard without View Menu CTA or raw FSSAI number, opens Weekly Menu sheet, and passes axe", async () => {
+  it("renders streamlined 3-line KitchenCard without heavy badges or modal buttons and passes axe", async () => {
     const { container } = render(
       <main>
         <h1>Home Kitchens</h1>
-        <h2>Popular home kitchens</h2>
+        <h2>Open &amp; Cooking Nearby</h2>
         <KitchenCard
           kitchen={{
             id: "k-1",
@@ -102,6 +105,7 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
             isAcceptingOrders: true,
             fssaiNumber: "13326011000421",
             localityName: "Central Sector Demo",
+            distanceKm: 1.2,
             isPureVeg: true,
             hasTiffinPlans: true,
             lowestPerMealPaise: 11500,
@@ -119,23 +123,17 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
       "href",
       "/kitchens/tiffin-ghar-demo"
     );
-    expect(screen.queryByRole("link", { name: /View Menu & Meal Slots/i })).toBeNull();
-    expect(screen.getByText("Open now")).toBeInTheDocument();
-    expect(screen.getByText("FSSAI Verified")).toBeInTheDocument();
-    expect(screen.queryByText(/FSSAI Reg:/i)).toBeNull();
+    expect(screen.getByTestId("kitchen-status-indicator")).toHaveTextContent("Open");
+    expect(screen.getByRole("img", { name: "FSSAI verified" })).toBeInTheDocument();
+    expect(screen.queryByText("FSSAI Verified")).toBeNull();
     expect(screen.queryByText("13326011000421")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Weekly Menu" })).toBeNull();
     expect(screen.getByTestId("kitchen-tiffin-pill")).toHaveTextContent("Tiffins from ₹115/meal");
+    expect(screen.getByTestId("kitchen-meta-line")).toHaveTextContent("Central Sector Demo · 1.2 km");
+    expect(screen.getByText("Weekly Tiffins available →")).toBeInTheDocument();
     const fallbackImg = screen.getByRole("img", { name: "Tiffin Ghar Kitchen homestyle kitchen" });
     expect(fallbackImg.getAttribute("src")).toMatch(/\/images\/meals\/.+\.jpg$/);
     expect(await axe(container)).toHaveNoViolations();
-
-    fireEvent.click(screen.getByRole("button", { name: "Weekly Menu" }));
-    expect(await screen.findByText("Dal Tadka + Jeera Rice")).toBeVisible();
-    expect(
-      screen
-        .getByRole("img", { name: "Lunch thali preview from Tiffin Ghar Kitchen" })
-        .getAttribute("src")
-    ).toMatch(/\/images\/meals\/.+\.jpg$/);
   });
 
   it("prefers custom coverPhotoUrl in resolveKitchenPhotoUrl & KitchenCard and falls back cleanly to /images/meals/*.jpg", async () => {
@@ -190,28 +188,31 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
       </main>
     );
 
-    expect(screen.getByText("2 kitchens near you")).toBeInTheDocument();
+    expect(screen.getByText("2 kitchens")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pure Veg" })).toBeNull();
     expect(screen.getByRole("button", { name: "Open now" })).toHaveAttribute(
       "aria-pressed",
       "true"
     );
     expect(screen.getByRole("button", { name: "Daily Tiffins" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Lowest Price" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Clear/i })).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("renders compact LandingHero with Explore Kitchens CTA only and zero axe violations", async () => {
+  it("renders visual food LandingHero with Browse Kitchens CTA only and zero axe violations", async () => {
     const { container } = render(
       <main>
         <LandingHero activeKitchenCount={3} />
       </main>
     );
 
-    expect(screen.getByRole("link", { name: "Explore Kitchens" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Browse Kitchens" })).toHaveAttribute(
       "href",
       "/kitchens"
     );
     expect(screen.queryByRole("link", { name: "Partner as a Home Chef" })).toBeNull();
+    expect(screen.queryByText("Today's Meal Slots")).toBeNull();
     expect(
       screen
         .getByRole("img", {

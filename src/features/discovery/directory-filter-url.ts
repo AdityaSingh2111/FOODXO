@@ -56,15 +56,9 @@ export function countActiveDirectoryFilters(state: DirectoryFilterState): number
   );
 }
 
-/** Generates quick-toggle filter pills matching current query state. */
+/** Generates quick-toggle filter pills matching current query state without duplicating header Veg Mode. */
 export function getQuickDirectoryPills(state: DirectoryFilterState): readonly QuickDirectoryPill[] {
   return [
-    {
-      id: "pure-veg",
-      label: "Pure Veg",
-      active: state.diet === "pure_veg",
-      patch: { diet: state.diet === "pure_veg" ? null : "pure_veg" },
-    },
     {
       id: "tiffin",
       label: "Daily Tiffins",
@@ -97,7 +91,7 @@ export function getQuickDirectoryPills(state: DirectoryFilterState): readonly Qu
     },
     {
       id: "price-asc",
-      label: "Lowest Tiffin Price",
+      label: "Lowest Price",
       active: state.sort === "price_asc",
       patch: { sort: state.sort === "price_asc" ? null : "price_asc" },
     },

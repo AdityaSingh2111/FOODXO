@@ -15,7 +15,8 @@ import { routes } from "@/config/routes";
 import { MarketplaceHeader } from "@/features/navigation/marketplace-header";
 import { MobileBottomNav, isTopLevelMobileNavRoute } from "@/features/navigation/mobile-bottom-nav";
 import { MobileFloatingCartBar } from "@/features/navigation/mobile-floating-cart-bar";
-import { ActiveOrderPill, useActiveOrderPillVisible } from "@/features/orders/active-order-pill";
+import { ActiveOrderPill } from "@/features/orders/active-order-pill";
+import { cn } from "@/lib/utils/cn";
 import { signOutAction } from "@/server/actions/auth.actions";
 
 import type { NavigationItem } from "@/components/ui";
@@ -80,7 +81,6 @@ export function MarketplaceShell({
 }: MarketplaceShellProps) {
   const pathname = usePathname() ?? routes.public.home;
   const showMobileBottomNav = isTopLevelMobileNavRoute(pathname);
-  const hasVisibleActiveOrder = useActiveOrderPillVisible(activeOrder);
 
   if (layout === "sidebar") {
     const navItems: readonly NavigationItem[] = [
@@ -171,38 +171,37 @@ export function MarketplaceShell({
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 pt-6 pb-10 sm:px-6 sm:pt-8 lg:px-8 lg:pb-12"
+        className={cn(
+          "mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 pt-3 sm:space-y-8 sm:px-6 lg:px-8 lg:pt-6 lg:pb-12",
+          showMobileBottomNav ? "pb-28" : "pb-16"
+        )}
       >
         <OfflineGuardBanner />
         {children}
       </main>
 
-      {floatingSlot ? (
-        <div
-          className={
-            showMobileBottomNav
-              ? "sticky bottom-20 z-[var(--z-sticky)] px-4 lg:bottom-3"
-              : "sticky bottom-3 z-[var(--z-sticky)] px-4"
-          }
-        >
-          {floatingSlot}
-        </div>
-      ) : (
-        <ActiveOrderPill order={activeOrder} />
-      )}
-
-      <MobileFloatingCartBar
-        enabled={showMobileBottomNav && !floatingSlot && !hasVisibleActiveOrder}
-      />
+      <div
+        data-testid="mobile-bottom-dock"
+        className={cn(
+          "pointer-events-none fixed inset-x-3 z-[var(--z-sticky)] flex flex-col gap-2 lg:inset-x-auto lg:right-6 lg:bottom-6 lg:w-full lg:max-w-sm",
+          showMobileBottomNav
+            ? "bottom-[calc(4.5rem+env(safe-area-inset-bottom))]"
+            : "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]"
+        )}
+      >
+        {floatingSlot ? (
+          <div className="pointer-events-auto">{floatingSlot}</div>
+        ) : (
+          <>
+            <ActiveOrderPill order={activeOrder} docked />
+            <MobileFloatingCartBar enabled={showMobileBottomNav} docked />
+          </>
+        )}
+      </div>
 
       <BrandFooter hasBottomNav={showMobileBottomNav} />
 
-      <MobileBottomNav
-        isAuthenticated={isAuthenticated}
-        userName={userName}
-        userEmail={userEmail}
-        roles={roles}
-      />
+      <MobileBottomNav />
     </div>
   );
 }
