@@ -19,6 +19,7 @@ interface LoginPageProps {
   searchParams: Promise<{
     next?: string | string[] | undefined;
     error?: string | string[] | undefined;
+    reason?: string | string[] | undefined;
   }>;
 }
 
@@ -29,6 +30,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const resolved = await searchParams;
   const safeNext = sanitizeRedirectPath(readSingleQueryParam(resolved.next), routes.public.home);
   const callbackError = readSingleQueryParam(resolved.error);
+  const isSignedOut = readSingleQueryParam(resolved.reason) === "signed_out";
 
-  return <LoginForm nextPath={safeNext} callbackError={callbackError} />;
+  return (
+    <LoginForm nextPath={safeNext} callbackError={callbackError} preferBackFallback={isSignedOut} />
+  );
 }

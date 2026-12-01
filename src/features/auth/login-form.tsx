@@ -23,6 +23,8 @@ export interface LoginFormProps {
   nextPath?: string | undefined;
   /** Optional auth callback error key for surfacing user-friendly feedback. */
   callbackError?: string | undefined;
+  /** Forces the header Back button to navigate to `/` instead of stepping back into a signed-out route. */
+  preferBackFallback?: boolean | undefined;
 }
 
 type LoginFieldErrors = Partial<Record<"email" | "password", string | undefined>>;
@@ -31,7 +33,7 @@ type LoginFieldErrors = Partial<Record<"email" | "password", string | undefined>
  * Renders the customer/chef/admin sign-in card with Google OAuth, password visibility toggle,
  * safe same-origin redirects, and AAL2 MFA challenge routing.
  */
-export function LoginForm({ nextPath, callbackError }: LoginFormProps) {
+export function LoginForm({ nextPath, callbackError, preferBackFallback }: LoginFormProps) {
   const router = useRouter();
   const safeNext = sanitizeRedirectPath(nextPath, routes.public.home);
 
@@ -95,7 +97,7 @@ export function LoginForm({ nextPath, callbackError }: LoginFormProps) {
       : routes.auth.signup;
 
   return (
-    <AuthCardFrame>
+    <AuthCardFrame preferBackFallback={preferBackFallback}>
       <Card className="overflow-hidden shadow-md">
         <AuthCardHeader
           title="Welcome back"

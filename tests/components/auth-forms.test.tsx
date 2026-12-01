@@ -9,6 +9,7 @@ import { axe } from "vitest-axe";
 const {
   pushMock,
   refreshMock,
+  backMock,
   signInWithPasswordMock,
   signUpMock,
   getAalMock,
@@ -18,6 +19,7 @@ const {
 } = vi.hoisted(() => ({
   pushMock: vi.fn(),
   refreshMock: vi.fn(),
+  backMock: vi.fn(),
   signInWithPasswordMock: vi.fn(),
   signUpMock: vi.fn(),
   getAalMock: vi.fn(),
@@ -39,7 +41,7 @@ vi.mock("next/navigation", () => ({
     push: pushMock,
     refresh: refreshMock,
     replace: vi.fn(),
-    back: vi.fn(),
+    back: backMock,
     prefetch: vi.fn(),
   }),
 }));
@@ -112,6 +114,20 @@ describe("Authentication & TOTP AAL2 Forms", () => {
         expect(pushMock).toHaveBeenCalledWith("/auth/mfa?next=%2Fadmin%2Fpayments");
       });
       expect(refreshMock).toHaveBeenCalled();
+    });
+
+    it("navigates Back directly to / when preferBackFallback is enabled after sign-out", () => {
+      Object.defineProperty(window.history, "length", { configurable: true, value: 3 });
+      Object.defineProperty(document, "referrer", {
+        configurable: true,
+        value: `${window.location.origin}/kitchens`,
+      });
+
+      render(<LoginForm preferBackFallback />);
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+      expect(pushMock).toHaveBeenCalledWith("/");
+      expect(backMock).not.toHaveBeenCalled();
     });
   });
 

@@ -18,5 +18,6 @@ export async function signOutAction(): Promise<never> {
     // Always complete local redirect cleanup even if upstream token revocation fails.
   }
 
-  redirect(routes.auth.login);
+  // Signal post-logout context so /auth/login Back navigation exits to "/" instead of bouncing into a protected route.
+  redirect(`${routes.auth.login}?reason=signed_out`);
 }

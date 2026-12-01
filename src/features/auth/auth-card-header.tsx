@@ -82,6 +82,8 @@ export function AuthFormErrorAlert({ message }: { readonly message: string | nul
 export interface AuthCardFrameProps {
   /** Safe relative destination used when no same-origin browser history exists. */
   readonly backFallbackHref?: string | undefined;
+  /** Forces Back button to use `backFallbackHref` directly (e.g., immediately after sign-out). */
+  readonly preferBackFallback?: boolean | undefined;
   /** Main auth card rendered inside the centered container. */
   readonly children: React.ReactNode;
 }
@@ -89,11 +91,15 @@ export interface AuthCardFrameProps {
 /**
  * Framed auth container mounting the `Back` control, offline banner, card slot, and `/support` link.
  */
-export function AuthCardFrame({ backFallbackHref, children }: AuthCardFrameProps) {
+export function AuthCardFrame({
+  backFallbackHref,
+  preferBackFallback,
+  children,
+}: AuthCardFrameProps) {
   return (
     <div className="mx-auto w-full max-w-md space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <AuthBackButton fallbackHref={backFallbackHref} />
+        <AuthBackButton fallbackHref={backFallbackHref} preferFallback={preferBackFallback} />
       </div>
 
       <OfflineGuardBanner />

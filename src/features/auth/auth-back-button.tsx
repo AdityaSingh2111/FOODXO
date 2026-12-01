@@ -13,8 +13,30 @@ import { cn } from "@/lib/utils/cn";
 export interface AuthBackButtonProps {
   /** Safe relative destination navigated to when no same-origin history exists. */
   readonly fallbackHref?: string | undefined;
+  /** Bypasses `router.back()` and navigates to `fallbackHref` (e.g., immediately after sign-out). */
+  readonly preferFallback?: boolean | undefined;
   /** Optional additional class names for alignment or spacing. */
   readonly className?: string | undefined;
+}
+
+const NON_RETURNABLE_REFERRER_PREFIXES: readonly string[] = [
+  routes.admin.dashboard,
+  routes.chef.dashboard,
+  routes.auth.mfaChallenge,
+  routes.auth.callback,
+  routes.auth.signOut,
+  routes.customer.account,
+  routes.customer.addresses,
+  routes.customer.checkout,
+  routes.customer.orders,
+  routes.customer.subscriptions,
+  routes.public.partnerApply,
+];
+
+function isNonReturnableReferrerPath(pathname: string): boolean {
+  return NON_RETURNABLE_REFERRER_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
 }
 
 function hasSameOriginHistory(): boolean {
@@ -23,25 +45,31 @@ function hasSameOriginHistory(): boolean {
   }
 
   try {
-    return new URL(document.referrer).origin === window.location.origin;
+    const referrerUrl = new URL(document.referrer);
+    if (referrerUrl.origin !== window.location.origin) {
+      return false;
+    }
+    // Avoid stepping back into protected portals or auth-gate routes that bounce back to login.
+    return !isNonReturnableReferrerPath(referrerUrl.pathname);
   } catch {
     return false;
   }
 }
 
 /**
- * Renders a 44px+ Back button that invokes `router.back()` only for same-origin referrers,
+ * Renders a 44px+ Back button that invokes `router.back()` only for safe same-origin referrers,
  * safely falling back to `fallbackHref` (default `/`).
  */
 export function AuthBackButton({
   fallbackHref = routes.public.home,
+  preferFallback = false,
   className,
 }: AuthBackButtonProps) {
   const router = useRouter();
   const safeFallback = sanitizeRedirectPath(fallbackHref, routes.public.home);
 
   function handleBack() {
-    if (hasSameOriginHistory()) {
+    if (!preferFallback && hasSameOriginHistory()) {
       router.back();
       return;
     }

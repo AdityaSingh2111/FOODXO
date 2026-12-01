@@ -258,4 +258,35 @@ describe("Prompt 17-C Support Hub, Navigation Links & AuthBackButton", () => {
     expect(backMock).toHaveBeenCalledTimes(1);
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it("AuthBackButton uses fallbackHref when preferFallback is true or referrer is a protected/auth route", () => {
+    Object.defineProperty(window.history, "length", { configurable: true, value: 4 });
+
+    for (const protectedPath of [
+      "/admin",
+      "/admin/payments",
+      "/chef/orders",
+      "/auth/mfa",
+      "/orders/ord-1",
+    ]) {
+      Object.defineProperty(document, "referrer", {
+        configurable: true,
+        value: `${window.location.origin}${protectedPath}`,
+      });
+      const { unmount } = render(<AuthBackButton />);
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(pushMock).toHaveBeenLastCalledWith("/");
+      expect(backMock).not.toHaveBeenCalled();
+      unmount();
+    }
+
+    Object.defineProperty(document, "referrer", {
+      configurable: true,
+      value: `${window.location.origin}/kitchens`,
+    });
+    render(<AuthBackButton preferFallback />);
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(pushMock).toHaveBeenLastCalledWith("/");
+    expect(backMock).not.toHaveBeenCalled();
+  });
 });
