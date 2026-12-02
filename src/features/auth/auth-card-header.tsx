@@ -1,50 +1,31 @@
 // src/features/auth/auth-card-header.tsx
-// Shared auth brand mark, Google OAuth entry, and hairline divider for login and signup cards.
+// Minimal auth card heading, Google OAuth trigger, and email divider for login and signup cards.
 "use client";
 
 import Link from "next/link";
 
-import { BrandLogo } from "@/components/brand/brand-logo";
 import { OfflineGuardBanner } from "@/components/patterns";
-import { CardDescription, CardHeader } from "@/components/ui";
-import { brandConfig } from "@/config/brand";
+import { CardHeader } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { AuthBackButton } from "@/features/auth/auth-back-button";
 import { GoogleOAuthButton } from "@/features/auth/google-oauth-button";
 
 export interface AuthCardHeaderProps {
   readonly title: string;
-  readonly description: string;
   readonly nextPath?: string | undefined;
   readonly onOAuthError?: ((message: string | null) => void) | undefined;
 }
 
 /**
- * Renders the brand home badge, card title/subtitle, and top Google OAuth CTA + email divider.
+ * Renders the minimal auth card heading, top Google OAuth CTA, and email divider.
  */
-export function AuthCardHeader({
-  title,
-  description,
-  nextPath,
-  onOAuthError,
-}: AuthCardHeaderProps) {
+export function AuthCardHeader({ title, nextPath, onOAuthError }: AuthCardHeaderProps) {
   return (
     <>
-      <CardHeader className="from-primary-subtle/40 space-y-3 bg-gradient-to-b to-transparent pb-4">
-        <Link
-          href={routes.public.home}
-          aria-label={brandConfig.name}
-          className="text-text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] w-fit items-center rounded-[var(--radius-md)] pr-2 focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          <BrandLogo variant="full" size="md" showTagline decorative />
-        </Link>
-
-        <div className="space-y-1">
-          <h1 className="font-display text-text-primary text-xl leading-snug font-bold tracking-tight sm:text-2xl">
-            {title}
-          </h1>
-          <CardDescription>{description}</CardDescription>
-        </div>
+      <CardHeader className="pb-4">
+        <h1 className="font-display text-text-primary text-xl leading-snug font-bold tracking-tight sm:text-2xl">
+          {title}
+        </h1>
       </CardHeader>
 
       <div className="space-y-4 px-[var(--card-padding)]">
@@ -107,7 +88,7 @@ export function AuthCardFrame({
       {children}
 
       <p className="text-text-secondary text-center text-xs leading-relaxed">
-        Having trouble signing in?{" "}
+        Having trouble?{" "}
         <Link
           href={routes.public.support}
           className="text-primary hover:text-primary-hover focus-visible:outline-focus-ring font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"

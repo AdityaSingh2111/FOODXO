@@ -1,10 +1,10 @@
 // src/features/auth/login-form.tsx
-// Mobile-first email/password + Google OAuth sign-in card with show/hide password and AAL2 step-up.
+// Minimal email/password + Google OAuth sign-in card with focus management, mapped errors, and AAL2 step-up.
 "use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button, Card, CardContent, CardFooter, Input, toast } from "@/components/ui";
 import { routes } from "@/config/routes";
@@ -13,6 +13,7 @@ import {
   AuthCardHeader,
   AuthFormErrorAlert,
 } from "@/features/auth/auth-card-header";
+import { mapAuthCallbackErrorMessage, mapAuthErrorMessage } from "@/features/auth/auth-errors";
 import { extractAuthFieldErrors, loginFormSchema } from "@/features/auth/auth-schemas";
 import { PasswordInput } from "@/features/auth/password-input";
 import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
@@ -30,28 +31,48 @@ export interface LoginFormProps {
 type LoginFieldErrors = Partial<Record<"email" | "password", string | undefined>>;
 
 /**
- * Renders the customer/chef/admin sign-in card with Google OAuth, password visibility toggle,
- * safe same-origin redirects, and AAL2 MFA challenge routing.
+ * Renders the ultra-minimal customer/chef/admin sign-in card with Google OAuth, password
+ * visibility toggle, safe same-origin redirects, and AAL2 MFA challenge routing.
  */
 export function LoginForm({ nextPath, callbackError, preferBackFallback }: LoginFormProps) {
   const router = useRouter();
   const safeNext = sanitizeRedirectPath(nextPath, routes.public.home);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(() =>
-    callbackError ? "Your sign-in link expired or failed. Please try again." : null
+    mapAuthCallbackErrorMessage(callbackError)
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  function validateFieldOnBlur(field: "email" | "password", value: string) {
+    if (!value && !fieldErrors[field]) {
+      return;
+    }
+    const check = loginFormSchema.shape[field].safeParse(value);
+    setFieldErrors((prev) => ({
+      ...prev,
+      [field]: check.success ? undefined : check.error.issues[0]?.message,
+    }));
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) return;
     setFormError(null);
 
     const parsed = loginFormSchema.safeParse({ email, password });
     if (!parsed.success) {
-      setFieldErrors(extractAuthFieldErrors(parsed.error, ["email", "password"]));
+      const nextErrors = extractAuthFieldErrors(parsed.error, ["email", "password"]);
+      setFieldErrors(nextErrors);
+      if (nextErrors.email) {
+        emailRef.current?.focus();
+      } else if (nextErrors.password) {
+        passwordRef.current?.focus();
+      }
       return;
     }
 
@@ -66,9 +87,7 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
       });
 
       if (signInError) {
-        const message = signInError.message || "Invalid email or password.";
-        setFormError(message);
-        toast.error(message);
+        setFormError(mapAuthErrorMessage(signInError, "login"));
         return;
       }
 
@@ -82,10 +101,8 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
 
       toast.success("Signed in successfully.");
       router.push(safeNext);
-    } catch {
-      const fallbackMessage = "Unable to complete sign-in right now. Please try again.";
-      setFormError(fallbackMessage);
-      toast.error(fallbackMessage);
+    } catch (caughtError: unknown) {
+      setFormError(mapAuthErrorMessage(caughtError, "login"));
     } finally {
       setIsSubmitting(false);
     }
@@ -99,12 +116,7 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
   return (
     <AuthCardFrame preferBackFallback={preferBackFallback}>
       <Card className="overflow-hidden shadow-md">
-        <AuthCardHeader
-          title="Welcome back"
-          description="Sign in to track orders, saved addresses, or your kitchen."
-          nextPath={safeNext}
-          onOAuthError={setFormError}
-        />
+        <AuthCardHeader title="Sign in" nextPath={safeNext} onOAuthError={setFormError} />
 
         <form noValidate onSubmit={handleSubmit}>
           <CardContent className="space-y-4 pt-4">
@@ -115,15 +127,22 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
                 Email address
               </label>
               <Input
+                ref={emailRef}
                 id="login-email"
                 name="email"
                 type="email"
+                inputMode="email"
                 autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={email}
                 onChange={(event) => {
                   setEmail(event.target.value);
+                  if (formError) setFormError(null);
                   if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
                 }}
+                onBlur={() => validateFieldOnBlur("email", email)}
                 error={Boolean(fieldErrors.email)}
                 aria-describedby={fieldErrors.email ? "login-email-error" : undefined}
                 placeholder="you@example.com"
@@ -143,16 +162,22 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
                 Password
               </label>
               <PasswordInput
+                ref={passwordRef}
                 id="login-password"
                 name="password"
                 autoComplete="current-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={password}
                 onChange={(event) => {
                   setPassword(event.target.value);
+                  if (formError) setFormError(null);
                   if (fieldErrors.password) {
                     setFieldErrors((prev) => ({ ...prev, password: undefined }));
                   }
                 }}
+                onBlur={() => validateFieldOnBlur("password", password)}
                 error={Boolean(fieldErrors.password)}
                 aria-describedby={fieldErrors.password ? "login-password-error" : undefined}
                 placeholder="Enter your password"

@@ -102,7 +102,9 @@ describe("Prompt 13-A Google OAuth, LoginForm Toggle & MobileBottomNav", () => {
         options: { redirectTo: `${window.location.origin}/auth/callback?next=%2F` },
       });
     });
-    expect(onError).toHaveBeenLastCalledWith("Google provider not enabled");
+    expect(onError).toHaveBeenLastCalledWith(
+      "Google sign-in is temporarily unavailable. Continue with email instead."
+    );
   });
 
   it("renders Google OAuth + Show/Hide password toggle on LoginForm and passes axe", async () => {

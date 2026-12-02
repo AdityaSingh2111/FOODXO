@@ -4,8 +4,9 @@
 
 import { useState } from "react";
 
-import { Button, toast } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { mapAuthErrorMessage } from "@/features/auth/auth-errors";
 import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 
@@ -24,6 +25,7 @@ export function GoogleOAuthButton({ nextPath, onError }: GoogleOAuthButtonProps)
   const [isRedirecting, setIsRedirecting] = useState(false);
 
   async function handleGoogleSignIn() {
+    if (isRedirecting) return;
     onError?.(null);
     setIsRedirecting(true);
 
@@ -40,16 +42,11 @@ export function GoogleOAuthButton({ nextPath, onError }: GoogleOAuthButtonProps)
       });
 
       if (error) {
-        const message =
-          error.message || "Google sign-in is unavailable right now. Please try email login.";
-        onError?.(message);
-        toast.error(message);
+        onError?.(mapAuthErrorMessage(error, "oauth"));
         setIsRedirecting(false);
       }
-    } catch {
-      const fallback = "Unable to connect to Google right now. Please use email instead.";
-      onError?.(fallback);
-      toast.error(fallback);
+    } catch (caughtError: unknown) {
+      onError?.(mapAuthErrorMessage(caughtError, "oauth"));
       setIsRedirecting(false);
     }
   }

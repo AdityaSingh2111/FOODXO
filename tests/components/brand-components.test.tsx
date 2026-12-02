@@ -112,11 +112,24 @@ describe("BrandLogo, BrandFooter, Portals & System States", () => {
 
     const authRender = render(
       <main>
-        <AuthCardHeader title="Welcome back" description="Sign in" />
+        <AuthCardHeader title="Sign in" />
+      </main>
+    );
+    expect(authRender.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+    expect(authRender.queryByText(brandConfig.tagline)).toBeNull();
+    expect(authRender.container.querySelector("img")).toBeNull();
+    expect(await axe(authRender.container)).toHaveNoViolations();
+    authRender.unmount();
+
+    const compactFooterRender = render(
+      <main>
         <BrandFooter compact />
       </main>
     );
-    expect(authRender.getByRole("link", { name: brandConfig.name })).toHaveAttribute("href", "/");
-    expect(await axe(authRender.container)).toHaveNoViolations();
+    expect(compactFooterRender.getByRole("link", { name: "Back to marketplace" })).toHaveAttribute(
+      "href",
+      "/"
+    );
+    expect(await axe(compactFooterRender.container)).toHaveNoViolations();
   });
 });

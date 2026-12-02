@@ -177,16 +177,16 @@ describe("Prompt 24-E Sprint 5 micro-interactions, typography baselines & meal p
     const authRender = render(
       <main>
         <AuthCardFrame>
-          <AuthCardHeader title="Sign in" description="Order fresh homemade meals." />
+          <AuthCardHeader title="Sign in" />
         </AuthCardFrame>
       </main>
     );
     const helpLink = screen.getByRole("link", { name: "Need help?" });
     expect(helpLink.closest("p")).not.toBeNull();
     assertInlineProseLink(helpLink);
-    const headerLinks = screen.getAllByRole("link");
-    const standaloneHomeLink = headerLinks.find((el) => el.getAttribute("href") === "/");
-    expect(standaloneHomeLink).toHaveClass("min-h-[var(--control-hit-size)]");
+    expect(screen.getByRole("button", { name: "Back" })).toHaveClass(
+      "min-h-[var(--btn-height-md)]"
+    );
     expect(await axe(authRender.container)).toHaveNoViolations();
     authRender.unmount();
 

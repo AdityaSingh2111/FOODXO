@@ -1,10 +1,10 @@
 // src/features/auth/signup-form.tsx
-// Mobile-first registration + Google OAuth card with show/hide password and PKCE email callback.
+// Minimal registration + Google OAuth card with focus management, mapped errors, and PKCE email callback.
 "use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   Button,
@@ -23,6 +23,7 @@ import {
   AuthCardHeader,
   AuthFormErrorAlert,
 } from "@/features/auth/auth-card-header";
+import { mapAuthErrorMessage } from "@/features/auth/auth-errors";
 import { extractAuthFieldErrors, signupFormSchema } from "@/features/auth/auth-schemas";
 import { PasswordInput } from "@/features/auth/password-input";
 import { PolicyConsentLinks } from "@/features/policies/policy-consent-links";
@@ -52,6 +53,9 @@ function FieldError({ id, message }: { id: string; message?: string | undefined 
 export function SignupForm({ nextPath }: SignupFormProps) {
   const router = useRouter();
   const safeNext = sanitizeRedirectPath(nextPath, routes.public.home);
+  const fullNameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -66,13 +70,33 @@ export function SignupForm({ nextPath }: SignupFormProps) {
       ? `${routes.auth.login}?next=${encodeURIComponent(safeNext)}`
       : routes.auth.login;
 
+  function validateFieldOnBlur(field: "fullName" | "email" | "password", value: string) {
+    if (!value && !fieldErrors[field]) {
+      return;
+    }
+    const check = signupFormSchema.shape[field].safeParse(value);
+    setFieldErrors((prev) => ({
+      ...prev,
+      [field]: check.success ? undefined : check.error.issues[0]?.message,
+    }));
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) return;
     setFormError(null);
 
     const parsed = signupFormSchema.safeParse({ fullName, email, password });
     if (!parsed.success) {
-      setFieldErrors(extractAuthFieldErrors(parsed.error, ["fullName", "email", "password"]));
+      const nextErrors = extractAuthFieldErrors(parsed.error, ["fullName", "email", "password"]);
+      setFieldErrors(nextErrors);
+      if (nextErrors.fullName) {
+        fullNameRef.current?.focus();
+      } else if (nextErrors.email) {
+        emailRef.current?.focus();
+      } else if (nextErrors.password) {
+        passwordRef.current?.focus();
+      }
       return;
     }
 
@@ -92,9 +116,7 @@ export function SignupForm({ nextPath }: SignupFormProps) {
       });
 
       if (signUpError) {
-        const message = signUpError.message || "Unable to create your account.";
-        setFormError(message);
-        toast.error(message);
+        setFormError(mapAuthErrorMessage(signUpError, "signup"));
         return;
       }
 
@@ -107,10 +129,8 @@ export function SignupForm({ nextPath }: SignupFormProps) {
 
       setConfirmationEmail(parsed.data.email);
       toast.success("Check your email to confirm your account.");
-    } catch {
-      const fallbackMessage = "Unable to complete signup right now. Please try again.";
-      setFormError(fallbackMessage);
-      toast.error(fallbackMessage);
+    } catch (caughtError: unknown) {
+      setFormError(mapAuthErrorMessage(caughtError, "signup"));
     } finally {
       setIsSubmitting(false);
     }
@@ -128,7 +148,10 @@ export function SignupForm({ nextPath }: SignupFormProps) {
             </CardDescription>
           </CardHeader>
           <CardContent className="text-text-secondary space-y-4 text-sm">
-            <p>Open the verification link in that email to sign in automatically.</p>
+            <p>
+              Open the verification link in your inbox (or spam folder) to activate your account and
+              sign in automatically.
+            </p>
             <Button asChild size="lg" className="w-full">
               <Link href={loginHref}>Return to sign in</Link>
             </Button>
@@ -141,12 +164,7 @@ export function SignupForm({ nextPath }: SignupFormProps) {
   return (
     <AuthCardFrame>
       <Card className="overflow-hidden shadow-md">
-        <AuthCardHeader
-          title="Create your account"
-          description="Order fresh home-cooked meals from kitchens nearby."
-          nextPath={safeNext}
-          onOAuthError={setFormError}
-        />
+        <AuthCardHeader title="Create account" nextPath={safeNext} onOAuthError={setFormError} />
 
         <form noValidate onSubmit={handleSubmit}>
           <CardContent className="space-y-4 pt-4">
@@ -157,17 +175,21 @@ export function SignupForm({ nextPath }: SignupFormProps) {
                 Full name
               </label>
               <Input
+                ref={fullNameRef}
                 id="signup-name"
                 name="fullName"
                 type="text"
                 autoComplete="name"
+                autoCapitalize="words"
                 value={fullName}
                 onChange={(event) => {
                   setFullName(event.target.value);
+                  if (formError) setFormError(null);
                   if (fieldErrors.fullName) {
                     setFieldErrors((prev) => ({ ...prev, fullName: undefined }));
                   }
                 }}
+                onBlur={() => validateFieldOnBlur("fullName", fullName)}
                 error={Boolean(fieldErrors.fullName)}
                 aria-describedby={fieldErrors.fullName ? "signup-name-error" : undefined}
                 placeholder="Asha Kulkarni"
@@ -180,15 +202,22 @@ export function SignupForm({ nextPath }: SignupFormProps) {
                 Email address
               </label>
               <Input
+                ref={emailRef}
                 id="signup-email"
                 name="email"
                 type="email"
+                inputMode="email"
                 autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={email}
                 onChange={(event) => {
                   setEmail(event.target.value);
+                  if (formError) setFormError(null);
                   if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
                 }}
+                onBlur={() => validateFieldOnBlur("email", email)}
                 error={Boolean(fieldErrors.email)}
                 aria-describedby={fieldErrors.email ? "signup-email-error" : undefined}
                 placeholder="you@example.com"
@@ -204,21 +233,35 @@ export function SignupForm({ nextPath }: SignupFormProps) {
                 Password
               </label>
               <PasswordInput
+                ref={passwordRef}
                 id="signup-password"
                 name="password"
                 autoComplete="new-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={password}
                 onChange={(event) => {
                   setPassword(event.target.value);
+                  if (formError) setFormError(null);
                   if (fieldErrors.password) {
                     setFieldErrors((prev) => ({ ...prev, password: undefined }));
                   }
                 }}
+                onBlur={() => validateFieldOnBlur("password", password)}
                 error={Boolean(fieldErrors.password)}
-                aria-describedby={fieldErrors.password ? "signup-password-error" : undefined}
+                aria-describedby={
+                  fieldErrors.password ? "signup-password-error" : "signup-password-hint"
+                }
                 placeholder="At least 8 characters"
               />
-              <FieldError id="signup-password-error" message={fieldErrors.password} />
+              {fieldErrors.password ? (
+                <FieldError id="signup-password-error" message={fieldErrors.password} />
+              ) : (
+                <p id="signup-password-hint" className="text-text-tertiary text-xs">
+                  Minimum 8 characters.
+                </p>
+              )}
             </div>
 
             <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full">
