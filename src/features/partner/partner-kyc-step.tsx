@@ -8,7 +8,11 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui";
 import { PARTNER_KYC_SLOTS, normalizeKycContentType } from "@/lib/validation";
 
-import { PartnerKycSlotCard, requestPresignedSlotUpload } from "./partner-kyc-slot-card";
+import {
+  PartnerKycSlotCard,
+  requestPresignedSlotUpload,
+  uploadViaServerRelay,
+} from "./partner-kyc-slot-card";
 import { PARTNER_KYC_LABELS } from "./types";
 
 import type { KycSlotPreview } from "./partner-kyc-slot-card";
@@ -104,21 +108,44 @@ export function PartnerKycStep({
         return;
       }
 
+      let directPutOk = false;
       try {
         const putRes = await fetch(prep.data.uploadUrl ?? "", {
           method: "PUT",
           headers: { "Content-Type": contentType },
           body: file,
         });
-        if (!putRes.ok) throw new Error("UPLOAD_FAILED");
-        attachLocalPreview(slot, file, contentType);
-        if (prep.data.objectKey) onUpdateKey(meta.fieldKey, prep.data.objectKey);
-        toast.success(`${meta.title} uploaded securely.`);
+        directPutOk = putRes.ok;
       } catch {
-        const msg = "Upload interrupted. Please retry or continue without uploading.";
-        setFailedSlots((prev) => ({ ...prev, [slot]: { file, contentType, message: msg } }));
-        toast.error(msg);
+        directPutOk = false;
       }
+
+      if (directPutOk && prep.data.objectKey) {
+        attachLocalPreview(slot, file, contentType);
+        onUpdateKey(meta.fieldKey, prep.data.objectKey);
+        toast.success(`${meta.title} uploaded securely.`);
+        return;
+      }
+
+      const relay = await uploadViaServerRelay(slot, file);
+      if (relay.kind === "ok") {
+        attachLocalPreview(slot, file, contentType);
+        onUpdateKey(meta.fieldKey, relay.objectKey);
+        toast.success(`${meta.title} uploaded securely.`);
+        return;
+      }
+      if (relay.kind === "unavailable") {
+        markAttachedWithoutStorage(slot, file, contentType);
+        return;
+      }
+      if (relay.kind === "client_error") {
+        setErrorMsg(relay.message);
+        toast.error(relay.message);
+        return;
+      }
+      const msg = "Upload interrupted. Please retry or continue without uploading.";
+      setFailedSlots((prev) => ({ ...prev, [slot]: { file, contentType, message: msg } }));
+      toast.error(msg);
     } finally {
       setUploadingSlot(null);
     }

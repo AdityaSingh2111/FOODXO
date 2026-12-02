@@ -51,6 +51,52 @@ export async function requestPresignedSlotUpload(
   }
 }
 
+export type ServerRelayUploadResult =
+  | { readonly kind: "ok"; readonly objectKey: string }
+  | { readonly kind: "unavailable" }
+  | { readonly kind: "client_error"; readonly message: string }
+  | { readonly kind: "network_error" };
+
+/** Falls back to same-origin server upload relay when direct browser-to-R2 PUT is blocked (e.g. CORS). */
+export async function uploadViaServerRelay(
+  slot: PartnerKycSlot,
+  file: File
+): Promise<ServerRelayUploadResult> {
+  try {
+    const formData = new FormData();
+    formData.set("documentType", slot);
+    formData.set("file", file);
+
+    const res = await fetch("/api/partner/kyc-upload", { method: "POST", body: formData });
+    if (res.status === 413) {
+      return {
+        kind: "client_error",
+        message: "Photo exceeds fallback upload limit (4 MB). Use a smaller image or continue.",
+      };
+    }
+
+    const body = (await res.json().catch(() => null)) as {
+      readonly ok?: boolean;
+      readonly objectKey?: string;
+      readonly storageUnavailable?: boolean;
+      readonly error?: string;
+    } | null;
+
+    if (res.ok && body?.ok && typeof body.objectKey === "string") {
+      return { kind: "ok", objectKey: body.objectKey };
+    }
+    if (body?.storageUnavailable) {
+      return { kind: "unavailable" };
+    }
+    if (res.status >= 400 && res.status < 500 && typeof body?.error === "string") {
+      return { kind: "client_error", message: body.error };
+    }
+    return { kind: "network_error" };
+  } catch {
+    return { kind: "network_error" };
+  }
+}
+
 export interface KycSlotPreview {
   readonly url: string;
   readonly fileName: string;

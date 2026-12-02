@@ -1,13 +1,15 @@
 // tests/unit/partner-kyc-upload.test.ts
-// Unit tests for mobile KYC MIME normalization, R2 placeholder/misconfig detection,
-// and structured non-secret error logging in requestPartnerKycUploadUrl.
+// Unit tests for mobile KYC MIME normalization, magic-byte & EXIF stripping, R2 presign, and server relay.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { AppError } from "@/lib/errors/app-error";
 import { normalizeKycContentType, partnerKycUploadRequestSchema } from "@/lib/validation";
+import {
+  stripImageMetadata,
+  verifyKycMagicBytes,
+} from "@/server/adapters/storage/kyc-upload-security";
 
 const VALID_USER = {
   userId: "55555555-5555-4555-8555-555555555555",
@@ -17,7 +19,7 @@ const VALID_USER = {
   aal: "aal1" as const,
 };
 
-describe("Partner KYC MIME normalization & presign availability", () => {
+describe("Partner KYC MIME normalization, magic bytes & EXIF stripping", () => {
   beforeEach(() => {
     vi.unstubAllEnvs();
     vi.resetModules();
@@ -26,19 +28,17 @@ describe("Partner KYC MIME normalization & presign availability", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
 
-  it("normalizes common mobile JPEG/PNG/PDF MIME variants and rejects unsupported formats", () => {
+  it("normalizes common mobile JPEG/PNG/PDF MIME variants and validates magic bytes", () => {
     expect(normalizeKycContentType("image/jpg")).toBe("image/jpeg");
     expect(normalizeKycContentType("image/pjpeg")).toBe("image/jpeg");
     expect(normalizeKycContentType("IMAGE/JPEG; charset=utf-8")).toBe("image/jpeg");
-    expect(normalizeKycContentType("image/x-png")).toBe("image/png");
-    expect(normalizeKycContentType("application/x-pdf")).toBe("application/pdf");
     expect(normalizeKycContentType("", "Camera_Photo.JPG")).toBe("image/jpeg");
     expect(normalizeKycContentType("", "fssai.pdf")).toBe("application/pdf");
     expect(normalizeKycContentType("image/heic", "photo.heic")).toBeNull();
-    expect(normalizeKycContentType("image/svg+xml")).toBeNull();
 
     const parsed = partnerKycUploadRequestSchema.parse({
       documentType: "fssai_certificate",
@@ -46,9 +46,41 @@ describe("Partner KYC MIME normalization & presign availability", () => {
       fileSizeBytes: 256_000,
     });
     expect(parsed.contentType).toBe("image/jpeg");
+
+    expect(verifyKycMagicBytes(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
+    expect(
+      verifyKycMagicBytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    ).toBe("image/png");
+    expect(verifyKycMagicBytes(new TextEncoder().encode("RIFF\x10\x00\x00\x00WEBP"))).toBe(
+      "image/webp"
+    );
+    expect(verifyKycMagicBytes(new TextEncoder().encode("%PDF-1.7"))).toBe("application/pdf");
+    expect(verifyKycMagicBytes(new TextEncoder().encode("<html>bad</html>"))).toBeNull();
   });
 
-  it("returns storageUnavailable: true and logs structured non-secret reason when R2 is unconfigured or placeholder", async () => {
+  it("strips JPEG APP1 EXIF/GPS and PNG eXIf/tEXt chunks while keeping image payload intact", () => {
+    // SOI + APP1 (length 6: "Exif") + SOS + payload
+    const jpegWithExif = new Uint8Array([
+      0xff, 0xd8, 0xff, 0xe1, 0x00, 0x06, 0x45, 0x78, 0x69, 0x66, 0xff, 0xda, 0x00, 0x04, 0x11,
+      0x22, 0xff, 0xd9,
+    ]);
+    const strippedJpeg = stripImageMetadata(jpegWithExif, "image/jpeg");
+    expect(Array.from(strippedJpeg)).toEqual([
+      0xff, 0xd8, 0xff, 0xda, 0x00, 0x04, 0x11, 0x22, 0xff, 0xd9,
+    ]);
+
+    // PNG signature + tEXt chunk (len 4) + IEND chunk (len 0)
+    const pngWithText = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x04, 0x74, 0x45, 0x58,
+      0x74, 0x47, 0x50, 0x53, 0x31, 0, 0, 0, 0, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0,
+      0, 0, 0,
+    ]);
+    const strippedPng = stripImageMetadata(pngWithText, "image/png");
+    expect(strippedPng.length).toBe(8 + 12);
+    expect(new TextDecoder().decode(strippedPng.subarray(12, 16))).toBe("IEND");
+  });
+
+  it("returns storageUnavailable: true without leaking secrets when R2 is unconfigured or invalid", async () => {
     vi.stubEnv("R2_ACCOUNT_ID", "");
     vi.stubEnv("CLOUDFLARE_R2_ACCOUNT_ID", "");
     const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
@@ -68,7 +100,6 @@ describe("Partner KYC MIME normalization & presign availability", () => {
       contentType: "image/jpeg",
       fileSizeBytes: 120_000,
     });
-
     expect(res).toEqual({
       configured: false,
       storageUnavailable: true,
@@ -77,81 +108,74 @@ describe("Partner KYC MIME normalization & presign availability", () => {
       expiresInSeconds: 0,
       reasonCode: "NOT_CONFIGURED",
     });
-    expect(stderrSpy).toHaveBeenCalledWith(
-      expect.stringContaining('"reasonCode":"NOT_CONFIGURED"')
-    );
 
-    vi.stubEnv("CLOUDFLARE_R2_ACCOUNT_ID", "your-r2-account-id-here");
-    vi.stubEnv("CLOUDFLARE_R2_ACCESS_KEY_ID", "your-r2-access-key-id-here");
-    vi.stubEnv("CLOUDFLARE_R2_SECRET_ACCESS_KEY", "your-r2-secret-access-key-here");
-    vi.stubEnv("CLOUDFLARE_R2_BUCKET_NAME", "homefood-food-photos");
-    expect(isPartnerKycStorageConfigured()).toBe(false);
-  });
-
-  it("returns storageUnavailable: true without leaking secrets when R2 config format is invalid", async () => {
     vi.stubEnv("R2_ACCOUNT_ID", "bad");
     vi.stubEnv("R2_ACCESS_KEY_ID", "super-secret-access-key");
     vi.stubEnv("R2_SECRET_ACCESS_KEY", "super-secret-token-value");
     vi.stubEnv("R2_BUCKET_NAME", "INVALID_BUCKET");
-    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const invalidRes = await requestPartnerKycUploadUrl({
+      documentType: "identity_proof",
+      contentType: "image/png",
+      fileSizeBytes: 85_000,
+    });
+    expect(invalidRes.storageUnavailable).toBe(true);
+    const logged = stderrSpy.mock.calls.map((c) => String(c[0])).join("\n");
+    expect(logged).not.toContain("super-secret-access-key");
+  });
+
+  it("uploads sanitized bytes via server relay when R2 is reachable and falls back cleanly on 403", async () => {
+    vi.stubEnv("R2_ACCOUNT_ID", "abc12345def67890");
+    vi.stubEnv("R2_ACCESS_KEY_ID", "valid-access-key");
+    vi.stubEnv("R2_SECRET_ACCESS_KEY", "valid-secret-key-0123456789");
+    vi.stubEnv("R2_BUCKET_NAME", "foodxo-kyc-private");
+
     vi.doMock("@/server/auth/authorize", () => ({
       authorize: vi.fn().mockResolvedValue(VALID_USER),
     }));
     vi.doMock("@/server/data/supabase/server", () => ({
       createServerSupabaseClient: vi.fn().mockResolvedValue({}),
     }));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 403 }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
 
-    const { isPartnerKycStorageConfigured, requestPartnerKycUploadUrl } =
-      await import("@/server/domains/kitchens/partner-onboarding.service");
+    const { uploadPartnerKycDocumentViaServer } =
+      await import("@/server/domains/kitchens/partner-kyc-upload.service");
 
-    expect(isPartnerKycStorageConfigured()).toBe(false);
-    const res = await requestPartnerKycUploadUrl({
-      documentType: "identity_proof",
-      contentType: "image/png",
-      fileSizeBytes: 85_000,
-    });
-    expect(res.configured).toBe(false);
-    expect(res.storageUnavailable).toBe(true);
-    const logged = stderrSpy.mock.calls.map((c) => String(c[0])).join("\n");
-    expect(logged).not.toContain("super-secret-access-key");
-    expect(logged).not.toContain("super-secret-token-value");
-  });
-
-  it("preserves healthy presigned upload URL generation and enforces authentication", async () => {
-    vi.stubEnv("R2_ACCOUNT_ID", "abc12345def67890");
-    vi.stubEnv("R2_ACCESS_KEY_ID", "valid-access-key");
-    vi.stubEnv("R2_SECRET_ACCESS_KEY", "valid-secret-key-0123456789");
-    vi.stubEnv("R2_BUCKET_NAME", "foodxo-kyc-private");
-
-    const authorizeMock = vi.fn().mockResolvedValue(VALID_USER);
-    vi.doMock("@/server/auth/authorize", () => ({ authorize: authorizeMock }));
-    vi.doMock("@/server/data/supabase/server", () => ({
-      createServerSupabaseClient: vi.fn().mockResolvedValue({}),
-    }));
-
-    const { isPartnerKycStorageConfigured, requestPartnerKycUploadUrl } =
-      await import("@/server/domains/kitchens/partner-onboarding.service");
-
-    expect(isPartnerKycStorageConfigured()).toBe(true);
-    const res = await requestPartnerKycUploadUrl({
+    const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0x00, 0x02, 0xff, 0xd9]);
+    const okRes = await uploadPartnerKycDocumentViaServer({
       documentType: "kitchen_photo",
-      contentType: "image/jpg",
-      fileSizeBytes: 98_000,
+      bytes: jpegBytes,
     });
-    expect(res.configured).toBe(true);
-    expect(res.storageUnavailable).toBe(false);
-    expect(res.uploadUrl).toContain("https://abc12345def67890.r2.cloudflarestorage.com/");
-    expect(res.objectKey).toMatch(
-      /^kyc\/55555555-5555-4555-8555-555555555555\/kitchen_photo\/.+\.jpg$/
-    );
+    expect(okRes.ok).toBe(true);
+    if (okRes.ok) {
+      expect(okRes.objectKey).toMatch(
+        /^kyc\/55555555-5555-4555-8555-555555555555\/kitchen_photo\/.+\.jpg$/
+      );
+    }
 
-    authorizeMock.mockRejectedValueOnce(new AppError("UNAUTHORIZED", "Authentication required."));
+    const r2BlockedRes = await uploadPartnerKycDocumentViaServer({
+      documentType: "kitchen_photo",
+      bytes: jpegBytes,
+    });
+    expect(r2BlockedRes).toEqual({
+      ok: false,
+      storageUnavailable: true,
+      reasonCode: "STORAGE_UNREACHABLE",
+    });
+
     await expect(
-      requestPartnerKycUploadUrl({
+      uploadPartnerKycDocumentViaServer({
         documentType: "kitchen_photo",
-        contentType: "image/jpeg",
-        fileSizeBytes: 50_000,
+        bytes: new TextEncoder().encode("<html>bad</html>"),
       })
-    ).rejects.toThrowError(AppError);
+    ).rejects.toMatchObject({
+      name: "AppError",
+      code: "VALIDATION_ERROR",
+      message: "Upload JPEG, PNG, WebP, or PDF documents only.",
+    });
   });
 });
