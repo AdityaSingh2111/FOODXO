@@ -8,22 +8,19 @@ export interface PolicyConsentLinksProps {
   readonly prefixText: string;
 }
 
-/** Displays compact `44px+` inline links to `/terms` and `/refund-policy`. */
+const INLINE_CONSENT_LINK_CLASS =
+  "text-primary hover:text-primary-hover focus-visible:outline-focus-ring font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2";
+
+/** Displays compact inline prose links to `/terms` and `/refund-policy` without breaking sentence line height. */
 export function PolicyConsentLinks({ prefixText }: PolicyConsentLinksProps) {
   return (
-    <p className="text-text-secondary flex flex-wrap items-center gap-x-1.5 text-xs">
-      <span>{prefixText}</span>
-      <Link
-        href={routes.public.terms}
-        className="text-text-link inline-flex min-h-[var(--control-hit-size)] items-center underline"
-      >
+    <p className="text-text-secondary text-xs leading-relaxed">
+      {prefixText}{" "}
+      <Link href={routes.public.terms} className={INLINE_CONSENT_LINK_CLASS}>
         Terms
-      </Link>
-      <span>&amp;</span>
-      <Link
-        href={routes.public.refundPolicy}
-        className="text-text-link inline-flex min-h-[var(--control-hit-size)] items-center underline"
-      >
+      </Link>{" "}
+      &amp;{" "}
+      <Link href={routes.public.refundPolicy} className={INLINE_CONSENT_LINK_CLASS}>
         Refund Policy
       </Link>
       .

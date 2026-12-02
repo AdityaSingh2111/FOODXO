@@ -29,6 +29,7 @@ function buildContentSecurityPolicy(isProduction: boolean): string {
     "'self'",
     "data:",
     "blob:",
+    "https://images.unsplash.com",
     "https://*.supabase.co",
     "https://*.r2.dev",
     "https://*.r2.cloudflarestorage.com",

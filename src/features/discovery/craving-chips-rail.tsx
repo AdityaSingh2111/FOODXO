@@ -10,12 +10,12 @@ const CRAVING_TILES = [
   {
     label: "Daily Tiffins",
     href: `${routes.public.kitchens}?tiffin=1`,
-    photo: CURATED_MEAL_PHOTOS.vegThali,
+    photo: CURATED_MEAL_PHOTOS.tiffinBoxSpread,
   },
   {
     label: "Homestyle Thali",
     href: `${routes.public.kitchens}?q=Thali`,
-    photo: CURATED_MEAL_PHOTOS.kitchenHeroPlatter,
+    photo: CURATED_MEAL_PHOTOS.homestyleThali,
   },
   {
     label: "Lunch Specials",
@@ -25,7 +25,7 @@ const CRAVING_TILES = [
   {
     label: "Dinner Meals",
     href: `${routes.public.kitchens}?slot=dinner`,
-    photo: CURATED_MEAL_PHOTOS.paneerLababdar,
+    photo: CURATED_MEAL_PHOTOS.butterPaneerMasala,
   },
   {
     label: "Parathas",
@@ -40,7 +40,7 @@ const CRAVING_TILES = [
   {
     label: "Breakfast",
     href: `${routes.public.kitchens}?slot=breakfast`,
-    photo: CURATED_MEAL_PHOTOS.alooParatha,
+    photo: CURATED_MEAL_PHOTOS.masalaDosa,
   },
   {
     label: "Pure Veg",

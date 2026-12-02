@@ -5,6 +5,7 @@
 import { ChevronDown } from "lucide-react";
 import { createContext, useContext, useId, useState } from "react";
 
+import { useDisclosurePresence } from "@/lib/ui/use-disclosure-presence";
 import { cn } from "@/lib/utils/cn";
 
 interface AccordionContextValue {
@@ -12,8 +13,15 @@ interface AccordionContextValue {
   readonly toggleValue: (value: string) => void;
 }
 
+interface AccordionItemContextValue {
+  readonly value: string;
+  readonly isOpen: boolean;
+  readonly triggerId: string;
+  readonly panelId: string;
+}
+
 const AccordionContext = createContext<AccordionContextValue | null>(null);
-const AccordionItemContext = createContext<{ value: string; isOpen: boolean } | null>(null);
+const AccordionItemContext = createContext<AccordionItemContextValue | null>(null);
 
 export interface AccordionProps extends React.ComponentProps<"div"> {
   /** Whether a single item or multiple items may remain expanded simultaneously. */
@@ -75,10 +83,13 @@ export interface AccordionItemProps extends React.ComponentProps<"div"> {
  */
 export function AccordionItem({ value, className, children, ...props }: AccordionItemProps) {
   const ctx = useContext(AccordionContext);
+  const itemUid = useId();
   const isOpen = ctx?.openValues.includes(value) ?? false;
+  const triggerId = `${itemUid}-trigger`;
+  const panelId = `${itemUid}-panel`;
 
   return (
-    <AccordionItemContext.Provider value={{ value, isOpen }}>
+    <AccordionItemContext.Provider value={{ value, isOpen, triggerId, panelId }}>
       <div
         data-state={isOpen ? "open" : "closed"}
         className={cn("px-4 sm:px-5", className)}
@@ -101,9 +112,10 @@ export function AccordionTrigger({
 }: React.ComponentProps<"button">) {
   const ctx = useContext(AccordionContext);
   const itemCtx = useContext(AccordionItemContext);
-  const triggerId = useId();
+  const fallbackTriggerId = useId();
 
   const isOpen = itemCtx?.isOpen ?? false;
+  const triggerId = itemCtx?.triggerId ?? fallbackTriggerId;
 
   return (
     <h3 className="m-0">
@@ -111,6 +123,7 @@ export function AccordionTrigger({
         id={triggerId}
         type="button"
         aria-expanded={isOpen}
+        aria-controls={isOpen ? itemCtx?.panelId : undefined}
         onClick={(event) => {
           if (itemCtx) {
             ctx?.toggleValue(itemCtx.value);
@@ -139,17 +152,35 @@ export function AccordionTrigger({
 }
 
 /**
- * Collapsible accordion panel body rendered when its parent item is expanded.
+ * Collapsible accordion panel body with height/fade keyframe enter and exit choreography.
  */
 export function AccordionContent({ className, children, ...props }: React.ComponentProps<"div">) {
   const itemCtx = useContext(AccordionItemContext);
-  if (!itemCtx?.isOpen) {
+  const isOpen = itemCtx?.isOpen ?? false;
+  const presence = useDisclosurePresence(isOpen, 200);
+
+  if (!presence.shouldRender) {
     return null;
   }
 
   return (
-    <div className={cn("text-text-secondary pb-4 text-sm leading-relaxed", className)} {...props}>
-      {children}
+    <div
+      id={itemCtx?.panelId}
+      role="region"
+      aria-labelledby={itemCtx?.triggerId}
+      data-state={presence.stateAttr}
+      aria-hidden={!isOpen || undefined}
+      inert={!isOpen ? true : undefined}
+      onAnimationEnd={presence.onAnimationEnd}
+      className={cn(
+        "accordion-content-motion text-text-secondary text-sm leading-relaxed",
+        className
+      )}
+      {...props}
+    >
+      <div className="min-h-0 overflow-hidden">
+        <div className="pb-4">{children}</div>
+      </div>
     </div>
   );
 }

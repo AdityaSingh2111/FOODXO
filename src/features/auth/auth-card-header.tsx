@@ -106,11 +106,11 @@ export function AuthCardFrame({
 
       {children}
 
-      <p className="text-text-secondary flex flex-wrap items-center justify-center gap-x-1.5 text-center text-xs">
-        <span>Having trouble signing in?</span>
+      <p className="text-text-secondary text-center text-xs leading-relaxed">
+        Having trouble signing in?{" "}
         <Link
           href={routes.public.support}
-          className="text-text-link hover:text-primary-hover focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="text-primary hover:text-primary-hover focus-visible:outline-focus-ring font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           Need help?
         </Link>

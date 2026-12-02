@@ -28,14 +28,14 @@ export function PartnerGuidelinesStep({ checklist, onToggle }: PartnerGuidelines
         {PARTNER_GUIDELINES.length} confirmed). Review our{" "}
         <Link
           href={routes.public.foodSafety}
-          className="text-text-link font-medium underline underline-offset-4"
+          className="text-primary hover:text-primary-hover focus-visible:outline-focus-ring font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           Food Safety Standards
         </Link>{" "}
         and{" "}
         <Link
           href={routes.public.terms}
-          className="text-text-link font-medium underline underline-offset-4"
+          className="text-primary hover:text-primary-hover focus-visible:outline-focus-ring font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           Partner Terms
         </Link>

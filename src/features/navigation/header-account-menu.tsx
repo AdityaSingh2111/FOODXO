@@ -23,6 +23,7 @@ import {
   formatAccountInitials,
   resolveAccountFirstName,
 } from "@/features/navigation/account-identity";
+import { useDisclosurePresence } from "@/lib/ui/use-disclosure-presence";
 import { cn } from "@/lib/utils/cn";
 import { signOutAction } from "@/server/actions/auth.actions";
 
@@ -52,6 +53,7 @@ export function HeaderAccountMenu({
   const [open, setOpen] = useState(false);
   const menuPanelId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
+  const menuPresence = useDisclosurePresence(open, 160);
 
   useEffect(() => {
     if (!open) return;
@@ -128,12 +130,16 @@ export function HeaderAccountMenu({
         />
       </Button>
 
-      {open ? (
+      {menuPresence.shouldRender ? (
         <div
           id={menuPanelId}
           role="region"
           aria-label="Account navigation menu"
-          className="dropdown-enter border-border bg-surface-overlay absolute right-0 z-[var(--z-dropdown)] mt-2 w-64 rounded-[var(--card-radius)] border p-2 shadow-lg"
+          data-state={menuPresence.stateAttr}
+          aria-hidden={!open || undefined}
+          inert={!open ? true : undefined}
+          onAnimationEnd={menuPresence.onAnimationEnd}
+          className="dropdown-enter dropdown-motion border-border bg-surface-overlay absolute right-0 z-[var(--z-dropdown)] mt-2 w-64 rounded-[var(--card-radius)] border p-2 shadow-lg"
         >
           {primaryIdentity ? (
             <div className="border-border-subtle mb-1.5 border-b px-3 py-2">

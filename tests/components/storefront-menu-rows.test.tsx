@@ -132,7 +132,7 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("prefers custom photoUrl in resolveDishPhotoUrl & ScheduleDishCard and falls back deterministically to /images/meals/*.jpg", async () => {
+  it("prefers custom photoUrl in resolveDishPhotoUrl & ScheduleDishCard and falls back cleanly across curated catalog", async () => {
     const customUrl = "https://cdn.example.test/kitchens/k1/dishes/custom-thali.jpg";
     expect(resolveDishPhotoUrl(customUrl, "Breakfast Box-breakfast")).toBe(customUrl);
     expect(resolveDishPhotoUrl(null, "Morning Meal-breakfast")).toBe(
@@ -141,7 +141,9 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
     expect(resolveDishPhotoUrl("", "Evening Curry-dinner")).toBe(
       "/images/meals/paneer-lababdar.jpg"
     );
-    expect(resolveDishPhotoUrl(undefined, "Chef Special")).toMatch(/^\/images\/meals\/.+\.jpg$/);
+    expect(resolveDishPhotoUrl(undefined, "Chef Special")).toMatch(
+      /^(?:\/images\/meals\/.+\.jpg|https:\/\/images\.unsplash\.com\/photo-.+)$/
+    );
 
     const { container } = render(
       <main>
