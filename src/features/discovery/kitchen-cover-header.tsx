@@ -4,6 +4,7 @@ import { ArrowLeft, ShieldCheck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
+import { VerifiedChefBadge } from "@/components/patterns";
 import { LinkPendingSpinner } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { KitchenInfoSheet } from "@/features/discovery/kitchen-info-sheet";
@@ -34,6 +35,7 @@ export function KitchenCoverHeader({
   description,
   isAcceptingOrders,
   isPureVeg,
+  isVerifiedChef = false,
   fssaiNumber,
   localityName,
   distanceKm = null,
@@ -78,10 +80,13 @@ export function KitchenCoverHeader({
       </div>
 
       <header className="bg-surface ring-border-subtle/60 space-y-1.5 rounded-[var(--card-radius)] px-3 py-2.5 shadow-[var(--shadow-sm)] ring-1 sm:space-y-2 sm:p-5">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="font-display text-text-primary min-w-0 truncate text-lg font-bold tracking-tight sm:text-2xl">
-            {kitchenName}
-          </h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <h1 className="font-display text-text-primary min-w-0 truncate text-lg font-bold tracking-tight sm:text-2xl">
+              {kitchenName}
+            </h1>
+            {isVerifiedChef ? <VerifiedChefBadge size="md" /> : null}
+          </div>
           <span
             className={
               isAcceptingOrders
@@ -125,6 +130,7 @@ export function KitchenCoverHeader({
             description={description}
             isAcceptingOrders={isAcceptingOrders}
             isPureVeg={isPureVeg}
+            isVerifiedChef={isVerifiedChef}
             fssaiNumber={fssaiNumber}
             localityName={localityName}
             distanceKm={distanceKm}

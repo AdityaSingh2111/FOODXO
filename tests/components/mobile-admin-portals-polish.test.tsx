@@ -28,7 +28,10 @@ vi.mock("@/server/actions/payments.actions", () => ({ verifyManualUpiPaymentActi
 vi.mock("@/server/actions/subscriptions.actions", () => ({
   verifySubscriptionPaymentAction: vi.fn(),
 }));
-vi.mock("@/server/actions/admin-ops.actions", () => ({ reviewPartnerApplicationAction: vi.fn() }));
+vi.mock("@/server/actions/admin-ops.actions", () => ({
+  reviewPartnerApplicationAction: vi.fn(),
+  reviewChefVerificationRequestAction: vi.fn(),
+}));
 
 import { AdminPaymentsTabs } from "@/features/admin/admin-payments-tabs";
 import { DemandRadarTable } from "@/features/admin/demand-radar-table";

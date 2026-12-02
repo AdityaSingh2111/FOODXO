@@ -6,6 +6,7 @@ import { Info, Leaf, MapPin, ShieldCheck } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 
+import { VerifiedChefBadge } from "@/components/patterns";
 import { Badge, Button, ResponsiveModal } from "@/components/ui";
 
 export interface KitchenInfoSheetProps {
@@ -17,6 +18,8 @@ export interface KitchenInfoSheetProps {
   readonly isAcceptingOrders: boolean;
   /** Pure-veg kitchen certification flag. */
   readonly isPureVeg: boolean;
+  /** Admin-verified chef badge status. */
+  readonly isVerifiedChef?: boolean | undefined;
   /** 14-digit FSSAI registration number when verified. */
   readonly fssaiNumber: string | null;
   /** Neighbourhood locality label. */
@@ -36,6 +39,7 @@ export function KitchenInfoSheet({
   description,
   isAcceptingOrders,
   isPureVeg,
+  isVerifiedChef = false,
   fssaiNumber,
   localityName,
   distanceKm = null,
@@ -73,6 +77,7 @@ export function KitchenInfoSheet({
               <Badge variant={isAcceptingOrders ? "success" : "neutral"}>
                 {isAcceptingOrders ? "Open & accepting orders" : "Temporarily paused"}
               </Badge>
+              {isVerifiedChef ? <VerifiedChefBadge size="md" /> : null}
               {isPureVeg ? (
                 <Badge variant="success" className="gap-1">
                   <Leaf aria-hidden="true" className="size-3" />

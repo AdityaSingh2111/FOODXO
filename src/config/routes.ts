@@ -45,6 +45,7 @@ export const routes = {
   },
   chef: {
     dashboard: "/chef",
+    profile: "/chef/profile",
     prep: "/chef/prep",
     onboarding: "/chef/onboarding",
     dishes: "/chef/menu",

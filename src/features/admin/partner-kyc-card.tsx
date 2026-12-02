@@ -1,13 +1,15 @@
 // src/features/admin/partner-kyc-card.tsx
-// Single Chef KYC partner application review card with R2 preview links and AAL2 decision actions.
+// Single Chef KYC partner application review card with side-by-side PII/doc matching and AAL2 controls.
 "use client";
 
-import { CheckCircle2, ExternalLink, FileCheck2, MapPin } from "lucide-react";
-import { useState } from "react";
+import { CheckCircle2, ExternalLink, MapPin } from "lucide-react";
 
-import { Badge, Button, Card, CardContent, CardHeader, Textarea } from "@/components/ui";
+import { Badge, Card, CardContent, CardHeader } from "@/components/ui";
 import { APPLICATION_STATUS_META } from "@/features/partner/types";
 import { formatIstDateTime } from "@/lib/utils/ist-format";
+
+import { AdminIdentityMatchPanel } from "./admin-identity-match-panel";
+import { AdminVerificationControls } from "./admin-verification-controls";
 
 import type { PartnerKycQueueItemView } from "./admin-ops.types";
 
@@ -18,26 +20,26 @@ export interface PartnerKycCardProps {
   readonly onDecision: (
     applicationId: string,
     decision: "approved" | "changes_requested" | "rejected",
-    note: string
+    note: string,
+    options?: {
+      readonly grantVerifiedBadge?: boolean | undefined;
+      readonly fssaiVerified?: boolean | undefined;
+    }
   ) => Promise<void>;
 }
 
-/** Renders applicant kitchen metadata, guidelines badge, KYC doc links, and review actions. */
+/** Renders applicant kitchen metadata, side-by-side PII + docs, and AAL2 verification actions. */
 export function PartnerKycCard({ item, isSubmitting, onDecision }: PartnerKycCardProps) {
-  const [note, setNote] = useState("");
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const statusMeta = APPLICATION_STATUS_META[item.status];
   const mapUrl = `https://www.openstreetmap.org/?mlat=${item.latitude}&mlon=${item.longitude}#map=15/${item.latitude}/${item.longitude}`;
 
-  async function submitDecision(decision: "approved" | "changes_requested" | "rejected") {
-    const trimmed = note.trim();
-    if (decision !== "approved" && trimmed.length < 3) {
-      setErrorMsg("Enter a clear feedback note (at least 3 characters) before submitting.");
-      return;
-    }
-    setErrorMsg(null);
-    await onDecision(item.id, decision, trimmed);
-  }
+  const hasCompletePii = Boolean(
+    item.legalFullName?.trim() && item.gender && item.dateOfBirth && item.privatePhone
+  );
+  const hasGovtId = item.documents.some((d) => d.slot === "identity_proof" && Boolean(d.objectKey));
+  const hasFssaiDoc = item.documents.some(
+    (d) => d.slot === "fssai_certificate" && Boolean(d.objectKey)
+  );
 
   return (
     <Card data-partner-app-id={item.id}>
@@ -97,28 +99,16 @@ export function PartnerKycCard({ item, isSubmitting, onDecision }: PartnerKycCar
           </a>
         </div>
 
-        <div className="space-y-2">
-          <p className="text-text-primary text-xs font-semibold">KYC Documents</p>
-          <div className="flex flex-wrap items-center gap-2">
-            {item.documents.map((doc) => (
-              <div key={doc.slot} className="inline-flex items-center gap-1.5">
-                {doc.previewUrl ? (
-                  <Button asChild variant="outline" size="md">
-                    <a href={doc.previewUrl} target="_blank" rel="noopener noreferrer">
-                      <FileCheck2 aria-hidden="true" className="size-4" />
-                      <span>{doc.label}</span>
-                      <ExternalLink aria-hidden="true" className="size-3" />
-                    </a>
-                  </Button>
-                ) : (
-                  <Badge variant={doc.objectKey ? "info" : "neutral"}>
-                    {doc.label}: {doc.objectKey ? "Attached" : "Document not uploaded"}
-                  </Badge>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
+        <AdminIdentityMatchPanel
+          cardId={item.id}
+          current={{
+            legalFullName: item.legalFullName,
+            gender: item.gender,
+            dateOfBirth: item.dateOfBirth,
+            privatePhone: item.privatePhone,
+          }}
+          documents={item.documents}
+        />
 
         {item.adminNote && item.status !== "submitted" ? (
           <p className="border-border-subtle bg-surface-muted text-text-secondary rounded-[var(--radius-md)] border p-3 text-xs">
@@ -127,58 +117,22 @@ export function PartnerKycCard({ item, isSubmitting, onDecision }: PartnerKycCar
         ) : null}
 
         {item.status === "submitted" ? (
-          <div className="border-border-subtle space-y-3 border-t pt-3">
-            <div className="space-y-1.5">
-              <label
-                htmlFor={`kyc-note-${item.id}`}
-                className="text-text-primary text-xs font-medium"
-              >
-                Reviewer feedback note (required for Request Changes or Reject)
-              </label>
-              <Textarea
-                id={`kyc-note-${item.id}`}
-                rows={2}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Add approval notes or exact changes required from applicant"
-              />
-            </div>
-
-            {errorMsg ? (
-              <p role="alert" className="text-error text-xs font-medium">
-                {errorMsg}
-              </p>
-            ) : null}
-
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="md"
-                isLoading={isSubmitting}
-                onClick={() => void submitDecision("approved")}
-              >
-                Approve &amp; Provision Kitchen
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                disabled={isSubmitting}
-                onClick={() => void submitDecision("changes_requested")}
-              >
-                Request Changes
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                size="md"
-                disabled={isSubmitting}
-                onClick={() => void submitDecision("rejected")}
-              >
-                Reject
-              </Button>
-            </div>
-          </div>
+          <AdminVerificationControls
+            cardId={item.id}
+            mode="application"
+            hasCompletePii={hasCompletePii}
+            hasGovtId={hasGovtId}
+            hasFssaiDoc={hasFssaiDoc}
+            allowRequestChanges
+            approveButtonLabel="Approve & Provision Kitchen"
+            isSubmitting={isSubmitting}
+            onSubmitDecision={async (payload) => {
+              await onDecision(item.id, payload.decision, payload.note, {
+                grantVerifiedBadge: payload.grantVerifiedBadge,
+                fssaiVerified: payload.fssaiVerified,
+              });
+            }}
+          />
         ) : null}
       </CardContent>
     </Card>

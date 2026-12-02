@@ -28,6 +28,8 @@ export interface KitchenStorefrontTabsProps {
   readonly maxStartDate: string;
   /** Verified chef-uploaded Home Kitchen Workspace cover photo URL when published. */
   readonly kitchenPhotoUrl?: string | null | undefined;
+  /** Admin-verified chef trust badge status. */
+  readonly isVerifiedChef?: boolean | undefined;
   /** Deep-link to a specific tab from ?tab= query param. */
   readonly initialTab?: "single-meals" | "tiffin-plans" | undefined;
 }
@@ -52,6 +54,7 @@ export function KitchenStorefrontTabs({
   defaultStartDate,
   maxStartDate,
   kitchenPhotoUrl = null,
+  isVerifiedChef = false,
   initialTab,
 }: KitchenStorefrontTabsProps) {
   return (
@@ -80,7 +83,11 @@ export function KitchenStorefrontTabs({
       </TabsContent>
 
       <TabsContent value="tiffin-plans">
-        <KitchenWorkspaceTrustCard kitchenName={kitchenName} kitchenPhotoUrl={kitchenPhotoUrl} />
+        <KitchenWorkspaceTrustCard
+          kitchenName={kitchenName}
+          kitchenPhotoUrl={kitchenPhotoUrl}
+          isVerifiedChef={isVerifiedChef}
+        />
         <KitchenTiffinPlans
           kitchenName={kitchenName}
           kitchenSlug={kitchenSlug}

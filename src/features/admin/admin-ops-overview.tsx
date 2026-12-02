@@ -26,6 +26,13 @@ export interface AdminOpsOverviewProps {
 
 /** Displays live Today IST operational KPIs and AAL2 verification queues for admin teams. */
 export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
+  const pendingVerificationUpdates = summary.pendingVerificationRequests ?? 0;
+  const totalPartnersPending = summary.pendingPartnerApplications + pendingVerificationUpdates;
+  const partnersSub =
+    pendingVerificationUpdates > 0
+      ? `${summary.pendingPartnerApplications} new · ${pendingVerificationUpdates} updates`
+      : "Applications awaiting verification";
+
   const kpiCards = [
     {
       label: "Active Tiffins",
@@ -53,11 +60,11 @@ export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
     },
     {
       label: "Chef KYC Queue",
-      value: summary.pendingPartnerApplications,
-      sub: "Applications awaiting verification",
+      value: totalPartnersPending,
+      sub: partnersSub,
       icon: Users,
       href: routes.admin.partners,
-      urgent: summary.pendingPartnerApplications > 0,
+      urgent: totalPartnersPending > 0,
     },
     {
       label: "Demand Radar",
@@ -165,7 +172,7 @@ export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
           <Button asChild variant="secondary" size="md">
             <Link href={routes.admin.partners}>
               <Users aria-hidden="true" className="size-4" />
-              <span>Review Chef KYC ({summary.pendingPartnerApplications})</span>
+              <span>Review Chef KYC ({totalPartnersPending})</span>
             </Link>
           </Button>
           <Button asChild variant="outline" size="md">

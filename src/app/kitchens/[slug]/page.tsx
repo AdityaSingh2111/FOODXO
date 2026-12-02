@@ -229,6 +229,7 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
           defaultStartDate={getIstDateIso(1)}
           maxStartDate={getIstDateIso(60)}
           kitchenPhotoUrl={kitchen.cover_image_url}
+          isVerifiedChef={Boolean(kitchen.is_verified_chef)}
           initialTab={initialTab}
         />
       </div>

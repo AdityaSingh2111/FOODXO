@@ -13,6 +13,7 @@ export interface AdminOpsOverviewView {
   readonly pendingSubscriptionUtrs: number;
   readonly pendingPaymentsTotal: number;
   readonly pendingPartnerApplications: number;
+  readonly pendingVerificationRequests?: number | undefined;
   readonly pendingRefunds: number;
   readonly totalDemandPings: number;
   readonly hasActionNeeded: boolean;

@@ -5,17 +5,21 @@
 import { ShieldCheck } from "lucide-react";
 import Image from "next/image";
 
+import { VerifiedChefBadge } from "@/components/patterns";
+
 export interface KitchenWorkspaceTrustCardProps {
   readonly kitchenName: string;
   readonly kitchenPhotoUrl?: string | null | undefined;
+  readonly isVerifiedChef?: boolean | undefined;
 }
 
-/** Displays the verified Home Kitchen Workspace photo above daily tiffin subscription plans. */
+/** Displays the verified Home Kitchen Workspace photo and Verified Chef badge above daily tiffins. */
 export function KitchenWorkspaceTrustCard({
   kitchenName,
   kitchenPhotoUrl,
+  isVerifiedChef = false,
 }: KitchenWorkspaceTrustCardProps) {
-  if (!kitchenPhotoUrl) {
+  if (!kitchenPhotoUrl && !isVerifiedChef) {
     return null;
   }
 
@@ -24,27 +28,37 @@ export function KitchenWorkspaceTrustCard({
       aria-label="Verified Home Kitchen Workspace"
       className="border-border-subtle bg-surface-subtle mb-4 overflow-hidden rounded-[var(--card-radius)] border shadow-[var(--shadow-sm)] sm:flex sm:items-stretch"
     >
-      <div className="bg-surface-muted relative aspect-[16/10] w-full shrink-0 sm:w-56">
-        <Image
-          unoptimized
-          fill
-          src={kitchenPhotoUrl}
-          alt={`${kitchenName} home kitchen workspace`}
-          sizes="(max-width: 640px) 100vw, 224px"
-          className="object-cover"
-        />
-      </div>
-      <div className="flex flex-1 flex-col justify-center gap-1 p-3.5 sm:p-4">
-        <p className="text-success inline-flex items-center gap-1.5 text-xs font-semibold">
-          <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
-          <span>Verified Home Kitchen Workspace</span>
-        </p>
+      {kitchenPhotoUrl ? (
+        <div className="bg-surface-muted relative aspect-[16/10] w-full shrink-0 sm:w-56">
+          <Image
+            unoptimized
+            fill
+            src={kitchenPhotoUrl}
+            alt={`${kitchenName} home kitchen workspace`}
+            sizes="(max-width: 640px) 100vw, 224px"
+            className="object-cover"
+          />
+        </div>
+      ) : null}
+      <div className="flex flex-1 flex-col justify-center gap-1.5 p-3.5 sm:p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {isVerifiedChef ? <VerifiedChefBadge size="md" /> : null}
+          {kitchenPhotoUrl ? (
+            <p className="text-success inline-flex items-center gap-1.5 text-xs font-semibold">
+              <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
+              <span>Verified Home Kitchen Workspace</span>
+            </p>
+          ) : null}
+        </div>
         <h2 className="text-text-primary text-sm font-semibold">
-          Real kitchen photo submitted for safety review
+          {kitchenPhotoUrl
+            ? "Real kitchen photo submitted for safety review"
+            : "Identity & hygiene documents verified"}
         </h2>
         <p className="text-text-secondary text-xs leading-relaxed">
-          Inspect {kitchenName}&apos;s verified preparation workspace before starting a recurring
-          daily tiffin plan.
+          {kitchenPhotoUrl
+            ? `Inspect ${kitchenName}'s verified preparation workspace before starting a recurring daily tiffin plan.`
+            : `${kitchenName}'s identity and FSSAI details passed manual Admin verification.`}
         </p>
       </div>
     </section>

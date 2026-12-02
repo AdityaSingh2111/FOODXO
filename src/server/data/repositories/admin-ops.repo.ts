@@ -17,6 +17,7 @@ export interface AdminDailyOpsSummaryRow {
   readonly pendingOrderUtrs: number;
   readonly pendingSubscriptionUtrs: number;
   readonly pendingPartnerApplications: number;
+  readonly pendingVerificationRequests: number;
   readonly pendingRefunds: number;
   readonly totalDemandPings: number;
 }
@@ -41,6 +42,7 @@ export async function getAdminDailyOpsSummary(
     pendingOrderUtrsRes,
     pendingSubUtrsRes,
     pendingPartnersRes,
+    pendingVerificationsRes,
     pendingRefundsRes,
     demandPingsRes,
   ] = await Promise.all([
@@ -71,6 +73,10 @@ export async function getAdminDailyOpsSummary(
       .select("id", { count: "exact", head: true })
       .eq("status", "submitted"),
     client
+      .from("chef_verification_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending"),
+    client
       .from("refunds")
       .select("id", { count: "exact", head: true })
       .in("status", ["requested", "approved"]),
@@ -84,6 +90,7 @@ export async function getAdminDailyOpsSummary(
     pendingOrderUtrsRes,
     pendingSubUtrsRes,
     pendingPartnersRes,
+    pendingVerificationsRes,
     pendingRefundsRes,
     demandPingsRes,
   ]) {
@@ -108,6 +115,7 @@ export async function getAdminDailyOpsSummary(
     pendingOrderUtrs: pendingOrderUtrsRes.count ?? 0,
     pendingSubscriptionUtrs: pendingSubUtrsRes.count ?? 0,
     pendingPartnerApplications: pendingPartnersRes.count ?? 0,
+    pendingVerificationRequests: pendingVerificationsRes.count ?? 0,
     pendingRefunds: pendingRefundsRes.count ?? 0,
     totalDemandPings: demandPingsRes.count ?? 0,
   };

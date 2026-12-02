@@ -69,6 +69,7 @@ export async function getAdminOpsCommandSummary(
     hasActionNeeded:
       pendingPaymentsTotal > 0 ||
       counts.pendingPartnerApplications > 0 ||
+      counts.pendingVerificationRequests > 0 ||
       counts.totalDemandPings > 0,
   };
 }

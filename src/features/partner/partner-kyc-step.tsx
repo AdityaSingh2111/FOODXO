@@ -8,12 +8,9 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui";
 import { PARTNER_KYC_SLOTS, normalizeKycContentType } from "@/lib/validation";
 
+import { uploadKycDocumentFile } from "./kyc-file-upload-client";
 import { PartnerKycPublishConsent } from "./partner-kyc-consent";
-import {
-  PartnerKycSlotCard,
-  requestPresignedSlotUpload,
-  uploadViaServerRelay,
-} from "./partner-kyc-slot-card";
+import { PartnerKycSlotCard } from "./partner-kyc-slot-card";
 import { PARTNER_KYC_LABELS } from "./types";
 
 import type { KycSlotPreview } from "./partner-kyc-slot-card";
@@ -101,50 +98,20 @@ export function PartnerKycStep({
 
     setUploadingSlot(slot);
     try {
-      const prep = await requestPresignedSlotUpload(slot, contentType, file.size);
-      if (prep.kind === "auth_error") {
-        setErrorMsg(prep.message);
-        toast.error(prep.message);
-        return;
-      }
-      if (prep.kind === "unavailable") {
-        markAttachedWithoutStorage(slot, file, contentType);
-        return;
-      }
-
-      let directPutOk = false;
-      try {
-        const putRes = await fetch(prep.data.uploadUrl ?? "", {
-          method: "PUT",
-          headers: { "Content-Type": contentType },
-          body: file,
-        });
-        directPutOk = putRes.ok;
-      } catch {
-        directPutOk = false;
-      }
-
-      if (directPutOk && prep.data.objectKey) {
+      const outcome = await uploadKycDocumentFile(slot, file, contentType);
+      if (outcome.kind === "ok") {
         attachLocalPreview(slot, file, contentType);
-        onUpdateKey(meta.fieldKey, prep.data.objectKey);
+        onUpdateKey(meta.fieldKey, outcome.objectKey);
         toast.success(`${meta.title} uploaded securely.`);
         return;
       }
-
-      const relay = await uploadViaServerRelay(slot, file);
-      if (relay.kind === "ok") {
-        attachLocalPreview(slot, file, contentType);
-        onUpdateKey(meta.fieldKey, relay.objectKey);
-        toast.success(`${meta.title} uploaded securely.`);
-        return;
-      }
-      if (relay.kind === "unavailable") {
+      if (outcome.kind === "unavailable") {
         markAttachedWithoutStorage(slot, file, contentType);
         return;
       }
-      if (relay.kind === "client_error") {
-        setErrorMsg(relay.message);
-        toast.error(relay.message);
+      if (outcome.kind === "auth_error" || outcome.kind === "client_error") {
+        setErrorMsg(outcome.message);
+        toast.error(outcome.message);
         return;
       }
       const msg = "Upload interrupted. Please retry or continue without uploading.";

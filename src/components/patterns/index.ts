@@ -23,3 +23,6 @@ export type { OrderTimelineEntry, OrderTimelineProps } from "./order-timeline";
 
 export { ResponsiveDetailsDisclosure } from "./responsive-details-disclosure";
 export type { ResponsiveDetailsDisclosureProps } from "./responsive-details-disclosure";
+
+export { VerifiedChefBadge } from "./verified-chef-badge";
+export type { VerifiedChefBadgeProps } from "./verified-chef-badge";

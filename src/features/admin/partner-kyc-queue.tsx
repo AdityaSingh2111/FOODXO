@@ -17,6 +17,7 @@ import type { ChefApplicationStatus } from "@/lib/validation";
 export interface PartnerKycQueueProps {
   readonly initialApplications: readonly PartnerKycQueueItemView[];
   readonly storageConfigured?: boolean | undefined;
+  readonly embedded?: boolean | undefined;
 }
 
 const FILTER_TABS: ReadonlyArray<{
@@ -29,8 +30,8 @@ const FILTER_TABS: ReadonlyArray<{
   { value: "rejected", label: "Rejected" },
 ];
 
-/** Displays filterable Chef KYC applications with instant atomic approval and kitchen provisioning. */
-export function PartnerKycQueue({ initialApplications }: PartnerKycQueueProps) {
+/** Displays filterable Chef KYC applications with atomic approval, PII matching, and badge grant. */
+export function PartnerKycQueue({ initialApplications, embedded = false }: PartnerKycQueueProps) {
   const router = useRouter();
   const [apps, setApps] = useState<readonly PartnerKycQueueItemView[]>(initialApplications);
   const [submittingId, setSubmittingId] = useState<string | null>(null);
@@ -38,13 +39,23 @@ export function PartnerKycQueue({ initialApplications }: PartnerKycQueueProps) {
   async function handleDecision(
     applicationId: string,
     decision: "approved" | "changes_requested" | "rejected",
-    note: string
+    note: string,
+    options?: {
+      readonly grantVerifiedBadge?: boolean | undefined;
+      readonly fssaiVerified?: boolean | undefined;
+    }
   ) {
     setSubmittingId(applicationId);
     try {
       const payload =
         decision === "approved"
-          ? { applicationId, decision: "approved" as const, ...(note ? { note } : {}) }
+          ? {
+              applicationId,
+              decision: "approved" as const,
+              ...(note ? { note } : {}),
+              grantVerifiedBadge: Boolean(options?.grantVerifiedBadge),
+              fssaiVerified: Boolean(options?.fssaiVerified),
+            }
           : { applicationId, decision, note };
 
       const res = await reviewPartnerApplicationAction(payload);
@@ -82,15 +93,17 @@ export function PartnerKycQueue({ initialApplications }: PartnerKycQueueProps) {
 
   return (
     <div className="space-y-3 sm:space-y-5">
-      <header className="space-y-0.5 sm:space-y-1">
-        <h1 className="font-display text-text-primary text-xl font-bold tracking-tight sm:text-3xl">
-          Chef KYC Review Queue
-        </h1>
-        <p className="text-text-secondary hidden text-sm sm:block">
-          Inspect FSSAI registrations, hygiene sign-offs, and KYC uploads before activating new home
-          kitchens.
-        </p>
-      </header>
+      {!embedded ? (
+        <header className="space-y-0.5 sm:space-y-1">
+          <h1 className="font-display text-text-primary text-xl font-bold tracking-tight sm:text-3xl">
+            Chef KYC Review Queue
+          </h1>
+          <p className="text-text-secondary hidden text-sm sm:block">
+            Inspect FSSAI registrations, hygiene sign-offs, and KYC uploads before activating new
+            home kitchens.
+          </p>
+        </header>
+      ) : null}
 
       <Tabs defaultValue="submitted" className="space-y-3 sm:space-y-4">
         <TabsList className="-mx-4 flex h-auto w-auto scrollbar-none flex-nowrap justify-start gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:w-full sm:flex-wrap sm:px-0">

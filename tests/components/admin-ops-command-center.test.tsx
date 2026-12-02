@@ -6,9 +6,10 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
-const { refreshMock, reviewActionMock } = vi.hoisted(() => ({
+const { refreshMock, reviewActionMock, reviewVerificationMock } = vi.hoisted(() => ({
   refreshMock: vi.fn(),
   reviewActionMock: vi.fn(),
+  reviewVerificationMock: vi.fn(),
 }));
 
 vi.mock("next/link", () => ({
@@ -29,6 +30,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/server/actions/admin-ops.actions", () => ({
   reviewPartnerApplicationAction: reviewActionMock,
+  reviewChefVerificationRequestAction: reviewVerificationMock,
 }));
 
 import { AdminOpsOverview } from "@/features/admin/admin-ops-overview";
@@ -160,6 +162,8 @@ describe("Prompt 15-D Admin Ops Command Center UI & Accessibility", () => {
       expect(reviewActionMock).toHaveBeenCalledWith({
         applicationId: APP_MOCK.id,
         decision: "approved",
+        grantVerifiedBadge: false,
+        fssaiVerified: false,
       });
       expect(refreshMock).toHaveBeenCalled();
     });

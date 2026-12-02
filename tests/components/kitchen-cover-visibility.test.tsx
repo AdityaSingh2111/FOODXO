@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 // tests/components/kitchen-cover-visibility.test.tsx
-// Component + vitest-axe tests for Home Kitchen Workspace photo display, onboarding opt-in, and chef uploader.
+// Component + vitest-axe tests for Home Kitchen Workspace visibility, VerifiedChefBadge, and chef cover submission.
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
-const { requestUploadMock, updateCoverMock, upsertSubMock } = vi.hoisted(() => ({
+const { requestUploadMock, submitUpdateMock, upsertSubMock } = vi.hoisted(() => ({
   requestUploadMock: vi.fn(),
-  updateCoverMock: vi.fn(),
+  submitUpdateMock: vi.fn(),
   upsertSubMock: vi.fn(),
 }));
 
@@ -25,14 +25,15 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/server/actions/partner.actions", () => ({
   requestPartnerKycUploadUrlAction: requestUploadMock,
 }));
-vi.mock("@/server/actions/catalog.actions", () => ({
-  updateKitchenCoverImageAction: updateCoverMock,
+vi.mock("@/server/actions/chef-profile.actions", () => ({
+  submitChefVerificationUpdateAction: submitUpdateMock,
 }));
 vi.mock("@/server/actions/subscriptions.actions", () => ({
   createSubscriptionOrderAction: upsertSubMock,
 }));
 
-import { KitchenCoverUploader } from "@/features/chef/kitchen-cover-uploader";
+import { ChefProfileEditor } from "@/features/chef/chef-profile-editor";
+import { ChefVerificationSummaryCard } from "@/features/chef/chef-verification-summary-card";
 import { KitchenCard } from "@/features/discovery/kitchen-card";
 import { KitchenCoverHeader } from "@/features/discovery/kitchen-cover-header";
 import { PartnerKycStep } from "@/features/partner/partner-kyc-step";
@@ -40,18 +41,19 @@ import { KitchenStorefrontTabs } from "@/features/subscriptions/kitchen-storefro
 
 const WORKSPACE_URL = "https://cdn.foodxo.test/kitchens/k1/cover/workspace.jpg";
 
-describe("Home Kitchen Workspace Photo Visibility & Controls", () => {
+describe("Home Kitchen Workspace Photo, VerifiedChefBadge & Controls", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   afterEach(() => {
+    cleanup();
     vi.unstubAllGlobals();
   });
 
-  it("renders verified Home Kitchen Workspace photo in KitchenInfoSheet and Daily Tiffins tab with 0 axe violations", async () => {
-    const { container } = render(
-      <div>
+  it("renders VerifiedChefBadge across KitchenCard, KitchenCoverHeader, KitchenInfoSheet, and Daily Tiffins tab only when verified", async () => {
+    const { container, rerender } = render(
+      <main>
         <KitchenCard
           kitchen={{
             id: "k1",
@@ -61,6 +63,7 @@ describe("Home Kitchen Workspace Photo Visibility & Controls", () => {
             isAcceptingOrders: true,
             fssaiNumber: "13326011000421",
             coverImageUrl: WORKSPACE_URL,
+            isVerifiedChef: true,
           }}
         />
         <KitchenCoverHeader
@@ -69,6 +72,7 @@ describe("Home Kitchen Workspace Photo Visibility & Controls", () => {
           description="Fresh vegetarian homestyle thalis."
           isAcceptingOrders
           isPureVeg
+          isVerifiedChef
           fssaiNumber="13326011000421"
           localityName="Green Park"
           coverPhotoUrl={WORKSPACE_URL}
@@ -80,6 +84,7 @@ describe("Home Kitchen Workspace Photo Visibility & Controls", () => {
           kitchenSlug="sunita-rasoi"
           kitchenName="Sunita Rasoi"
           isAcceptingOrders
+          isVerifiedChef
           schedules={[]}
           minOrderPaise={9900}
           freeDeliveryThresholdPaise={49900}
@@ -91,18 +96,38 @@ describe("Home Kitchen Workspace Photo Visibility & Controls", () => {
           kitchenPhotoUrl={WORKSPACE_URL}
           initialTab="tiffin-plans"
         />
-      </div>
+      </main>
     );
 
+    expect(screen.getByText("Verified Chef")).toBeInTheDocument();
+    expect(screen.getAllByText("FOODXO Verified Chef").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Verified Home Kitchen Workspace")).toBeInTheDocument();
-    expect(screen.getAllByAltText("Sunita Rasoi home kitchen workspace").length).toBeGreaterThan(0);
     expect(await axe(container)).toHaveNoViolations();
 
     fireEvent.click(screen.getByRole("button", { name: /Kitchen info & FSSAI/i }));
     await waitFor(() => {
       expect(screen.getByText("Home Kitchen Workspace")).toBeInTheDocument();
+      expect(screen.getAllByText("FOODXO Verified Chef").length).toBeGreaterThanOrEqual(3);
     });
     expect(await axe(container)).toHaveNoViolations();
+
+    rerender(
+      <main>
+        <KitchenCard
+          kitchen={{
+            id: "k2",
+            slug: "plain-kitchen",
+            displayName: "Plain Kitchen",
+            description: "Fresh thalis.",
+            isAcceptingOrders: true,
+            fssaiNumber: null,
+            isVerifiedChef: false,
+          }}
+        />
+      </main>
+    );
+    expect(screen.queryByText("Verified Chef")).toBeNull();
+    expect(screen.queryByText("FOODXO Verified Chef")).toBeNull();
   });
 
   it("defaults Step 3 publish workspace photo checkbox to checked and toggles cleanly", async () => {
@@ -120,41 +145,94 @@ describe("Home Kitchen Workspace Photo Visibility & Controls", () => {
     });
     expect(checkbox).toBeChecked();
     expect(await axe(container)).toHaveNoViolations();
-
     fireEvent.click(checkbox);
     expect(onTogglePublishPhoto).toHaveBeenCalledWith(false);
   });
 
-  it("submits chef kitchen photo upload for mandatory Admin review without bypassing live cover", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
+  it("consolidates /chef verification entry and stages workspace photos via submitChefVerificationUpdateAction", async () => {
+    requestUploadMock.mockResolvedValue({
       ok: true,
-      json: async () => ({
-        ok: true,
-        pendingApproval: true,
-        objectKey: "kyc/u1/kitchen_photo/pending.jpg",
-      }),
+      data: {
+        configured: true,
+        storageUnavailable: false,
+        uploadUrl: "https://r2.test/kyc/u1/kitchen_photo/photo.jpg?sig=1",
+        objectKey: "kyc/u1/kitchen_photo/photo.jpg",
+        expiresInSeconds: 120,
+      },
     });
-    vi.stubGlobal("fetch", fetchMock);
+    submitUpdateMock.mockResolvedValue({
+      ok: true,
+      data: {
+        id: "req-1",
+        kitchenId: "k1",
+        userId: "u1",
+        status: "pending",
+        proposedLegalFullName: null,
+        proposedGender: null,
+        proposedDateOfBirth: null,
+        proposedPrivatePhone: null,
+        proposedKycDocKey: null,
+        proposedFssaiDocKey: null,
+        proposedKitchenPhotoKey: "kyc/u1/kitchen_photo/photo.jpg",
+        publishKitchenPhoto: true,
+        adminNotes: null,
+        reviewedAt: null,
+        createdAt: "2026-12-02T00:00:00.000Z",
+        updatedAt: "2026-12-02T00:00:00.000Z",
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
 
     const { container } = render(
-      <KitchenCoverUploader kitchenName="Sunita Rasoi" initialCoverUrl={null} />
+      <main className="space-y-4">
+        <ChefVerificationSummaryCard
+          kitchenName="Sunita Rasoi"
+          isVerifiedChef={false}
+          coverImageUrl={null}
+          hasPendingRequest={false}
+          hasRejectedRequest={false}
+          isMissingDocs
+        />
+        <ChefProfileEditor
+          storageAvailable
+          initialState={{
+            kitchen: {
+              id: "k1",
+              displayName: "Sunita Rasoi",
+              slug: "sunita-rasoi",
+              status: "approved",
+              isVerifiedChef: false,
+              coverImageUrl: null,
+            },
+            privateProfile: null,
+            pendingRequest: null,
+            latestRejectedRequest: null,
+          }}
+        />
+      </main>
     );
 
-    const uploadBtn = screen.getByRole("button", { name: /Upload Kitchen Photo/i });
-    expect(uploadBtn.className).toContain("min-h-[48px]");
-    expect(await axe(container)).toHaveNoViolations();
-
-    const fileInput = document.getElementById("chef-kitchen-cover-input") as HTMLInputElement;
-    const validImg = new File(["img"], "kitchen.jpg", { type: "image/jpeg" });
-    fireEvent.change(fileInput, { target: { files: [validImg] } });
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(/submitted for Admin review\. Your live storefront photo stays unchanged/i)
-      ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Manage Profile & Docs/i })).toHaveAttribute(
+      "href",
+      "/chef/profile"
+    );
+    const input = document.getElementById("kyc-upload-kitchen_photo") as HTMLInputElement;
+    fireEvent.change(input, {
+      target: { files: [new File(["img"], "kitchen.jpg", { type: "image/jpeg" })] },
     });
-    expect(screen.queryByAltText("Sunita Rasoi workspace cover photo")).not.toBeInTheDocument();
-    expect(updateCoverMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByText("Pending approval")).toBeInTheDocument());
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Submit for Admin Approval/i }));
+    });
+    await waitFor(() =>
+      expect(submitUpdateMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kitchenPhotoKey: "kyc/u1/kitchen_photo/photo.jpg",
+          publishKitchenPhoto: true,
+        })
+      )
+    );
     expect(await axe(container)).toHaveNoViolations();
   });
 });

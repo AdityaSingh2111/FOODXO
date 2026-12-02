@@ -5,10 +5,11 @@ import { ChefHat } from "lucide-react";
 import { EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { ChefKycUploader } from "@/features/chef/chef-kyc-uploader";
-import { KitchenCoverUploader } from "@/features/chef/kitchen-cover-uploader";
+import { ChefVerificationSummaryCard } from "@/features/chef/chef-verification-summary-card";
 import { KitchenStatusCard } from "@/features/chef/kitchen-status-card";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { listPublishedKitchenSchedules } from "@/server/domains/catalog/catalog.service";
+import { getChefPrivateProfileAndPendingRequest } from "@/server/domains/kitchens/chef-verification.service";
 import { getChefOwnKitchen } from "@/server/domains/kitchens/kitchens.service";
 import { listChefKitchenOrders } from "@/server/domains/orders/orders.service";
 
@@ -42,12 +43,16 @@ export default async function ChefOverviewPage() {
     );
   }
 
-  const [schedules, orders] = await Promise.all([
+  const [schedules, orders, verificationState] = await Promise.all([
     listPublishedKitchenSchedules(kitchen.id),
     listChefKitchenOrders(),
+    getChefPrivateProfileAndPendingRequest().catch(() => null),
   ]);
 
   const placedCount = orders.filter((order) => order.status === "placed").length;
+  const profile = verificationState?.privateProfile ?? null;
+  const isMissingDocs =
+    !profile || !profile.kycDocKey || !profile.fssaiDocKey || !kitchen.cover_image_url;
 
   return (
     <div className="space-y-0 lg:space-y-6">
@@ -72,13 +77,19 @@ export default async function ChefOverviewPage() {
         </section>
 
         {kitchen.status === "approved" ? (
-          <section aria-labelledby="chef-workspace-cover-heading">
-            <h2 id="chef-workspace-cover-heading" className="sr-only">
-              Home Kitchen Workspace photo
+          <section aria-labelledby="chef-verification-summary-heading">
+            <h2 id="chef-verification-summary-heading" className="sr-only">
+              Profile, Docs and Verification
             </h2>
-            <KitchenCoverUploader
+            <ChefVerificationSummaryCard
               kitchenName={kitchen.display_name}
-              initialCoverUrl={kitchen.cover_image_url}
+              isVerifiedChef={Boolean(kitchen.is_verified_chef)}
+              coverImageUrl={kitchen.cover_image_url}
+              hasPendingRequest={Boolean(verificationState?.pendingRequest)}
+              hasRejectedRequest={Boolean(
+                verificationState?.latestRejectedRequest && !verificationState.pendingRequest
+              )}
+              isMissingDocs={isMissingDocs}
             />
           </section>
         ) : (

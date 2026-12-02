@@ -7,7 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 
-import { CulinaryArtwork, DietaryMark } from "@/components/patterns";
+import { CulinaryArtwork, DietaryMark, VerifiedChefBadge } from "@/components/patterns";
 import { Card, CardTitle, LinkPendingOverlay } from "@/components/ui";
 import { resolveKitchenPhotoUrl } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
@@ -204,14 +204,21 @@ export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
           </p>
         ) : null}
 
-        {matchedDishLabel ? (
-          <p className="text-text-primary truncate pt-0.5 text-xs font-medium">
-            Popular: {matchedDishLabel}
-          </p>
-        ) : showTiffinFooter ? (
-          <p className="border-border-subtle/70 text-primary mt-auto truncate border-t pt-2 text-xs font-semibold">
-            Weekly Tiffins available →
-          </p>
+        {matchedDishLabel || showTiffinFooter || kitchen.isVerifiedChef ? (
+          <div className="border-border-subtle/70 mt-auto flex items-center justify-between gap-2 border-t pt-2">
+            {matchedDishLabel ? (
+              <p className="text-text-primary min-w-0 flex-1 truncate text-xs font-medium">
+                Popular: {matchedDishLabel}
+              </p>
+            ) : showTiffinFooter ? (
+              <p className="text-primary min-w-0 flex-1 truncate text-xs font-semibold">
+                Weekly Tiffins available →
+              </p>
+            ) : (
+              <span />
+            )}
+            {kitchen.isVerifiedChef ? <VerifiedChefBadge size="sm" /> : null}
+          </div>
         ) : null}
       </div>
     </Card>
