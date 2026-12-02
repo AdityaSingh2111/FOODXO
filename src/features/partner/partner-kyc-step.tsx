@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui";
 import { PARTNER_KYC_SLOTS, normalizeKycContentType } from "@/lib/validation";
 
+import { PartnerKycPublishConsent } from "./partner-kyc-consent";
 import {
   PartnerKycSlotCard,
   requestPresignedSlotUpload,
@@ -16,12 +17,14 @@ import {
 import { PARTNER_KYC_LABELS } from "./types";
 
 import type { KycSlotPreview } from "./partner-kyc-slot-card";
+import type { PartnerKycDocKeyField } from "./types";
 import type { KycDocKeys, KycUploadMimeType, PartnerKycSlot } from "@/lib/validation";
 
 export interface PartnerKycStepProps {
   readonly kycDocKeys: KycDocKeys;
   readonly storageAvailable?: boolean | undefined;
-  readonly onUpdateKey: (field: keyof KycDocKeys, key: string) => void;
+  readonly onUpdateKey: (field: PartnerKycDocKeyField, key: string) => void;
+  readonly onTogglePublishPhoto?: ((publish: boolean) => void) | undefined;
 }
 
 interface FailedUploadAttempt {
@@ -37,6 +40,7 @@ export function PartnerKycStep({
   kycDocKeys,
   storageAvailable = true,
   onUpdateKey,
+  onTogglePublishPhoto,
 }: PartnerKycStepProps) {
   const [uploadingSlot, setUploadingSlot] = useState<PartnerKycSlot | null>(null);
   const [storageUnavailable, setStorageUnavailable] = useState(!storageAvailable);
@@ -228,6 +232,11 @@ export function PartnerKycStep({
           );
         })}
       </div>
+
+      <PartnerKycPublishConsent
+        checked={kycDocKeys.publishKitchenPhoto ?? true}
+        onChange={(publish) => onTogglePublishPhoto?.(publish)}
+      />
     </div>
   );
 }

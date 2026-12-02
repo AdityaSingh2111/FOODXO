@@ -5,7 +5,8 @@ import "server-only";
 import { z } from "zod";
 
 import { AppError } from "@/lib/errors/app-error";
-import { slugSchema, uuidSchema } from "@/lib/validation";
+import { kitchenCoverUrlSchema, slugSchema, uuidSchema } from "@/lib/validation";
+import { uploadSanitizedKitchenCoverToR2 } from "@/server/adapters/storage/kitchen-cover-storage";
 import { authorize } from "@/server/auth/authorize";
 import {
   getApprovedKitchenById as getApprovedKitchenByIdRepo,
@@ -13,6 +14,7 @@ import {
   listApprovedKitchens as listApprovedKitchensRepo,
   getKitchenByOwnerId,
   getKitchenBySlug,
+  updateKitchenCoverImageUrl,
   updateKitchenOperationalStatus,
 } from "@/server/data/repositories";
 import { createPublicSupabaseClient } from "@/server/data/supabase/public";
@@ -82,6 +84,61 @@ export async function toggleChefAcceptingOrders(
   }
 
   return updateKitchenOperationalStatus(db, kitchen.id, accepting);
+}
+
+/**
+ * Sets or clears the authenticated chef's approved kitchen public workspace cover photo URL.
+ */
+export async function updateChefKitchenCoverImage(
+  coverImageUrl: string | null,
+  client?: TypedSupabaseClient
+): Promise<Tables<"kitchens">> {
+  const db = client ?? (await createServerSupabaseClient());
+  const validatedUrl = coverImageUrl === null ? null : kitchenCoverUrlSchema.parse(coverImageUrl);
+  const kitchen = await getChefOwnKitchen(db);
+
+  if (kitchen.status !== "approved") {
+    throw new AppError("FORBIDDEN", "Only approved kitchens can update workspace photos.");
+  }
+
+  return updateKitchenCoverImageUrl(db, kitchen.id, validatedUrl);
+}
+
+export type ChefCoverUploadOutcome =
+  | { readonly ok: true; readonly kitchen: Tables<"kitchens">; readonly publicUrl: string }
+  | { readonly ok: false; readonly reasonCode: string; readonly error: string };
+
+/**
+ * Validates, strips metadata, uploads a chef workspace photo to public R2 storage, and persists URL.
+ */
+export async function uploadChefKitchenCoverBytes(
+  bytes: Uint8Array,
+  client?: TypedSupabaseClient
+): Promise<ChefCoverUploadOutcome> {
+  const db = client ?? (await createServerSupabaseClient());
+  const kitchen = await getChefOwnKitchen(db);
+
+  if (kitchen.status !== "approved") {
+    throw new AppError("FORBIDDEN", "Only approved kitchens can publish workspace photos.");
+  }
+
+  const uploaded = await uploadSanitizedKitchenCoverToR2({ kitchenId: kitchen.id, bytes });
+  if (!uploaded.ok) {
+    if (uploaded.reasonCode === "INVALID_FILE") {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        "Upload a JPG, PNG, or WebP kitchen photo under 5 MB."
+      );
+    }
+    return {
+      ok: false,
+      reasonCode: uploaded.reasonCode,
+      error: "Online photo publishing is temporarily unavailable. Please try again shortly.",
+    };
+  }
+
+  const updated = await updateKitchenCoverImageUrl(db, kitchen.id, uploaded.publicUrl);
+  return { ok: true, kitchen: updated, publicUrl: uploaded.publicUrl };
 }
 
 /**

@@ -3,6 +3,7 @@
 "use client";
 
 import { Info, Leaf, MapPin, ShieldCheck } from "lucide-react";
+import Image from "next/image";
 import { useState } from "react";
 
 import { Badge, Button, ResponsiveModal } from "@/components/ui";
@@ -22,6 +23,8 @@ export interface KitchenInfoSheetProps {
   readonly localityName?: string | undefined;
   /** Approximate distance from shopper locality in km. */
   readonly distanceKm?: number | null | undefined;
+  /** Verified chef-uploaded Home Kitchen Workspace cover photo URL when published. */
+  readonly kitchenPhotoUrl?: string | null | undefined;
 }
 
 /**
@@ -36,6 +39,7 @@ export function KitchenInfoSheet({
   fssaiNumber,
   localityName,
   distanceKm = null,
+  kitchenPhotoUrl = null,
 }: KitchenInfoSheetProps) {
   const [open, setOpen] = useState(false);
 
@@ -76,6 +80,25 @@ export function KitchenInfoSheet({
                 </Badge>
               ) : null}
             </div>
+
+            {kitchenPhotoUrl ? (
+              <div className="border-border-subtle bg-surface-subtle overflow-hidden rounded-[var(--radius-md)] border">
+                <div className="bg-surface-muted relative aspect-[16/9] w-full">
+                  <Image
+                    unoptimized
+                    fill
+                    src={kitchenPhotoUrl}
+                    alt={`${kitchenName} home kitchen workspace`}
+                    sizes="(max-width: 640px) 100vw, 480px"
+                    className="object-cover"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium">
+                  <ShieldCheck aria-hidden="true" className="text-success size-3.5 shrink-0" />
+                  <span className="text-text-primary">Home Kitchen Workspace</span>
+                </div>
+              </div>
+            ) : null}
 
             <div className="space-y-1">
               <h2 className="text-text-primary text-xs font-semibold tracking-wide uppercase">

@@ -56,6 +56,7 @@ export {
   listActiveKitchensByLocality,
   listApprovedKitchens,
   listChefDocuments,
+  updateKitchenCoverImageUrl,
   updateKitchenOperationalStatus,
 } from "./kitchens.repo";
 
@@ -194,6 +195,7 @@ export type {
 } from "./partner.repo";
 
 export {
+  getAdminChefApplicationKycMeta,
   getAdminDailyOpsSummary,
   listAdminChefApplications,
   listAdminLocationDemandWaitlist,

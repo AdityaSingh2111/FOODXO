@@ -19,6 +19,7 @@ export interface KitchenCoverHeaderProps {
   readonly localityName?: string | undefined;
   readonly distanceKm?: number | null | undefined;
   readonly coverPhotoUrl: string;
+  readonly kitchenPhotoUrl?: string | null | undefined;
   readonly baseUrl: string;
 }
 
@@ -36,6 +37,7 @@ export function KitchenCoverHeader({
   localityName,
   distanceKm = null,
   coverPhotoUrl,
+  kitchenPhotoUrl = null,
   baseUrl,
 }: KitchenCoverHeaderProps) {
   return (
@@ -125,6 +127,7 @@ export function KitchenCoverHeader({
             fssaiNumber={fssaiNumber}
             localityName={localityName}
             distanceKm={distanceKm}
+            kitchenPhotoUrl={kitchenPhotoUrl}
           />
         </div>
       </header>

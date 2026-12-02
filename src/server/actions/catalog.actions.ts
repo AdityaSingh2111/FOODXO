@@ -7,7 +7,10 @@ import { revalidatePath } from "next/cache";
 import { routes } from "@/config/routes";
 import { runServerAction } from "@/server/actions/action-result";
 import { publishChefSchedule, upsertChefMenuItem } from "@/server/domains/catalog/catalog.service";
-import { toggleChefAcceptingOrders } from "@/server/domains/kitchens/kitchens.service";
+import {
+  toggleChefAcceptingOrders,
+  updateChefKitchenCoverImage,
+} from "@/server/domains/kitchens/kitchens.service";
 
 import type { AppResult } from "@/lib/errors/app-error";
 import type { Tables } from "@/server/data/database.types";
@@ -51,6 +54,23 @@ export async function toggleKitchenAcceptingOrdersAction(
     const updated = await toggleChefAcceptingOrders(isAcceptingOrders);
     revalidatePath(routes.chef.dashboard);
     revalidatePath(routes.public.kitchens);
+    revalidatePath(routes.public.kitchen(updated.slug));
+    return updated;
+  });
+}
+
+/**
+ * Sets or clears the public Home Kitchen Workspace photo URL for the authenticated chef's kitchen.
+ */
+export async function updateKitchenCoverImageAction(
+  coverImageUrl: string | null
+): Promise<AppResult<Tables<"kitchens">>> {
+  return runServerAction(async () => {
+    const updated = await updateChefKitchenCoverImage(coverImageUrl);
+    revalidatePath(routes.chef.dashboard);
+    revalidatePath(routes.public.home);
+    revalidatePath(routes.public.kitchens);
+    revalidatePath(routes.public.kitchen(updated.slug));
     return updated;
   });
 }

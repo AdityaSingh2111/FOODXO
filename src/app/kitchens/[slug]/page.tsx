@@ -158,8 +158,10 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
       }),
   }));
 
+  const firstDishPhotoUrl =
+    schedules.flatMap((s) => s.items).find((item) => item.photoUrl)?.photoUrl ?? null;
   const coverPhotoUrl = resolveKitchenPhotoUrl(
-    schedules.flatMap((s) => s.items).find((item) => item.photoUrl)?.photoUrl ?? null,
+    firstDishPhotoUrl ?? kitchen.cover_image_url ?? null,
     kitchen.slug
   );
   const distanceKm =
@@ -206,6 +208,7 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
           localityName={locality?.name}
           distanceKm={distanceKm}
           coverPhotoUrl={coverPhotoUrl}
+          kitchenPhotoUrl={kitchen.cover_image_url}
           baseUrl={baseUrl}
         />
 
@@ -224,6 +227,7 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
           isAuthenticated={sessionUser !== null}
           defaultStartDate={getIstDateIso(1)}
           maxStartDate={getIstDateIso(60)}
+          kitchenPhotoUrl={kitchen.cover_image_url}
           initialTab={initialTab}
         />
       </div>

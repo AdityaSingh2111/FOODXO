@@ -86,9 +86,29 @@ export const kycDocKeysSchema = z.object({
   fssaiCertKey: z.string().trim().min(3).max(500).optional(),
   govIdKey: z.string().trim().min(3).max(500).optional(),
   kitchenPhotoKey: z.string().trim().min(3).max(500).optional(),
+  publishKitchenPhoto: z.boolean().optional(),
 });
 
 export type KycDocKeys = z.infer<typeof kycDocKeysSchema>;
+
+export const kitchenCoverUrlSchema = z
+  .string()
+  .trim()
+  .max(500, "Kitchen photo URL is too long.")
+  .refine(
+    (value) => {
+      if (!value.startsWith("https://") || value.toLowerCase().includes("/kyc/")) {
+        return false;
+      }
+      try {
+        const parsed = new URL(value);
+        return parsed.protocol === "https:";
+      } catch {
+        return false;
+      }
+    },
+    { message: "Kitchen cover image must be a valid public HTTPS URL." }
+  );
 
 export const chefApplicationSchema = z
   .object({

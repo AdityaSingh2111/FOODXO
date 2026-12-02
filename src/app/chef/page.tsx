@@ -5,6 +5,7 @@ import { ChefHat } from "lucide-react";
 import { EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { ChefKycUploader } from "@/features/chef/chef-kyc-uploader";
+import { KitchenCoverUploader } from "@/features/chef/kitchen-cover-uploader";
 import { KitchenStatusCard } from "@/features/chef/kitchen-status-card";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { listPublishedKitchenSchedules } from "@/server/domains/catalog/catalog.service";
@@ -70,14 +71,24 @@ export default async function ChefOverviewPage() {
           />
         </section>
 
-        {kitchen.status !== "approved" ? (
+        {kitchen.status === "approved" ? (
+          <section aria-labelledby="chef-workspace-cover-heading">
+            <h2 id="chef-workspace-cover-heading" className="sr-only">
+              Home Kitchen Workspace photo
+            </h2>
+            <KitchenCoverUploader
+              kitchenName={kitchen.display_name}
+              initialCoverUrl={kitchen.cover_image_url}
+            />
+          </section>
+        ) : (
           <section aria-labelledby="chef-kyc-heading">
             <h2 id="chef-kyc-heading" className="sr-only">
               Compliance and KYC document uploads
             </h2>
             <ChefKycUploader kitchenName={kitchen.display_name} />
           </section>
-        ) : null}
+        )}
       </div>
     </div>
   );

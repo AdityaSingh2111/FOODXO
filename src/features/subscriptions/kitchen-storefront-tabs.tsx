@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui";
 import { ScheduleCartBuilder } from "@/features/discovery/schedule-cart-builder";
 
 import { KitchenTiffinPlans } from "./kitchen-tiffin-plans";
+import { KitchenWorkspaceTrustCard } from "./kitchen-workspace-trust-card";
 
 import type { CustomerAddressOption, TiffinPlanCardItem } from "./types";
 import type { KitchenScheduleView } from "@/features/discovery/schedule-cart-builder";
@@ -25,6 +26,8 @@ export interface KitchenStorefrontTabsProps {
   readonly isAuthenticated: boolean;
   readonly defaultStartDate: string;
   readonly maxStartDate: string;
+  /** Verified chef-uploaded Home Kitchen Workspace cover photo URL when published. */
+  readonly kitchenPhotoUrl?: string | null | undefined;
   /** Deep-link to a specific tab from ?tab= query param. */
   readonly initialTab?: "single-meals" | "tiffin-plans" | undefined;
 }
@@ -48,6 +51,7 @@ export function KitchenStorefrontTabs({
   isAuthenticated,
   defaultStartDate,
   maxStartDate,
+  kitchenPhotoUrl = null,
   initialTab,
 }: KitchenStorefrontTabsProps) {
   return (
@@ -76,6 +80,7 @@ export function KitchenStorefrontTabs({
       </TabsContent>
 
       <TabsContent value="tiffin-plans">
+        <KitchenWorkspaceTrustCard kitchenName={kitchenName} kitchenPhotoUrl={kitchenPhotoUrl} />
         <KitchenTiffinPlans
           kitchenName={kitchenName}
           kitchenSlug={kitchenSlug}

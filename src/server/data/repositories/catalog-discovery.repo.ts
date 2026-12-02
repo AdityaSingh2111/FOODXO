@@ -81,7 +81,7 @@ export async function batchLoadKitchenDiscoveryEnrichments(
 
   const ids = [...kitchenIds];
   const [kitchenRes, menuRes, planRes] = await Promise.all([
-    client.from("kitchens").select("id, is_pure_veg").in("id", ids),
+    client.from("kitchens").select("id, is_pure_veg, cover_image_url").in("id", ids),
     client
       .from("menu_items")
       .select("kitchen_id, name, dietary_type, photo_url")
@@ -110,6 +110,9 @@ export async function batchLoadKitchenDiscoveryEnrichments(
   const pureVegByKitchen = new Map<string, boolean>(
     (kitchenRes.data ?? []).map((row) => [row.id, Boolean(row.is_pure_veg)])
   );
+  const coverImageByKitchen = new Map<string, string | null>(
+    (kitchenRes.data ?? []).map((row) => [row.id, row.cover_image_url ?? null])
+  );
   const menuItems = menuRes.data ?? [];
   const plans = planRes.data ?? [];
   const result = new Map<string, KitchenDiscoveryEnrichment>();
@@ -118,7 +121,11 @@ export async function batchLoadKitchenDiscoveryEnrichments(
     const items = menuItems.filter((item) => item.kitchen_id === id);
     const kitchenPlans = plans.filter((plan) => plan.kitchen_id === id);
 
-    const coverImageUrl = items.find((item) => Boolean(item.photo_url))?.photo_url ?? null;
+    // Lead with real dish photo, falling back to verified kitchen workspace cover image.
+    const coverImageUrl =
+      items.find((item) => Boolean(item.photo_url))?.photo_url ??
+      coverImageByKitchen.get(id) ??
+      null;
     const dietarySet = new Set<DietaryType>();
     for (const item of items) {
       if (isValidDietaryType(item.dietary_type)) dietarySet.add(item.dietary_type);

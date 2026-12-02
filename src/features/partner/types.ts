@@ -80,12 +80,14 @@ export const EMPTY_GUIDELINES_CHECKLIST: GuidelinesChecklist = {
   freshCookedOnly: false,
 };
 
+export type PartnerKycDocKeyField = "fssaiCertKey" | "govIdKey" | "kitchenPhotoKey";
+
 export const PARTNER_KYC_LABELS: Readonly<
   Record<
     PartnerKycSlot,
     {
       readonly title: string;
-      readonly fieldKey: keyof KycDocKeys;
+      readonly fieldKey: PartnerKycDocKeyField;
       readonly helper: string;
     }
   >

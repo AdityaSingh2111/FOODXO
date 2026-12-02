@@ -88,6 +88,28 @@ export async function updateKitchenOperationalStatus(
 }
 
 /**
+ * Updates `cover_image_url` on a kitchen (allowed for owning active chef and AAL2 admins).
+ */
+export async function updateKitchenCoverImageUrl(
+  client: TypedSupabaseClient,
+  kitchenId: string,
+  coverImageUrl: string | null
+): Promise<Tables<"kitchens">> {
+  const { data, error } = await client
+    .from("kitchens")
+    .update({ cover_image_url: coverImageUrl })
+    .eq("id", kitchenId)
+    .select("*")
+    .single();
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to update kitchen workspace photo.");
+  }
+
+  return data;
+}
+
+/**
  * Lists private KYC compliance document metadata rows for `kitchenId`.
  */
 export async function listChefDocuments(

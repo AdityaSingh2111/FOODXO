@@ -4,16 +4,23 @@ import "server-only";
 
 import { AppError } from "@/lib/errors/app-error";
 import { calculateProRataSubscriptionRefund } from "@/lib/subscriptions/prorata-refund";
-import { cancelSubscriptionAdminSchema, reviewChefApplicationSchema } from "@/lib/validation";
+import {
+  cancelSubscriptionAdminSchema,
+  kycDocKeysSchema,
+  reviewChefApplicationSchema,
+} from "@/lib/validation";
+import { promotePrivateKycPhotoToPublicCover } from "@/server/adapters/storage/kitchen-cover-storage";
 import { isR2StorageConfigured } from "@/server/adapters/storage/r2-read.adapter";
 import { authorize } from "@/server/auth/authorize";
 import {
   cancelTiffinSubscriptionAdminRpc,
+  getAdminChefApplicationKycMeta,
   getAdminDailyOpsSummary,
   listAdminCancellableSubscriptionsRepo,
   listAdminChefApplications,
   listAdminLocationDemandWaitlist,
   reviewChefApplicationRpc,
+  updateKitchenCoverImageUrl,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 
@@ -88,7 +95,31 @@ export async function reviewPartnerApplication(
   const db = client ?? (await createServerSupabaseClient());
   await authorize({ requiredRole: "admin", client: db });
   const parsed = reviewChefApplicationSchema.parse(input);
-  return reviewChefApplicationRpc(db, parsed);
+  const reviewResult = await reviewChefApplicationRpc(db, parsed);
+
+  if (parsed.decision === "approved" && reviewResult.created_kitchen_id) {
+    try {
+      const rawKeys = await getAdminChefApplicationKycMeta(db, parsed.applicationId);
+      const parsedKeys = kycDocKeysSchema.safeParse(rawKeys);
+      const sourceKey = parsedKeys.success ? parsedKeys.data.kitchenPhotoKey : undefined;
+      const shouldPublish = parsedKeys.success
+        ? parsedKeys.data.publishKitchenPhoto !== false
+        : true;
+      if (shouldPublish && sourceKey) {
+        const publicCoverUrl = await promotePrivateKycPhotoToPublicCover({
+          sourceKey,
+          kitchenId: reviewResult.created_kitchen_id,
+        });
+        if (publicCoverUrl) {
+          await updateKitchenCoverImageUrl(db, reviewResult.created_kitchen_id, publicCoverUrl);
+        }
+      }
+    } catch {
+      // Non-blocking: storage/network issues must never roll back an approved kitchen.
+    }
+  }
+
+  return reviewResult;
 }
 
 /** Aggregates unserviceable-area GPS waitlist pings by normalized area and PIN code. */

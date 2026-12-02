@@ -48,7 +48,10 @@ export function ChefOnboardingWizard({
   const [checklist, setChecklist] = useState<GuidelinesChecklist>(
     initialApplication?.guidelinesChecklist ?? EMPTY_GUIDELINES_CHECKLIST
   );
-  const [kycDocKeys, setKycDocKeys] = useState<KycDocKeys>(initialApplication?.kycDocKeys ?? {});
+  const [kycDocKeys, setKycDocKeys] = useState<KycDocKeys>(() => ({
+    ...(initialApplication?.kycDocKeys ?? {}),
+    publishKitchenPhoto: initialApplication?.kycDocKeys.publishKitchenPhoto ?? true,
+  }));
   const [step1Errors, setStep1Errors] = useState<PartnerKitchenFieldErrors>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -194,6 +197,9 @@ export function ChefOnboardingWizard({
             kycDocKeys={kycDocKeys}
             storageAvailable={storageAvailable}
             onUpdateKey={(field, key) => setKycDocKeys((prev) => ({ ...prev, [field]: key }))}
+            onTogglePublishPhoto={(publish) =>
+              setKycDocKeys((prev) => ({ ...prev, publishKitchenPhoto: publish }))
+            }
           />
         ) : (
           <PartnerReviewStep

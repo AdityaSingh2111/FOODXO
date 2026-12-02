@@ -165,6 +165,21 @@ export async function listAdminChefApplications(
     }));
 }
 
+/** Fetches raw `kyc_doc_keys` metadata for a single chef application by ID, or null. */
+export async function getAdminChefApplicationKycMeta(
+  client: TypedSupabaseClient,
+  applicationId: string
+): Promise<Tables<"chef_onboarding_applications">["kyc_doc_keys"] | null> {
+  const { data, error } = await client
+    .from("chef_onboarding_applications")
+    .select("kyc_doc_keys")
+    .eq("id", applicationId)
+    .maybeSingle();
+
+  if (error) throw mapPostgresError(error, "Unable to load chef application documents.");
+  return data?.kyc_doc_keys ?? null;
+}
+
 /** Lists unserviceable-area GPS waitlist entries newest-first for Admin Demand Radar aggregation. */
 export async function listAdminLocationDemandWaitlist(
   client: TypedSupabaseClient

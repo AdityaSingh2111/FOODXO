@@ -119,6 +119,7 @@ export {
   PARTNER_KYC_SLOTS,
   chefApplicationSchema,
   guidelinesChecklistSchema,
+  kitchenCoverUrlSchema,
   kycDocKeysSchema,
   markMealDeliveredSchema,
   normalizeKycContentType,

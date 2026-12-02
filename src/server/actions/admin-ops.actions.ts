@@ -21,6 +21,7 @@ export async function reviewPartnerApplicationAction(
     revalidatePath(routes.admin.partners);
     revalidatePath(routes.public.partnerApply);
     revalidatePath(routes.public.kitchens);
+    revalidatePath(routes.public.home);
     return result;
   });
 }

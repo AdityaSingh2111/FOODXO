@@ -518,6 +518,7 @@ export type Database = {
           approved_at: string | null;
           approved_by: string | null;
           commission_bps: number;
+          cover_image_url: string | null;
           created_at: string;
           delivery_radius_km: number;
           description: string;
@@ -541,6 +542,7 @@ export type Database = {
           approved_at?: string | null;
           approved_by?: string | null;
           commission_bps?: number;
+          cover_image_url?: string | null;
           created_at?: string;
           delivery_radius_km?: number;
           description?: string;
@@ -563,6 +565,7 @@ export type Database = {
           approved_at?: string | null;
           approved_by?: string | null;
           commission_bps?: number;
+          cover_image_url?: string | null;
           created_at?: string;
           delivery_radius_km?: number;
           description?: string;

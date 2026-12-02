@@ -164,6 +164,9 @@ export async function submitCurrentUserChefApplication(
       ...(parsed.kycDocKeys.kitchenPhotoKey
         ? { kitchenPhotoKey: parsed.kycDocKeys.kitchenPhotoKey }
         : {}),
+      ...(typeof parsed.kycDocKeys.publishKitchenPhoto === "boolean"
+        ? { publishKitchenPhoto: parsed.kycDocKeys.publishKitchenPhoto }
+        : {}),
     },
     submit: parsed.submit,
   });
