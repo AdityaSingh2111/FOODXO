@@ -46,9 +46,40 @@ test.describe("Prompt 19-A & 19-B Flagship Consumer Shell & Food-First Discovery
       await expect(mobileNav).toBeVisible();
       await page.evaluate(() => {
         document.body.style.minHeight = "2000px";
-        window.scrollTo(0, 180);
+        window.scrollTo(0, 0);
+        const row1 = document.querySelector('[data-testid="header-row-1"]');
+        const win = window as unknown as {
+          __headerCollapseTransitions?: string[];
+          __initialDocHeight?: number;
+        };
+        win.__headerCollapseTransitions = [];
+        win.__initialDocHeight = document.documentElement.scrollHeight;
+        if (row1) {
+          new MutationObserver(() => {
+            win.__headerCollapseTransitions?.push(row1.getAttribute("data-collapsed") ?? "");
+          }).observe(row1, { attributes: true, attributeFilter: ["data-collapsed"] });
+        }
       });
+      for (let step = 0; step < 8; step += 1) {
+        await page.mouse.wheel(0, 25);
+        await page.waitForTimeout(45);
+      }
+      await page.waitForTimeout(250);
       await expect(page.getByTestId("header-row-1")).toHaveAttribute("data-collapsed", "true");
+      const scrollStats = await page.evaluate(() => {
+        const win = window as unknown as {
+          __headerCollapseTransitions?: string[];
+          __initialDocHeight?: number;
+        };
+        return {
+          transitions: win.__headerCollapseTransitions ?? [],
+          initialDocHeight: win.__initialDocHeight ?? 0,
+          currentDocHeight: document.documentElement.scrollHeight,
+        };
+      });
+      expect(scrollStats.transitions).toEqual(["true"]);
+      expect(scrollStats.currentDocHeight).toBe(scrollStats.initialDocHeight);
+
       await page.evaluate(() => window.scrollTo(0, 80));
       await expect(page.getByTestId("header-row-1")).toHaveAttribute("data-collapsed", "false");
     } else {

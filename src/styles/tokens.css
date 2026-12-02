@@ -250,6 +250,10 @@
   --switch-width: 2.75rem; /* 44px */
   --switch-height: 1.5rem; /* 24px track inside 44px hit wrapper */
 
+  /* Mobile marketplace header heights (excluding env(safe-area-inset-top)) shared by spacer & storefront subheader */
+  --header-mobile-height: calc(var(--control-hit-size) * 2 + 1.375rem + 3px); /* 113px expanded */
+  --header-mobile-collapsed-height: calc(var(--control-hit-size) + 1rem + 3px); /* 63px collapsed */
+
   --skeleton-bg: var(--color-surface-muted);
 
   --sheet-z: var(--z-drawer);

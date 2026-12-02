@@ -200,12 +200,14 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
     });
     expect(visibleRegion).not.toHaveAttribute("aria-hidden");
     expect(visibleRegion).toHaveClass(
-      "top-[calc(3.75rem+env(safe-area-inset-top))]",
+      "top-[calc(var(--header-mobile-collapsed-height)+env(safe-area-inset-top))]",
       "lg:top-[calc(4rem+env(safe-area-inset-top))]"
     );
     Object.defineProperty(window, "scrollY", { configurable: true, writable: true, value: 240 });
     fireEvent.scroll(window);
-    expect(visibleRegion).toHaveClass("top-[calc(6.75rem+env(safe-area-inset-top))]");
+    expect(visibleRegion).toHaveClass(
+      "top-[calc(var(--header-mobile-height)+env(safe-area-inset-top))]"
+    );
     expect(screen.getByRole("link", { name: "Back to kitchens" })).toHaveAttribute(
       "href",
       routes.public.kitchens

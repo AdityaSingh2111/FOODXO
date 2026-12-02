@@ -54,10 +54,10 @@ export function KitchenStickySubheader({
       aria-label={`${kitchenName} quick navigation`}
       aria-hidden={!visible || undefined}
       className={cn(
-        "border-border-subtle bg-surface/95 fixed inset-x-0 z-[calc(var(--z-sticky)-1)] border-b backdrop-blur-md transition-all duration-150 lg:top-[calc(4rem+env(safe-area-inset-top))]",
+        "border-border-subtle bg-surface/95 fixed inset-x-0 z-[calc(var(--z-sticky)-1)] border-b backdrop-blur-md transition-[top,transform,opacity] duration-[var(--duration-base)] ease-[var(--ease-standard)] motion-reduce:transition-none lg:top-[calc(4rem+env(safe-area-inset-top))]",
         isHeaderCollapsed
-          ? "top-[calc(3.75rem+env(safe-area-inset-top))]"
-          : "top-[calc(6.75rem+env(safe-area-inset-top))]",
+          ? "top-[calc(var(--header-mobile-collapsed-height)+env(safe-area-inset-top))]"
+          : "top-[calc(var(--header-mobile-height)+env(safe-area-inset-top))]",
         visible ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-full opacity-0"
       )}
     >

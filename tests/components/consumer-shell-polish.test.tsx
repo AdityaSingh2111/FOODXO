@@ -109,7 +109,7 @@ describe("Prompt 19-A Flagship Consumer Shell Polish", () => {
     }
   });
 
-  it("applies micro-physics on Button and BottomSheet, collapses sticky mobile Row 1 on scroll, and bumps Cart badge", async () => {
+  it("applies micro-physics on Button and BottomSheet, collapses fixed mobile Row 1 without jitter or overscroll bounce, and bumps Cart badge", async () => {
     const { container } = render(
       <div>
         <MarketplaceHeader isAuthenticated={false} />
@@ -118,11 +118,16 @@ describe("Prompt 19-A Flagship Consumer Shell Polish", () => {
     );
 
     expect(screen.getByRole("banner")).toHaveClass(
-      "sticky",
+      "fixed",
+      "inset-x-0",
       "top-0",
+      "lg:sticky",
       "pt-[env(safe-area-inset-top)]"
     );
-    expect(screen.queryByTestId("marketplace-header-spacer")).toBeNull();
+    expect(screen.getByTestId("marketplace-header-spacer")).toHaveClass(
+      "h-[calc(var(--header-mobile-height)+env(safe-area-inset-top))]",
+      "lg:hidden"
+    );
     expect(screen.getByTestId("mobile-account-trigger")).toBeInTheDocument();
     expect(screen.getByTestId("header-location-pill")).toHaveTextContent("Select area");
     expect(screen.getByRole("button", { name: "Tap" })).toHaveClass("active:scale-[0.97]");
@@ -136,11 +141,54 @@ describe("Prompt 19-A Flagship Consumer Shell Polish", () => {
     });
     expect(row1).toHaveAttribute("data-collapsed", "true");
 
+    // Small upward jitter (< 16px hysteresis) keeps Row 1 collapsed.
+    act(() => {
+      window.scrollY = 108;
+      window.dispatchEvent(new Event("scroll"));
+    });
+    expect(row1).toHaveAttribute("data-collapsed", "true");
+
+    // Deliberate upward scroll (>= 16px from deepest point) expands Row 1.
     act(() => {
       window.scrollY = 90;
       window.dispatchEvent(new Event("scroll"));
     });
     expect(row1).toHaveAttribute("data-collapsed", "false");
+
+    // Bottom rubber-band overscroll rebound (> maxScrollY -> maxScrollY) stays collapsed.
+    const originalScrollHeight = Object.getOwnPropertyDescriptor(
+      document.documentElement,
+      "scrollHeight"
+    );
+    const originalInnerHeight = Object.getOwnPropertyDescriptor(window, "innerHeight");
+    try {
+      Object.defineProperty(document.documentElement, "scrollHeight", {
+        configurable: true,
+        value: 1200,
+      });
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+
+      act(() => {
+        window.scrollY = 425;
+        window.dispatchEvent(new Event("scroll"));
+      });
+      expect(row1).toHaveAttribute("data-collapsed", "true");
+
+      act(() => {
+        window.scrollY = 400;
+        window.dispatchEvent(new Event("scroll"));
+      });
+      expect(row1).toHaveAttribute("data-collapsed", "true");
+    } finally {
+      if (originalScrollHeight) {
+        Object.defineProperty(document.documentElement, "scrollHeight", originalScrollHeight);
+      } else {
+        delete (document.documentElement as { scrollHeight?: number }).scrollHeight;
+      }
+      if (originalInnerHeight) {
+        Object.defineProperty(window, "innerHeight", originalInnerHeight);
+      }
+    }
 
     act(() => syncSessionCart(KITCHEN_ID, LUNCH_ID, { [VEG_ID]: 1 }));
     act(() => syncSessionCart(KITCHEN_ID, LUNCH_ID, { [VEG_ID]: 2 }));
