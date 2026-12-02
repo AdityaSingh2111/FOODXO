@@ -48,10 +48,8 @@ export function ShareKitchenButton({
   const [copied, setCopied] = useState(false);
 
   const kitchenPath = routes.public.kitchen(kitchenSlug);
-  const shareUrl =
-    typeof window !== "undefined" && window.location.origin
-      ? `${window.location.origin}${kitchenPath}`
-      : `${(baseUrl ?? "").replace(/\/+$/, "")}${kitchenPath}`;
+  const canonicalOrigin = (baseUrl ?? brandConfig.urls.canonicalUrl).replace(/\/+$/, "");
+  const shareUrl = `${canonicalOrigin}${kitchenPath}`;
 
   const shareText = `Order fresh homemade food from ${kitchenName} on ${brandConfig.shortName}!`;
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`;

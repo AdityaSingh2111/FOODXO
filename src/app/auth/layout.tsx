@@ -1,5 +1,14 @@
 // src/app/auth/layout.tsx
 // Shared centered mobile-first shell for authentication and MFA routes.
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
+
 interface AuthLayoutProps {
   children: React.ReactNode;
 }

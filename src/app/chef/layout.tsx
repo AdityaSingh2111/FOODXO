@@ -13,8 +13,16 @@ import { signOutAction } from "@/server/actions/auth.actions";
 import { authorize } from "@/server/auth/authorize";
 
 import type { PortalNavDescriptor } from "@/features/navigation/portal-shell";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 const CHEF_NAV_ITEMS: readonly PortalNavDescriptor[] = [
   { id: "chef-overview", label: "Overview", href: routes.chef.dashboard, iconKey: "overview" },

@@ -4,7 +4,7 @@
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 
 import { Toaster } from "@/components/ui";
-import { brandConfig } from "@/config/brand";
+import { brandConfig, getCanonicalSiteUrl } from "@/config/brand";
 import { appleStartupImages } from "@/config/pwa-splash-images";
 import { AppLaunchSplash } from "@/features/pwa/app-launch-splash";
 import { PwaInstallBanner } from "@/features/pwa/pwa-install-banner";
@@ -32,8 +32,19 @@ const inter = Inter({
  * Generates root HTML metadata dynamically from `brandConfig` (SEO, OpenGraph, favicon, and PWA icons).
  */
 export function generateMetadata(): Metadata {
+  const canonicalSiteUrl = getCanonicalSiteUrl();
+  const ogImages = brandConfig.seo.openGraph.images.map((img) => ({
+    url: img.url,
+    width: img.width,
+    height: img.height,
+    alt: img.alt,
+  }));
+
   return {
-    metadataBase: new URL(brandConfig.urls.siteUrl),
+    metadataBase: new URL(canonicalSiteUrl),
+    alternates: {
+      canonical: "/",
+    },
     title: {
       template: brandConfig.seo.titleTemplate,
       default: brandConfig.seo.defaultTitle,
@@ -59,14 +70,16 @@ export function generateMetadata(): Metadata {
       type: brandConfig.seo.openGraph.type,
       locale: brandConfig.seo.openGraph.locale,
       siteName: brandConfig.seo.openGraph.siteName,
+      url: canonicalSiteUrl,
       title: brandConfig.seo.defaultTitle,
       description: brandConfig.seo.defaultDescription,
-      images: brandConfig.seo.openGraph.images.map((img) => ({
-        url: img.url,
-        width: img.width,
-        height: img.height,
-        alt: img.alt,
-      })),
+      images: ogImages,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: brandConfig.seo.defaultTitle,
+      description: brandConfig.seo.defaultDescription,
+      images: ogImages.map((img) => ({ url: img.url, alt: img.alt })),
     },
     appleWebApp: {
       capable: true,

@@ -2,24 +2,29 @@
 // Public kitchen detail page with culinary cover banner, tight metadata, and portion cart builder.
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 
-import { brandConfig } from "@/config/brand";
+import { getCanonicalSiteUrl } from "@/config/brand";
 import { resolveKitchenPhotoUrl } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
 import { KitchenCoverHeader } from "@/features/discovery/kitchen-cover-header";
+import { mapKitchenSchedulesToView } from "@/features/discovery/kitchen-schedule-mapper";
 import { KitchenStickySubheader } from "@/features/discovery/kitchen-sticky-subheader";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { KitchenStorefrontTabs } from "@/features/subscriptions/kitchen-storefront-tabs";
 import { readSingleQueryParam } from "@/lib/auth/safe-redirect";
 import { computeHaversineKm } from "@/lib/location/location-cookie";
 import { VEG_MODE_COOKIE_NAME, parseVegModeCookie } from "@/lib/preferences/veg-mode-cookie";
-import { buildPageMetadata } from "@/lib/seo/metadata";
+import {
+  buildKitchenMetaDescription,
+  buildPageMetadata,
+  pickSafePublicImageUrl,
+} from "@/lib/seo/metadata";
 import {
   buildBreadcrumbJsonLd,
   buildKitchenJsonLd,
   serializeJsonLd,
 } from "@/lib/seo/structured-data";
-import { DIETARY_TYPES } from "@/lib/validation";
 import { getOptionalSessionUser } from "@/server/auth/session";
 import { listPublishedKitchenSchedulesWithItems } from "@/server/domains/catalog/catalog.service";
 import { listCurrentUserAddresses } from "@/server/domains/identity/identity.service";
@@ -29,8 +34,6 @@ import { resolveDiscoveryLocation } from "@/server/domains/location/request-loca
 import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
 import { listKitchenTiffinPlans } from "@/server/domains/subscriptions/subscriptions.service";
 
-import type { KitchenScheduleView } from "@/features/discovery/schedule-cart-builder";
-import type { DietaryType } from "@/lib/validation/catalog.schema";
 import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
@@ -40,25 +43,46 @@ interface KitchenDetailPageProps {
   searchParams: Promise<{ tab?: string | string[] | undefined }>;
 }
 
-function normalizeDietaryType(raw: string): DietaryType {
-  return (DIETARY_TYPES as readonly string[]).includes(raw) ? (raw as DietaryType) : "veg";
-}
-
 function getIstDateIso(daysAhead: number): string {
   return new Date(Date.now() + 5.5 * 3600 * 1000 + daysAhead * 86_400_000)
     .toISOString()
     .slice(0, 10);
 }
 
-export async function generateMetadata({ params }: KitchenDetailPageProps): Promise<Metadata> {
+const getCachedKitchen = cache((slug: string) => getActiveKitchenBySlug(slug));
+const getCachedSchedules = cache((kitchenId: string) =>
+  listPublishedKitchenSchedulesWithItems(kitchenId)
+);
+const getCachedLocalities = cache(() => listActiveLocalities());
+
+export async function generateMetadata({
+  params,
+}: Pick<KitchenDetailPageProps, "params">): Promise<Metadata> {
   const { slug } = await params;
 
   try {
-    const kitchen = await getActiveKitchenBySlug(slug);
+    const kitchen = await getCachedKitchen(slug);
+    const [schedulesRaw, localities] = await Promise.all([
+      getCachedSchedules(kitchen.id).catch(() => []),
+      getCachedLocalities().catch(() => []),
+    ]);
+    const localityName = localities.find((loc) => loc.id === kitchen.locality_id)?.name;
+    const firstDishPhoto = schedulesRaw
+      .flatMap((s) => s.menu_schedule_items)
+      .find((item) => item.menu_items?.is_active && Boolean(item.menu_items?.photo_url))
+      ?.menu_items?.photo_url;
+    const ogImageUrl = pickSafePublicImageUrl([firstDishPhoto, kitchen.cover_image_url]);
+
     return buildPageMetadata({
       title: kitchen.display_name,
-      description: kitchen.description,
+      description: buildKitchenMetaDescription({
+        description: kitchen.description,
+        isPureVeg: kitchen.is_pure_veg,
+        localityName,
+      }),
       canonicalPath: routes.public.kitchen(kitchen.slug),
+      ...(ogImageUrl ? { imageUrl: ogImageUrl } : {}),
+      imageAlt: kitchen.display_name,
     });
   } catch {
     return buildPageMetadata({
@@ -81,7 +105,7 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
 
   let kitchen: Awaited<ReturnType<typeof getActiveKitchenBySlug>>;
   try {
-    kitchen = await getActiveKitchenBySlug(slug);
+    kitchen = await getCachedKitchen(slug);
   } catch {
     notFound();
   }
@@ -94,8 +118,8 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
   const vegModeActive = parseVegModeCookie(cookieStore?.get(VEG_MODE_COOKIE_NAME)?.value);
 
   const [schedulesRaw, localities, effectiveConfig, tiffinPlans, rawAddresses] = await Promise.all([
-    listPublishedKitchenSchedulesWithItems(kitchen.id),
-    listActiveLocalities(),
+    getCachedSchedules(kitchen.id),
+    getCachedLocalities(),
     getEffectiveRuntimeConfig(),
     listKitchenTiffinPlans(kitchen.id),
     sessionUser ? listCurrentUserAddresses() : Promise.resolve([]),
@@ -109,7 +133,11 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
   }));
 
   const locality = localities.find((loc) => loc.id === kitchen.locality_id);
-  const baseUrl = brandConfig.urls.siteUrl;
+  const baseUrl = getCanonicalSiteUrl();
+  const schedules = mapKitchenSchedulesToView(schedulesRaw);
+  const firstDishPhotoUrl =
+    schedules.flatMap((s) => s.items).find((item) => item.photoUrl)?.photoUrl ?? null;
+  const jsonLdImageUrl = pickSafePublicImageUrl([firstDishPhotoUrl, kitchen.cover_image_url]);
 
   const kitchenJsonLd = buildKitchenJsonLd({
     name: kitchen.display_name,
@@ -117,6 +145,7 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
     url: `${baseUrl}${routes.public.kitchen(kitchen.slug)}`,
     ...(locality ? { localityName: locality.name } : {}),
     ...(kitchen.fssai_number ? { fssaiLicenseNumber: kitchen.fssai_number } : {}),
+    ...(jsonLdImageUrl ? { imageUrl: jsonLdImageUrl } : {}),
   });
 
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
@@ -125,41 +154,6 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
     { name: kitchen.display_name, url: `${baseUrl}${routes.public.kitchen(kitchen.slug)}` },
   ]);
 
-  const schedules: KitchenScheduleView[] = schedulesRaw.map((schedule) => ({
-    id: schedule.id,
-    serviceDate: schedule.service_date,
-    mealSlot: schedule.meal_slot,
-    orderCutoffAt: schedule.order_cutoff_at,
-    deliveryWindowStart: schedule.delivery_window_start,
-    deliveryWindowEnd: schedule.delivery_window_end,
-    items: schedule.menu_schedule_items
-      .filter((item) => item.menu_items && item.menu_items.is_active)
-      .map((item) => {
-        const dish = item.menu_items;
-        return {
-          menuScheduleItemId: item.id,
-          menuItemId: item.menu_item_id,
-          name: dish?.name ?? "Meal item",
-          description: dish?.description ?? "",
-          portionDescription: dish?.portion_description ?? "1 portion",
-          dietaryType: normalizeDietaryType(dish?.dietary_type ?? "veg"),
-          allergenTags: dish?.allergen_tags ?? [],
-          unitPricePaise: item.override_price_paise ?? dish?.base_price_paise ?? 0,
-          packagingFeePaise: dish?.packaging_fee_paise ?? 0,
-          remainingPortions: Math.max(
-            0,
-            item.total_portions - item.reserved_portions - item.sold_portions
-          ),
-          maxPerOrder: item.max_per_order,
-          imageUrl: dish?.photo_url ?? null,
-          photoUrl: dish?.photo_url ?? null,
-          category: dish?.category ?? schedule.meal_slot,
-        };
-      }),
-  }));
-
-  const firstDishPhotoUrl =
-    schedules.flatMap((s) => s.items).find((item) => item.photoUrl)?.photoUrl ?? null;
   const coverPhotoUrl = resolveKitchenPhotoUrl(
     firstDishPhotoUrl ?? kitchen.cover_image_url ?? null,
     kitchen.slug

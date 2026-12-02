@@ -109,7 +109,13 @@ export const kitchenCoverUrlSchema = z
       }
       try {
         const parsed = new URL(value);
-        return parsed.protocol === "https:";
+        return (
+          parsed.protocol === "https:" &&
+          !parsed.username &&
+          !parsed.password &&
+          !parsed.pathname.includes("//") &&
+          !parsed.pathname.toLowerCase().includes("/kyc/")
+        );
       } catch {
         return false;
       }

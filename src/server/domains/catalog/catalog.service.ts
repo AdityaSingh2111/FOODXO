@@ -5,7 +5,12 @@ import "server-only";
 import { z } from "zod";
 
 import { AppError } from "@/lib/errors/app-error";
-import { menuItemInputSchema, publishScheduleSchema, uuidSchema } from "@/lib/validation";
+import {
+  dishPhotoUrlSchema,
+  menuItemInputSchema,
+  publishScheduleSchema,
+  uuidSchema,
+} from "@/lib/validation";
 import {
   batchLoadKitchenDiscoveryEnrichments,
   createMenuScheduleWithItems,
@@ -27,7 +32,7 @@ import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
 const chefMenuItemPayloadSchema = menuItemInputSchema.extend({
   id: uuidSchema.optional(),
-  photoUrl: z.string().trim().max(500).nullable().optional(),
+  photoUrl: dishPhotoUrlSchema.nullable().optional(),
   isActive: z.boolean().optional(),
 });
 

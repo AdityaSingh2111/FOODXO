@@ -14,6 +14,36 @@ function extractOrigin(rawUrl: string | undefined): string | null {
   }
 }
 
+function buildImageRemotePatterns(): NonNullable<
+  NonNullable<NextConfig["images"]>["remotePatterns"]
+> {
+  const patterns: NonNullable<NonNullable<NextConfig["images"]>["remotePatterns"]> = [
+    { protocol: "https", hostname: "media.foodxo.in", pathname: "/**" },
+    { protocol: "https", hostname: "*.r2.dev", pathname: "/**" },
+    { protocol: "https", hostname: "*.r2.cloudflarestorage.com", pathname: "/**" },
+    { protocol: "https", hostname: "images.unsplash.com", pathname: "/**" },
+    { protocol: "https", hostname: "*.supabase.co", pathname: "/**" },
+  ];
+
+  const seenHosts = new Set(patterns.map((entry) => entry.hostname));
+  const envOrigins = [
+    process.env.R2_PUBLIC_BASE_URL ?? process.env.NEXT_PUBLIC_R2_PUBLIC_URL,
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+  ];
+
+  for (const rawUrl of envOrigins) {
+    const origin = extractOrigin(rawUrl);
+    if (!origin) continue;
+    const parsed = new URL(origin);
+    if (parsed.protocol === "https:" && !seenHosts.has(parsed.hostname)) {
+      seenHosts.add(parsed.hostname);
+      patterns.push({ protocol: "https", hostname: parsed.hostname, pathname: "/**" });
+    }
+  }
+
+  return patterns;
+}
+
 function buildContentSecurityPolicy(isProduction: boolean): string {
   const supabaseOrigin = extractOrigin(process.env.NEXT_PUBLIC_SUPABASE_URL);
   const supabaseWsOrigin = supabaseOrigin
@@ -29,6 +59,7 @@ function buildContentSecurityPolicy(isProduction: boolean): string {
     "'self'",
     "data:",
     "blob:",
+    "https://media.foodxo.in",
     "https://images.unsplash.com",
     "https://*.supabase.co",
     "https://*.r2.dev",
@@ -126,6 +157,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   allowedDevOrigins: ["192.168.0.103", "localhost", "127.0.0.1"],
+  images: {
+    remotePatterns: buildImageRemotePatterns(),
+  },
   async headers() {
     return [
       {

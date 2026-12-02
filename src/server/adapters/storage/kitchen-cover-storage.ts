@@ -60,12 +60,15 @@ export function buildKitchenCoverObjectKey(
 }
 
 /** Returns a validated public HTTPS URL only when public R2 CDN base URL is configured. */
-export function resolveValidatedPublicCoverUrl(objectKey: string): string | null {
+export function resolveValidatedPublicCoverUrl(
+  objectKey: string,
+  explicitBaseUrl?: string
+): string | null {
   const safeKey = assertSafeObjectKey(objectKey);
   if (safeKey.startsWith("kyc/") || !safeKey.startsWith("kitchens/")) {
     return null;
   }
-  const candidate = buildPublicR2ObjectUrl(safeKey);
+  const candidate = buildPublicR2ObjectUrl(safeKey, explicitBaseUrl);
   if (!candidate) return null;
   const parsed = kitchenCoverUrlSchema.safeParse(candidate);
   return parsed.success ? parsed.data : null;

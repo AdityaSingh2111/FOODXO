@@ -51,23 +51,24 @@ describe("Central SEO metadata and robots", () => {
     expect(privateMeta.robots).toEqual({ index: false, follow: false });
   });
 
-  it("generates robots.txt disallowing private routes and pointing sitemap to NEXT_PUBLIC_APP_URL", () => {
+  it("generates robots.txt disallowing private routes and pointing sitemap and host to configured origin", () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://example.homefood.test");
     const config = robots();
 
     expect(config.sitemap).toBe("https://example.homefood.test/sitemap.xml");
+    expect(config.host).toBe("https://example.homefood.test");
     const rules = Array.isArray(config.rules) ? config.rules[0] : config.rules;
-    expect(rules?.allow).toEqual(["/", "/kitchens", "/meals"]);
+    expect(rules?.allow).toBe("/");
     expect(rules?.disallow).toEqual([
+      "/admin",
+      "/chef",
+      "/api",
       "/checkout",
       "/orders",
+      "/subscriptions",
       "/addresses",
-      "/profile",
-      "/chef",
-      "/admin",
       "/auth",
-      "/api",
-      "/offline",
+      "/partner/apply",
     ]);
   });
 });
@@ -131,5 +132,54 @@ describe("JSON-LD structured data & XSS safety", () => {
     // Escaped output remains valid parseable JSON.
     const reparsed = JSON.parse(serialized) as { name: string };
     expect(reparsed.name).toContain("</script>");
+  });
+
+  it("sets canonical, OG/Twitter images (blocking /kyc/ paths), and layout noindex on portals", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "");
+    vi.resetModules();
+
+    vi.doMock("server-only", () => ({}));
+    vi.doMock("@/server/domains/kitchens/kitchens.service", () => ({
+      getActiveKitchenBySlug: vi.fn().mockResolvedValue({
+        id: "k-1",
+        slug: "spice-hearth",
+        display_name: "Spice Hearth",
+        description: "Slow-simmered homestyle thalis.",
+        locality_id: "loc-1",
+        is_pure_veg: true,
+        cover_image_url: "https://media.foodxo.in/kitchens/k-1/cover/cover.jpg",
+      }),
+    }));
+    vi.doMock("@/server/domains/catalog/catalog.service", () => ({
+      listPublishedKitchenSchedulesWithItems: vi.fn().mockResolvedValue([
+        {
+          menu_schedule_items: [
+            {
+              menu_items: { is_active: true, photo_url: "https://media.foodxo.in/kyc/u1/bad.jpg" },
+            },
+          ],
+        },
+      ]),
+    }));
+    vi.doMock("@/server/domains/localities/localities.service", () => ({
+      listActiveLocalities: vi.fn().mockResolvedValue([{ id: "loc-1", name: "Indiranagar" }]),
+    }));
+
+    const { generateMetadata } = await import("@/app/kitchens/[slug]/page");
+    const meta = await generateMetadata({ params: Promise.resolve({ slug: "spice-hearth" }) });
+    expect(meta.alternates?.canonical).toBe("https://foodxo.in/kitchens/spice-hearth");
+    expect(meta.description).toContain("Pure Veg");
+    expect(meta.description).toContain("Indiranagar");
+    expect(meta.openGraph?.images).toEqual([
+      expect.objectContaining({ url: "https://media.foodxo.in/kitchens/k-1/cover/cover.jpg" }),
+    ]);
+
+    const authLayout = await import("@/app/auth/layout");
+    const chefLayout = await import("@/app/chef/layout");
+    const adminLayout = await import("@/app/admin/layout");
+    expect(authLayout.metadata.robots).toEqual({ index: false, follow: false });
+    expect(chefLayout.metadata.robots).toEqual({ index: false, follow: false });
+    expect(adminLayout.metadata.robots).toEqual({ index: false, follow: false });
   });
 });

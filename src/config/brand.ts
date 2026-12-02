@@ -2,6 +2,7 @@
 // Authoritative single source of truth for platform brand identity, assets, SEO, PWA, and comms.
 // Client-safe configuration only; colour values match src/styles/tokens.css semantic palette.
 import { getClientEnv } from "@/config/env.client";
+import { normalizeCanonicalSiteUrl } from "@/lib/config/site-url";
 
 export interface BrandLogoAssets {
   readonly primary: string;
@@ -78,6 +79,8 @@ export interface BrandConfig {
   };
 }
 
+const DEFAULT_CANONICAL_SITE_URL = "https://foodxo.in";
+const DEFAULT_MEDIA_CDN_URL = "https://media.foodxo.in";
 const DEFAULT_BRAND_NAME = "FOODXO";
 const DEFAULT_TAGLINE = "Good Food. Good Feelings.";
 const DEFAULT_SUPPORTING_MESSAGE = "Freshly cooked in verified neighborhood kitchens.";
@@ -98,11 +101,18 @@ function resolveBrandTagline(): string {
   return process.env.NEXT_PUBLIC_APP_TAGLINE?.trim() || DEFAULT_TAGLINE;
 }
 
-function resolveSiteUrl(): string {
+/**
+ * Resolves the canonical public site origin, preferring `NEXT_PUBLIC_SITE_URL`,
+ * then `NEXT_PUBLIC_APP_URL`, and defaulting to `https://foodxo.in`.
+ */
+export function getCanonicalSiteUrl(): string {
   const clientEnv = getClientEnv();
-  const raw = clientEnv.NEXT_PUBLIC_SITE_URL ?? clientEnv.NEXT_PUBLIC_APP_URL;
-  return raw.replace(/\/+$/, "");
+  const raw =
+    clientEnv.NEXT_PUBLIC_SITE_URL ?? clientEnv.NEXT_PUBLIC_APP_URL ?? DEFAULT_CANONICAL_SITE_URL;
+  return normalizeCanonicalSiteUrl(raw);
 }
+
+export const PUBLIC_MEDIA_CDN_ORIGIN = DEFAULT_MEDIA_CDN_URL;
 
 function resolveSupportEmail(): string | null {
   return getClientEnv().NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || null;
@@ -154,10 +164,10 @@ export const brandConfig: BrandConfig = {
   },
   urls: {
     get siteUrl(): string {
-      return resolveSiteUrl();
+      return getCanonicalSiteUrl();
     },
     get canonicalUrl(): string {
-      return resolveSiteUrl();
+      return getCanonicalSiteUrl();
     },
     socials: {},
   },
@@ -171,9 +181,9 @@ export const brandConfig: BrandConfig = {
       siteName: brandName,
       images: [
         {
-          url: "/icons/icon-512.png",
-          width: 512,
-          height: 512,
+          url: "/og-image.png",
+          width: 1200,
+          height: 630,
           alt: `${brandName} — ${brandTagline}`,
         },
       ],

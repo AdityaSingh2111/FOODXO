@@ -110,4 +110,33 @@ export const publishScheduleSchema = z
     }
   });
 
+/** Public dish photograph URL schema enforcing HTTPS or curated local `/images/` paths without `/kyc/`. */
+export const dishPhotoUrlSchema = z
+  .string()
+  .trim()
+  .max(500, "Dish photo URL is too long.")
+  .refine(
+    (value) => {
+      const lower = value.toLowerCase();
+      if (lower.includes("/kyc/") || lower.startsWith("kyc/") || value.includes("..")) {
+        return false;
+      }
+      if (value.startsWith("/images/")) {
+        return !value.includes("//");
+      }
+      try {
+        const parsed = new URL(value);
+        return (
+          parsed.protocol === "https:" &&
+          !parsed.username &&
+          !parsed.password &&
+          !parsed.pathname.includes("//")
+        );
+      } catch {
+        return false;
+      }
+    },
+    { message: "Dish photo must be a valid public HTTPS URL or curated asset path." }
+  );
+
 export type PublishScheduleInput = z.infer<typeof publishScheduleSchema>;

@@ -3,9 +3,22 @@
 // Safe to import in Client Components; throws only when a provided public variable is malformed.
 import { z } from "zod";
 
-const optionalUrlSchema = z.preprocess(
+const optionalHttpUrlSchema = z.preprocess(
   (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
-  z.url().optional()
+  z
+    .url()
+    .refine(
+      (value) => {
+        try {
+          const parsed = new URL(value);
+          return parsed.protocol === "https:" || parsed.protocol === "http:";
+        } catch {
+          return false;
+        }
+      },
+      { message: "URL must use http:// or https:// protocol." }
+    )
+    .optional()
 );
 
 const optionalNonEmptyStringSchema = z.preprocess(
@@ -29,21 +42,18 @@ const optionalPhoneSchema = z.preprocess(
 );
 
 export const clientEnvSchema = z.object({
-  NEXT_PUBLIC_APP_URL: z.preprocess(
-    (value) => (typeof value === "string" && value.trim() === "" ? "http://localhost:3000" : value),
-    z.url().default("http://localhost:3000")
-  ),
-  NEXT_PUBLIC_SITE_URL: optionalUrlSchema,
+  NEXT_PUBLIC_APP_URL: optionalHttpUrlSchema,
+  NEXT_PUBLIC_SITE_URL: optionalHttpUrlSchema,
   NEXT_PUBLIC_SUPPORT_EMAIL: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
     z.email().optional()
   ),
   NEXT_PUBLIC_SUPPORT_PHONE: optionalPhoneSchema,
   NEXT_PUBLIC_SUPPORT_WHATSAPP: optionalPhoneSchema,
-  NEXT_PUBLIC_SUPABASE_URL: optionalUrlSchema,
+  NEXT_PUBLIC_SUPABASE_URL: optionalHttpUrlSchema,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: optionalNonEmptyStringSchema,
-  NEXT_PUBLIC_R2_PUBLIC_URL: optionalUrlSchema,
-  NEXT_PUBLIC_SENTRY_DSN: optionalUrlSchema,
+  NEXT_PUBLIC_R2_PUBLIC_URL: optionalHttpUrlSchema,
+  NEXT_PUBLIC_SENTRY_DSN: optionalHttpUrlSchema,
 });
 
 export type ClientEnv = z.infer<typeof clientEnvSchema>;

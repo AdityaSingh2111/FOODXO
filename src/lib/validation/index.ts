@@ -29,6 +29,7 @@ export type {
 export {
   DIETARY_TYPES,
   MEAL_CATEGORIES,
+  dishPhotoUrlSchema,
   menuItemInputSchema,
   publishScheduleSchema,
   scheduleItemInputSchema,
