@@ -26,9 +26,10 @@ vi.mock("@/lib/location/device-location", () => ({
   clearDeviceLocation: vi.fn(),
 }));
 
+import { brandConfig } from "@/config/brand";
 import { KitchenCard } from "@/features/discovery/kitchen-card";
 import { KitchenDirectoryFilters } from "@/features/discovery/kitchen-directory-filters";
-import { MobileFilterSheet } from "@/features/discovery/mobile-filter-sheet";
+import { KitchenFiltersSheet } from "@/features/discovery/kitchen-filters-sheet";
 import { HeaderSearchBar } from "@/features/navigation/header-search-bar";
 import { WeeklyThaliPreviewSheet } from "@/features/subscriptions/weekly-thali-preview-sheet";
 
@@ -142,7 +143,7 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("syncs filter pills (Daily Tiffins, Lunch, Dinner, Open now, Lowest Price) without duplicate Pure Veg or locality nav", async () => {
+  it("renders two-button directory bar (Filters + Verified) without inline quick pills or locality nav", async () => {
     const onNav = vi.fn();
     const { container } = render(
       <main>
@@ -151,7 +152,7 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
           activeLocalitySlug={null}
           searchQuery=""
           acceptingOnly={false}
-          dietFilter={null}
+          verifiedOnly={false}
           slotFilter={null}
           tiffinOnly={false}
           sortBy={null}
@@ -164,50 +165,53 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
     expect(
       screen.queryByRole("navigation", { name: "Filter kitchens by locality" })
     ).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Pure Veg" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Daily Tiffins" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Lunch" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Daily Tiffins" }));
-    expect(onNav).toHaveBeenCalledWith("/kitchens?tiffin=1");
-
-    fireEvent.click(screen.getByRole("button", { name: "Lunch" }));
-    expect(onNav).toHaveBeenCalledWith("/kitchens?slot=lunch");
-
-    fireEvent.click(screen.getByRole("button", { name: "Dinner" }));
-    expect(onNav).toHaveBeenCalledWith("/kitchens?slot=dinner");
-
-    fireEvent.click(screen.getByRole("button", { name: "Lowest Price" }));
-    expect(onNav).toHaveBeenCalledWith("/kitchens?sort=price_asc");
+    fireEvent.click(screen.getByRole("button", { name: `${brandConfig.name} Verified` }));
+    expect(onNav).toHaveBeenCalledWith("/kitchens?verified=1");
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("opens MobileFilterSheet bottom sheet, toggles filters, applies selection, and passes axe", async () => {
+  it("opens KitchenFiltersSheet, toggles filters, applies selection, and passes axe", async () => {
     const onApply = vi.fn();
     const { baseElement } = render(
       <main>
         <h1>Filters test</h1>
-        <MobileFilterSheet
-          dietFilter={null}
-          slotFilter={null}
-          tiffinOnly={false}
-          sortBy={null}
+        <KitchenFiltersSheet
+          open
+          onOpenChange={vi.fn()}
+          currentFilters={{
+            sort: null,
+            accepting: false,
+            verified: false,
+            tiffin: false,
+            slot: null,
+            veg: false,
+            locality: null,
+          }}
+          localities={[{ id: "l1", slug: "central-sector-demo", name: "Central Sector Demo" }]}
+          hasCoordinates={false}
           onApply={onApply}
         />
       </main>
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /filters/i }));
-    const sheet = await screen.findByTestId("mobile-filter-sheet");
+    const sheet = await screen.findByTestId("kitchen-filters-sheet");
     expect(sheet).toBeVisible();
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Lowest Tiffin Price" })).toBeVisible()
+      expect(screen.getByRole("button", { name: "Daily Tiffins available" })).toBeVisible()
     );
-    fireEvent.click(screen.getByRole("button", { name: "Lowest Tiffin Price" }));
-    fireEvent.click(screen.getByRole("button", { name: "Show Kitchens" }));
+    fireEvent.click(screen.getByRole("button", { name: "Daily Tiffins available" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply Filters" }));
     expect(onApply).toHaveBeenCalledWith({
-      diet: null,
+      sort: null,
+      accepting: false,
+      verified: false,
+      tiffin: true,
       slot: null,
-      tiffin: false,
-      sort: "price_asc",
+      veg: false,
+      locality: null,
     });
     expect(await axe(baseElement)).toHaveNoViolations();
   });

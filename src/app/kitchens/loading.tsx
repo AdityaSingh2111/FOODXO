@@ -12,15 +12,12 @@ import {
 export default function KitchensDirectoryLoading() {
   return (
     <MarketplaceLoadingShell label="Loading home kitchens directory">
-      <div className="border-border-subtle space-y-2.5 border-b pb-3">
-        <div className="flex flex-wrap gap-2">
-          <Skeleton className="h-11 w-28 rounded-[var(--badge-radius)]" />
+      <div className="border-border-subtle flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+        <div className="flex items-center gap-2">
           <Skeleton className="h-11 w-24 rounded-[var(--badge-radius)]" />
-          <Skeleton className="h-11 w-28 rounded-[var(--badge-radius)]" />
-          <Skeleton className="h-11 w-24 rounded-[var(--badge-radius)]" />
-          <Skeleton className="h-11 w-32 rounded-[var(--badge-radius)]" />
+          <Skeleton className="h-11 w-36 rounded-[var(--badge-radius)]" />
         </div>
-        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-4 w-20" />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

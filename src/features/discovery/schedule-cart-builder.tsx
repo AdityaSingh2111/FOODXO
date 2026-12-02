@@ -9,10 +9,11 @@ import { EmptyState, Tabs, TabsContent, toast } from "@/components/ui";
 import { runtimeFallbackDefaults } from "@/config/defaults";
 import { LiveOrderBagPanel } from "@/features/discovery/live-order-bag-panel";
 import {
-  buildDietaryFilterOptions,
   buildScheduleMetadata,
   filterSchedulesBySlot,
   formatScheduleLabel,
+  getAvailableDietaryTypes,
+  getSlotDishCounts,
   getUniqueMealSlots,
 } from "@/features/discovery/schedule-cart-helpers";
 import {
@@ -32,9 +33,9 @@ import {
 } from "@/lib/cart/session-cart";
 import { isBeforeCutoff } from "@/lib/utils/time";
 
-import type { DietaryFilterValue } from "@/features/discovery/schedule-cart-helpers";
 import type { ScheduleMenuItemView } from "@/features/discovery/schedule-dish-card";
 import type { ScheduleSlotSummary } from "@/features/discovery/schedule-slot-section";
+import type { DietaryType } from "@/lib/validation/catalog.schema";
 
 export type { ScheduleMenuItemView };
 export type KitchenScheduleView = ScheduleSlotSummary;
@@ -52,8 +53,8 @@ export interface ScheduleCartBuilderProps {
 }
 
 /**
- * Displays published schedules inside a 65/35 desktop split-pane layout with a single flat
- * scrollable slot + dietary bar, sticky Live Order Bag Sidebar, and mobile BottomSheet drawer.
+ * Displays published schedules inside a 65/35 desktop split-pane layout with two-row slot &
+ * FSSAI-badged dietary filters, sticky Live Order Bag Sidebar, and mobile BottomSheet drawer.
  */
 export function ScheduleCartBuilder({
   kitchenId,
@@ -69,7 +70,7 @@ export function ScheduleCartBuilder({
   const isBelowLg = useIsBelowLgViewport();
   const sessionCart = useSessionCartSummary();
   const [slotTab, setSlotTab] = useState<string>("all");
-  const [dietaryFilter, setDietaryFilter] = useState<DietaryFilterValue>("all");
+  const [selectedDietaryTypes, setSelectedDietaryTypes] = useState<readonly DietaryType[]>([]);
   const [preferredScheduleId, setPreferredScheduleId] = useState<string | null>(
     schedules[0]?.id ?? null
   );
@@ -123,6 +124,15 @@ export function ScheduleCartBuilder({
     );
   }
 
+  function handleToggleDietary(dietaryType: DietaryType) {
+    if (globalVegMode) return;
+    setSelectedDietaryTypes((prev) =>
+      prev.includes(dietaryType)
+        ? prev.filter((entry) => entry !== dietaryType)
+        : [...prev, dietaryType]
+    );
+  }
+
   if (schedules.length === 0) {
     return (
       <EmptyState
@@ -140,12 +150,11 @@ export function ScheduleCartBuilder({
     !isAcceptingOrders ||
     !isBeforeCutoff(now, new Date(activeSchedule.orderCutoffAt));
 
-  const allDietaryOptions = buildDietaryFilterOptions(schedules);
-  const visibleDietaryOptions =
-    isPureVegKitchen || globalVegMode
-      ? allDietaryOptions.filter((option) => option.value !== "veg")
-      : allDietaryOptions;
+  const availableDietaryTypes = isPureVegKitchen
+    ? (["veg"] as const)
+    : getAvailableDietaryTypes(schedules);
   const uniqueSlots = getUniqueMealSlots(schedules);
+  const slotDishCounts = getSlotDishCounts(schedules, Boolean(globalVegMode));
   const effectiveSlotTab = slotTab === "all" || uniqueSlots.includes(slotTab) ? slotTab : "all";
   const visibleSchedules = filterSchedulesBySlot(schedules, effectiveSlotTab);
 
@@ -180,9 +189,11 @@ export function ScheduleCartBuilder({
         <Tabs value={effectiveSlotTab} onValueChange={setSlotTab} className="w-full">
           <StorefrontMenuFilters
             uniqueSlots={uniqueSlots}
-            dietaryOptions={visibleDietaryOptions}
-            dietaryFilter={dietaryFilter}
-            onDietaryChange={setDietaryFilter}
+            slotDishCounts={slotDishCounts}
+            availableDietaryTypes={availableDietaryTypes}
+            selectedDietaryTypes={selectedDietaryTypes}
+            vegOnly={Boolean(globalVegMode)}
+            onToggleDietary={handleToggleDietary}
           />
 
           {["all", ...uniqueSlots].map((tabValue) => (
@@ -198,12 +209,13 @@ export function ScheduleCartBuilder({
                       <ScheduleSlotSection
                         key={schedule.id}
                         schedule={schedule}
-                        dietaryFilter={dietaryFilter}
+                        selectedDietaryTypes={selectedDietaryTypes}
+                        vegOnly={Boolean(globalVegMode)}
                         slotDisabled={!isOpen || !isAcceptingOrders}
                         selectedQuantities={
                           activeScheduleId === schedule.id ? selectedQuantities : null
                         }
-                        onResetDietaryFilter={() => setDietaryFilter("all")}
+                        onResetDietaryFilter={() => setSelectedDietaryTypes([])}
                         onAdjustQuantity={(item, delta) => updateQuantity(schedule, item, delta)}
                       />
                     );

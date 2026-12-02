@@ -20,6 +20,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/location/device-location", () => ({ clearDeviceLocation: vi.fn() }));
 
+import { brandConfig } from "@/config/brand";
 import { resolveKitchenPhotoUrl } from "@/config/meal-photos";
 import { CravingChipsRail } from "@/features/discovery/craving-chips-rail";
 import { KitchenCard } from "@/features/discovery/kitchen-card";
@@ -171,7 +172,7 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("renders borderless KitchenDirectoryFilters with Clear, Open now, Daily Tiffins, and kitchen count", async () => {
+  it("renders two-button KitchenDirectoryFilters (Filters + Verified) with Clear and kitchen count", async () => {
     const onNav = vi.fn();
     const { container } = render(
       <main>
@@ -180,7 +181,7 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
           activeLocalitySlug={null}
           searchQuery=""
           acceptingOnly
-          dietFilter={null}
+          verifiedOnly={false}
           slotFilter={null}
           tiffinOnly={false}
           sortBy={null}
@@ -191,24 +192,26 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
     );
 
     expect(screen.getByText("2 kitchens")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Pure Veg" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Open now" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Filters, 1 active" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: `${brandConfig.name} Verified` })).toHaveAttribute(
       "aria-pressed",
-      "true"
+      "false"
     );
-    expect(screen.getByRole("button", { name: "Daily Tiffins" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Lowest Price" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open now" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Daily Tiffins" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Lowest Price" })).toBeNull();
     expect(screen.getByRole("button", { name: /^Clear/i })).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("renders visual food LandingHero with Browse Kitchens CTA only and zero axe violations", async () => {
-    const { container } = render(
+  it("renders visual food LandingHero with active kitchen count, Browse Kitchens CTA, and 0 fallback", async () => {
+    const { container, rerender } = render(
       <main>
         <LandingHero activeKitchenCount={3} />
       </main>
     );
 
+    expect(screen.getByText("3 home kitchens cooking")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Browse Kitchens" })).toHaveAttribute(
       "href",
       "/kitchens"
@@ -223,5 +226,13 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
         .getAttribute("src")
     ).toMatch(/\/images\/meals\/kitchen-hero-platter\.jpg$/);
     expect(await axe(container)).toHaveNoViolations();
+
+    rerender(
+      <main>
+        <LandingHero activeKitchenCount={0} />
+      </main>
+    );
+    expect(screen.getByText("Cooked Fresh Daily")).toBeInTheDocument();
+    expect(screen.queryByText(/0 home kitchens/i)).toBeNull();
   });
 });

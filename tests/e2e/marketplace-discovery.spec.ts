@@ -109,10 +109,13 @@ test.describe("Marketplace public discovery, GlobalCartDrawer, mobile nav & auth
       .click();
     await expect(page).toHaveURL(/\/kitchens$/);
 
-    const acceptingToggle = page.getByRole("button", { name: "Open now" });
-    await acceptingToggle.click();
+    await page.getByRole("button", { name: /^Filters/ }).click();
+    const sheet = page.getByTestId("kitchen-filters-sheet");
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("button", { name: "Open now" }).click();
+    await page.getByRole("button", { name: "Apply Filters" }).click();
     await expect(page).toHaveURL(/accepting=1/);
-    await expect(acceptingToggle).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: /^Filters, 1 active/ })).toBeVisible();
 
     await page.getByRole("searchbox", { name: "Search dishes or kitchens" }).fill("Tiffin Ghar");
     await page.getByRole("button", { name: "Search", exact: true }).click();

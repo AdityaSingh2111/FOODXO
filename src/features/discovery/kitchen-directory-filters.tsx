@@ -1,73 +1,67 @@
 // src/features/discovery/kitchen-directory-filters.tsx
-// Streamlined URL-synced directory filter toolbar for /kitchens with quick pills, mobile filter sheet, and reset control.
+// Compact two-button directory control row (Filters + Verified) synced with KitchenFiltersSheet and URL params.
 "use client";
 
-import { Loader2, RotateCcw } from "lucide-react";
+import { Loader2, RotateCcw, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useOptimistic, useTransition } from "react";
+import { useCallback, useOptimistic, useState, useTransition } from "react";
 
 import { Badge, Button } from "@/components/ui";
+import { brandConfig } from "@/config/brand";
 import {
+  EMPTY_DIRECTORY_FILTER_STATE,
   buildDirectoryUrl,
   collectTransitionPromise,
   countActiveDirectoryFilters,
-  getQuickDirectoryPills,
+  countSheetDirectoryFilters,
+  toFiltersDraft,
 } from "@/features/discovery/directory-filter-url";
-import { MobileFilterSheet } from "@/features/discovery/mobile-filter-sheet";
+import { KitchenFiltersSheet } from "@/features/discovery/kitchen-filters-sheet";
 import { clearDeviceLocation } from "@/lib/location/device-location";
+import { setVegMode, useSyncUrlVegMode, useVegMode } from "@/lib/preferences/veg-mode";
+import { cn } from "@/lib/utils/cn";
 
 import type { DirectoryFilterState } from "@/features/discovery/directory-filter-url";
+import type {
+  DirectoryLocalityOption,
+  KitchenFiltersDraft,
+} from "@/features/discovery/kitchen-filters-sheet";
 
 export interface KitchenDirectoryFiltersProps {
-  /** Currently selected locality slug (`null` when showing all localities). */
+  readonly localities?: readonly DirectoryLocalityOption[] | undefined;
   readonly activeLocalitySlug: string | null;
-  /** Active keyword search query (`""` when empty). */
   readonly searchQuery: string;
-  /** Whether `"Open now"` filter (`?accepting=1`) is enabled. */
   readonly acceptingOnly: boolean;
-  /** Active dietary filter (`"pure_veg"` or `null`). */
+  readonly verifiedOnly?: boolean | undefined;
+  readonly vegOnly?: boolean | undefined;
+  readonly initialVegMode?: boolean | undefined;
   readonly dietFilter?: string | null | undefined;
-  /** Active meal slot filter (`"lunch"`, `"dinner"`, or `null`). */
   readonly slotFilter?: string | null | undefined;
-  /** Whether `"Daily Tiffins"` (`?tiffin=1`) filter is enabled. */
   readonly tiffinOnly?: boolean | undefined;
-  /** Active sort order (`"nearest"`, `"price_asc"`, or `null`). */
   readonly sortBy?: string | null | undefined;
-  /** Number of matching kitchens currently rendered in the directory grid. */
   readonly matchedCount: number;
-  /** Optional active latitude preserved across filter updates. */
   readonly activeLat?: number | null | undefined;
-  /** Optional active longitude preserved across filter updates. */
   readonly activeLng?: number | null | undefined;
-  /** Optional navigation callback useful in isolated component tests alongside router.push. */
   readonly onFiltersNavigate?: ((nextUrl: string) => void | Promise<void>) | undefined;
 }
 
 interface OptimisticDirectoryView {
   readonly filters: DirectoryFilterState;
-  readonly pendingKey: string | null;
+  readonly pendingKey: "verified" | "sheet" | "clear" | null;
 }
 
-const PILL_CLASS = "shrink-0 rounded-[var(--badge-radius)]";
-
-const EMPTY_STATE: DirectoryFilterState = {
-  locality: null,
-  q: "",
-  accepting: false,
-  diet: null,
-  slot: null,
-  tiffin: false,
-  sort: null,
-};
-
 /**
- * Compact filter toolbar keeping `/kitchens` URL query params synced with mobile sheet filters,
- * scrollable dietary/slot/tiffin/accepting pills, optimistic 0ms transitions, reset controls, and live result count.
+ * Compact single-row directory strip rendering strictly `Filters` + `${brandConfig.name} Verified`
+ * alongside live result count and conditional `Clear`, synced with `KitchenFiltersSheet` and URL params.
  */
 export function KitchenDirectoryFilters({
+  localities = [],
   activeLocalitySlug,
   searchQuery,
   acceptingOnly,
+  verifiedOnly = false,
+  vegOnly = false,
+  initialVegMode = false,
   dietFilter = null,
   slotFilter = null,
   tiffinOnly = false,
@@ -79,39 +73,45 @@ export function KitchenDirectoryFilters({
 }: KitchenDirectoryFiltersProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const vegModeStore = useVegMode(initialVegMode);
+  const urlVeg = Boolean(vegOnly || dietFilter === "pure_veg");
+  useSyncUrlVegMode(urlVeg);
 
   const currentState: DirectoryFilterState = {
     locality: activeLocalitySlug,
     q: searchQuery,
     accepting: acceptingOnly,
+    verified: verifiedOnly,
+    veg: urlVeg,
     diet: dietFilter,
     slot: slotFilter,
     tiffin: tiffinOnly,
     sort: sortBy,
   };
-
   const [optimisticView, setOptimisticView] = useOptimistic<OptimisticDirectoryView>({
     filters: currentState,
     pendingKey: null,
   });
 
-  const activeFilterCount = countActiveDirectoryFilters(optimisticView.filters);
-  const quickPills = getQuickDirectoryPills(optimisticView.filters);
+  const effectiveVeg = optimisticView.filters.veg || vegModeStore;
+  const sheetFilterCount = countSheetDirectoryFilters(optimisticView.filters, effectiveVeg);
+  const activeFilterCount = countActiveDirectoryFilters(optimisticView.filters, effectiveVeg);
   const isClearing = isPending && optimisticView.pendingKey === "clear";
+  const isVerifiedPending = isPending && optimisticView.pendingKey === "verified";
   const showClearButton = activeFilterCount > 0 || isClearing;
 
   const navigateFilters = useCallback(
     (
       next: DirectoryFilterState,
       preserveCoords: boolean,
-      pendingKey: string
+      pendingKey: OptimisticDirectoryView["pendingKey"]
     ): Promise<void> | undefined => {
       const targetUrl = buildDirectoryUrl({
         ...next,
         lat: preserveCoords ? activeLat : null,
         lng: preserveCoords ? activeLng : null,
       });
-
       let pending: Promise<void> | undefined;
       startTransition(() => {
         setOptimisticView({ filters: next, pendingKey });
@@ -126,67 +126,81 @@ export function KitchenDirectoryFilters({
     [activeLat, activeLng, onFiltersNavigate, router, setOptimisticView]
   );
 
+  function handleToggleVerified() {
+    void navigateFilters(
+      { ...optimisticView.filters, verified: !optimisticView.filters.verified, veg: effectiveVeg },
+      true,
+      "verified"
+    );
+  }
+
+  function handleApplySheet(draft: KitchenFiltersDraft) {
+    if (draft.veg !== vegModeStore) setVegMode(draft.veg);
+    return navigateFilters({ ...draft, q: searchQuery, diet: null }, !draft.locality, "sheet");
+  }
+
   function handleClearAll() {
+    if (vegModeStore) setVegMode(false);
     clearDeviceLocation();
-    void navigateFilters(EMPTY_STATE, false, "clear");
+    void navigateFilters(EMPTY_DIRECTORY_FILTER_STATE, false, "clear");
   }
 
   return (
     <div
       aria-busy={isPending || undefined}
       data-testid="kitchen-directory-filters"
-      className="border-border-subtle space-y-2.5 border-b pb-3"
+      className="border-border-subtle flex flex-wrap items-center justify-between gap-2 border-b pb-2"
     >
       <div className="flex items-center gap-2">
-        <div className="md:hidden">
-          <MobileFilterSheet
-            dietFilter={optimisticView.filters.diet}
-            slotFilter={optimisticView.filters.slot}
-            tiffinOnly={optimisticView.filters.tiffin}
-            sortBy={optimisticView.filters.sort}
-            onApply={(filters) =>
-              navigateFilters({ ...optimisticView.filters, ...filters }, true, "mobile-filters")
-            }
-          />
-        </div>
-
-        <nav
-          aria-label="Quick directory filters"
-          className="-mx-4 flex min-w-0 flex-1 scrollbar-none items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
+        <Button
+          type="button"
+          variant={sheetFilterCount > 0 ? "secondary" : "outline"}
+          size="md"
+          aria-haspopup="dialog"
+          aria-expanded={sheetOpen}
+          aria-label={sheetFilterCount > 0 ? `Filters, ${sheetFilterCount} active` : "Filters"}
+          onClick={() => setSheetOpen(true)}
+          className="min-h-[var(--control-hit-size)] shrink-0 gap-1.5 rounded-[var(--badge-radius)] px-3.5"
         >
-          {quickPills.map((pill) => {
-            const isPillPending = isPending && optimisticView.pendingKey === pill.id;
-            return (
-              <Button
-                key={pill.id}
-                type="button"
-                variant={pill.active ? "primary" : "outline"}
-                size="md"
-                preventDoubleClick={false}
-                aria-pressed={pill.active}
-                aria-busy={isPillPending || undefined}
-                onClick={() =>
-                  void navigateFilters({ ...optimisticView.filters, ...pill.patch }, true, pill.id)
-                }
-                className={PILL_CLASS}
-              >
-                {isPillPending ? (
-                  <Loader2
-                    aria-hidden="true"
-                    className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none"
-                  />
-                ) : null}
-                <span>{pill.label}</span>
-              </Button>
-            );
-          })}
-        </nav>
+          <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />
+          <span>Filters</span>
+          {sheetFilterCount > 0 ? (
+            <Badge variant="accent" className="tabular-nums-currency">
+              {sheetFilterCount}
+            </Badge>
+          ) : null}
+        </Button>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="md"
+          preventDoubleClick={false}
+          aria-pressed={optimisticView.filters.verified}
+          aria-busy={isVerifiedPending || undefined}
+          onClick={handleToggleVerified}
+          className={cn(
+            "min-h-[var(--control-hit-size)] shrink-0 gap-1.5 rounded-[var(--badge-radius)] px-3.5",
+            optimisticView.filters.verified &&
+              "border-success bg-success-bg text-success hover:bg-success-bg/80"
+          )}
+        >
+          {isVerifiedPending ? (
+            <Loader2
+              aria-hidden="true"
+              className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+            />
+          ) : (
+            <ShieldCheck aria-hidden="true" className="text-success size-4 shrink-0" />
+          )}
+          <span>{brandConfig.name} Verified</span>
+        </Button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         <p
           aria-live="polite"
-          className="text-text-secondary tabular-nums-currency text-xs font-medium"
+          className="text-text-secondary tabular-nums-currency text-xs font-medium whitespace-nowrap"
         >
           {matchedCount} {matchedCount === 1 ? "kitchen" : "kitchens"}
         </p>
@@ -199,25 +213,29 @@ export function KitchenDirectoryFilters({
             disabled={isPending}
             aria-busy={isClearing || undefined}
             onClick={handleClearAll}
-            className="text-text-secondary shrink-0 gap-1.5"
+            className="text-text-secondary min-h-[var(--control-hit-size)] shrink-0 gap-1 rounded-[var(--badge-radius)] px-2.5 text-xs font-semibold"
           >
             {isClearing ? (
               <Loader2
                 aria-hidden="true"
-                className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none"
+                className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
               />
             ) : (
-              <RotateCcw aria-hidden="true" className="size-3.5" />
+              <RotateCcw aria-hidden="true" className="size-3.5 shrink-0" />
             )}
             <span>{isClearing ? "Clearing..." : "Clear"}</span>
-            {!isClearing ? (
-              <Badge variant="neutral" className="tabular-nums-currency">
-                {activeFilterCount}
-              </Badge>
-            ) : null}
           </Button>
         ) : null}
       </div>
+
+      <KitchenFiltersSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        currentFilters={toFiltersDraft(optimisticView.filters, effectiveVeg)}
+        localities={localities}
+        hasCoordinates={typeof activeLat === "number" && typeof activeLng === "number"}
+        onApply={handleApplySheet}
+      />
     </div>
   );
 }

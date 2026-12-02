@@ -28,13 +28,15 @@ export interface ScheduleSlotSummary {
 export interface ScheduleSlotSectionProps {
   /** Schedule entry rendered in this section. */
   readonly schedule: ScheduleSlotSummary;
-  /** Currently active dietary filter (`"all"` shows all items). */
-  readonly dietaryFilter: "all" | DietaryType;
+  /** Currently active multi-select dietary filters (empty shows all items). */
+  readonly selectedDietaryTypes: readonly DietaryType[];
+  /** True when global Veg Mode locks dishes strictly to vegetarian items. */
+  readonly vegOnly?: boolean | undefined;
   /** True when the slot cutoff has passed or kitchen is paused. */
   readonly slotDisabled: boolean;
   /** Selected quantities for items belonging to this schedule. */
   readonly selectedQuantities: Readonly<Record<string, number>> | null;
-  /** Resets active dietary filter to `"all"`. */
+  /** Clears active local dietary chip selection. */
   readonly onResetDietaryFilter: () => void;
   /** Adjusts dish quantity by +1 or -1. */
   readonly onAdjustQuantity: (item: ScheduleMenuItemView, delta: number) => void;
@@ -46,7 +48,8 @@ export interface ScheduleSlotSectionProps {
  */
 export function ScheduleSlotSection({
   schedule,
-  dietaryFilter,
+  selectedDietaryTypes,
+  vegOnly = false,
   slotDisabled,
   selectedQuantities,
   onResetDietaryFilter,
@@ -61,10 +64,11 @@ export function ScheduleSlotSection({
   const cutoffOpen =
     !Number.isNaN(parsedCutoff.getTime()) && isBeforeCutoff(new Date(), parsedCutoff);
   const urgent = cutoffOpen && minutesUntil(new Date(), parsedCutoff) <= 60;
+  const effectiveDietary = vegOnly ? (["veg"] as const) : selectedDietaryTypes;
   const filteredItems =
-    dietaryFilter === "all"
+    effectiveDietary.length === 0
       ? schedule.items
-      : schedule.items.filter((item) => item.dietaryType === dietaryFilter);
+      : schedule.items.filter((item) => effectiveDietary.includes(item.dietaryType));
 
   return (
     <section aria-labelledby={`schedule-heading-${schedule.id}`} className="space-y-2.5">
@@ -109,11 +113,15 @@ export function ScheduleSlotSection({
       {filteredItems.length === 0 ? (
         <div className="bg-surface ring-border-subtle/60 space-y-3 rounded-[var(--card-radius)] p-6 text-center shadow-[var(--shadow-sm)] ring-1">
           <p className="text-text-secondary text-sm">
-            No dishes match the selected dietary filter in this slot.
+            {vegOnly
+              ? "No Pure Veg dishes available in this slot."
+              : "No dishes match the selected dietary filter in this slot."}
           </p>
-          <Button type="button" variant="outline" size="md" onClick={onResetDietaryFilter}>
-            Show all dishes
-          </Button>
+          {!vegOnly ? (
+            <Button type="button" variant="outline" size="md" onClick={onResetDietaryFilter}>
+              Show all dishes
+            </Button>
+          ) : null}
         </div>
       ) : (
         <div className="divide-border-subtle grid grid-cols-1 divide-y">

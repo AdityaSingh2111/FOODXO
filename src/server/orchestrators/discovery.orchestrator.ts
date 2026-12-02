@@ -2,42 +2,21 @@
 // Cross-domain orchestrator combining PostGIS radius discovery, locality fallback, and catalog signals.
 import "server-only";
 
+import { filterAndSortDiscoveryKitchens } from "@/lib/domain/kitchen-discovery";
 import { listPublicKitchenDiscoverySignals } from "@/server/domains/catalog/catalog.service";
 import { listPublicKitchens } from "@/server/domains/kitchens/kitchens.service";
 import { listNearbyActiveKitchens } from "@/server/domains/location/location.service";
 
-import type { TiffinMealSlot, TiffinServiceDays, WeeklyMenu } from "@/lib/validation";
-import type { DietaryType } from "@/lib/validation/catalog.schema";
+import type {
+  DiscoveryKitchenSummary,
+  KitchenDirectoryFilterCriteria,
+  KitchenDirectorySortBy,
+} from "@/lib/domain/kitchen-discovery";
 import type { PublicKitchenDiscoverySignal } from "@/server/domains/catalog/catalog.service";
 import type { ResolvedDiscoveryLocation } from "@/server/domains/location/request-location";
 
-export interface DiscoveryKitchenSummary {
-  readonly id: string;
-  readonly slug: string;
-  readonly displayName: string;
-  readonly description: string;
-  readonly localityId: string;
-  readonly localityName?: string | undefined;
-  readonly isAcceptingOrders: boolean;
-  readonly fssaiNumber: string | null;
-  readonly distanceKm: number | null;
-  readonly nextSlotLabel: string | null;
-  readonly nextCutoffAt: string | null;
-  readonly openSlots: readonly string[];
-  readonly coverImageUrl: string | null;
-  readonly isPureVeg: boolean;
-  readonly isVerifiedChef: boolean;
-  readonly dietaryTypes: readonly DietaryType[];
-  readonly hasTiffinPlans: boolean;
-  readonly lowestPerMealPaise: number | null;
-  readonly weeklyMenuPreview: {
-    readonly planName: string;
-    readonly mealSlot: TiffinMealSlot;
-    readonly serviceDays?: TiffinServiceDays | undefined;
-    readonly menu: WeeklyMenu;
-  } | null;
-  readonly searchableDishes: readonly string[];
-}
+export type { DiscoveryKitchenSummary, KitchenDirectoryFilterCriteria, KitchenDirectorySortBy };
+export { filterAndSortDiscoveryKitchens };
 
 export interface DiscoveryKitchenResult {
   readonly items: readonly DiscoveryKitchenSummary[];
@@ -69,6 +48,7 @@ function mergeSignal(
     readonly localityName?: string | undefined;
     readonly isAcceptingOrders: boolean;
     readonly isPureVeg: boolean;
+    readonly isVerifiedChef: boolean;
     readonly fssaiNumber: string | null;
     readonly distanceKm: number | null;
   },
@@ -82,7 +62,7 @@ function mergeSignal(
     openSlots: s.openSlots,
     coverImageUrl: s.coverImageUrl,
     isPureVeg: base.isPureVeg || s.isPureVeg,
-    isVerifiedChef: s.isVerifiedChef,
+    isVerifiedChef: base.isVerifiedChef || s.isVerifiedChef,
     dietaryTypes: s.dietaryTypes,
     hasTiffinPlans: s.hasTiffinPlans,
     lowestPerMealPaise: s.lowestPerMealPaise,
@@ -121,6 +101,7 @@ export async function loadLocationAwareKitchens(options: {
             localityName: kitchen.locality_name,
             isAcceptingOrders: kitchen.is_accepting_orders,
             isPureVeg: kitchen.is_pure_veg,
+            isVerifiedChef: false,
             fssaiNumber: kitchen.fssai_number,
             distanceKm: kitchen.distance_km,
           },
@@ -149,6 +130,7 @@ export async function loadLocationAwareKitchens(options: {
           localityName: localityNameById?.get(kitchen.locality_id),
           isAcceptingOrders: kitchen.is_accepting_orders,
           isPureVeg: Boolean(kitchen.is_pure_veg),
+          isVerifiedChef: Boolean(kitchen.is_verified_chef),
           fssaiNumber: kitchen.fssai_number,
           distanceKm: null,
         },

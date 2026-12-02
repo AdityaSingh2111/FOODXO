@@ -36,7 +36,7 @@ import { HeaderSearchBar } from "@/features/navigation/header-search-bar";
 import { MarketplaceHeader } from "@/features/navigation/marketplace-header";
 import { VegModeToggle } from "@/features/navigation/veg-mode-toggle";
 import { clearSessionCart, syncSessionCart } from "@/lib/cart/session-cart";
-import { VEG_MODE_COOKIE_NAME } from "@/lib/preferences/veg-mode";
+import { VEG_MODE_COOKIE_NAME, setVegMode } from "@/lib/preferences/veg-mode";
 
 function installDomMocks(matchesMobile: boolean): void {
   const noop = vi.fn();
@@ -211,6 +211,7 @@ describe("GlobalCartDrawer, HeaderSearchBar, and Sliding VegModeToggle", () => {
     expect(refreshMock).toHaveBeenCalledTimes(1);
 
     cleanup();
+    setVegMode(false);
     seedPopulatedCart(1);
     const { baseElement } = render(
       <MarketplaceHeader
@@ -219,6 +220,17 @@ describe("GlobalCartDrawer, HeaderSearchBar, and Sliding VegModeToggle", () => {
       />
     );
     expect(screen.queryByRole("link", { name: "Search" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("veg-mode-feedback")).toBeNull();
+    const headerSwitch = screen.getByRole("switch", { name: "Veg Mode" });
+    fireEvent.click(headerSwitch);
+    const headerToast = screen.getByTestId("veg-mode-feedback");
+    expect(headerToast).toHaveClass("pointer-events-none", "z-[var(--z-toast)]");
+    expect(headerToast).toHaveTextContent("Pure Veg Mode ON · Showing 100% vegetarian kitchens");
+    fireEvent.click(headerSwitch);
+    expect(screen.getByTestId("veg-mode-feedback")).toHaveTextContent(
+      "Veg Mode OFF · Showing all dishes"
+    );
+    expect(await axe(baseElement)).toHaveNoViolations();
     fireEvent.click(screen.getByTestId("header-cart-button"));
     expect(await screen.findByText("Rajma Chawal Bowl")).toBeVisible();
     expect(await axe(baseElement)).toHaveNoViolations();

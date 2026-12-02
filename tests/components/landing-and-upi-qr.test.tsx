@@ -68,14 +68,15 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
       "/kitchens"
     );
     expect(screen.queryByRole("link", { name: "Partner as a Home Chef" })).toBeNull();
-    expect(screen.getByText("1 Neighborhood Live")).toBeInTheDocument();
+    expect(screen.getByText("4 home kitchens cooking")).toBeInTheDocument();
+    expect(screen.queryByText(/Neighborhood Live/i)).toBeNull();
     expect(screen.getByText("FSSAI Verified Kitchens")).toBeVisible();
     expect(screen.getByText("Cooked Fresh per Slot")).toBeVisible();
     expect(screen.getByText("Direct Neighborhood Delivery")).toBeVisible();
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("syncs KitchenDirectoryFilters (accepting toggle, reset) with concise count caption and passes axe", async () => {
+  it("syncs KitchenDirectoryFilters (Verified toggle, reset) with concise count caption and passes axe", async () => {
     const onNavMock = vi.fn();
     const { container } = render(
       <main>
@@ -95,9 +96,9 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
       screen.queryByRole("navigation", { name: "Filter kitchens by locality" })
     ).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Open now" }));
-    expect(onNavMock).toHaveBeenCalledWith("/kitchens?locality=sector-a&accepting=1");
-    expect(pushMock).toHaveBeenCalledWith("/kitchens?locality=sector-a&accepting=1", {
+    fireEvent.click(screen.getByRole("button", { name: `${brandConfig.name} Verified` }));
+    expect(onNavMock).toHaveBeenCalledWith("/kitchens?locality=sector-a&verified=1");
+    expect(pushMock).toHaveBeenCalledWith("/kitchens?locality=sector-a&verified=1", {
       scroll: false,
     });
 

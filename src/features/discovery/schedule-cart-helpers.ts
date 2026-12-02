@@ -8,15 +8,15 @@ import type { SessionCartItemMetadata, SessionCartMetadata } from "@/lib/cart/se
 import type { DietaryType } from "@/lib/validation/catalog.schema";
 
 const MEAL_SLOT_ORDER = ["breakfast", "lunch", "snacks", "dinner"] as const;
+const CANONICAL_DIETARY_ORDER: readonly DietaryType[] = ["veg", "non_veg", "egg"];
 const MS_PER_DAY = 86_400_000;
-
-export type DietaryFilterValue = "all" | DietaryType;
 
 function normalizeMealSlot(mealSlot: string): string {
   return mealSlot.trim().toLowerCase();
 }
 
-function titleCaseSlot(mealSlot: string): string {
+/** Formats a raw meal-slot key (`"breakfast"`) into a clean display label (`"Breakfast"`). */
+export function titleCaseSlot(mealSlot: string): string {
   const normalized = normalizeMealSlot(mealSlot);
   if (!normalized) {
     return "Meal";
@@ -43,6 +43,25 @@ export function getUniqueMealSlots(schedules: readonly ScheduleSlotSummary[]): s
     if (idxB !== -1) return 1;
     return a.localeCompare(b);
   });
+}
+
+/**
+ * Counts dishes per normalized meal slot across schedules (respecting global Veg Mode when active).
+ */
+export function getSlotDishCounts(
+  schedules: readonly ScheduleSlotSummary[],
+  vegOnly = false
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const schedule of schedules) {
+    const normalized = normalizeMealSlot(schedule.mealSlot);
+    if (!normalized) continue;
+    const itemCount = vegOnly
+      ? schedule.items.filter((item) => item.dietaryType === "veg").length
+      : schedule.items.length;
+    counts[normalized] = (counts[normalized] ?? 0) + itemCount;
+  }
+  return counts;
 }
 
 /**
@@ -84,18 +103,18 @@ export function formatScheduleLabel(
 }
 
 /**
- * Builds dietary filter button descriptors, omitting `"Non-Veg"` when no schedule contains it.
+ * Returns dietary classifications present across the kitchen's schedules in `Veg, Non-Veg, Egg` order.
  */
-export function buildDietaryFilterOptions(
+export function getAvailableDietaryTypes(
   schedules: readonly ScheduleSlotSummary[]
-): ReadonlyArray<{ readonly value: DietaryFilterValue; readonly label: string }> {
-  const hasNonVegItems = schedules.some((s) => s.items.some((i) => i.dietaryType === "non_veg"));
-  return [
-    { value: "all", label: "All" },
-    { value: "veg", label: "Pure Veg" },
-    { value: "egg", label: "Egg" },
-    ...(hasNonVegItems ? [{ value: "non_veg" as const, label: "Non-Veg" }] : []),
-  ];
+): readonly DietaryType[] {
+  const present = new Set<DietaryType>();
+  for (const schedule of schedules) {
+    for (const item of schedule.items) {
+      present.add(item.dietaryType);
+    }
+  }
+  return CANONICAL_DIETARY_ORDER.filter((type) => present.has(type));
 }
 
 /**

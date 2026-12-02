@@ -11,6 +11,8 @@ export interface DietaryMarkProps extends Omit<React.ComponentProps<"span">, "ch
   dietaryType: DietaryType;
   /** Renders the visible text label beside the symbol so meaning never depends on colour alone. */
   showLabel?: boolean | undefined;
+  /** Marks the symbol purely decorative when embedded inside an already-labelled button. */
+  decorative?: boolean | undefined;
   /** Symbol footprint (`sm` or `md`). */
   size?: DietaryMarkSize | undefined;
 }
@@ -65,6 +67,7 @@ const SYMBOL_SIZE_CLASSES: Record<DietaryMarkSize, string> = {
 export function DietaryMark({
   dietaryType,
   showLabel = true,
+  decorative = false,
   size = "sm",
   className,
   ...props
@@ -74,8 +77,9 @@ export function DietaryMark({
   return (
     <span className={cn("inline-flex items-center gap-1.5", className)} {...props}>
       <span
-        role="img"
-        aria-label={meta.accessibleLabel}
+        {...(decorative
+          ? { "aria-hidden": true }
+          : { role: "img", "aria-label": meta.accessibleLabel })}
         className={cn(
           "bg-bg inline-flex shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2",
           BOX_SIZE_CLASSES[size],

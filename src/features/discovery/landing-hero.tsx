@@ -16,9 +16,9 @@ export interface LandingLocalityPill {
 }
 
 export interface LandingHeroProps {
-  /** Active service localities used strictly for the live neighborhood pill. */
+  /** @deprecated Locality count is no longer shown in the hero; kept optional for caller compatibility. */
   readonly localities?: readonly LandingLocalityPill[] | undefined;
-  /** Optional count of verified public kitchens shown when localities aren't passed. */
+  /** Count of active approved kitchens displayed in the hero live status pill. */
   readonly activeKitchenCount?: number | undefined;
 }
 
@@ -26,14 +26,11 @@ export interface LandingHeroProps {
  * Compact, high-appetite consumer banner featuring real homestyle platter photography above the
  * mobile fold behind a warm dark scrim, transitioning to an edge-to-edge split on `lg+` screens.
  */
-export function LandingHero({ localities = [], activeKitchenCount }: LandingHeroProps) {
-  const localityCount = localities.length;
+export function LandingHero({ activeKitchenCount }: LandingHeroProps) {
   const liveLabel =
-    localityCount > 0
-      ? `${localityCount} ${localityCount === 1 ? "Neighborhood" : "Neighborhoods"} Live`
-      : activeKitchenCount !== undefined && activeKitchenCount > 0
-        ? `${activeKitchenCount} ${activeKitchenCount === 1 ? "Verified Kitchen" : "Verified Kitchens"} Live`
-        : "Cooked Fresh Daily";
+    activeKitchenCount !== undefined && activeKitchenCount > 0
+      ? `${activeKitchenCount} ${activeKitchenCount === 1 ? "home kitchen cooking" : "home kitchens cooking"}`
+      : "Cooked Fresh Daily";
 
   return (
     <section

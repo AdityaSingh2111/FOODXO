@@ -191,11 +191,19 @@ describe("Prompt 12-A / 17-A ScheduleCartBuilder Split-Pane & Free-Delivery Bag"
     act(() => clearSessionCart());
     expect(screen.getByText("Your bag is empty")).toBeInTheDocument();
 
-    clickBtn("Pure Veg");
+    expect(screen.getByRole("tab", { name: "All Meals" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^All$/i })).toBeNull();
+
+    clickBtn("Veg");
+    expect(getBtn("Veg")).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText("Anda Curry Bowl")).not.toBeInTheDocument();
     clickBtn("Egg");
+    expect(getBtn("Egg")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Anda Curry Bowl")).toBeInTheDocument();
-    clickBtn("All");
+    clickBtn("Veg");
+    clickBtn("Egg");
+    expect(getBtn("Veg")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Paneer Bhurji Thali")).toBeInTheDocument();
 
     const dinnerTab = screen.getByRole("tab", { name: /dinner/i });
     fireEvent.mouseDown(dinnerTab, { button: 0 });

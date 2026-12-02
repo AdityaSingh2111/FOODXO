@@ -55,23 +55,76 @@ describe("Prompt 24-C Sprint 3 Storefront Cover, Filters & Dish Detail Sheet", (
     expect(await axe(baseElement)).toHaveNoViolations();
   });
 
-  it("hides redundant dietary group in StorefrontMenuFilters when only All remains", async () => {
-    const { container } = render(
+  it("renders All Meals slot tabs + FSSAI dietary chips with zero All buttons and locks Veg under vegOnly", async () => {
+    const onToggle = vi.fn();
+    const { container, rerender } = render(
       <Tabs defaultValue="all">
         <StorefrontMenuFilters
-          uniqueSlots={["lunch", "dinner"]}
-          dietaryOptions={[{ value: "all", label: "All" }]}
-          dietaryFilter="all"
-          onDietaryChange={vi.fn()}
+          uniqueSlots={["breakfast", "lunch", "dinner"]}
+          slotDishCounts={{ breakfast: 2, lunch: 4, dinner: 3 }}
+          availableDietaryTypes={["veg", "non_veg", "egg"]}
+          selectedDietaryTypes={["veg", "egg"]}
+          onToggleDietary={onToggle}
         />
-        <TabsContent value="all">All</TabsContent>
+        <TabsContent value="all">All Meals panel</TabsContent>
+        <TabsContent value="breakfast">Breakfast</TabsContent>
         <TabsContent value="lunch">Lunch</TabsContent>
         <TabsContent value="dinner">Dinner</TabsContent>
       </Tabs>
     );
 
     expect(screen.getByRole("tablist", { name: "Meal slot filter" })).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Dietary filter" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "All Meals" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Lunch (4)" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^All$/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Veg" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Non-Veg" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+    expect(screen.getByRole("button", { name: "Egg" })).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Non-Veg" }));
+    expect(onToggle).toHaveBeenCalledWith("non_veg");
+    expect(await axe(container)).toHaveNoViolations();
+
+    rerender(
+      <Tabs defaultValue="all">
+        <StorefrontMenuFilters
+          uniqueSlots={["lunch", "dinner"]}
+          availableDietaryTypes={["veg", "non_veg", "egg"]}
+          selectedDietaryTypes={[]}
+          vegOnly
+          onToggleDietary={onToggle}
+        />
+        <TabsContent value="all">All Meals panel</TabsContent>
+        <TabsContent value="lunch">Lunch</TabsContent>
+        <TabsContent value="dinner">Dinner</TabsContent>
+      </Tabs>
+    );
+
+    const lockedVeg = screen.getByRole("button", { name: "Veg" });
+    expect(lockedVeg).toHaveAttribute("aria-pressed", "true");
+    expect(lockedVeg).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Non-Veg" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Egg" })).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+
+    rerender(
+      <Tabs defaultValue="all">
+        <StorefrontMenuFilters
+          uniqueSlots={["lunch", "dinner"]}
+          availableDietaryTypes={["veg"]}
+          selectedDietaryTypes={[]}
+          vegOnly={false}
+          onToggleDietary={onToggle}
+        />
+        <TabsContent value="all">All Meals panel</TabsContent>
+        <TabsContent value="lunch">Lunch</TabsContent>
+        <TabsContent value="dinner">Dinner</TabsContent>
+      </Tabs>
+    );
+    expect(screen.queryByRole("group", { name: "Dietary filter" })).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
   });
 

@@ -136,10 +136,10 @@ describe("Prompt 17-B UX Polish, Clean Badges, Hero Motion & Loading Skeletons",
 
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((tab) => tab.textContent?.trim().toLowerCase())).toEqual([
-      "all",
-      "breakfast",
-      "lunch",
-      "dinner",
+      "all meals",
+      "breakfast (2)",
+      "lunch (2)",
+      "dinner (2)",
     ]);
 
     expect(screen.getByRole("heading", { level: 2, name: "Today · Lunch" })).toBeInTheDocument();
@@ -204,6 +204,7 @@ describe("Prompt 17-B UX Polish, Clean Badges, Hero Motion & Loading Skeletons",
         />
       </main>
     );
+    expect(heroRender.getByText("2 home kitchens cooking")).toBeInTheDocument();
     expect(heroRender.container.querySelectorAll(".hero-enter").length).toBeGreaterThanOrEqual(3);
     expect(heroRender.container.querySelector(".hero-platter-float")).toBeNull();
     expect(await axe(heroRender.container)).toHaveNoViolations();

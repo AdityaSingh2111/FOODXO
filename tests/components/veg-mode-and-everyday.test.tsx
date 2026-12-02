@@ -2,8 +2,8 @@
 // tests/components/veg-mode-and-everyday.test.tsx
 // Component & vitest-axe WCAG tests for Pure Veg Mode, 7-day everyday tiffins, skip caps, and 3-slot prep.
 
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
 const { pushMock, refreshMock, toggleSkipMock, markDeliveredMock } = vi.hoisted(() => ({
@@ -62,22 +62,46 @@ describe("Pure Veg Mode, 7-day everyday menus & 3-slot chef tools", () => {
     document.cookie = `${VEG_MODE_COOKIE_NAME}=; path=/; max-age=0`;
   });
 
-  it("toggles VegModeToggle across localStorage/cookie and dismisses VegModeBanner with 0 axe violations", async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    cleanup();
+  });
+
+  it("toggles VegModeToggle across localStorage/cookie, shows auto-dismissing feedback toast, and dismisses VegModeBanner with 0 axe violations", async () => {
     expect(parseVegModeCookie("1")).toBe(true);
     expect(parseVegModeCookie("0")).toBe(false);
     expect(parseVegModeCookie(undefined)).toBe(false);
 
-    const { container: toggleContainer } = render(<VegModeToggle />);
+    vi.useFakeTimers();
+    const { container: toggleContainer, unmount } = render(<VegModeToggle />);
     const toggle = screen.getByRole("switch", { name: "Veg Mode" });
     expect(toggle).toHaveAttribute("aria-checked", "false");
     expect(toggle).toHaveTextContent("VEG");
-    expect(await axe(toggleContainer)).toHaveNoViolations();
+    expect(screen.queryByTestId("veg-mode-feedback")).toBeNull();
 
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-checked", "true");
     expect(window.localStorage.getItem(VEG_MODE_COOKIE_NAME)).toBe("1");
     expect(document.cookie).toContain(`${VEG_MODE_COOKIE_NAME}=1`);
     expect(refreshMock).toHaveBeenCalledTimes(1);
+    const toastOn = screen.getByRole("status");
+    expect(toastOn).toHaveAttribute("aria-live", "polite");
+    expect(toastOn).toHaveTextContent("Pure Veg Mode ON · Showing 100% vegetarian kitchens");
+
+    // Rapid second toggle resets timer and flips feedback text cleanly.
+    act(() => vi.advanceTimersByTime(1200));
+    expect(screen.getByTestId("veg-mode-feedback")).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(screen.getByRole("status")).toHaveTextContent("Veg Mode OFF · Showing all dishes");
+
+    act(() => vi.advanceTimersByTime(1200));
+    expect(screen.getByTestId("veg-mode-feedback")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(850));
+    expect(screen.queryByTestId("veg-mode-feedback")).toBeNull();
+
+    vi.useRealTimers();
+    expect(await axe(toggleContainer)).toHaveNoViolations();
+    unmount();
 
     setVegMode(true);
     const { container: bannerContainer } = render(<VegModeBanner initialVegMode />);

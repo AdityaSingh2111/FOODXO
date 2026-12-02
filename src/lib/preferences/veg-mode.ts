@@ -2,7 +2,7 @@
 // Client-only Pure Veg Mode store synchronizing boolean preference across localStorage, cookie, and React.
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import {
   VEG_MODE_COOKIE_NAME,
@@ -92,4 +92,23 @@ export function toggleVegMode(): boolean {
 /** React hook subscribing to Pure Veg Mode without SSR hydration mismatches. */
 export function useVegMode(initialValue = false): boolean {
   return useSyncExternalStore(subscribeToVegMode, getVegModeSnapshot, () => initialValue);
+}
+
+/** Syncs URL `?veg=1` deep links and browser Back/Forward transitions into Pure Veg Mode store. */
+export function useSyncUrlVegMode(urlVeg: boolean): void {
+  const prevUrlVegRef = useRef(urlVeg);
+  const initializedRef = useRef(false);
+
+  useEffect(() => {
+    const prevUrlVeg = prevUrlVegRef.current;
+    prevUrlVegRef.current = urlVeg;
+    if (!initializedRef.current) {
+      initializedRef.current = true;
+      if (urlVeg) setVegMode(true);
+      return;
+    }
+    if (urlVeg !== prevUrlVeg) {
+      setVegMode(urlVeg);
+    }
+  }, [urlVeg]);
 }

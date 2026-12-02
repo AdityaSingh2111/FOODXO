@@ -34,23 +34,19 @@ test.describe("Prompt 15-E / 17-A Flagship Discovery UI/UX", () => {
     await expect(page).toHaveURL(/\/kitchens$/);
     await expect(page.getByRole("heading", { name: "Spice Hearth Home Kitchen" })).toBeVisible();
 
-    // 2. Tiffin Plans filter narrows to kitchens offering recurring tiffin subscriptions
+    // 2. Tiffin Plans filter via KitchenFiltersSheet narrows to kitchens offering recurring tiffin subscriptions
+    const filtersTrigger = page.getByRole("button", { name: /^Filters/ });
+    await expect(filtersTrigger).toBeVisible();
     if (isMobile) {
-      const filtersTrigger = page.getByRole("button", { name: /^Filters/ });
-      await expect(filtersTrigger).toBeVisible();
       const box = await filtersTrigger.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-      await filtersTrigger.click();
-
-      const sheet = page.getByTestId("mobile-filter-sheet");
-      await expect(sheet).toBeVisible();
-      await sheet.getByRole("button", { name: "Daily Tiffins" }).click();
-      await sheet.getByRole("button", { name: "Show Kitchens" }).click();
-    } else {
-      const tiffinPill = page.getByRole("button", { name: "Daily Tiffins" });
-      await expect(tiffinPill).toBeVisible();
-      await tiffinPill.click();
     }
+    await filtersTrigger.click();
+
+    const sheet = page.getByTestId("kitchen-filters-sheet");
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("button", { name: "Daily Tiffins available" }).click();
+    await page.getByRole("button", { name: "Apply Filters" }).click();
 
     await expect(page).toHaveURL(/tiffin=1/);
     await expect(page.getByRole("heading", { name: "Tiffin Ghar Kitchen" })).toBeVisible();
@@ -70,14 +66,14 @@ test.describe("Prompt 15-E / 17-A Flagship Discovery UI/UX", () => {
     page,
   }) => {
     await page.goto("/kitchens");
-    await expect(page.getByRole("button", { name: "Open now" })).toBeVisible();
+    await page.getByRole("button", { name: /^Filters/ }).click();
+    const sheet = page.getByTestId("kitchen-filters-sheet");
+    await expect(sheet).toBeVisible();
 
-    await page.getByRole("button", { name: "Lunch" }).click();
+    await sheet.getByRole("button", { name: "Lunch" }).click();
+    await page.getByRole("button", { name: "Apply Filters" }).click();
     await expect(page).toHaveURL(/slot=lunch/);
-    await expect(page.getByRole("button", { name: "Lunch" })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
+    await expect(page.getByRole("button", { name: /^Filters, 1 active/ })).toBeVisible();
 
     const resetBtn = page.getByRole("button", { name: /^Clear/i }).first();
     await expect(resetBtn).toBeVisible();

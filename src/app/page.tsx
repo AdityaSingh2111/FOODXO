@@ -60,13 +60,18 @@ export default async function HomePage() {
   const discovery = await loadLocationAwareKitchens({
     location: resolvedLocation,
     localityNameById: localityById,
-    limit: vegModeActive ? 30 : 6,
+    limit: 50,
   }).catch(() => ({ items: [], isRadiusFiltered: false, isUnserviceable: false }));
 
   const filteredItems = vegModeActive
     ? discovery.items.filter((kitchen) => kitchen.isPureVeg)
     : discovery.items;
   const featuredKitchens = filteredItems.slice(0, 6);
+  const heroKitchenCount = discovery.isUnserviceable
+    ? 0
+    : discovery.isRadiusFiltered
+      ? filteredItems.length
+      : visibleKitchens.length;
   const organizationJsonLd = buildOrganizationJsonLd();
   const hasWaitlistRequest =
     resolvedLocation && discovery.isUnserviceable && session
@@ -85,10 +90,7 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationJsonLd) }}
       />
-      <LandingHero
-        localities={localities.map((loc) => ({ id: loc.id, slug: loc.slug, name: loc.name }))}
-        activeKitchenCount={visibleKitchens.length}
-      />
+      <LandingHero activeKitchenCount={heroKitchenCount} />
 
       <CravingChipsRail />
 
