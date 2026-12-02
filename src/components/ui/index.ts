@@ -65,6 +65,9 @@ export type { InputProps } from "./input";
 export { LinkPendingOverlay, LinkPendingPulse, LinkPendingSpinner } from "./link-pending-indicator";
 export type { LinkPendingIndicatorProps } from "./link-pending-indicator";
 
+export { PendingActionLink } from "./pending-action-link";
+export type { PendingActionLinkProps } from "./pending-action-link";
+
 export { NavigationShell } from "./navigation-shell";
 export type { NavigationItem, NavigationShellProps } from "./navigation-shell";
 

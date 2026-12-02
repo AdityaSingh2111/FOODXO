@@ -21,6 +21,7 @@ import type { GuidelinesChecklist, KycDocKeys } from "@/lib/validation";
 
 export interface ChefOnboardingWizardProps {
   readonly initialApplication: ChefApplicationView | null;
+  readonly storageAvailable?: boolean | undefined;
   readonly localities: readonly PartnerLocalityOption[];
   readonly onSubmitted: (submitted: ChefApplicationView) => void;
 }
@@ -28,6 +29,7 @@ export interface ChefOnboardingWizardProps {
 /** Multi-step self-serve chef partner onboarding wizard rendered on `/partner/apply`. */
 export function ChefOnboardingWizard({
   initialApplication,
+  storageAvailable = true,
   localities,
   onSubmitted,
 }: ChefOnboardingWizardProps) {
@@ -190,6 +192,7 @@ export function ChefOnboardingWizard({
         ) : step === 3 ? (
           <PartnerKycStep
             kycDocKeys={kycDocKeys}
+            storageAvailable={storageAvailable}
             onUpdateKey={(field, key) => setKycDocKeys((prev) => ({ ...prev, [field]: key }))}
           />
         ) : (

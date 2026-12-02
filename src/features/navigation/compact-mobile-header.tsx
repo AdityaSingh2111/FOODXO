@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { PendingActionLink } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { MobileAccountTrigger } from "@/features/navigation/mobile-account-trigger";
@@ -98,13 +99,14 @@ export function CompactMobileHeader({
       <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
           {config.backHref ? (
-            <Link
+            <PendingActionLink
               href={config.backHref}
               aria-label={config.backLabel ?? "Back"}
+              spinnerPlacement="replace"
               className="text-text-primary hover:bg-surface-muted focus-visible:outline-focus-ring inline-flex size-[var(--control-hit-size)] shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <ArrowLeft aria-hidden="true" className="size-4" />
-            </Link>
+            </PendingActionLink>
           ) : showEditorialMark ? (
             <Link
               href={routes.public.home}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { PendingActionLink } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { InstallAppTrigger } from "@/features/pwa/install-app-trigger";
@@ -52,12 +53,12 @@ export function BrandFooter({ compact = false, hasBottomNav = true, className }:
       >
         <BrandLogo variant="wordmark" size="sm" showTagline />
         <p className="text-text-tertiary leading-snug">{brandConfig.supportingMessage}</p>
-        <Link
+        <PendingActionLink
           href={routes.public.home}
-          className="text-text-link hover:text-primary-hover focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="text-text-link hover:text-primary-hover focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center gap-1.5 font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           Back to marketplace
-        </Link>
+        </PendingActionLink>
       </footer>
     );
   }
@@ -114,9 +115,18 @@ export function BrandFooter({ compact = false, hasBottomNav = true, className }:
               >
                 {HELP_LEGAL_LINKS.map((item) => (
                   <li key={item.href}>
-                    <Link href={item.href} className={FOOTER_LINK_CLASS}>
-                      {item.label}
-                    </Link>
+                    {item.href === routes.public.partner ? (
+                      <PendingActionLink
+                        href={item.href}
+                        className={cn(FOOTER_LINK_CLASS, "gap-1.5")}
+                      >
+                        {item.label}
+                      </PendingActionLink>
+                    ) : (
+                      <Link href={item.href} className={FOOTER_LINK_CLASS}>
+                        {item.label}
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>

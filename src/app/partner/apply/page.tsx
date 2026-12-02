@@ -1,8 +1,6 @@
 // src/app/partner/apply/page.tsx
 // Authenticated /partner/apply onboarding route gating login cleanly and loading wizard vs KYC tracker.
-import Link from "next/link";
-
-import { Button } from "@/components/ui";
+import { Button, PendingActionLink } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { PartnerApplyClient } from "@/features/partner/partner-apply-client";
@@ -11,6 +9,7 @@ import { requireAuthenticatedUser } from "@/server/auth/session";
 import {
   getCurrentUserChefApplication,
   getCurrentUserOwnedKitchen,
+  isPartnerKycStorageConfigured,
 } from "@/server/domains/kitchens/partner-onboarding.service";
 import { listActiveLocalities } from "@/server/domains/localities/localities.service";
 
@@ -34,6 +33,7 @@ export default async function PartnerApplyPage() {
     getCurrentUserOwnedKitchen(),
     listActiveLocalities(),
   ]);
+  const storageAvailable = isPartnerKycStorageConfigured();
 
   return (
     <AuthenticatedMarketplaceShell
@@ -49,13 +49,14 @@ export default async function PartnerApplyPage() {
       <div className="space-y-0 lg:space-y-6">
         <div className="hidden flex-wrap items-center justify-between gap-2 lg:flex">
           <Button asChild variant="ghost" size="md" className="px-2">
-            <Link href={routes.public.partner}>← Partner overview</Link>
+            <PendingActionLink href={routes.public.partner}>← Partner overview</PendingActionLink>
           </Button>
         </div>
 
         <PartnerApplyClient
           application={application}
           existingKitchen={existingKitchen}
+          storageAvailable={storageAvailable}
           localities={localities.map((l) => ({
             id: l.id,
             name: l.name,

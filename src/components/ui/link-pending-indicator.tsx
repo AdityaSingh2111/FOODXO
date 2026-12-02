@@ -28,7 +28,7 @@ function resolveLinkStatusHook(): () => { readonly pending: boolean } {
  * Safely resolves Next.js 16 `useLinkStatus()` while falling back gracefully when
  * component test mocks of `next/link` omit the `useLinkStatus` export.
  */
-function useSafeLinkStatus(): { readonly pending: boolean } {
+export function useSafeLinkStatus(): { readonly pending: boolean } {
   const resolvedHook = resolveLinkStatusHook();
   return resolvedHook();
 }
@@ -36,13 +36,15 @@ function useSafeLinkStatus(): { readonly pending: boolean } {
 export interface LinkPendingIndicatorProps {
   /** Optional class overrides applied to the rendered indicator element. */
   readonly className?: string | undefined;
+  /** Skip the 100ms anti-flash delay so action CTAs show instant (< 50ms) feedback. */
+  readonly instant?: boolean | undefined;
 }
 
 /**
  * Subtle inline spinner for `<Link>` descendants while Next.js navigation is pending.
- * Delays appearance by 100ms via CSS keyframes so instant prefetched transitions never flash.
+ * Delays appearance by 100ms via CSS keyframes by default so instant prefetched transitions never flash.
  */
-export function LinkPendingSpinner({ className }: LinkPendingIndicatorProps) {
+export function LinkPendingSpinner({ className, instant = false }: LinkPendingIndicatorProps) {
   const { pending } = useSafeLinkStatus();
 
   if (!pending) {
@@ -53,7 +55,11 @@ export function LinkPendingSpinner({ className }: LinkPendingIndicatorProps) {
     <span
       role="status"
       aria-label="Navigating"
-      className={cn("link-pending-reveal inline-flex shrink-0 items-center", className)}
+      className={cn(
+        !instant && "link-pending-reveal",
+        "inline-flex shrink-0 items-center",
+        className
+      )}
     >
       <Loader2 aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
     </span>

@@ -1,9 +1,16 @@
 // src/app/partner/page.tsx
 // Public /partner home-chef onboarding landing page highlighting benefits, kitchen standards, and apply CTA.
 import { CalendarCheck2, CheckCircle2, ChefHat, ShieldCheck, Wallet } from "lucide-react";
-import Link from "next/link";
 
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  PendingActionLink,
+} from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
@@ -46,11 +53,6 @@ export default async function PartnerLandingPage() {
         backHref: routes.public.home,
         backLabel: "Back to home",
         showAccount: false,
-        rightSlot: (
-          <Button asChild size="md">
-            <Link href={routes.public.partnerApply}>Apply</Link>
-          </Button>
-        ),
       }}
     >
       <div className="space-y-5 sm:space-y-8">
@@ -58,7 +60,7 @@ export default async function PartnerLandingPage() {
           aria-labelledby="partner-hero-heading"
           className="border-border-subtle from-primary-subtle via-surface to-bg rounded-[var(--card-radius)] border bg-gradient-to-br p-4 sm:p-8"
         >
-          <div className="max-w-3xl space-y-2.5 sm:space-y-4">
+          <div className="max-w-3xl space-y-2 sm:space-y-4">
             <Badge variant="accent" className="hidden gap-1.5 sm:inline-flex">
               <ChefHat aria-hidden="true" className="size-3.5" />
               <span>{brandConfig.name} Home Chef Network</span>
@@ -78,10 +80,12 @@ export default async function PartnerLandingPage() {
 
             <div className="flex flex-wrap items-center gap-2.5 pt-0.5 sm:gap-3 sm:pt-1">
               <Button asChild size="lg">
-                <Link href={routes.public.partnerApply}>Apply as a Home Chef</Link>
+                <PendingActionLink href={routes.public.partnerApply}>
+                  Apply as a Home Chef
+                </PendingActionLink>
               </Button>
               <Button asChild variant="outline" size="lg">
-                <Link href={routes.chef.dashboard}>Open Chef Portal</Link>
+                <PendingActionLink href={routes.chef.dashboard}>Open Chef Portal</PendingActionLink>
               </Button>
             </div>
           </div>
@@ -145,7 +149,9 @@ export default async function PartnerLandingPage() {
 
           <div className="pt-1">
             <Button asChild size="lg">
-              <Link href={routes.public.partnerApply}>Start 4-Step Chef Application</Link>
+              <PendingActionLink href={routes.public.partnerApply}>
+                Start 4-Step Chef Application
+              </PendingActionLink>
             </Button>
           </div>
         </section>

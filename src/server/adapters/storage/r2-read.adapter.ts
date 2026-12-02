@@ -4,9 +4,15 @@ import "server-only";
 
 import { createHash, createHmac } from "node:crypto";
 
-import { AppError } from "@/lib/errors/app-error";
-
 import { assertSafeObjectKey, resolveR2Credentials } from "./r2.adapter";
+
+const R2_ACCOUNT_ID_REGEX = /^[a-zA-Z0-9_-]{8,64}$/;
+const R2_BUCKET_NAME_REGEX = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
+const PLACEHOLDER_R2_VALUES = new Set([
+  "your-r2-account-id-here",
+  "your-r2-access-key-id-here",
+  "your-r2-secret-access-key-here",
+]);
 
 function encodeRfc3986(value: string): string {
   return encodeURIComponent(value).replace(
@@ -23,21 +29,21 @@ function hmacSha256(key: string | Buffer, data: string): Buffer {
   return createHmac("sha256", key).update(data, "utf8").digest();
 }
 
-/** Issues a 180s presigned R2 GET URL, or `null` if local R2 storage credentials are unconfigured. */
+/** Issues a 180s presigned R2 GET URL, or `null` if storage credentials are unconfigured or invalid. */
 export function tryCreateR2PresignedGetUrl(
   objectKey: string,
   expiresInSeconds = 180
 ): string | null {
   const safeKey = assertSafeObjectKey(objectKey);
+  if (!isR2StorageConfigured()) {
+    return null;
+  }
 
   let credentials: ReturnType<typeof resolveR2Credentials>;
   try {
     credentials = resolveR2Credentials();
-  } catch (err) {
-    if (err instanceof AppError && err.message.includes("not configured")) {
-      return null;
-    }
-    throw err;
+  } catch {
+    return null;
   }
 
   const now = new Date();
@@ -86,11 +92,21 @@ export function tryCreateR2PresignedGetUrl(
   return `https://${host}${canonicalUri}?${canonicalQueryString}&X-Amz-Signature=${signature}`;
 }
 
-/** Checks cleanly whether R2 private bucket credentials are configured in the server env. */
+/** Checks cleanly whether R2 private bucket credentials are configured and non-placeholder. */
 export function isR2StorageConfigured(): boolean {
   try {
-    resolveR2Credentials();
-    return true;
+    const credentials = resolveR2Credentials();
+    if (
+      PLACEHOLDER_R2_VALUES.has(credentials.accountId) ||
+      PLACEHOLDER_R2_VALUES.has(credentials.accessKeyId) ||
+      PLACEHOLDER_R2_VALUES.has(credentials.secretAccessKey)
+    ) {
+      return false;
+    }
+    return (
+      R2_ACCOUNT_ID_REGEX.test(credentials.accountId) &&
+      R2_BUCKET_NAME_REGEX.test(credentials.bucketName)
+    );
   } catch {
     return false;
   }

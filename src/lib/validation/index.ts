@@ -115,11 +115,13 @@ export type {
 export {
   CHEF_APPLICATION_STATUSES,
   GUIDELINES_KEYS,
+  KYC_UPLOAD_MIME_TYPES,
   PARTNER_KYC_SLOTS,
   chefApplicationSchema,
   guidelinesChecklistSchema,
   kycDocKeysSchema,
   markMealDeliveredSchema,
+  normalizeKycContentType,
   partnerKycUploadRequestSchema,
   reviewChefApplicationSchema,
 } from "./partner.schema";
@@ -143,6 +145,7 @@ export type {
   GuidelinesChecklist,
   GuidelinesChecklistKey,
   KycDocKeys,
+  KycUploadMimeType,
   MarkMealDeliveredInput,
   PartnerKycSlot,
   PartnerKycUploadRequestInput,

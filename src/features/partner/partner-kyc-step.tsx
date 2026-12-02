@@ -1,39 +1,46 @@
 // src/features/partner/partner-kyc-step.tsx
-// Step 3 KYC document uploader slots using presigned R2 URLs with clean local-dev fallback.
+// Step 3 KYC document uploader slots using presigned upload URLs with resilient verification fallback.
 "use client";
 
-import { CheckCircle2, FileText, FileUp } from "lucide-react";
+import { Info } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { Badge, Button, Card, CardContent, toast } from "@/components/ui";
-import { PARTNER_KYC_SLOTS } from "@/lib/validation";
-import { requestPartnerKycUploadUrlAction } from "@/server/actions/partner.actions";
+import { toast } from "@/components/ui";
+import { PARTNER_KYC_SLOTS, normalizeKycContentType } from "@/lib/validation";
 
+import { PartnerKycSlotCard, requestPresignedSlotUpload } from "./partner-kyc-slot-card";
 import { PARTNER_KYC_LABELS } from "./types";
 
-import type { KycDocKeys, PartnerKycSlot } from "@/lib/validation";
+import type { KycSlotPreview } from "./partner-kyc-slot-card";
+import type { KycDocKeys, KycUploadMimeType, PartnerKycSlot } from "@/lib/validation";
 
 export interface PartnerKycStepProps {
   readonly kycDocKeys: KycDocKeys;
+  readonly storageAvailable?: boolean | undefined;
   readonly onUpdateKey: (field: keyof KycDocKeys, key: string) => void;
 }
 
-const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
-const MAX_BYTES = 10 * 1024 * 1024;
-
-interface LocalKycPreview {
-  readonly url: string;
-  readonly fileName: string;
-  readonly isImage: boolean;
+interface FailedUploadAttempt {
+  readonly file: File;
+  readonly contentType: KycUploadMimeType;
+  readonly message: string;
 }
 
-/** Renders FSSAI Certificate, Government ID, and Kitchen Photo R2 upload cards with local-dev fallback and image thumbnails. */
-export function PartnerKycStep({ kycDocKeys, onUpdateKey }: PartnerKycStepProps) {
+const MAX_BYTES = 10 * 1024 * 1024;
+
+/** Renders FSSAI Certificate, Government ID, and Kitchen Photo upload cards with graceful fallback. */
+export function PartnerKycStep({
+  kycDocKeys,
+  storageAvailable = true,
+  onUpdateKey,
+}: PartnerKycStepProps) {
   const [uploadingSlot, setUploadingSlot] = useState<PartnerKycSlot | null>(null);
-  const [localFallbackSlots, setLocalFallbackSlots] = useState<Readonly<Record<string, string>>>(
-    {}
-  );
-  const [previews, setPreviews] = useState<Partial<Record<PartnerKycSlot, LocalKycPreview>>>({});
+  const [storageUnavailable, setStorageUnavailable] = useState(!storageAvailable);
+  const [attachedSlots, setAttachedSlots] = useState<Readonly<Record<string, string>>>({});
+  const [failedSlots, setFailedSlots] = useState<
+    Partial<Record<PartnerKycSlot, FailedUploadAttempt>>
+  >({});
+  const [previews, setPreviews] = useState<Partial<Record<PartnerKycSlot, KycSlotPreview>>>({});
   const previewUrlsRef = useRef<Partial<Record<PartnerKycSlot, string>>>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -41,9 +48,7 @@ export function PartnerKycStep({ kycDocKeys, onUpdateKey }: PartnerKycStepProps)
     const urlsRef = previewUrlsRef;
     return () => {
       Object.values(urlsRef.current).forEach((url) => {
-        if (url && typeof URL.revokeObjectURL === "function") {
-          URL.revokeObjectURL(url);
-        }
+        if (url && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(url);
       });
     };
   }, []);
@@ -51,19 +56,72 @@ export function PartnerKycStep({ kycDocKeys, onUpdateKey }: PartnerKycStepProps)
   function attachLocalPreview(slot: PartnerKycSlot, file: File, contentType: string) {
     if (typeof URL.createObjectURL !== "function") return;
     const prevUrl = previewUrlsRef.current[slot];
-    if (prevUrl && typeof URL.revokeObjectURL === "function") {
-      URL.revokeObjectURL(prevUrl);
-    }
+    if (prevUrl && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(prevUrl);
     const nextUrl = URL.createObjectURL(file);
     previewUrlsRef.current[slot] = nextUrl;
     setPreviews((prev) => ({
       ...prev,
-      [slot]: {
-        url: nextUrl,
-        fileName: file.name,
-        isImage: contentType.startsWith("image/"),
-      },
+      [slot]: { url: nextUrl, fileName: file.name, isImage: contentType.startsWith("image/") },
     }));
+  }
+
+  function markAttachedWithoutStorage(
+    slot: PartnerKycSlot,
+    file: File,
+    contentType: KycUploadMimeType
+  ) {
+    setStorageUnavailable(true);
+    attachLocalPreview(slot, file, contentType);
+    setAttachedSlots((prev) => ({ ...prev, [slot]: file.name }));
+    toast.success(`${file.name} attached.`);
+  }
+
+  async function uploadKycFile(slot: PartnerKycSlot, file: File, contentType: KycUploadMimeType) {
+    const meta = PARTNER_KYC_LABELS[slot];
+    setErrorMsg(null);
+    setFailedSlots((prev) => {
+      if (!prev[slot]) return prev;
+      const next = { ...prev };
+      delete next[slot];
+      return next;
+    });
+
+    if (!storageAvailable) {
+      markAttachedWithoutStorage(slot, file, contentType);
+      return;
+    }
+
+    setUploadingSlot(slot);
+    try {
+      const prep = await requestPresignedSlotUpload(slot, contentType, file.size);
+      if (prep.kind === "auth_error") {
+        setErrorMsg(prep.message);
+        toast.error(prep.message);
+        return;
+      }
+      if (prep.kind === "unavailable") {
+        markAttachedWithoutStorage(slot, file, contentType);
+        return;
+      }
+
+      try {
+        const putRes = await fetch(prep.data.uploadUrl ?? "", {
+          method: "PUT",
+          headers: { "Content-Type": contentType },
+          body: file,
+        });
+        if (!putRes.ok) throw new Error("UPLOAD_FAILED");
+        attachLocalPreview(slot, file, contentType);
+        if (prep.data.objectKey) onUpdateKey(meta.fieldKey, prep.data.objectKey);
+        toast.success(`${meta.title} uploaded securely.`);
+      } catch {
+        const msg = "Upload interrupted. Please retry or continue without uploading.";
+        setFailedSlots((prev) => ({ ...prev, [slot]: { file, contentType, message: msg } }));
+        toast.error(msg);
+      }
+    } finally {
+      setUploadingSlot(null);
+    }
   }
 
   async function handleFileSelect(
@@ -75,8 +133,8 @@ export function PartnerKycStep({ kycDocKeys, onUpdateKey }: PartnerKycStepProps)
     if (!file) return;
 
     setErrorMsg(null);
-    const contentType = file.type.trim().toLowerCase();
-    if (!ALLOWED_TYPES.has(contentType)) {
+    const contentType = normalizeKycContentType(file.type, file.name);
+    if (!contentType) {
       const msg = "Upload JPEG, PNG, WebP, or PDF documents only.";
       setErrorMsg(msg);
       toast.error(msg);
@@ -88,51 +146,10 @@ export function PartnerKycStep({ kycDocKeys, onUpdateKey }: PartnerKycStepProps)
       toast.error(msg);
       return;
     }
-
-    const meta = PARTNER_KYC_LABELS[slot];
-    setUploadingSlot(slot);
-    try {
-      const res = await requestPartnerKycUploadUrlAction({
-        documentType: slot,
-        contentType,
-        fileSizeBytes: file.size,
-      });
-      if (!res.ok) {
-        setErrorMsg(res.error.message);
-        toast.error(res.error.message);
-        return;
-      }
-
-      if (!res.data.configured || !res.data.uploadUrl || !res.data.objectKey) {
-        attachLocalPreview(slot, file, contentType);
-        setLocalFallbackSlots((prev) => ({ ...prev, [slot]: file.name }));
-        toast.success(`${file.name} attached.`);
-        return;
-      }
-
-      const putRes = await fetch(res.data.uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": contentType },
-        body: file,
-      });
-      if (!putRes.ok) {
-        const msg = "Object storage upload failed. Please try again.";
-        setErrorMsg(msg);
-        toast.error(msg);
-        return;
-      }
-
-      attachLocalPreview(slot, file, contentType);
-      onUpdateKey(meta.fieldKey, res.data.objectKey);
-      toast.success(`${meta.title} uploaded securely.`);
-    } catch {
-      const msg = "Unable to prepare document upload right now.";
-      setErrorMsg(msg);
-      toast.error(msg);
-    } finally {
-      setUploadingSlot(null);
-    }
+    await uploadKycFile(slot, file, contentType);
   }
+
+  const showUnavailableNotice = !storageAvailable || storageUnavailable;
 
   return (
     <div className="space-y-4">
@@ -140,6 +157,20 @@ export function PartnerKycStep({ kycDocKeys, onUpdateKey }: PartnerKycStepProps)
         Clear photo or PDF · Max 10 MB per document. Files are kept strictly private for
         verification.
       </p>
+
+      {showUnavailableNotice ? (
+        <div
+          role="status"
+          className="border-border-subtle bg-surface-muted flex items-start gap-2.5 rounded-[var(--radius-md)] border p-3.5 text-sm"
+        >
+          <Info aria-hidden="true" className="text-text-secondary mt-0.5 size-4 shrink-0" />
+          <p className="text-text-primary leading-relaxed">
+            Online document upload is temporarily unavailable. You can submit your application now,
+            and our onboarding team will collect your FSSAI &amp; ID documents via WhatsApp/email
+            during verification.
+          </p>
+        </div>
+      ) : null}
 
       {errorMsg ? (
         <p role="alert" className="text-error text-xs font-medium">
@@ -150,68 +181,23 @@ export function PartnerKycStep({ kycDocKeys, onUpdateKey }: PartnerKycStepProps)
       <div className="space-y-3">
         {PARTNER_KYC_SLOTS.map((slot) => {
           const meta = PARTNER_KYC_LABELS[slot];
-          const uploadedKey = kycDocKeys[meta.fieldKey];
-          const localFileName = localFallbackSlots[slot];
-          const preview = previews[slot];
-          const inputId = `kyc-upload-${slot}`;
-          const isBusy = uploadingSlot === slot;
-
+          const failed = failedSlots[slot];
           return (
-            <Card key={slot}>
-              <CardContent className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
-                <div className="flex min-w-0 items-start gap-3">
-                  {preview ? (
-                    preview.isImage ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- local blob preview via createObjectURL
-                      <img
-                        src={preview.url}
-                        alt={`${meta.title} preview`}
-                        className="border-border-subtle size-12 shrink-0 rounded-[var(--radius-md)] border object-cover"
-                      />
-                    ) : (
-                      <div className="border-border-subtle bg-surface-muted text-text-secondary flex size-12 shrink-0 items-center justify-center rounded-[var(--radius-md)] border">
-                        <FileText aria-hidden="true" className="size-5" />
-                      </div>
-                    )
-                  ) : null}
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label htmlFor={inputId} className="text-text-primary text-sm font-semibold">
-                        {meta.title}
-                      </label>
-                      {uploadedKey ? (
-                        <Badge variant="success" className="gap-1">
-                          <CheckCircle2 aria-hidden="true" className="size-3" />
-                          <span>Uploaded</span>
-                        </Badge>
-                      ) : localFileName ? (
-                        <Badge variant="info">Attached: {localFileName}</Badge>
-                      ) : null}
-                    </div>
-                    <p className="text-text-secondary text-xs">{meta.helper}</p>
-                  </div>
-                </div>
-
-                <div className="shrink-0">
-                  <input
-                    id={inputId}
-                    type="file"
-                    accept="image/*,application/pdf"
-                    className="sr-only"
-                    onChange={(e) => void handleFileSelect(slot, e)}
-                    disabled={isBusy}
-                  />
-                  <Button asChild variant="outline" size="md" disabled={isBusy}>
-                    <label htmlFor={inputId} className="cursor-pointer">
-                      <FileUp aria-hidden="true" className="size-4" />
-                      <span>
-                        {isBusy ? "Uploading…" : uploadedKey ? "Replace file" : "Choose file"}
-                      </span>
-                    </label>
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+            <PartnerKycSlotCard
+              key={slot}
+              slot={slot}
+              title={meta.title}
+              helper={meta.helper}
+              uploadedKey={kycDocKeys[meta.fieldKey]}
+              attachedFileName={attachedSlots[slot]}
+              preview={previews[slot]}
+              isBusy={uploadingSlot === slot}
+              retryMessage={failed?.message}
+              onFileChange={(e) => void handleFileSelect(slot, e)}
+              onRetry={
+                failed ? () => void uploadKycFile(slot, failed.file, failed.contentType) : undefined
+              }
+            />
           );
         })}
       </div>

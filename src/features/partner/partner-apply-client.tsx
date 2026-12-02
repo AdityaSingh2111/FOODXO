@@ -24,6 +24,7 @@ export interface ExistingPartnerKitchenView {
 export interface PartnerApplyClientProps {
   readonly application: ChefApplicationView | null;
   readonly existingKitchen?: ExistingPartnerKitchenView | null | undefined;
+  readonly storageAvailable?: boolean | undefined;
   readonly localities: readonly PartnerLocalityOption[];
 }
 
@@ -31,6 +32,7 @@ export interface PartnerApplyClientProps {
 export function PartnerApplyClient({
   application,
   existingKitchen = null,
+  storageAvailable = true,
   localities,
 }: PartnerApplyClientProps) {
   const router = useRouter();
@@ -80,6 +82,7 @@ export function PartnerApplyClient({
   return (
     <ChefOnboardingWizard
       initialApplication={activeApplication}
+      storageAvailable={storageAvailable}
       localities={localities}
       onSubmitted={(submitted) => {
         setSubmittedApp(submitted);

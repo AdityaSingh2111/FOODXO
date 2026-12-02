@@ -19,10 +19,58 @@ export const GUIDELINES_KEYS = [
 ] as const;
 
 export const PARTNER_KYC_SLOTS = ["fssai_certificate", "identity_proof", "kitchen_photo"] as const;
+export const KYC_UPLOAD_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+] as const;
 
 export type ChefApplicationStatus = (typeof CHEF_APPLICATION_STATUSES)[number];
 export type GuidelinesChecklistKey = (typeof GUIDELINES_KEYS)[number];
 export type PartnerKycSlot = (typeof PARTNER_KYC_SLOTS)[number];
+export type KycUploadMimeType = (typeof KYC_UPLOAD_MIME_TYPES)[number];
+
+const KYC_MIME_ALIASES: Readonly<Record<string, KycUploadMimeType>> = {
+  "image/jpeg": "image/jpeg",
+  "image/jpg": "image/jpeg",
+  "image/pjpeg": "image/jpeg",
+  "image/png": "image/png",
+  "image/x-png": "image/png",
+  "image/webp": "image/webp",
+  "application/pdf": "application/pdf",
+  "application/x-pdf": "application/pdf",
+};
+
+const KYC_EXTENSION_MIMES: Readonly<Record<string, KycUploadMimeType>> = {
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".pdf": "application/pdf",
+};
+
+/**
+ * Normalizes mobile camera / browser MIME variants (`image/jpg`, `image/pjpeg`, parameterized
+ * types, or empty MIME with a known file extension) into a canonical KYC upload MIME type.
+ */
+export function normalizeKycContentType(
+  rawMime: string,
+  fileName?: string
+): KycUploadMimeType | null {
+  const baseMime = rawMime.split(";")[0]?.trim().toLowerCase() ?? "";
+  const direct = KYC_MIME_ALIASES[baseMime];
+  if (direct) return direct;
+
+  if (!baseMime && fileName) {
+    const dotIndex = fileName.lastIndexOf(".");
+    if (dotIndex >= 0) {
+      const ext = fileName.slice(dotIndex).trim().toLowerCase();
+      return KYC_EXTENSION_MIMES[ext] ?? null;
+    }
+  }
+  return null;
+}
 
 export const guidelinesChecklistSchema = z.object({
   kitchenHygiene: z.boolean(),
@@ -80,9 +128,8 @@ export const partnerKycUploadRequestSchema = z.object({
   documentType: z.enum(PARTNER_KYC_SLOTS),
   contentType: z
     .string()
-    .trim()
-    .toLowerCase()
-    .pipe(z.enum(["image/jpeg", "image/png", "image/webp", "application/pdf"])),
+    .transform((value) => normalizeKycContentType(value) ?? value.trim().toLowerCase())
+    .pipe(z.enum(KYC_UPLOAD_MIME_TYPES)),
   fileSizeBytes: z
     .number()
     .int()

@@ -23,6 +23,7 @@ import {
   BottomSheetHeader,
   BottomSheetTitle,
   Button,
+  PendingActionLink,
   SubmitButton,
 } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
@@ -122,6 +123,20 @@ export function MobileAccountSheet({
               </Link>
             );
           })}
+
+          {!isChef ? (
+            <PendingActionLink
+              href={routes.public.partner}
+              onClick={closeSheet}
+              className={ROW_CLASS}
+            >
+              <span className="inline-flex items-center gap-3">
+                <ChefHat aria-hidden="true" className="text-primary size-4 shrink-0" />
+                <span>Apply as a Home Chef</span>
+              </span>
+              <ChevronRight aria-hidden="true" className="text-text-tertiary size-4 shrink-0" />
+            </PendingActionLink>
+          ) : null}
 
           {isChef ? (
             <Link href={routes.chef.dashboard} onClick={closeSheet} className={ROW_CLASS}>

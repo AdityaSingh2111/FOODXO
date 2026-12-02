@@ -4,7 +4,7 @@ import { ChefHat, UtensilsCrossed } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 
-import { Button, EmptyState } from "@/components/ui";
+import { Button, EmptyState, PendingActionLink } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { CravingChipsRail } from "@/features/discovery/craving-chips-rail";
@@ -164,10 +164,10 @@ export default async function HomePage() {
           </p>
         </div>
         <Button asChild variant="outline" size="md" className="shrink-0">
-          <Link href={routes.public.partner}>
+          <PendingActionLink href={routes.public.partner}>
             <ChefHat aria-hidden="true" className="size-4" />
             <span>Apply as a Home Chef</span>
-          </Link>
+          </PendingActionLink>
         </Button>
       </section>
     </AuthenticatedMarketplaceShell>

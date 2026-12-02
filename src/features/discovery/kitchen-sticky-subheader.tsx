@@ -3,10 +3,9 @@
 "use client";
 
 import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { StatusIndicator } from "@/components/ui";
+import { PendingActionLink, StatusIndicator } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { ShareKitchenButton } from "@/features/discovery/share-kitchen-button";
 import { cn } from "@/lib/utils/cn";
@@ -65,14 +64,15 @@ export function KitchenStickySubheader({
     >
       <div className="mx-auto flex h-[52px] max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-1.5">
-          <Link
+          <PendingActionLink
             href={routes.public.kitchens}
             aria-label="Back to kitchens"
+            spinnerPlacement="replace"
             tabIndex={visible ? undefined : -1}
             className="text-text-primary hover:bg-surface-muted focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] min-w-[var(--control-hit-size)] shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
-          </Link>
+          </PendingActionLink>
           <p className="font-display text-text-primary truncate text-sm font-bold">{kitchenName}</p>
         </div>
 

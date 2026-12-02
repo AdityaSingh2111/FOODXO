@@ -2,6 +2,8 @@
 // Domain workflows for self-serve chef partner onboarding, guidelines sign-off, and R2 KYC presigning.
 import "server-only";
 
+import { ZodError } from "zod";
+
 import { AppError } from "@/lib/errors/app-error";
 import {
   CHEF_APPLICATION_STATUSES,
@@ -10,6 +12,7 @@ import {
   kycDocKeysSchema,
   partnerKycUploadRequestSchema,
 } from "@/lib/validation";
+import { isR2StorageConfigured } from "@/server/adapters/storage/r2-read.adapter";
 import {
   DEFAULT_R2_PRESIGN_EXPIRES_SECONDS,
   KYC_DOCUMENT_ALLOWED_MIME_TYPES,
@@ -52,11 +55,20 @@ export interface ChefApplicationDomainView {
   readonly updatedAt: string;
 }
 
+export type PartnerKycStorageReasonCode = "NOT_CONFIGURED" | "INVALID_CONFIG" | "PRESIGN_FAILED";
+
 export interface PartnerKycUploadUrlResponse {
   readonly configured: boolean;
+  readonly storageUnavailable: boolean;
   readonly uploadUrl: string | null;
   readonly objectKey: string | null;
   readonly expiresInSeconds: number;
+  readonly reasonCode?: PartnerKycStorageReasonCode | undefined;
+}
+
+/** Returns whether private KYC object storage credentials are validly configured on the server. */
+export function isPartnerKycStorageConfigured(): boolean {
+  return isR2StorageConfigured();
 }
 
 export interface OwnedKitchenSummaryView {
@@ -157,7 +169,26 @@ export async function submitCurrentUserChefApplication(
   });
 }
 
-/** Issues a 120s presigned private R2 PUT URL for KYC docs, or clean unconfigured notice locally. */
+function unavailableKycResponse(
+  reasonCode: PartnerKycStorageReasonCode,
+  documentType: string
+): PartnerKycUploadUrlResponse {
+  if (typeof process !== "undefined" && typeof process.stderr?.write === "function") {
+    process.stderr.write(
+      `${JSON.stringify({ level: "warn", event: "partner_kyc_upload_unavailable", reasonCode, documentType })}\n`
+    );
+  }
+  return {
+    configured: false,
+    storageUnavailable: true,
+    uploadUrl: null,
+    objectKey: null,
+    expiresInSeconds: 0,
+    reasonCode,
+  };
+}
+
+/** Issues a 120s presigned private R2 PUT URL for KYC docs, or typed storage-unavailable fallback. */
 export async function requestPartnerKycUploadUrl(
   input: unknown,
   client?: TypedSupabaseClient
@@ -165,6 +196,10 @@ export async function requestPartnerKycUploadUrl(
   const db = client ?? (await createServerSupabaseClient());
   const actor = await authorize({ client: db });
   const parsed = partnerKycUploadRequestSchema.parse(input);
+
+  if (!isR2StorageConfigured()) {
+    return unavailableKycResponse("NOT_CONFIGURED", parsed.documentType);
+  }
 
   const objectKey = buildChefDocumentObjectKey(
     actor.userId,
@@ -183,19 +218,18 @@ export async function requestPartnerKycUploadUrl(
     });
     return {
       configured: true,
+      storageUnavailable: false,
       uploadUrl: presigned.uploadUrl,
       objectKey: presigned.objectKey,
       expiresInSeconds: presigned.expiresInSeconds,
     };
-  } catch (err) {
-    if (err instanceof AppError && err.message.includes("not configured")) {
-      return {
-        configured: false,
-        uploadUrl: null,
-        objectKey: null,
-        expiresInSeconds: 0,
-      };
-    }
-    throw err;
+  } catch (err: unknown) {
+    const reasonCode: PartnerKycStorageReasonCode =
+      err instanceof AppError && err.message.includes("not configured")
+        ? "NOT_CONFIGURED"
+        : (err instanceof AppError && err.code === "VALIDATION_ERROR") || err instanceof ZodError
+          ? "INVALID_CONFIG"
+          : "PRESIGN_FAILED";
+    return unavailableKycResponse(reasonCode, parsed.documentType);
   }
 }

@@ -13,6 +13,8 @@ import AdminCommandCenterLoading from "@/app/admin/loading";
 import ChefWorkspaceLoading from "@/app/chef/loading";
 import KitchenStorefrontLoading from "@/app/kitchens/[slug]/loading";
 import CustomerOrdersLoading from "@/app/orders/loading";
+import PartnerApplyLoading from "@/app/partner/apply/loading";
+import PartnerLoading from "@/app/partner/loading";
 
 const FORBIDDEN_BRAND_LITERALS = [
   "FOODXO",
@@ -49,6 +51,20 @@ const ROUTE_LOADING_CASES = [
     Component: AdminCommandCenterLoading,
     label: "Loading admin command center",
     wrapsMain: false,
+  },
+  {
+    name: "/partner/loading.tsx",
+    filePath: "src/app/partner/loading.tsx",
+    Component: PartnerLoading,
+    label: "Loading partner chef overview",
+    wrapsMain: true,
+  },
+  {
+    name: "/partner/apply/loading.tsx",
+    filePath: "src/app/partner/apply/loading.tsx",
+    Component: PartnerApplyLoading,
+    label: "Loading chef onboarding application",
+    wrapsMain: true,
   },
 ] as const;
 
