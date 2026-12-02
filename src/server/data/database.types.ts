@@ -207,8 +207,10 @@ export type Database = {
           created_at: string;
           created_kitchen_id: string | null;
           cuisine_summary: string;
+          date_of_birth: string | null;
           delivery_radius_km: number;
           fssai_number: string;
+          gender: string | null;
           guidelines_accepted_at: string | null;
           guidelines_checklist: NonNullable<Json>;
           id: string;
@@ -216,8 +218,10 @@ export type Database = {
           kitchen_name: string;
           kyc_doc_keys: NonNullable<Json>;
           latitude: number;
+          legal_full_name: string | null;
           locality_id: string;
           longitude: number;
+          private_phone: string | null;
           reviewed_at: string | null;
           reviewed_by: string | null;
           status: string;
@@ -231,8 +235,10 @@ export type Database = {
           created_at?: string;
           created_kitchen_id?: string | null;
           cuisine_summary: string;
+          date_of_birth?: string | null;
           delivery_radius_km?: number;
           fssai_number: string;
+          gender?: string | null;
           guidelines_accepted_at?: string | null;
           guidelines_checklist: NonNullable<Json>;
           id?: string;
@@ -240,8 +246,10 @@ export type Database = {
           kitchen_name: string;
           kyc_doc_keys?: NonNullable<Json>;
           latitude: number;
+          legal_full_name?: string | null;
           locality_id: string;
           longitude: number;
+          private_phone?: string | null;
           reviewed_at?: string | null;
           reviewed_by?: string | null;
           status?: string;
@@ -254,8 +262,10 @@ export type Database = {
           created_at?: string;
           created_kitchen_id?: string | null;
           cuisine_summary?: string;
+          date_of_birth?: string | null;
           delivery_radius_km?: number;
           fssai_number?: string;
+          gender?: string | null;
           guidelines_accepted_at?: string | null;
           guidelines_checklist?: NonNullable<Json>;
           id?: string;
@@ -263,8 +273,10 @@ export type Database = {
           kitchen_name?: string;
           kyc_doc_keys?: NonNullable<Json>;
           latitude?: number;
+          legal_full_name?: string | null;
           locality_id?: string;
           longitude?: number;
+          private_phone?: string | null;
           reviewed_at?: string | null;
           reviewed_by?: string | null;
           status?: string;
@@ -284,6 +296,144 @@ export type Database = {
             columns: ["locality_id"];
             isOneToOne: false;
             referencedRelation: "localities";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      chef_private_profiles: {
+        Row: {
+          created_at: string;
+          date_of_birth: string;
+          fssai_doc_key: string | null;
+          fssai_verified_at: string | null;
+          gender: string;
+          kitchen_id: string | null;
+          kitchen_photo_key: string | null;
+          kyc_doc_key: string | null;
+          kyc_verified_at: string | null;
+          legal_full_name: string;
+          private_phone: string;
+          updated_at: string;
+          user_id: string;
+          verified_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          date_of_birth: string;
+          fssai_doc_key?: string | null;
+          fssai_verified_at?: string | null;
+          gender: string;
+          kitchen_id?: string | null;
+          kitchen_photo_key?: string | null;
+          kyc_doc_key?: string | null;
+          kyc_verified_at?: string | null;
+          legal_full_name: string;
+          private_phone: string;
+          updated_at?: string;
+          user_id: string;
+          verified_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          date_of_birth?: string;
+          fssai_doc_key?: string | null;
+          fssai_verified_at?: string | null;
+          gender?: string;
+          kitchen_id?: string | null;
+          kitchen_photo_key?: string | null;
+          kyc_doc_key?: string | null;
+          kyc_verified_at?: string | null;
+          legal_full_name?: string;
+          private_phone?: string;
+          updated_at?: string;
+          user_id?: string;
+          verified_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "chef_private_profiles_kitchen_id_fkey";
+            columns: ["kitchen_id"];
+            isOneToOne: true;
+            referencedRelation: "kitchens";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      chef_verification_requests: {
+        Row: {
+          admin_notes: string | null;
+          cover_photo_approved: boolean | null;
+          created_at: string;
+          fssai_matched: boolean | null;
+          id: string;
+          kitchen_id: string;
+          kyc_matched: boolean | null;
+          proposed_date_of_birth: string | null;
+          proposed_fssai_doc_key: string | null;
+          proposed_gender: string | null;
+          proposed_kitchen_photo_key: string | null;
+          proposed_kyc_doc_key: string | null;
+          proposed_legal_full_name: string | null;
+          proposed_private_phone: string | null;
+          publish_kitchen_photo: boolean;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          status: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          admin_notes?: string | null;
+          cover_photo_approved?: boolean | null;
+          created_at?: string;
+          fssai_matched?: boolean | null;
+          id?: string;
+          kitchen_id: string;
+          kyc_matched?: boolean | null;
+          proposed_date_of_birth?: string | null;
+          proposed_fssai_doc_key?: string | null;
+          proposed_gender?: string | null;
+          proposed_kitchen_photo_key?: string | null;
+          proposed_kyc_doc_key?: string | null;
+          proposed_legal_full_name?: string | null;
+          proposed_private_phone?: string | null;
+          publish_kitchen_photo?: boolean;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          status?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          admin_notes?: string | null;
+          cover_photo_approved?: boolean | null;
+          created_at?: string;
+          fssai_matched?: boolean | null;
+          id?: string;
+          kitchen_id?: string;
+          kyc_matched?: boolean | null;
+          proposed_date_of_birth?: string | null;
+          proposed_fssai_doc_key?: string | null;
+          proposed_gender?: string | null;
+          proposed_kitchen_photo_key?: string | null;
+          proposed_kyc_doc_key?: string | null;
+          proposed_legal_full_name?: string | null;
+          proposed_private_phone?: string | null;
+          publish_kitchen_photo?: boolean;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "chef_verification_requests_kitchen_id_fkey";
+            columns: ["kitchen_id"];
+            isOneToOne: false;
+            referencedRelation: "kitchens";
             referencedColumns: ["id"];
           },
         ];
@@ -527,6 +677,7 @@ export type Database = {
           id: string;
           is_accepting_orders: boolean;
           is_pure_veg: boolean;
+          is_verified_chef: boolean;
           latitude: number | null;
           locality_id: string;
           location: unknown;
@@ -551,6 +702,7 @@ export type Database = {
           id?: string;
           is_accepting_orders?: boolean;
           is_pure_veg?: boolean;
+          is_verified_chef?: boolean;
           latitude?: number | null;
           locality_id: string;
           location?: unknown;
@@ -574,6 +726,7 @@ export type Database = {
           id?: string;
           is_accepting_orders?: boolean;
           is_pure_veg?: boolean;
+          is_verified_chef?: boolean;
           latitude?: number | null;
           locality_id?: string;
           location?: unknown;
@@ -2109,7 +2262,24 @@ export type Database = {
       postgis_version: { Args: Record<PropertyKey, never>; Returns: string };
       postgis_wagyu_version: { Args: Record<PropertyKey, never>; Returns: string };
       review_chef_application: {
-        Args: { p_application_id: string; p_decision: string; p_note?: string };
+        Args: {
+          p_application_id: string;
+          p_decision: string;
+          p_fssai_verified?: boolean;
+          p_grant_verified_badge?: boolean;
+          p_note?: string;
+        };
+        Returns: Json;
+      };
+      review_chef_verification_request: {
+        Args: {
+          p_admin_notes?: string;
+          p_cover_image_url?: string;
+          p_decision: string;
+          p_fssai_verified?: boolean;
+          p_grant_verified_badge?: boolean;
+          p_request_id: string;
+        };
         Returns: Json;
       };
       rpc_claim_outbox_notifications: {
@@ -2579,15 +2749,19 @@ export type Database = {
         Args: {
           p_address_line: string;
           p_cuisine_summary: string;
+          p_date_of_birth?: string;
           p_delivery_radius_km: number;
           p_fssai_number: string;
+          p_gender?: string;
           p_guidelines_checklist: Json;
           p_is_pure_veg?: boolean;
           p_kitchen_name: string;
           p_kyc_doc_keys?: Json;
           p_latitude: number;
+          p_legal_full_name?: string;
           p_locality_id: string;
           p_longitude: number;
+          p_private_phone?: string;
           p_submit?: boolean;
         };
         Returns: Json;

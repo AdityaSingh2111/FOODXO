@@ -1,5 +1,5 @@
 // src/features/partner/chef-onboarding-wizard.tsx
-// 4-step self-serve home chef onboarding wizard coordinating location, diet mode, guidelines, and KYC.
+// 4-step self-serve home chef onboarding wizard coordinating location, private PII, diet mode, guidelines, and KYC.
 "use client";
 
 import { useState } from "react";
@@ -11,11 +11,22 @@ import { submitChefApplicationAction } from "@/server/actions/partner.actions";
 import { PartnerGuidelinesStep, PartnerReviewStep } from "./partner-guidelines-step";
 import { PartnerKitchenStep } from "./partner-kitchen-step";
 import { PartnerKycStep } from "./partner-kyc-step";
-import { buildSubmittedApplicationView, validatePartnerStep1 } from "./partner-wizard-helpers";
+import {
+  buildSubmittedApplicationView,
+  createInitialKitchenState,
+  createInitialPersonalDetails,
+  validatePartnerStep1,
+} from "./partner-wizard-helpers";
 import { PartnerWizardFooter, PartnerWizardProgress } from "./partner-wizard-progress";
 import { EMPTY_GUIDELINES_CHECKLIST, PARTNER_GUIDELINES } from "./types";
 
-import type { PartnerKitchenFieldErrors, PartnerKitchenFieldKey } from "./partner-wizard-helpers";
+import type { PartnerPersonalFieldKey } from "./partner-personal-fields";
+import type {
+  PartnerKitchenStateValue,
+  PartnerPersonalDetailsValue,
+  PartnerStep1FieldErrors,
+  PartnerStep1FieldKey,
+} from "./partner-wizard-helpers";
 import type { ChefApplicationView, PartnerLocalityOption } from "./types";
 import type { GuidelinesChecklist, KycDocKeys } from "@/lib/validation";
 
@@ -34,17 +45,12 @@ export function ChefOnboardingWizard({
   onSubmitted,
 }: ChefOnboardingWizardProps) {
   const [step, setStep] = useState<number>(1);
-  const [kitchenName, setKitchenName] = useState(initialApplication?.kitchenName ?? "");
-  const [localityId, setLocalityId] = useState(
-    initialApplication?.localityId ?? localities[0]?.id ?? ""
+  const [kitchen, setKitchen] = useState<PartnerKitchenStateValue>(() =>
+    createInitialKitchenState(initialApplication, localities[0]?.id ?? "")
   );
-  const [addressLine, setAddressLine] = useState(initialApplication?.addressLine ?? "");
-  const [latitude, setLatitude] = useState(initialApplication?.latitude ?? 28.6139);
-  const [longitude, setLongitude] = useState(initialApplication?.longitude ?? 77.209);
-  const [radiusKm, setRadiusKm] = useState(String(initialApplication?.deliveryRadiusKm ?? 5));
-  const [fssaiNumber, setFssaiNumber] = useState(initialApplication?.fssaiNumber ?? "");
-  const [cuisineSummary, setCuisineSummary] = useState(initialApplication?.cuisineSummary ?? "");
-  const [isPureVeg, setIsPureVeg] = useState(initialApplication?.isPureVeg ?? false);
+  const [personalDetails, setPersonalDetails] = useState<PartnerPersonalDetailsValue>(() =>
+    createInitialPersonalDetails(initialApplication)
+  );
   const [checklist, setChecklist] = useState<GuidelinesChecklist>(
     initialApplication?.guidelinesChecklist ?? EMPTY_GUIDELINES_CHECKLIST
   );
@@ -52,14 +58,14 @@ export function ChefOnboardingWizard({
     ...(initialApplication?.kycDocKeys ?? {}),
     publishKitchenPhoto: initialApplication?.kycDocKeys.publishKitchenPhoto ?? true,
   }));
-  const [step1Errors, setStep1Errors] = useState<PartnerKitchenFieldErrors>({});
+  const [step1Errors, setStep1Errors] = useState<PartnerStep1FieldErrors>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const allGuidelinesChecked = PARTNER_GUIDELINES.every((item) => checklist[item.key]);
-  const selectedLocality = localities.find((l) => l.id === localityId);
+  const selectedLocality = localities.find((l) => l.id === kitchen.localityId);
 
-  function clearStep1FieldError(field: PartnerKitchenFieldKey) {
+  function clearStep1FieldError(field: PartnerStep1FieldKey) {
     setStep1Errors((prev) => {
       if (!prev[field]) return prev;
       const next = { ...prev };
@@ -68,17 +74,25 @@ export function ChefOnboardingWizard({
     });
   }
 
+  function updateKitchenField<K extends keyof PartnerKitchenStateValue>(
+    key: K,
+    value: PartnerKitchenStateValue[K],
+    errorKey?: PartnerStep1FieldKey
+  ) {
+    setKitchen((prev) => ({ ...prev, [key]: value }));
+    if (errorKey) clearStep1FieldError(errorKey);
+  }
+
+  function handlePersonalDetailChange(field: PartnerPersonalFieldKey, value: string) {
+    setPersonalDetails((prev) => ({ ...prev, [field]: value }));
+    clearStep1FieldError(field);
+  }
+
   function validateStep1AndAdvance() {
-    const errors = validatePartnerStep1({
-      kitchenName,
-      localityId,
-      addressLine,
-      fssaiNumber,
-      cuisineSummary,
-    });
+    const errors = validatePartnerStep1({ ...kitchen, ...personalDetails });
     setStep1Errors(errors);
     if (Object.keys(errors).length > 0) {
-      setErrorMsg("Please review the highlighted kitchen fields above.");
+      setErrorMsg("Please review the highlighted kitchen and personal details above.");
       return;
     }
     setErrorMsg(null);
@@ -87,15 +101,9 @@ export function ChefOnboardingWizard({
 
   async function handleFinalSubmit() {
     const parsed = chefApplicationSchema.safeParse({
-      kitchenName,
-      localityId,
-      addressLine,
-      latitude,
-      longitude,
-      deliveryRadiusKm: Number(radiusKm),
-      fssaiNumber,
-      cuisineSummary,
-      isPureVeg,
+      ...kitchen,
+      deliveryRadiusKm: Number(kitchen.radiusKm),
+      ...personalDetails,
       guidelinesChecklist: checklist,
       kycDocKeys,
       submit: true,
@@ -131,21 +139,6 @@ export function ChefOnboardingWizard({
     }
   }
 
-  const bindStep1Field =
-    (setter: (val: string) => void, field: PartnerKitchenFieldKey) => (val: string) => {
-      setter(val);
-      clearStep1FieldError(field);
-    };
-
-  function handleNextStepClick() {
-    if (step === 1) {
-      validateStep1AndAdvance();
-      return;
-    }
-    setErrorMsg(null);
-    setStep((s) => Math.min(4, s + 1));
-  }
-
   return (
     <section
       aria-labelledby="onboarding-wizard-title"
@@ -164,28 +157,21 @@ export function ChefOnboardingWizard({
       <div className="space-y-4 sm:space-y-5">
         {step === 1 ? (
           <PartnerKitchenStep
-            kitchenName={kitchenName}
-            localityId={localityId}
-            addressLine={addressLine}
-            latitude={latitude}
-            longitude={longitude}
-            radiusKm={radiusKm}
-            fssaiNumber={fssaiNumber}
-            cuisineSummary={cuisineSummary}
-            isPureVeg={isPureVeg}
+            {...kitchen}
+            personalDetails={personalDetails}
             localities={localities}
             fieldErrors={step1Errors}
-            onKitchenNameChange={bindStep1Field(setKitchenName, "kitchenName")}
-            onLocalityIdChange={bindStep1Field(setLocalityId, "localityId")}
-            onAddressLineChange={bindStep1Field(setAddressLine, "addressLine")}
-            onCoordinatesChange={(coords) => {
-              setLatitude(coords.lat);
-              setLongitude(coords.lng);
-            }}
-            onRadiusKmChange={setRadiusKm}
-            onFssaiChange={bindStep1Field(setFssaiNumber, "fssaiNumber")}
-            onCuisineChange={bindStep1Field(setCuisineSummary, "cuisineSummary")}
-            onIsPureVegChange={setIsPureVeg}
+            onKitchenNameChange={(v) => updateKitchenField("kitchenName", v, "kitchenName")}
+            onLocalityIdChange={(v) => updateKitchenField("localityId", v, "localityId")}
+            onAddressLineChange={(v) => updateKitchenField("addressLine", v, "addressLine")}
+            onCoordinatesChange={(coords) =>
+              setKitchen((prev) => ({ ...prev, latitude: coords.lat, longitude: coords.lng }))
+            }
+            onRadiusKmChange={(v) => updateKitchenField("radiusKm", v)}
+            onFssaiChange={(v) => updateKitchenField("fssaiNumber", v, "fssaiNumber")}
+            onCuisineChange={(v) => updateKitchenField("cuisineSummary", v, "cuisineSummary")}
+            onIsPureVegChange={(v) => updateKitchenField("isPureVeg", v)}
+            onPersonalDetailChange={handlePersonalDetailChange}
           />
         ) : step === 2 ? (
           <PartnerGuidelinesStep
@@ -203,13 +189,14 @@ export function ChefOnboardingWizard({
           />
         ) : (
           <PartnerReviewStep
-            kitchenName={kitchenName}
-            fssaiNumber={fssaiNumber}
+            kitchenName={kitchen.kitchenName}
+            fssaiNumber={kitchen.fssaiNumber}
             localityName={selectedLocality?.name ?? "Locality"}
-            radiusKm={radiusKm}
-            addressLine={addressLine}
-            cuisineSummary={cuisineSummary}
-            isPureVeg={isPureVeg}
+            radiusKm={kitchen.radiusKm}
+            addressLine={kitchen.addressLine}
+            cuisineSummary={kitchen.cuisineSummary}
+            isPureVeg={kitchen.isPureVeg}
+            personalDetails={personalDetails}
           />
         )}
 
@@ -228,7 +215,13 @@ export function ChefOnboardingWizard({
             setStep1Errors({});
             setStep((s) => Math.max(1, s - 1));
           }}
-          onNext={handleNextStepClick}
+          onNext={() => {
+            if (step === 1) validateStep1AndAdvance();
+            else {
+              setErrorMsg(null);
+              setStep((s) => Math.min(4, s + 1));
+            }
+          }}
           onSubmit={() => void handleFinalSubmit()}
         />
       </div>

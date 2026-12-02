@@ -1,8 +1,6 @@
 // src/features/partner/partner-kitchen-step.tsx
-// Step 1 form fields, Pure Veg vs Mixed kitchen selector, and Leaflet pin-drop map for onboarding.
+// Step 1 form fields, Pure Veg vs Mixed selector, private chef personal details, and Leaflet pin-drop map.
 "use client";
-
-import { Leaf, UtensilsCrossed } from "lucide-react";
 
 import {
   Input,
@@ -14,9 +12,15 @@ import {
   Textarea,
 } from "@/components/ui";
 import { PartnerLocationPin } from "@/features/partner/partner-location-pin";
-import { cn } from "@/lib/utils/cn";
 
-import type { PartnerKitchenFieldErrors } from "./partner-wizard-helpers";
+import { PartnerDietSelector } from "./partner-diet-selector";
+import { PartnerPersonalFields } from "./partner-personal-fields";
+
+import type { PartnerPersonalFieldKey } from "./partner-personal-fields";
+import type {
+  PartnerPersonalDetailsValue,
+  PartnerStep1FieldErrors,
+} from "./partner-wizard-helpers";
 import type { PartnerLocalityOption } from "./types";
 
 export interface PartnerKitchenStepProps {
@@ -29,8 +33,9 @@ export interface PartnerKitchenStepProps {
   readonly fssaiNumber: string;
   readonly cuisineSummary: string;
   readonly isPureVeg: boolean;
+  readonly personalDetails?: PartnerPersonalDetailsValue | undefined;
   readonly localities: readonly PartnerLocalityOption[];
-  readonly fieldErrors?: PartnerKitchenFieldErrors | undefined;
+  readonly fieldErrors?: PartnerStep1FieldErrors | undefined;
   readonly onKitchenNameChange: (val: string) => void;
   readonly onLocalityIdChange: (val: string) => void;
   readonly onAddressLineChange: (val: string) => void;
@@ -39,9 +44,18 @@ export interface PartnerKitchenStepProps {
   readonly onFssaiChange: (val: string) => void;
   readonly onCuisineChange: (val: string) => void;
   readonly onIsPureVegChange: (val: boolean) => void;
+  readonly onPersonalDetailChange?:
+    ((field: PartnerPersonalFieldKey, val: string) => void) | undefined;
 }
 
-/** Step 1 fields capturing kitchen metadata, Pure Veg classification, 14-digit FSSAI, and assisted pin location. */
+const EMPTY_PERSONAL_DETAILS: PartnerPersonalDetailsValue = {
+  legalFullName: "",
+  gender: "",
+  dateOfBirth: "",
+  privatePhone: "",
+};
+
+/** Step 1 fields capturing kitchen metadata, Pure Veg classification, private PII, and pin location. */
 export function PartnerKitchenStep({
   kitchenName,
   localityId,
@@ -52,6 +66,7 @@ export function PartnerKitchenStep({
   fssaiNumber,
   cuisineSummary,
   isPureVeg,
+  personalDetails = EMPTY_PERSONAL_DETAILS,
   localities,
   fieldErrors,
   onKitchenNameChange,
@@ -62,19 +77,12 @@ export function PartnerKitchenStep({
   onFssaiChange,
   onCuisineChange,
   onIsPureVegChange,
+  onPersonalDetailChange = () => {},
 }: PartnerKitchenStepProps) {
   const selectedLocality = localities.find((loc) => loc.id === localityId);
   const localityLabel = selectedLocality
     ? `${selectedLocality.name}, ${selectedLocality.city}`
     : undefined;
-
-  const radioBtnClass = (active: boolean, activeStyle: string) =>
-    cn(
-      "focus-visible:outline-focus-ring flex min-h-[var(--control-hit-size)] cursor-pointer items-center gap-2.5 rounded-[var(--radius-md)] border px-3.5 py-2.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
-      active
-        ? activeStyle
-        : "border-border-subtle bg-surface text-text-primary hover:bg-surface-muted"
-    );
 
   const renderFieldError = (id: string, msg?: string) =>
     msg ? (
@@ -158,47 +166,7 @@ export function PartnerKitchenStep({
         </div>
       </div>
 
-      <div className="space-y-2">
-        <span id="partner-diet-mode-label" className="text-text-primary block text-sm font-medium">
-          Kitchen dietary classification
-        </span>
-        <div
-          role="radiogroup"
-          aria-labelledby="partner-diet-mode-label"
-          className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
-        >
-          <button
-            type="button"
-            role="radio"
-            aria-checked={isPureVeg}
-            onClick={() => onIsPureVegChange(true)}
-            className={radioBtnClass(
-              isPureVeg,
-              "border-success bg-success-bg text-success font-semibold"
-            )}
-          >
-            <Leaf aria-hidden="true" className="size-4 shrink-0" />
-            <span>100% Pure Veg Kitchen</span>
-          </button>
-
-          <button
-            type="button"
-            role="radio"
-            aria-checked={!isPureVeg}
-            onClick={() => onIsPureVegChange(false)}
-            className={radioBtnClass(
-              !isPureVeg,
-              "border-primary bg-primary-subtle text-primary font-semibold"
-            )}
-          >
-            <UtensilsCrossed aria-hidden="true" className="size-4 shrink-0" />
-            <span>Mixed (Veg &amp; Non-Veg)</span>
-          </button>
-        </div>
-        <p className="text-text-secondary text-xs">
-          Only 100% Pure Veg kitchens appear when customers turn on Pure Veg Mode.
-        </p>
-      </div>
+      <PartnerDietSelector isPureVeg={isPureVeg} onChange={onIsPureVegChange} />
 
       <div className="space-y-1.5">
         <label htmlFor="partner-address" className="text-text-primary text-sm font-medium">
@@ -232,6 +200,12 @@ export function PartnerKitchenStep({
         />
         {renderFieldError("partner-cuisine-err", fieldErrors?.cuisineSummary)}
       </div>
+
+      <PartnerPersonalFields
+        values={personalDetails}
+        fieldErrors={fieldErrors}
+        onChange={onPersonalDetailChange}
+      />
 
       <PartnerLocationPin
         latitude={latitude}

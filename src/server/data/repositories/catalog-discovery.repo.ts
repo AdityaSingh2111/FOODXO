@@ -20,6 +20,7 @@ export interface KitchenDiscoveryEnrichment {
   readonly coverImageUrl: string | null;
   readonly dietaryTypes: readonly DietaryType[];
   readonly isPureVeg: boolean;
+  readonly isVerifiedChef: boolean;
   readonly hasTiffinPlans: boolean;
   readonly lowestPerMealPaise: number | null;
   readonly weeklyMenuPreview: {
@@ -81,7 +82,10 @@ export async function batchLoadKitchenDiscoveryEnrichments(
 
   const ids = [...kitchenIds];
   const [kitchenRes, menuRes, planRes] = await Promise.all([
-    client.from("kitchens").select("id, is_pure_veg, cover_image_url").in("id", ids),
+    client
+      .from("kitchens")
+      .select("id, is_pure_veg, is_verified_chef, cover_image_url")
+      .in("id", ids),
     client
       .from("menu_items")
       .select("kitchen_id, name, dietary_type, photo_url")
@@ -109,6 +113,9 @@ export async function batchLoadKitchenDiscoveryEnrichments(
 
   const pureVegByKitchen = new Map<string, boolean>(
     (kitchenRes.data ?? []).map((row) => [row.id, Boolean(row.is_pure_veg)])
+  );
+  const verifiedChefByKitchen = new Map<string, boolean>(
+    (kitchenRes.data ?? []).map((row) => [row.id, Boolean(row.is_verified_chef)])
   );
   const coverImageByKitchen = new Map<string, string | null>(
     (kitchenRes.data ?? []).map((row) => [row.id, row.cover_image_url ?? null])
@@ -167,6 +174,7 @@ export async function batchLoadKitchenDiscoveryEnrichments(
       coverImageUrl,
       dietaryTypes,
       isPureVeg: pureVegByKitchen.get(id) ?? false,
+      isVerifiedChef: verifiedChefByKitchen.get(id) ?? false,
       hasTiffinPlans: kitchenPlans.length > 0,
       lowestPerMealPaise,
       weeklyMenuPreview,

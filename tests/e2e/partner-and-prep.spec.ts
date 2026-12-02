@@ -45,6 +45,10 @@ test.describe("Chef Partner Onboarding (/partner) & Daily Batch Prep Sheet (/che
       await applicantPage
         .getByLabel("Specialty cuisine & daily menu summary")
         .fill("Fresh morning tiffins, dal, and rotis");
+      await applicantPage.getByLabel("Full Legal Name (as on Govt ID)").fill("Meenakshi Devi");
+      await applicantPage.getByLabel("Gender").selectOption("female");
+      await applicantPage.getByLabel("Date of Birth").fill("1989-07-15");
+      await applicantPage.getByLabel("Private Mobile Number").fill("9876543210");
       await applicantPage.getByRole("button", { name: "Continue to Guidelines" }).click();
 
       const continueToKyc = applicantPage.getByRole("button", { name: "Continue to KYC Upload" });

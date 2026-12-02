@@ -214,3 +214,19 @@ export type {
   AdminCancellableSubscriptionRow,
   CancelSubscriptionAdminRpcResult,
 } from "./admin-subscription-refunds.repo";
+export {
+  getChefPrivateProfileByUserId,
+  getChefVerificationRequestById,
+  getKitchenSlugById,
+  listChefVerificationRequestsByKitchen,
+  listPendingAdminVerificationRequests,
+  reviewChefVerificationRequestRpc,
+  upsertPendingChefVerificationRequest,
+} from "./chef-verification.repo";
+export type {
+  AdminChefVerificationJoinedRow,
+  ChefPrivateProfileRow,
+  ChefVerificationRequestRow,
+  ReviewVerificationRpcResult,
+  UpsertPendingChefVerificationInput,
+} from "./chef-verification.repo";

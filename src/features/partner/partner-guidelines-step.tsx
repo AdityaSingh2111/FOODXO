@@ -2,15 +2,17 @@
 // Step 2 mandatory Hygiene, FSSAI & Packaging Guidelines acceptance checklist and Step 4 review summary.
 "use client";
 
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Lock } from "lucide-react";
 import Link from "next/link";
 
 import { Checkbox } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { CHEF_GENDER_LABELS } from "@/lib/validation";
 
 import { PARTNER_GUIDELINES } from "./types";
 
-import type { GuidelinesChecklist, GuidelinesChecklistKey } from "@/lib/validation";
+import type { PartnerPersonalDetailsValue } from "./partner-wizard-helpers";
+import type { ChefGender, GuidelinesChecklist, GuidelinesChecklistKey } from "@/lib/validation";
 
 export interface PartnerGuidelinesStepProps {
   readonly checklist: GuidelinesChecklist;
@@ -68,7 +70,7 @@ export function PartnerGuidelinesStep({ checklist, onToggle }: PartnerGuidelines
   );
 }
 
-/** Step 4 read-only summary reviewing kitchen details before final submission. */
+/** Step 4 read-only summary reviewing kitchen and private verification details before final submission. */
 export function PartnerReviewStep({
   kitchenName,
   fssaiNumber,
@@ -77,6 +79,7 @@ export function PartnerReviewStep({
   addressLine,
   cuisineSummary,
   isPureVeg = false,
+  personalDetails,
 }: {
   readonly kitchenName: string;
   readonly fssaiNumber: string;
@@ -85,42 +88,79 @@ export function PartnerReviewStep({
   readonly addressLine: string;
   readonly cuisineSummary: string;
   readonly isPureVeg?: boolean | undefined;
+  readonly personalDetails?: PartnerPersonalDetailsValue | undefined;
 }) {
+  const genderLabel =
+    personalDetails?.gender && personalDetails.gender in CHEF_GENDER_LABELS
+      ? CHEF_GENDER_LABELS[personalDetails.gender as ChefGender]
+      : personalDetails?.gender || "—";
+
   return (
-    <dl className="border-border-subtle bg-surface-muted grid grid-cols-1 gap-3 rounded-[var(--radius-md)] border p-4 text-sm sm:grid-cols-2">
-      <div>
-        <dt className="text-text-secondary text-xs">Kitchen name</dt>
-        <dd className="text-text-primary font-semibold">{kitchenName}</dd>
-      </div>
-      <div>
-        <dt className="text-text-secondary text-xs">Kitchen type</dt>
-        <dd className="text-text-primary font-semibold">
-          {isPureVeg ? "100% Pure Veg Kitchen" : "Mixed (Veg & Non-Veg)"}
-        </dd>
-      </div>
-      <div>
-        <dt className="text-text-secondary text-xs">14-digit FSSAI</dt>
-        <dd className="text-text-primary font-mono font-semibold">{fssaiNumber}</dd>
-      </div>
-      <div>
-        <dt className="text-text-secondary text-xs">Locality &amp; radius</dt>
-        <dd className="text-text-primary font-semibold">
-          {localityName} · {radiusKm} km
-        </dd>
-      </div>
-      <div>
-        <dt className="text-text-secondary text-xs">Guidelines compliance</dt>
-        <dd className="text-success flex items-center gap-1 font-semibold">
-          <CheckCircle2 aria-hidden="true" className="size-4" />
-          <span>All 5 guidelines confirmed</span>
-        </dd>
-      </div>
-      <div className="sm:col-span-2">
-        <dt className="text-text-secondary text-xs">Address &amp; specialty</dt>
-        <dd className="text-text-primary text-xs leading-relaxed">
-          {addressLine} — {cuisineSummary}
-        </dd>
-      </div>
-    </dl>
+    <div className="space-y-3">
+      <dl className="border-border-subtle bg-surface-muted grid grid-cols-1 gap-3 rounded-[var(--radius-md)] border p-4 text-sm sm:grid-cols-2">
+        <div>
+          <dt className="text-text-secondary text-xs">Kitchen name</dt>
+          <dd className="text-text-primary font-semibold">{kitchenName}</dd>
+        </div>
+        <div>
+          <dt className="text-text-secondary text-xs">Kitchen type</dt>
+          <dd className="text-text-primary font-semibold">
+            {isPureVeg ? "100% Pure Veg Kitchen" : "Mixed (Veg & Non-Veg)"}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-text-secondary text-xs">14-digit FSSAI</dt>
+          <dd className="text-text-primary font-mono font-semibold">{fssaiNumber}</dd>
+        </div>
+        <div>
+          <dt className="text-text-secondary text-xs">Locality &amp; radius</dt>
+          <dd className="text-text-primary font-semibold">
+            {localityName} · {radiusKm} km
+          </dd>
+        </div>
+        <div>
+          <dt className="text-text-secondary text-xs">Guidelines compliance</dt>
+          <dd className="text-success flex items-center gap-1 font-semibold">
+            <CheckCircle2 aria-hidden="true" className="size-4" />
+            <span>All 5 guidelines confirmed</span>
+          </dd>
+        </div>
+        <div className="sm:col-span-2">
+          <dt className="text-text-secondary text-xs">Address &amp; specialty</dt>
+          <dd className="text-text-primary text-xs leading-relaxed">
+            {addressLine} — {cuisineSummary}
+          </dd>
+        </div>
+      </dl>
+
+      {personalDetails ? (
+        <div className="border-border-subtle bg-surface-muted/70 space-y-2 rounded-[var(--radius-md)] border p-4 text-sm">
+          <p className="text-text-primary flex items-center gap-1.5 text-xs font-semibold">
+            <Lock aria-hidden="true" className="text-primary size-3.5 shrink-0" />
+            <span>Private · Admin verification only</span>
+          </p>
+          <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div>
+              <dt className="text-text-secondary text-xs">Legal full name</dt>
+              <dd className="text-text-primary font-semibold">{personalDetails.legalFullName}</dd>
+            </div>
+            <div>
+              <dt className="text-text-secondary text-xs">Gender</dt>
+              <dd className="text-text-primary font-semibold">{genderLabel}</dd>
+            </div>
+            <div>
+              <dt className="text-text-secondary text-xs">Date of birth</dt>
+              <dd className="text-text-primary font-semibold">{personalDetails.dateOfBirth}</dd>
+            </div>
+            <div>
+              <dt className="text-text-secondary text-xs">Private mobile</dt>
+              <dd className="text-text-primary font-mono font-semibold">
+                {personalDetails.privatePhone}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      ) : null}
+    </div>
   );
 }

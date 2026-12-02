@@ -175,6 +175,14 @@ describe("Prompt 26-A PartnerKycStep CORS Relay, Retry & Storage Fallback", () =
     fireEvent.change(screen.getByLabelText("Specialty cuisine & daily menu summary"), {
       target: { value: "Homestyle tiffins and dal" },
     });
+    fireEvent.change(screen.getByLabelText("Full Legal Name (as on Govt ID)"), {
+      target: { value: "Meera Sharma" },
+    });
+    fireEvent.change(screen.getByLabelText("Gender"), { target: { value: "female" } });
+    fireEvent.change(screen.getByLabelText("Date of Birth"), { target: { value: "1990-02-14" } });
+    fireEvent.change(screen.getByLabelText("Private Mobile Number"), {
+      target: { value: "9876543210" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Continue to Guidelines" }));
     for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
     fireEvent.click(screen.getByRole("button", { name: "Continue to KYC Upload" }));

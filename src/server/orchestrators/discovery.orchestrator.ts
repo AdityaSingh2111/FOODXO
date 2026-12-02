@@ -26,6 +26,7 @@ export interface DiscoveryKitchenSummary {
   readonly openSlots: readonly string[];
   readonly coverImageUrl: string | null;
   readonly isPureVeg: boolean;
+  readonly isVerifiedChef: boolean;
   readonly dietaryTypes: readonly DietaryType[];
   readonly hasTiffinPlans: boolean;
   readonly lowestPerMealPaise: number | null;
@@ -50,6 +51,7 @@ const EMPTY_SIGNAL: PublicKitchenDiscoverySignal = {
   openSlots: [],
   coverImageUrl: null,
   isPureVeg: false,
+  isVerifiedChef: false,
   dietaryTypes: [],
   hasTiffinPlans: false,
   lowestPerMealPaise: null,
@@ -80,6 +82,7 @@ function mergeSignal(
     openSlots: s.openSlots,
     coverImageUrl: s.coverImageUrl,
     isPureVeg: base.isPureVeg || s.isPureVeg,
+    isVerifiedChef: s.isVerifiedChef,
     dietaryTypes: s.dietaryTypes,
     hasTiffinPlans: s.hasTiffinPlans,
     lowestPerMealPaise: s.lowestPerMealPaise,

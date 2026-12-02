@@ -152,3 +152,23 @@ export type {
   PartnerKycUploadRequestInput,
   ReviewChefApplicationInput,
 } from "./partner.schema";
+
+export {
+  CHEF_GENDERS,
+  CHEF_GENDER_LABELS,
+  CHEF_VERIFICATION_STATUSES,
+  adminVerificationDecisionSchema,
+  chefDobSchema,
+  chefGenderSchema,
+  chefLegalNameSchema,
+  chefPrivatePhoneSchema,
+  chefVerificationRequestInputSchema,
+  getChefDobBounds,
+  kycObjectKeySchema,
+} from "./chef-profile.schema";
+export type {
+  AdminVerificationDecisionInput,
+  ChefGender,
+  ChefVerificationRequestInput,
+  ChefVerificationStatus,
+} from "./chef-profile.schema";

@@ -2,6 +2,13 @@
 // Shared Zod validation schemas for self-serve chef partner onboarding, guidelines, KYC uploads, and batch prep delivery.
 import { z } from "zod";
 
+import {
+  chefDobSchema,
+  chefGenderSchema,
+  chefLegalNameSchema,
+  chefPrivatePhoneSchema,
+} from "@/lib/validation/chef-profile.schema";
+
 export const CHEF_APPLICATION_STATUSES = [
   "draft",
   "submitted",
@@ -124,6 +131,10 @@ export const chefApplicationSchema = z
       .regex(/^\d{14}$/, "Enter a valid 14-digit FSSAI registration number."),
     cuisineSummary: z.string().trim().min(5, "Describe your menu specialty.").max(400),
     isPureVeg: z.boolean().default(false),
+    legalFullName: chefLegalNameSchema,
+    gender: chefGenderSchema,
+    dateOfBirth: chefDobSchema,
+    privatePhone: chefPrivatePhoneSchema,
     guidelinesChecklist: guidelinesChecklistSchema,
     kycDocKeys: kycDocKeysSchema.default({}),
     submit: z.boolean().default(true),
@@ -164,11 +175,15 @@ export const reviewChefApplicationSchema = z.discriminatedUnion("decision", [
     applicationId: z.string().uuid("Invalid application identifier."),
     decision: z.literal("approved"),
     note: z.string().trim().max(500).optional(),
+    grantVerifiedBadge: z.boolean().default(false),
+    fssaiVerified: z.boolean().default(false),
   }),
   z.object({
     applicationId: z.string().uuid("Invalid application identifier."),
     decision: z.enum(["changes_requested", "rejected"]),
     note: z.string().trim().min(3, "Enter a feedback note of at least 3 characters.").max(500),
+    grantVerifiedBadge: z.boolean().default(false),
+    fssaiVerified: z.boolean().default(false),
   }),
 ]);
 

@@ -204,6 +204,7 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
           description={kitchen.description}
           isAcceptingOrders={kitchen.is_accepting_orders}
           isPureVeg={kitchen.is_pure_veg}
+          isVerifiedChef={Boolean(kitchen.is_verified_chef)}
           fssaiNumber={kitchen.fssai_number}
           localityName={locality?.name}
           distanceKm={distanceKm}

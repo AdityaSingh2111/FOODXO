@@ -15,6 +15,7 @@ export interface KitchenCoverHeaderProps {
   readonly description: string;
   readonly isAcceptingOrders: boolean;
   readonly isPureVeg: boolean;
+  readonly isVerifiedChef?: boolean | undefined;
   readonly fssaiNumber: string | null;
   readonly localityName?: string | undefined;
   readonly distanceKm?: number | null | undefined;

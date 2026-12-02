@@ -1,5 +1,5 @@
 // src/app/api/chef/cover-upload/route.ts
-// Authenticated chef endpoint for uploading and publishing sanitized Home Kitchen Workspace photos.
+// Authenticated chef endpoint staging sanitized kitchen photos in private R2 storage for Admin approval.
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 
@@ -7,7 +7,7 @@ import { routes } from "@/config/routes";
 import { AppError } from "@/lib/errors/app-error";
 import { uploadChefKitchenCoverBytes } from "@/server/domains/kitchens/kitchens.service";
 
-/** Validates, sanitizes, publishes, and binds a kitchen workspace cover photo for the active chef. */
+/** Validates, sanitizes, and stages a kitchen workspace photo for mandatory Admin verification. */
 export async function POST(request: Request): Promise<NextResponse> {
   try {
     const formData = await request.formData();
@@ -31,11 +31,12 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     revalidatePath(routes.chef.dashboard);
-    revalidatePath(routes.public.home);
-    revalidatePath(routes.public.kitchens);
-    revalidatePath(routes.public.kitchen(outcome.kitchen.slug));
+    revalidatePath(routes.admin.partners);
 
-    return NextResponse.json({ ok: true, publicUrl: outcome.publicUrl }, { status: 200 });
+    return NextResponse.json(
+      { ok: true, pendingApproval: true, objectKey: outcome.objectKey },
+      { status: 200 }
+    );
   } catch (err: unknown) {
     if (err instanceof AppError) {
       const status =
@@ -51,7 +52,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       return NextResponse.json({ ok: false, error: err.message }, { status });
     }
     return NextResponse.json(
-      { ok: false, error: "Unable to upload kitchen workspace photo right now." },
+      { ok: false, error: "Unable to submit kitchen workspace photo right now." },
       { status: 400 }
     );
   }

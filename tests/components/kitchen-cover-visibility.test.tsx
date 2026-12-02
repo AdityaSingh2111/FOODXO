@@ -125,13 +125,16 @@ describe("Home Kitchen Workspace Photo Visibility & Controls", () => {
     expect(onTogglePublishPhoto).toHaveBeenCalledWith(false);
   });
 
-  it("allows approved chef to upload, replace, and remove workspace cover photo on /chef", async () => {
+  it("submits chef kitchen photo upload for mandatory Admin review without bypassing live cover", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ ok: true, publicUrl: WORKSPACE_URL }),
+      json: async () => ({
+        ok: true,
+        pendingApproval: true,
+        objectKey: "kyc/u1/kitchen_photo/pending.jpg",
+      }),
     });
     vi.stubGlobal("fetch", fetchMock);
-    updateCoverMock.mockResolvedValue({ ok: true, data: {} });
 
     const { container } = render(
       <KitchenCoverUploader kitchenName="Sunita Rasoi" initialCoverUrl={null} />
@@ -146,16 +149,12 @@ describe("Home Kitchen Workspace Photo Visibility & Controls", () => {
     fireEvent.change(fileInput, { target: { files: [validImg] } });
 
     await waitFor(() => {
-      expect(screen.getByAltText("Sunita Rasoi workspace cover photo")).toHaveAttribute(
-        "src",
-        WORKSPACE_URL
-      );
+      expect(
+        screen.getByText(/submitted for Admin review\. Your live storefront photo stays unchanged/i)
+      ).toBeInTheDocument();
     });
-
-    fireEvent.click(screen.getByRole("button", { name: /Remove/i }));
-    await waitFor(() => {
-      expect(updateCoverMock).toHaveBeenCalledWith(null);
-      expect(screen.queryByAltText("Sunita Rasoi workspace cover photo")).not.toBeInTheDocument();
-    });
+    expect(screen.queryByAltText("Sunita Rasoi workspace cover photo")).not.toBeInTheDocument();
+    expect(updateCoverMock).not.toHaveBeenCalled();
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

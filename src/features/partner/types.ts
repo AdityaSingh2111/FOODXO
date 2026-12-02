@@ -2,6 +2,7 @@
 // Client-safe onboarding types, status metadata, and shared Hygiene, FSSAI & Packaging Guidelines copy.
 import type {
   ChefApplicationStatus,
+  ChefGender,
   GuidelinesChecklist,
   GuidelinesChecklistKey,
   KycDocKeys,
@@ -27,6 +28,10 @@ export interface ChefApplicationView {
   readonly fssaiNumber: string;
   readonly cuisineSummary: string;
   readonly isPureVeg: boolean;
+  readonly legalFullName?: string | null | undefined;
+  readonly gender?: ChefGender | null | undefined;
+  readonly dateOfBirth?: string | null | undefined;
+  readonly privatePhone?: string | null | undefined;
   readonly guidelinesChecklist: GuidelinesChecklist;
   readonly kycDocKeys: KycDocKeys;
   readonly status: ChefApplicationStatus;

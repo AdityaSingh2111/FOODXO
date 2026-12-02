@@ -1,14 +1,13 @@
 // src/features/chef/kitchen-cover-uploader.tsx
-// Approved-chef self-serve Home Kitchen Workspace cover photo upload, preview, and removal panel.
+// Approved-chef Home Kitchen Workspace photo submission panel gated by mandatory Admin verification.
 "use client";
 
-import { Camera, ImageOff, Loader2, ShieldCheck, Trash2 } from "lucide-react";
+import { Camera, Clock, ImageOff, Loader2, ShieldCheck } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState } from "react";
 
 import { Button, Card, toast } from "@/components/ui";
 import { routes } from "@/config/routes";
-import { updateKitchenCoverImageAction } from "@/server/actions/catalog.actions";
 
 export interface KitchenCoverUploaderProps {
   readonly kitchenName: string;
@@ -18,11 +17,11 @@ export interface KitchenCoverUploaderProps {
 const ALLOWED_COVER_MIMES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
 
-/** Allows approved home chefs to upload, replace, or remove their public storefront cover photo. */
+/** Allows approved home chefs to submit a workspace cover photo for mandatory Admin verification. */
 export function KitchenCoverUploader({ kitchenName, initialCoverUrl }: KitchenCoverUploaderProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const [coverUrl, setCoverUrl] = useState<string | null>(initialCoverUrl);
   const [busy, setBusy] = useState(false);
+  const [pendingNotice, setPendingNotice] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
 
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
@@ -52,40 +51,25 @@ export function KitchenCoverUploader({ kitchenName, initialCoverUrl }: KitchenCo
       const res = await fetch(routes.api.chefCoverUpload, { method: "POST", body: formData });
       const payload = (await res.json().catch(() => null)) as {
         readonly ok?: boolean;
-        readonly publicUrl?: string;
+        readonly pendingApproval?: boolean;
         readonly error?: string;
       } | null;
 
-      if (!res.ok || !payload?.ok || !payload.publicUrl) {
+      if (!res.ok || !payload?.ok) {
         const msg = payload?.error ?? "Unable to upload kitchen photo right now. Please try again.";
         setStatusError(msg);
         toast.error(msg);
         return;
       }
 
-      setCoverUrl(payload.publicUrl);
-      toast.success("Home Kitchen Workspace photo updated.");
+      const notice =
+        "New kitchen workspace photo submitted for Admin review. Your live storefront photo stays unchanged until approved.";
+      setPendingNotice(notice);
+      toast.success("Kitchen workspace photo submitted for Admin verification.");
     } catch {
       const msg = "Upload interrupted. Please check your connection and try again.";
       setStatusError(msg);
       toast.error(msg);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleRemove() {
-    setBusy(true);
-    setStatusError(null);
-    try {
-      const res = await updateKitchenCoverImageAction(null);
-      if (!res.ok) {
-        setStatusError(res.error.message);
-        toast.error(res.error.message);
-        return;
-      }
-      setCoverUrl(null);
-      toast.success("Kitchen workspace photo removed.");
     } finally {
       setBusy(false);
     }
@@ -101,7 +85,7 @@ export function KitchenCoverUploader({ kitchenName, initialCoverUrl }: KitchenCo
           </h2>
           <p className="text-text-secondary text-sm">
             Shown inside Kitchen info &amp; FSSAI and Daily Tiffins on {kitchenName}&apos;s
-            storefront so diners can inspect your preparation space.
+            storefront after Admin verification.
           </p>
         </div>
 
@@ -114,36 +98,31 @@ export function KitchenCoverUploader({ kitchenName, initialCoverUrl }: KitchenCo
           className="sr-only"
           onChange={(e) => void handleFileChange(e)}
         />
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={() => inputRef.current?.click()}
-            className="min-h-[48px] px-4 text-xs font-semibold sm:text-sm"
-          >
-            {busy ? (
-              <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-            ) : (
-              <Camera aria-hidden="true" className="size-4" />
-            )}
-            <span>{coverUrl ? "Replace Kitchen Photo" : "Upload Kitchen Photo"}</span>
-          </Button>
-
-          {coverUrl ? (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => void handleRemove()}
-              className="text-text-secondary hover:text-error min-h-[48px] px-3 text-xs font-semibold"
-            >
-              <Trash2 aria-hidden="true" className="size-4" />
-              <span>Remove</span>
-            </Button>
-          ) : null}
-        </div>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={() => inputRef.current?.click()}
+          className="min-h-[48px] px-4 text-xs font-semibold sm:text-sm"
+        >
+          {busy ? (
+            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+          ) : (
+            <Camera aria-hidden="true" className="size-4" />
+          )}
+          <span>{initialCoverUrl ? "Submit New Photo" : "Upload Kitchen Photo"}</span>
+        </Button>
       </div>
+
+      {pendingNotice ? (
+        <p
+          role="status"
+          className="border-border-subtle bg-surface-muted text-text-primary flex items-start gap-2 rounded-[var(--radius-md)] border p-3 text-xs font-medium"
+        >
+          <Clock aria-hidden="true" className="text-primary mt-0.5 size-4 shrink-0" />
+          <span>{pendingNotice}</span>
+        </p>
+      ) : null}
 
       {statusError ? (
         <p role="alert" className="text-error text-xs font-medium">
@@ -151,12 +130,12 @@ export function KitchenCoverUploader({ kitchenName, initialCoverUrl }: KitchenCo
         </p>
       ) : null}
 
-      {coverUrl ? (
+      {initialCoverUrl ? (
         <div className="border-border-subtle bg-surface-muted relative aspect-[16/9] w-full max-w-md overflow-hidden rounded-[var(--radius-md)] border">
           <Image
             unoptimized
             fill
-            src={coverUrl}
+            src={initialCoverUrl}
             alt={`${kitchenName} workspace cover photo`}
             sizes="(max-width: 640px) 100vw, 448px"
             className="object-cover"
@@ -167,7 +146,7 @@ export function KitchenCoverUploader({ kitchenName, initialCoverUrl }: KitchenCo
           <ImageOff aria-hidden="true" className="size-4 shrink-0" />
           <span>
             No workspace cover published yet. Upload a clear daylight photo of your clean cooking
-            and packing area.
+            and packing area for Admin review.
           </span>
         </div>
       )}

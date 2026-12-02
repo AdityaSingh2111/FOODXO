@@ -45,6 +45,10 @@ export interface PartnerKycQueueItem {
   readonly fssaiNumber: string;
   readonly cuisineSummary: string;
   readonly isPureVeg: boolean;
+  readonly legalFullName?: string | null | undefined;
+  readonly gender?: string | null | undefined;
+  readonly dateOfBirth?: string | null | undefined;
+  readonly privatePhone?: string | null | undefined;
   readonly allGuidelinesAccepted: boolean;
   readonly guidelinesAcceptedAt: string | null;
   readonly status: ChefApplicationStatus;
@@ -136,6 +140,10 @@ export function mapChefApplicationToQueueItem(
     fssaiNumber: row.fssai_number,
     cuisineSummary: row.cuisine_summary,
     isPureVeg: Boolean(row.is_pure_veg),
+    legalFullName: row.legal_full_name,
+    gender: row.gender,
+    dateOfBirth: row.date_of_birth,
+    privatePhone: row.private_phone,
     allGuidelinesAccepted,
     guidelinesAcceptedAt: row.guidelines_accepted_at,
     status,

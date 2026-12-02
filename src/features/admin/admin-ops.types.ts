@@ -39,6 +39,10 @@ export interface PartnerKycQueueItemView {
   readonly fssaiNumber: string;
   readonly cuisineSummary: string;
   readonly isPureVeg: boolean;
+  readonly legalFullName?: string | null | undefined;
+  readonly gender?: string | null | undefined;
+  readonly dateOfBirth?: string | null | undefined;
+  readonly privatePhone?: string | null | undefined;
   readonly allGuidelinesAccepted: boolean;
   readonly guidelinesAcceptedAt: string | null;
   readonly status: ChefApplicationStatus;

@@ -160,6 +160,7 @@ export interface PublicKitchenDiscoverySignal {
   readonly openSlots: readonly string[];
   readonly coverImageUrl: string | null;
   readonly isPureVeg: boolean;
+  readonly isVerifiedChef: boolean;
   readonly dietaryTypes: readonly DietaryType[];
   readonly hasTiffinPlans: boolean;
   readonly lowestPerMealPaise: number | null;
@@ -230,6 +231,7 @@ export async function listPublicKitchenDiscoverySignals(
       openSlots,
       coverImageUrl: enrich?.coverImageUrl ?? null,
       isPureVeg: enrich?.isPureVeg ?? false,
+      isVerifiedChef: enrich?.isVerifiedChef ?? false,
       dietaryTypes: enrich?.dietaryTypes ?? [],
       hasTiffinPlans: enrich?.hasTiffinPlans ?? false,
       lowestPerMealPaise: enrich?.lowestPerMealPaise ?? null,

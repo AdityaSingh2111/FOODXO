@@ -7,6 +7,7 @@ import { ZodError } from "zod";
 import { AppError } from "@/lib/errors/app-error";
 import {
   CHEF_APPLICATION_STATUSES,
+  CHEF_GENDERS,
   chefApplicationSchema,
   guidelinesChecklistSchema,
   kycDocKeysSchema,
@@ -28,7 +29,12 @@ import {
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 
-import type { ChefApplicationStatus, GuidelinesChecklist, KycDocKeys } from "@/lib/validation";
+import type {
+  ChefApplicationStatus,
+  ChefGender,
+  GuidelinesChecklist,
+  KycDocKeys,
+} from "@/lib/validation";
 import type {
   ChefApplicationRow,
   UpsertChefApplicationRpcResult,
@@ -47,6 +53,10 @@ export interface ChefApplicationDomainView {
   readonly fssaiNumber: string;
   readonly cuisineSummary: string;
   readonly isPureVeg: boolean;
+  readonly legalFullName: string | null;
+  readonly gender: ChefGender | null;
+  readonly dateOfBirth: string | null;
+  readonly privatePhone: string | null;
   readonly guidelinesChecklist: GuidelinesChecklist;
   readonly kycDocKeys: KycDocKeys;
   readonly status: ChefApplicationStatus;
@@ -91,6 +101,9 @@ function mapApplicationRow(row: ChefApplicationRow): ChefApplicationDomainView {
   const status = (CHEF_APPLICATION_STATUSES as readonly string[]).includes(row.status)
     ? (row.status as ChefApplicationStatus)
     : "draft";
+  const gender = (CHEF_GENDERS as readonly string[]).includes(row.gender ?? "")
+    ? (row.gender as ChefGender)
+    : null;
 
   return {
     id: row.id,
@@ -104,6 +117,10 @@ function mapApplicationRow(row: ChefApplicationRow): ChefApplicationDomainView {
     fssaiNumber: row.fssai_number,
     cuisineSummary: row.cuisine_summary,
     isPureVeg: Boolean(row.is_pure_veg),
+    legalFullName: row.legal_full_name,
+    gender,
+    dateOfBirth: row.date_of_birth,
+    privatePhone: row.private_phone,
     guidelinesChecklist: checklist.success ? checklist.data : DEFAULT_CHECKLIST,
     kycDocKeys: docs.success ? docs.data : {},
     status,
@@ -130,15 +147,10 @@ export async function getCurrentUserOwnedKitchen(
   const db = client ?? (await createServerSupabaseClient());
   const actor = await authorize({ client: db });
   const row = await getOwnedKitchenSummaryByUserId(db, actor.userId);
-  if (!row) return null;
-  return {
-    id: row.id,
-    displayName: row.display_name,
-    status: row.status,
-  };
+  return row ? { id: row.id, displayName: row.display_name, status: row.status } : null;
 }
 
-/** Validates guidelines checklist & 14-digit FSSAI, then saves draft or submits for admin review. */
+/** Validates guidelines checklist, personal details & 14-digit FSSAI, then saves draft or submits. */
 export async function submitCurrentUserChefApplication(
   input: unknown,
   client?: TypedSupabaseClient
@@ -146,6 +158,7 @@ export async function submitCurrentUserChefApplication(
   const db = client ?? (await createServerSupabaseClient());
   await authorize({ client: db });
   const parsed = chefApplicationSchema.parse(input);
+  const { fssaiCertKey, govIdKey, kitchenPhotoKey, publishKitchenPhoto } = parsed.kycDocKeys;
 
   return upsertAndSubmitChefApplicationRpc(db, {
     kitchenName: parsed.kitchenName,
@@ -157,16 +170,16 @@ export async function submitCurrentUserChefApplication(
     fssaiNumber: parsed.fssaiNumber,
     cuisineSummary: parsed.cuisineSummary,
     isPureVeg: parsed.isPureVeg,
+    legalFullName: parsed.legalFullName,
+    gender: parsed.gender,
+    dateOfBirth: parsed.dateOfBirth,
+    privatePhone: parsed.privatePhone,
     guidelinesChecklist: parsed.guidelinesChecklist,
     kycDocKeys: {
-      ...(parsed.kycDocKeys.fssaiCertKey ? { fssaiCertKey: parsed.kycDocKeys.fssaiCertKey } : {}),
-      ...(parsed.kycDocKeys.govIdKey ? { govIdKey: parsed.kycDocKeys.govIdKey } : {}),
-      ...(parsed.kycDocKeys.kitchenPhotoKey
-        ? { kitchenPhotoKey: parsed.kycDocKeys.kitchenPhotoKey }
-        : {}),
-      ...(typeof parsed.kycDocKeys.publishKitchenPhoto === "boolean"
-        ? { publishKitchenPhoto: parsed.kycDocKeys.publishKitchenPhoto }
-        : {}),
+      ...(fssaiCertKey ? { fssaiCertKey } : {}),
+      ...(govIdKey ? { govIdKey } : {}),
+      ...(kitchenPhotoKey ? { kitchenPhotoKey } : {}),
+      ...(typeof publishKitchenPhoto === "boolean" ? { publishKitchenPhoto } : {}),
     },
     submit: parsed.submit,
   });
@@ -200,16 +213,14 @@ export async function requestPartnerKycUploadUrl(
   const actor = await authorize({ client: db });
   const parsed = partnerKycUploadRequestSchema.parse(input);
 
-  if (!isR2StorageConfigured()) {
+  if (!isR2StorageConfigured())
     return unavailableKycResponse("NOT_CONFIGURED", parsed.documentType);
-  }
 
   const objectKey = buildChefDocumentObjectKey(
     actor.userId,
     parsed.documentType,
     parsed.contentType
   );
-
   try {
     const presigned = createR2PresignedPutUrl({
       objectKey,

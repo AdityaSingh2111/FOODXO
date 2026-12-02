@@ -113,6 +113,10 @@ export async function upsertAndSubmitChefApplicationRpc(
     readonly fssaiNumber: string;
     readonly cuisineSummary: string;
     readonly isPureVeg: boolean;
+    readonly legalFullName?: string | undefined;
+    readonly gender?: string | undefined;
+    readonly dateOfBirth?: string | undefined;
+    readonly privatePhone?: string | undefined;
     readonly guidelinesChecklist: Json;
     readonly kycDocKeys: Json;
     readonly submit: boolean;
@@ -131,6 +135,10 @@ export async function upsertAndSubmitChefApplicationRpc(
     p_kyc_doc_keys: input.kycDocKeys,
     p_submit: input.submit,
     p_is_pure_veg: input.isPureVeg,
+    ...(input.legalFullName ? { p_legal_full_name: input.legalFullName } : {}),
+    ...(input.gender ? { p_gender: input.gender } : {}),
+    ...(input.dateOfBirth ? { p_date_of_birth: input.dateOfBirth } : {}),
+    ...(input.privatePhone ? { p_private_phone: input.privatePhone } : {}),
   });
 
   if (error) throw mapPostgresError(error, "Unable to submit chef partner application.");
@@ -144,12 +152,18 @@ export async function reviewChefApplicationRpc(
     readonly applicationId: string;
     readonly decision: "approved" | "changes_requested" | "rejected";
     readonly note?: string | undefined;
+    readonly grantVerifiedBadge?: boolean | undefined;
+    readonly fssaiVerified?: boolean | undefined;
   }
 ): Promise<ReviewChefApplicationRpcResult> {
   const { data, error } = await client.rpc("review_chef_application", {
     p_application_id: input.applicationId,
     p_decision: input.decision,
     ...(input.note ? { p_note: input.note } : {}),
+    ...(input.grantVerifiedBadge !== undefined
+      ? { p_grant_verified_badge: input.grantVerifiedBadge }
+      : {}),
+    ...(input.fssaiVerified !== undefined ? { p_fssai_verified: input.fssaiVerified } : {}),
   });
 
   if (error) throw mapPostgresError(error, "Unable to record chef application review.");

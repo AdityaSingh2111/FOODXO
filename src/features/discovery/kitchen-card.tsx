@@ -32,6 +32,7 @@ export interface PublicKitchenCardData {
   readonly coverImageUrl?: string | null | undefined;
   readonly coverPhotoUrl?: string | null | undefined;
   readonly isPureVeg?: boolean | undefined;
+  readonly isVerifiedChef?: boolean | undefined;
   readonly dietaryTypes?: readonly DietaryType[] | undefined;
   readonly hasTiffinPlans?: boolean | undefined;
   readonly lowestPerMealPaise?: number | null | undefined;

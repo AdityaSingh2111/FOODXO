@@ -93,9 +93,15 @@ export async function reviewPartnerApplication(
   client?: TypedSupabaseClient
 ): Promise<ReviewChefApplicationRpcResult> {
   const db = client ?? (await createServerSupabaseClient());
-  await authorize({ requiredRole: "admin", client: db });
+  await authorize({ requiredRole: "admin", requireAdminAal2: true, client: db });
   const parsed = reviewChefApplicationSchema.parse(input);
-  const reviewResult = await reviewChefApplicationRpc(db, parsed);
+  const reviewResult = await reviewChefApplicationRpc(db, {
+    applicationId: parsed.applicationId,
+    decision: parsed.decision,
+    ...(parsed.note !== undefined ? { note: parsed.note } : {}),
+    ...(parsed.grantVerifiedBadge ? { grantVerifiedBadge: true } : {}),
+    ...(parsed.fssaiVerified ? { fssaiVerified: true } : {}),
+  });
 
   if (parsed.decision === "approved" && reviewResult.created_kitchen_id) {
     try {
