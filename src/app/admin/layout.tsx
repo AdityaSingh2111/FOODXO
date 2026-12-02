@@ -90,6 +90,8 @@ export default async function AdminPortalLayout({ children }: { children: React.
   return (
     <PortalShell
       portalTitle="Operations Admin"
+      mobileRoleLabel="Admin"
+      showAal2Badge
       homeHref={routes.admin.dashboard}
       navItems={ADMIN_NAV_ITEMS}
       navAriaLabel="Admin navigation"

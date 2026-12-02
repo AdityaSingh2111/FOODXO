@@ -18,46 +18,46 @@ function buildOsmUrl(lat: number, lng: number): string {
 /** Displays unserviceable-area GPS demand clusters ranked by request count with OpenStreetMap links. */
 export function DemandRadarTable({ report }: DemandRadarTableProps) {
   return (
-    <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+    <div className="space-y-3 sm:space-y-6">
+      <header className="space-y-0.5 sm:space-y-1">
+        <h1 className="font-display text-text-primary text-xl font-bold tracking-tight sm:text-3xl">
           GPS Demand Radar
         </h1>
-        <p className="text-text-secondary text-sm">
+        <p className="text-text-secondary hidden text-sm sm:block">
           Unserviceable-area waitlist clusters aggregated from customer GPS pins to guide new home
           chef recruitment.
         </p>
       </header>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
         <Card>
-          <CardHeader className="pb-1">
+          <CardHeader className="p-3 pb-1 sm:p-6 sm:pb-1">
             <p className="text-text-secondary text-xs font-medium">Total Unserved Pings</p>
           </CardHeader>
-          <CardContent className="pt-0">
-            <p className="font-display text-text-primary text-2xl font-bold tabular-nums">
+          <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+            <p className="font-display text-text-primary text-xl font-bold tabular-nums sm:text-2xl">
               {report.totalPings}
             </p>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="pb-1">
+          <CardHeader className="p-3 pb-1 sm:p-6 sm:pb-1">
             <p className="text-text-secondary text-xs font-medium">Unique Requested Areas</p>
           </CardHeader>
-          <CardContent className="pt-0">
-            <p className="font-display text-text-primary text-2xl font-bold tabular-nums">
+          <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+            <p className="font-display text-text-primary text-xl font-bold tabular-nums sm:text-2xl">
               {report.uniqueAreas}
             </p>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="pb-1">
+          <CardHeader className="p-3 pb-1 sm:p-6 sm:pb-1">
             <p className="text-text-secondary text-xs font-medium">Top Requested Area</p>
           </CardHeader>
-          <CardContent className="pt-0">
-            <p className="font-display text-text-primary truncate text-lg font-bold">
+          <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+            <p className="font-display text-text-primary truncate text-base font-bold sm:text-lg">
               {report.topAreaLabel ?? "No requests yet"}
             </p>
           </CardContent>

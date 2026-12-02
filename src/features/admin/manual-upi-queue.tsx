@@ -18,6 +18,8 @@ export type { PendingManualUpiItemView };
 
 export interface ManualUpiQueueProps {
   readonly initialPayments: readonly PendingManualUpiItemView[];
+  /** Hides the queue heading block when wrapped inside `AdminPaymentsTabs` on mobile. */
+  readonly hideHeader?: boolean | undefined;
 }
 
 interface PendingDecisionState {
@@ -29,7 +31,7 @@ interface PendingDecisionState {
  * Displays pending manual UPI UTR submissions FIFO and routes atomic AAL2 verification
  * decisions via `ConfirmDialog` and `verifyManualUpiPaymentAction`.
  */
-export function ManualUpiQueue({ initialPayments }: ManualUpiQueueProps) {
+export function ManualUpiQueue({ initialPayments, hideHeader = false }: ManualUpiQueueProps) {
   const router = useRouter();
   const [payments, setPayments] = useState<readonly PendingManualUpiItemView[]>(initialPayments);
   const [pendingDecision, setPendingDecision] = useState<PendingDecisionState | null>(null);
@@ -112,15 +114,18 @@ export function ManualUpiQueue({ initialPayments }: ManualUpiQueueProps) {
   }
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
-          Manual UPI verification queue
-        </h1>
-        <p className="text-text-secondary text-sm">
-          Verify settled 12-digit UTR entries independently before orders release to home kitchens.
-        </p>
-      </div>
+    <div className="space-y-3 sm:space-y-5">
+      {!hideHeader ? (
+        <div>
+          <h1 className="font-display text-text-primary text-xl font-bold tracking-tight sm:text-3xl">
+            Manual UPI verification queue
+          </h1>
+          <p className="text-text-secondary hidden text-sm sm:block">
+            Verify settled 12-digit UTR entries independently before orders release to home
+            kitchens.
+          </p>
+        </div>
+      ) : null}
 
       <section aria-labelledby="admin-upi-queue-heading">
         <h2 id="admin-upi-queue-heading" className="sr-only">

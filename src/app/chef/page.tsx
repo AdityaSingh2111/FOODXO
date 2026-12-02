@@ -49,34 +49,36 @@ export default async function ChefOverviewPage() {
   const placedCount = orders.filter((order) => order.status === "placed").length;
 
   return (
-    <div className="space-y-6">
-      <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+    <div className="space-y-0 lg:space-y-6">
+      <h1 className="font-display text-text-primary sr-only text-2xl font-bold tracking-tight sm:text-3xl lg:not-sr-only">
         Kitchen overview
       </h1>
 
-      <section aria-labelledby="chef-overview-status-heading">
-        <h2 id="chef-overview-status-heading" className="sr-only">
-          Operational metrics and availability toggle
-        </h2>
-        <KitchenStatusCard
-          displayName={kitchen.display_name}
-          slug={kitchen.slug}
-          approvalStatus={kitchen.status}
-          fssaiNumber={kitchen.fssai_number}
-          initialAcceptingOrders={kitchen.is_accepting_orders}
-          activeSchedulesCount={schedules.length}
-          pendingPlacedOrdersCount={placedCount}
-        />
-      </section>
-
-      {kitchen.status !== "approved" ? (
-        <section aria-labelledby="chef-kyc-heading">
-          <h2 id="chef-kyc-heading" className="sr-only">
-            Compliance and KYC document uploads
+      <div className="space-y-4 sm:space-y-6">
+        <section aria-labelledby="chef-overview-status-heading">
+          <h2 id="chef-overview-status-heading" className="sr-only">
+            Operational metrics and availability toggle
           </h2>
-          <ChefKycUploader kitchenName={kitchen.display_name} />
+          <KitchenStatusCard
+            displayName={kitchen.display_name}
+            slug={kitchen.slug}
+            approvalStatus={kitchen.status}
+            fssaiNumber={kitchen.fssai_number}
+            initialAcceptingOrders={kitchen.is_accepting_orders}
+            activeSchedulesCount={schedules.length}
+            pendingPlacedOrdersCount={placedCount}
+          />
         </section>
-      ) : null}
+
+        {kitchen.status !== "approved" ? (
+          <section aria-labelledby="chef-kyc-heading">
+            <h2 id="chef-kyc-heading" className="sr-only">
+              Compliance and KYC document uploads
+            </h2>
+            <ChefKycUploader kitchenName={kitchen.display_name} />
+          </section>
+        ) : null}
+      </div>
     </div>
   );
 }

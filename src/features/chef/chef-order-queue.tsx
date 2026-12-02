@@ -105,12 +105,12 @@ export function ChefOrderQueue({ initialOrders }: ChefOrderQueueProps) {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       <div>
-        <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+        <h1 className="font-display text-text-primary text-xl font-bold tracking-tight sm:text-3xl">
           Kitchen order queue
         </h1>
-        <p className="text-text-secondary text-sm">
+        <p className="text-text-secondary hidden text-sm sm:block">
           Accept new placed orders promptly and advance meals cleanly through preparation.
         </p>
       </div>
@@ -121,11 +121,19 @@ export function ChefOrderQueue({ initialOrders }: ChefOrderQueueProps) {
         </h2>
 
         <Tabs defaultValue="all">
-          <TabsList className="flex-wrap">
-            <TabsTrigger value="all">All ({orders.length})</TabsTrigger>
-            <TabsTrigger value="placed">New ({placedOrders.length})</TabsTrigger>
-            <TabsTrigger value="active">In Kitchen ({activeKitchenOrders.length})</TabsTrigger>
-            <TabsTrigger value="history">History ({historyOrders.length})</TabsTrigger>
+          <TabsList className="-mx-4 flex h-auto w-auto scrollbar-none flex-nowrap justify-start gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+            <TabsTrigger value="all" className="min-h-[var(--control-hit-size)] shrink-0">
+              All ({orders.length})
+            </TabsTrigger>
+            <TabsTrigger value="placed" className="min-h-[var(--control-hit-size)] shrink-0">
+              New ({placedOrders.length})
+            </TabsTrigger>
+            <TabsTrigger value="active" className="min-h-[var(--control-hit-size)] shrink-0">
+              In Kitchen ({activeKitchenOrders.length})
+            </TabsTrigger>
+            <TabsTrigger value="history" className="min-h-[var(--control-hit-size)] shrink-0">
+              History ({historyOrders.length})
+            </TabsTrigger>
           </TabsList>
 
           {tabBuckets.map((bucket) => (

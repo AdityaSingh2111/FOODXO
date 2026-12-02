@@ -109,12 +109,12 @@ export function ManualRefundQueue({ initialRefunds }: ManualRefundQueueProps) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       <div>
-        <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+        <h1 className="font-display text-text-primary text-xl font-bold tracking-tight sm:text-3xl">
           Manual refund queue
         </h1>
-        <p className="text-text-secondary text-sm">
+        <p className="text-text-secondary hidden text-sm sm:block">
           Four-state manual workflow only (requested → approved → processed or requested →
           rejected).
         </p>

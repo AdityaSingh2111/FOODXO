@@ -2,12 +2,12 @@
 // AAL2 Admin verification queue for upfront manual UPI payments on recurring tiffin subscriptions.
 "use client";
 
-import { CalendarDays, Check, Copy } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Badge, Button, ConfirmDialog, EmptyState, Textarea, toast } from "@/components/ui";
-import { formatIstDateTime, formatIstServiceDate } from "@/lib/utils/ist-format";
+import { ConfirmDialog, EmptyState, Textarea, toast } from "@/components/ui";
+import { SubscriptionUpiCard } from "@/features/admin/subscription-upi-card";
 import { formatInrFromPaise } from "@/lib/utils/money";
 import { verifySubscriptionPaymentSchema } from "@/lib/validation";
 import { verifySubscriptionPaymentAction } from "@/server/actions/subscriptions.actions";
@@ -16,6 +16,8 @@ import type { AdminPendingSubscriptionItem } from "@/features/subscriptions/type
 
 export interface SubscriptionUpiQueueProps {
   readonly initialSubscriptions: readonly AdminPendingSubscriptionItem[];
+  /** Hides the queue heading block when rendered inside `AdminPaymentsTabs` on mobile. */
+  readonly hideHeader?: boolean | undefined;
 }
 
 interface PendingDecision {
@@ -24,7 +26,10 @@ interface PendingDecision {
 }
 
 /** Displays submitted tiffin subscription UTR entries for AAL2 admin verification or rejection. */
-export function SubscriptionUpiQueue({ initialSubscriptions }: SubscriptionUpiQueueProps) {
+export function SubscriptionUpiQueue({
+  initialSubscriptions,
+  hideHeader = false,
+}: SubscriptionUpiQueueProps) {
   const router = useRouter();
   const [items, setItems] = useState<readonly AdminPendingSubscriptionItem[]>(initialSubscriptions);
   const [pendingDecision, setPendingDecision] = useState<PendingDecision | null>(null);
@@ -101,18 +106,28 @@ export function SubscriptionUpiQueue({ initialSubscriptions }: SubscriptionUpiQu
   }
 
   return (
-    <section aria-labelledby="admin-subscription-upi-queue-heading" className="space-y-4">
-      <div>
-        <h2
-          id="admin-subscription-upi-queue-heading"
-          className="font-display text-text-primary text-xl font-bold tracking-tight sm:text-2xl"
-        >
-          Tiffin Plans
+    <section
+      aria-labelledby="admin-subscription-upi-queue-heading"
+      className="space-y-3 sm:space-y-4"
+    >
+      {!hideHeader ? (
+        <div>
+          <h2
+            id="admin-subscription-upi-queue-heading"
+            className="font-display text-text-primary text-xl font-bold tracking-tight sm:text-2xl"
+          >
+            Tiffin Plans
+          </h2>
+          <p className="text-text-secondary hidden text-sm sm:block">
+            Verify upfront 12-digit subscription UTR payments to activate customer Mon–Sat
+            schedules.
+          </p>
+        </div>
+      ) : (
+        <h2 id="admin-subscription-upi-queue-heading" className="sr-only">
+          Tiffin Plans UPI verification queue
         </h2>
-        <p className="text-text-secondary text-sm">
-          Verify upfront 12-digit subscription UTR payments to activate customer Mon–Sat schedules.
-        </p>
-      </div>
+      )}
 
       {items.length === 0 ? (
         <EmptyState
@@ -123,65 +138,14 @@ export function SubscriptionUpiQueue({ initialSubscriptions }: SubscriptionUpiQu
       ) : (
         <div className="space-y-3">
           {items.map((item) => (
-            <div
+            <SubscriptionUpiCard
               key={item.id}
-              data-subscription-id={item.id}
-              className="border-border-subtle bg-surface flex flex-col justify-between gap-4 rounded-[var(--card-radius)] border p-5 sm:flex-row sm:items-center"
-            >
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-text-primary font-mono text-sm font-bold">
-                    {item.subscriptionNumber}
-                  </span>
-                  <Badge variant="info">{item.planName}</Badge>
-                  <Badge variant="neutral">{item.totalCredits} meals</Badge>
-                </div>
-                <p className="text-text-secondary text-sm">
-                  {item.customerName} · {item.kitchenName} · Starts{" "}
-                  {formatIstServiceDate(item.startDate)}
-                </p>
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-text-primary font-semibold">
-                    {formatInrFromPaise(item.totalPaise)}
-                  </span>
-                  {item.upiUtr ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="md"
-                      className="h-auto min-h-[var(--control-hit-size)] px-2 font-mono text-xs"
-                      onClick={() => void handleCopyUtr(item)}
-                    >
-                      <span>UTR: {item.upiUtr}</span>
-                      {copiedId === item.id ? (
-                        <Check aria-hidden="true" className="text-success size-3.5" />
-                      ) : (
-                        <Copy aria-hidden="true" className="size-3.5" />
-                      )}
-                    </Button>
-                  ) : null}
-                  {item.paymentSubmittedAt ? (
-                    <span className="text-text-tertiary">
-                      Submitted {formatIstDateTime(item.paymentSubmittedAt)}
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="md"
-                  onClick={() => openDecision(item, false)}
-                >
-                  Reject UTR
-                </Button>
-                <Button type="button" size="md" onClick={() => openDecision(item, true)}>
-                  Verify & Activate
-                </Button>
-              </div>
-            </div>
+              item={item}
+              copied={copiedId === item.id}
+              onCopyUtr={() => void handleCopyUtr(item)}
+              onReject={() => openDecision(item, false)}
+              onVerify={() => openDecision(item, true)}
+            />
           ))}
         </div>
       )}

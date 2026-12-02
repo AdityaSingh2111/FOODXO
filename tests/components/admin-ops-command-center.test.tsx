@@ -111,6 +111,14 @@ describe("Prompt 15-D Admin Ops Command Center UI & Accessibility", () => {
     const { container } = render(<AdminOpsOverview summary={OVERVIEW_MOCK} />);
     expect(screen.getByText("Live Ops Command Center")).toBeInTheDocument();
     expect(screen.getByText("Active Tiffins")).toBeInTheDocument();
+    expect(screen.getByText("AAL2 MFA Verified").parentElement).toHaveClass(
+      "hidden",
+      "md:inline-flex"
+    );
+    expect(screen.getByRole("heading", { name: "Action Needed" }).closest("section")).toHaveClass(
+      "hidden",
+      "md:block"
+    );
     expect(screen.getByRole("link", { name: /Review Chef KYC/i })).toHaveAttribute(
       "href",
       "/admin/partners"

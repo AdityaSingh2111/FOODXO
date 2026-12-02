@@ -53,12 +53,12 @@ export function RuntimeConfigManager({ initialConfigs }: RuntimeConfigManagerPro
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       <div>
-        <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+        <h1 className="font-display text-text-primary text-xl font-bold tracking-tight sm:text-3xl">
           Runtime configuration
         </h1>
-        <p className="text-text-secondary text-sm">
+        <p className="text-text-secondary hidden text-sm sm:block">
           Central thresholds, pricing fees, and cut-off timers backed by versioned DB audits.
         </p>
       </div>

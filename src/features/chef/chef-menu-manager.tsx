@@ -60,13 +60,13 @@ export function ChefMenuManager({ initialItems }: ChefMenuManagerProps) {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-3 sm:space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div>
-          <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+          <h1 className="font-display text-text-primary text-xl font-bold tracking-tight sm:text-3xl">
             Kitchen dish catalog
           </h1>
-          <p className="text-text-secondary text-sm">
+          <p className="text-text-secondary hidden text-sm sm:block">
             Create reusable dishes with clear portion notes, dietary marks, and allergens.
           </p>
         </div>

@@ -139,21 +139,21 @@ export function DailyPrepSheet({ initialData, defaultSlot }: DailyPrepSheetProps
   }
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div className="space-y-1">
-          <p className="text-text-secondary flex items-center gap-1.5 text-xs font-medium uppercase">
+    <div className="space-y-3 sm:space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-2 sm:items-end sm:gap-4">
+        <div className="min-w-0 space-y-0.5 sm:space-y-1">
+          <p className="text-text-secondary hidden items-center gap-1.5 text-xs font-medium uppercase sm:flex">
             <Calendar aria-hidden="true" className="size-3.5" />
             <span>
               {data.kitchenName} · {formatIstServiceDate(data.serviceDate)}
             </span>
           </p>
-          <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+          <h1 className="font-display text-text-primary truncate text-base font-bold tracking-tight sm:text-3xl">
             Daily Batch Prep Sheet
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 print:hidden">
           <Button
             type="button"
             variant={data.serviceDate === data.todayIst ? "primary" : "outline"}
@@ -170,14 +170,20 @@ export function DailyPrepSheet({ initialData, defaultSlot }: DailyPrepSheetProps
           >
             Tomorrow
           </Button>
-          <Button type="button" variant="secondary" size="md" onClick={() => window.print()}>
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            onClick={() => window.print()}
+            className="hidden sm:inline-flex"
+          >
             <Printer aria-hidden="true" className="size-4" />
             <span>Print Prep Sheet</span>
           </Button>
         </div>
       </header>
 
-      <Tabs defaultValue={initialActiveSlot} className="space-y-4">
+      <Tabs defaultValue={initialActiveSlot} className="space-y-3 sm:space-y-4">
         <TabsList className="w-full max-w-md justify-start print:hidden">
           <TabsTrigger
             value="breakfast"

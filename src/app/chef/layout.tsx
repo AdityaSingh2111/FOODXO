@@ -78,6 +78,7 @@ export default async function ChefPortalLayout({ children }: { children: React.R
   return (
     <PortalShell
       portalTitle="Chef Portal"
+      mobileRoleLabel="Chef"
       homeHref={routes.chef.dashboard}
       navItems={CHEF_NAV_ITEMS}
       navAriaLabel="Chef navigation"

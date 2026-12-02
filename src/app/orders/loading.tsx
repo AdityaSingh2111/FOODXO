@@ -35,27 +35,29 @@ function OrderCardSkeleton() {
 export default function CustomerOrdersLoading() {
   return (
     <MarketplaceLoadingShell label="Loading your orders" headerVariant="compact">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 space-y-2">
-          <Skeleton className="h-8 w-40 sm:h-9 sm:w-48" />
-          <Skeleton className="h-4 w-80 max-w-full" />
+      <div className="space-y-4">
+        <div className="hidden flex-wrap items-center justify-between gap-3 lg:flex">
+          <div className="min-w-0 space-y-2">
+            <Skeleton className="h-8 w-40 sm:h-9 sm:w-48" />
+            <Skeleton className="h-4 w-80 max-w-full" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Skeleton className="h-11 w-28 rounded-[var(--btn-radius)]" />
+            <Skeleton className="h-11 w-28 rounded-[var(--btn-radius)]" />
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Skeleton className="h-11 w-28 rounded-[var(--btn-radius)]" />
-          <Skeleton className="h-11 w-28 rounded-[var(--btn-radius)]" />
+
+        <div className="flex items-center gap-2 overflow-hidden">
+          <Skeleton className="h-11 w-20 shrink-0 rounded-[var(--badge-radius)]" />
+          <Skeleton className="h-11 w-24 shrink-0 rounded-[var(--badge-radius)]" />
+          <Skeleton className="h-11 w-28 shrink-0 rounded-[var(--badge-radius)]" />
         </div>
-      </div>
 
-      <div className="flex items-center gap-2 overflow-hidden">
-        <Skeleton className="h-11 w-20 shrink-0 rounded-[var(--badge-radius)]" />
-        <Skeleton className="h-11 w-24 shrink-0 rounded-[var(--badge-radius)]" />
-        <Skeleton className="h-11 w-28 shrink-0 rounded-[var(--badge-radius)]" />
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <OrderCardSkeleton />
-        <OrderCardSkeleton />
-        <OrderCardSkeleton />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <OrderCardSkeleton />
+          <OrderCardSkeleton />
+          <OrderCardSkeleton />
+        </div>
       </div>
     </MarketplaceLoadingShell>
   );

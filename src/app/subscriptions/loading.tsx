@@ -40,22 +40,25 @@ function SubscriptionCardSkeleton() {
 export default function CustomerSubscriptionsLoading() {
   return (
     <MarketplaceLoadingShell label="Loading your tiffin subscriptions" headerVariant="compact">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-2">
-          <Skeleton className="h-9 w-40" />
-          <Skeleton className="h-4 w-72 max-w-full" />
+      <div className="space-y-3 lg:space-y-6">
+        <div className="hidden flex-wrap items-center justify-between gap-3 lg:flex">
+          <div className="space-y-2">
+            <Skeleton className="h-9 w-40" />
+            <Skeleton className="h-4 w-72 max-w-full" />
+          </div>
+          <Skeleton className="h-11 w-36 rounded-[var(--btn-radius)]" />
         </div>
-        <Skeleton className="h-11 w-36 rounded-[var(--btn-radius)]" />
-      </div>
+        <Skeleton className="h-11 w-full rounded-[var(--card-radius)] sm:hidden" />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <SubscriptionCardSkeleton />
-        <SubscriptionCardSkeleton />
-        <div className="hidden md:block">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <SubscriptionCardSkeleton />
-        </div>
-        <div className="hidden md:block">
           <SubscriptionCardSkeleton />
+          <div className="hidden md:block">
+            <SubscriptionCardSkeleton />
+          </div>
+          <div className="hidden md:block">
+            <SubscriptionCardSkeleton />
+          </div>
         </div>
       </div>
     </MarketplaceLoadingShell>

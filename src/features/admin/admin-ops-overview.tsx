@@ -70,25 +70,28 @@ export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
   ] as const;
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+    <div className="space-y-4 sm:space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+        <div className="space-y-0.5 sm:space-y-1">
+          <h1 className="font-display text-text-primary text-xl font-bold tracking-tight sm:text-3xl">
             Live Ops Command Center
           </h1>
-          <p className="text-text-secondary text-sm">
+          <p className="text-text-secondary hidden text-sm sm:block">
             {formatIstServiceDate(summary.todayIst)} IST operational snapshot across tiffins,
             payments, KYC onboarding, and neighbourhood demand.
           </p>
         </div>
-        <Badge variant="success" className="gap-1.5">
+        <Badge variant="success" className="hidden gap-1.5 md:inline-flex">
           <ShieldCheck aria-hidden="true" className="size-3.5" />
           <span>AAL2 MFA Verified</span>
         </Badge>
       </header>
 
-      <section aria-labelledby="admin-pulse-heading" className="space-y-3">
-        <h2 id="admin-pulse-heading" className="font-display text-text-primary text-lg font-bold">
+      <section aria-labelledby="admin-pulse-heading" className="space-y-2.5 sm:space-y-3">
+        <h2
+          id="admin-pulse-heading"
+          className="font-display text-text-primary sr-only text-lg font-bold sm:not-sr-only"
+        >
           Today&apos;s Live Pulse
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
@@ -136,7 +139,7 @@ export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
 
       <section
         aria-labelledby="admin-actions-heading"
-        className="border-border-subtle bg-surface space-y-3 rounded-[var(--card-radius)] border p-5"
+        className="border-border-subtle bg-surface hidden space-y-3 rounded-[var(--card-radius)] border p-5 md:block"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2

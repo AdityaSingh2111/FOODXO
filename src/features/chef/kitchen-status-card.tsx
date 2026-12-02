@@ -79,12 +79,12 @@ export function KitchenStatusCard({
   const isApproved = approvalStatus === "approved";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <Card>
-        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4">
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 p-4 sm:gap-4 sm:p-6">
           <div className="space-y-1">
             <CardTitle className="text-xl sm:text-2xl">{displayName}</CardTitle>
-            <CardDescription>
+            <CardDescription className="hidden sm:block">
               Toggle incoming pre-orders cleanly and monitor verification status.
             </CardDescription>
             <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -101,7 +101,7 @@ export function KitchenStatusCard({
             </div>
           </div>
 
-          <div className="border-border-subtle bg-surface flex items-center gap-3 rounded-[var(--radius-lg)] border px-4 py-3">
+          <div className="border-border-subtle bg-surface flex min-h-[48px] items-center gap-3 rounded-[var(--radius-lg)] border px-4 py-2.5">
             <label
               htmlFor="chef-accepting-orders"
               className="text-text-primary cursor-pointer text-sm font-semibold"
@@ -120,13 +120,15 @@ export function KitchenStatusCard({
         </CardHeader>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
         <Card>
-          <CardHeader>
+          <CardHeader className="p-4 sm:p-6">
             <CardDescription>Published active schedules</CardDescription>
-            <CardTitle className="tabular-nums-currency text-3xl">{activeSchedulesCount}</CardTitle>
+            <CardTitle className="tabular-nums-currency text-2xl sm:text-3xl">
+              {activeSchedulesCount}
+            </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="hidden lg:block">
             <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
               <Link href={routes.chef.schedules}>
                 <CalendarClock aria-hidden="true" className="size-4" />
@@ -137,14 +139,14 @@ export function KitchenStatusCard({
         </Card>
 
         <Card>
-          <CardHeader>
+          <CardHeader className="p-4 pb-2 sm:p-6">
             <CardDescription>New orders awaiting kitchen acceptance</CardDescription>
-            <CardTitle className="tabular-nums-currency text-3xl">
+            <CardTitle className="tabular-nums-currency text-2xl sm:text-3xl">
               {pendingPlacedOrdersCount}
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <Button asChild size="lg" className="w-full sm:w-auto">
+          <CardContent className="p-4 pt-2 sm:p-6 sm:pt-0">
+            <Button asChild size="lg" className="min-h-[48px] w-full sm:w-auto">
               <Link href={routes.chef.orders}>
                 <ShoppingBag aria-hidden="true" className="size-4" />
                 <span>Open order queue</span>
@@ -155,13 +157,13 @@ export function KitchenStatusCard({
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <Button asChild size="lg" variant="secondary">
+        <Button asChild size="lg" variant="secondary" className="hidden lg:inline-flex">
           <Link href={routes.chef.prep}>
             <ClipboardList aria-hidden="true" className="size-4" />
             <span>Open Daily Prep Sheet</span>
           </Link>
         </Button>
-        <Button asChild variant="outline" size="lg">
+        <Button asChild variant="outline" size="lg" className="hidden lg:inline-flex">
           <Link href={routes.chef.menu}>
             <Utensils aria-hidden="true" className="size-4" />
             <span>Manage dish catalog</span>

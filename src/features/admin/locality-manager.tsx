@@ -95,13 +95,13 @@ export function LocalityManager({ initialLocalities }: LocalityManagerProps) {
   }
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+    <div className="space-y-3 sm:space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+        <div className="space-y-0.5 sm:space-y-1">
+          <h1 className="font-display text-text-primary text-xl font-bold tracking-tight sm:text-3xl">
             Service Localities
           </h1>
-          <p className="text-text-secondary text-sm">
+          <p className="text-text-secondary hidden text-sm sm:block">
             Manage neighbourhood zones, served PIN codes, and public activation across discovery,
             addresses, and chef onboarding.
           </p>

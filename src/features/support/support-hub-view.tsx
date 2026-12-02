@@ -1,5 +1,5 @@
 // src/features/support/support-hub-view.tsx
-// Centralized /support Contact & FAQ Hub with quick-help routing cards, channel links, and live policy FAQs.
+// Centralized /support Contact & FAQ Hub prioritizing direct channels above routing cards and FAQs.
 "use client";
 
 import {
@@ -69,7 +69,7 @@ const QUICK_HELP_CARDS = [
 ] as const;
 
 /**
- * Renders the `/support` Contact & FAQ Hub backed by `brandConfig.communications` and `policies.ts`.
+ * Renders the `/support` Contact & FAQ Hub with compact hero and direct channels surfaced above FAQs.
  */
 export function SupportHubView() {
   const { supportEmail, supportPhone, whatsappUrl, supportHours, supportLabel } =
@@ -78,71 +78,37 @@ export function SupportHubView() {
   const hasUnconfiguredOptionalChannels = !supportPhone || !whatsappUrl;
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-8">
+    <div className="mx-auto w-full max-w-5xl space-y-4 sm:space-y-7">
       <header
         aria-labelledby="support-hub-heading"
-        className="border-border-subtle from-primary-subtle via-surface to-bg space-y-4 rounded-[var(--card-radius)] border bg-gradient-to-br p-6 sm:p-8"
+        className="border-border-subtle bg-surface sm:from-primary-subtle sm:via-surface sm:to-bg space-y-1.5 rounded-[var(--card-radius)] border p-4 sm:space-y-3 sm:bg-gradient-to-br sm:p-6"
       >
-        <Badge variant="accent" className="gap-1.5">
+        <Badge variant="accent" className="hidden gap-1.5 sm:inline-flex">
           <LifeBuoy aria-hidden="true" className="size-3.5" />
           <span>{supportLabel}</span>
         </Badge>
 
-        <div className="space-y-2">
+        <div className="space-y-1 sm:space-y-2">
           <h1
             id="support-hub-heading"
-            className="font-display text-text-primary text-2xl font-extrabold tracking-tight sm:text-3xl"
+            className="font-display text-text-primary text-xl font-extrabold tracking-tight sm:text-3xl"
           >
             Help &amp; Support Hub
           </h1>
-          <p className="text-text-secondary max-w-2xl text-sm leading-relaxed sm:text-base">
-            Find fast answers for {brandConfig.name} orders, manual UPI verification, tiffin
-            rollovers, and home chef onboarding, or reach our support team directly.
+          <p className="text-text-secondary max-w-2xl text-xs leading-snug sm:text-base sm:leading-relaxed">
+            Reach our support team directly or browse {brandConfig.name} cut-off, UTR verification,
+            and refund guides.
           </p>
         </div>
       </header>
 
-      <section aria-labelledby="quick-help-heading" className="space-y-4">
-        <h2
-          id="quick-help-heading"
-          className="font-display text-text-primary text-xl font-bold tracking-tight"
-        >
-          Quick-Help Routing
-        </h2>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {QUICK_HELP_CARDS.map((card) => {
-            const Icon = card.icon;
-            return (
-              <Card key={card.id} className="flex flex-col justify-between">
-                <CardHeader className="space-y-2">
-                  <div className="bg-primary-subtle text-primary inline-flex size-10 items-center justify-center rounded-[var(--radius-md)]">
-                    <Icon aria-hidden="true" className="size-5" />
-                  </div>
-                  <CardTitle className="text-base">{card.title}</CardTitle>
-                  <CardDescription className="leading-relaxed">{card.description}</CardDescription>
-                </CardHeader>
-
-                <CardFooter className="flex-wrap gap-2 pt-2">
-                  {card.links.map((link) => (
-                    <Button key={link.href + link.label} asChild variant={link.variant} size="md">
-                      <Link href={link.href}>{link.label}</Link>
-                    </Button>
-                  ))}
-                </CardFooter>
-              </Card>
-            );
-          })}
-        </div>
-      </section>
-
       <section aria-labelledby="direct-contact-heading">
         <Card className="bg-surface">
-          <CardHeader className="space-y-2">
+          <CardHeader className="space-y-1.5 p-4 sm:space-y-2 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2
                 id="direct-contact-heading"
-                className="font-display text-text-primary text-xl font-bold tracking-tight"
+                className="font-display text-text-primary text-lg font-bold tracking-tight sm:text-xl"
               >
                 Direct Support Channels
               </h2>
@@ -151,14 +117,14 @@ export function SupportHubView() {
                 <span>{supportHours}</span>
               </Badge>
             </div>
-            <CardDescription>
+            <CardDescription className="text-xs sm:text-sm">
               Reach {supportLabel} during service hours ({supportHours}) for payment checks,
               delivery help, or kitchen escalations.
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="space-y-4">
-            <div className="flex flex-wrap gap-3">
+          <CardContent className="space-y-3 p-4 pt-0 sm:space-y-4 sm:p-6 sm:pt-0">
+            <div className="flex flex-wrap gap-2.5 sm:gap-3">
               {supportEmail ? (
                 <Button asChild variant="primary" size="md">
                   <a href={`mailto:${supportEmail}`}>
@@ -190,7 +156,7 @@ export function SupportHubView() {
             {hasUnconfiguredOptionalChannels ? (
               <p
                 role="note"
-                className="border-border-subtle bg-bg text-text-secondary rounded-[var(--radius-md)] border px-3.5 py-2.5 text-xs leading-relaxed sm:text-sm"
+                className="border-border-subtle bg-bg text-text-secondary rounded-[var(--radius-md)] border px-3.5 py-2 text-xs leading-relaxed sm:py-2.5 sm:text-sm"
               >
                 Need help with an order? Email our support desk and we will respond promptly.
               </p>
@@ -199,15 +165,49 @@ export function SupportHubView() {
         </Card>
       </section>
 
-      <section aria-labelledby="support-faq-heading" className="space-y-4">
+      <section aria-labelledby="quick-help-heading" className="space-y-3 sm:space-y-4">
+        <h2
+          id="quick-help-heading"
+          className="font-display text-text-primary text-lg font-bold tracking-tight sm:text-xl"
+        >
+          Quick-Help Routing
+        </h2>
+
+        <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-3">
+          {QUICK_HELP_CARDS.map((card) => {
+            const Icon = card.icon;
+            return (
+              <Card key={card.id} className="flex flex-col justify-between">
+                <CardHeader className="space-y-2 p-4 sm:p-6">
+                  <div className="bg-primary-subtle text-primary inline-flex size-10 items-center justify-center rounded-[var(--radius-md)]">
+                    <Icon aria-hidden="true" className="size-5" />
+                  </div>
+                  <CardTitle className="text-base">{card.title}</CardTitle>
+                  <CardDescription className="leading-relaxed">{card.description}</CardDescription>
+                </CardHeader>
+
+                <CardFooter className="flex-wrap gap-2 px-4 pt-1 pb-4 sm:px-6 sm:pt-2 sm:pb-6">
+                  {card.links.map((link) => (
+                    <Button key={link.href + link.label} asChild variant={link.variant} size="md">
+                      <Link href={link.href}>{link.label}</Link>
+                    </Button>
+                  ))}
+                </CardFooter>
+              </Card>
+            );
+          })}
+        </div>
+      </section>
+
+      <section aria-labelledby="support-faq-heading" className="space-y-3 sm:space-y-4">
         <div className="space-y-1">
           <h2
             id="support-faq-heading"
-            className="font-display text-text-primary text-xl font-bold tracking-tight"
+            className="font-display text-text-primary text-lg font-bold tracking-tight sm:text-xl"
           >
             Frequently Asked Questions
           </h2>
-          <p className="text-text-secondary text-sm">
+          <p className="text-text-secondary text-xs sm:text-sm">
             Answers stay synced with {brandConfig.name}&apos;s live cut-off, rollover, and refund
             rules.
           </p>

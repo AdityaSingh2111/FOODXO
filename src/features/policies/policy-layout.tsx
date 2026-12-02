@@ -1,5 +1,5 @@
 // src/features/policies/policy-layout.tsx
-// Shared accessible header and cross-navigation strip across public governance policy pages.
+// Shared accessible policy layout with compact mobile hero and single-row horizontal scrollable tabs.
 import Link from "next/link";
 
 import { Badge, Card, CardContent, CardHeader } from "@/components/ui";
@@ -24,7 +24,7 @@ const POLICY_TABS = [
   { key: "food-safety", label: "Food Safety", href: routes.public.foodSafety },
 ] as const;
 
-/** Renders consistent editorial header, cross-links, and support notice for public policies. */
+/** Renders consistent editorial header, scrollable single-row cross-links, and support notice. */
 export function PolicyPageLayout({
   activePolicy,
   badgeLabel,
@@ -37,29 +37,32 @@ export function PolicyPageLayout({
   const supportEmail = brandConfig.communications.supportEmail;
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
+    <div className="mx-auto w-full max-w-4xl space-y-3.5 sm:space-y-6">
       <header
         aria-labelledby={headingId}
-        className="border-border-subtle from-primary-subtle via-surface to-bg space-y-4 rounded-[var(--card-radius)] border bg-gradient-to-br p-6 sm:p-8"
+        className="border-border-subtle bg-surface sm:from-primary-subtle sm:via-surface sm:to-bg space-y-2 rounded-[var(--card-radius)] border p-4 sm:space-y-3 sm:bg-gradient-to-br sm:p-6"
       >
-        <Badge variant="accent" className="gap-1.5">
+        <Badge variant="accent" className="hidden gap-1.5 sm:inline-flex">
           {icon}
           <span>{badgeLabel}</span>
         </Badge>
 
-        <div className="space-y-2">
+        <div className="space-y-1 sm:space-y-2">
           <h1
             id={headingId}
-            className="font-display text-text-primary text-2xl font-extrabold tracking-tight sm:text-3xl"
+            className="font-display text-text-primary text-xl font-extrabold tracking-tight sm:text-3xl"
           >
             {title}
           </h1>
-          <p className="text-text-secondary max-w-2xl text-sm leading-relaxed sm:text-base">
+          <p className="text-text-secondary line-clamp-2 max-w-2xl text-xs leading-snug sm:line-clamp-none sm:text-base sm:leading-relaxed">
             {summary}
           </p>
         </div>
 
-        <nav aria-label="Governance policy pages" className="flex flex-wrap gap-2 pt-1">
+        <nav
+          aria-label="Governance policy pages"
+          className="-mx-1 flex scrollbar-none items-center gap-2 overflow-x-auto px-1 pt-0.5 whitespace-nowrap"
+        >
           {POLICY_TABS.map((tab) => {
             const isActive = tab.key === activePolicy;
             return (
@@ -68,7 +71,7 @@ export function PolicyPageLayout({
                 href={tab.href}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center rounded-[var(--badge-radius)] border px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+                  "focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] shrink-0 items-center rounded-[var(--badge-radius)] border px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
                   isActive
                     ? "border-primary bg-primary text-primary-fg font-semibold"
                     : "border-border-subtle bg-bg text-text-primary hover:bg-surface-muted"
@@ -81,7 +84,7 @@ export function PolicyPageLayout({
         </nav>
       </header>
 
-      <div className="space-y-5">{children}</div>
+      <div className="space-y-3.5 sm:space-y-5">{children}</div>
 
       <aside className="border-border-subtle bg-surface-muted rounded-[var(--card-radius)] border p-4 text-xs leading-relaxed">
         <p className="text-text-secondary">

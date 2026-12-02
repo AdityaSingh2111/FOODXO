@@ -96,6 +96,8 @@ describe("Governance Policy Views, BrandFooter & SubscriptionRefundCalculator", 
     expect(
       screen.getByRole("heading", { level: 1, name: "Food Safety & Kitchen Standards" })
     ).toBeInTheDocument();
+    const policyNav = screen.getByRole("navigation", { name: "Governance policy pages" });
+    expect(policyNav).toHaveClass("whitespace-nowrap", "overflow-x-auto");
     expect(await axe(safetyRender.container)).toHaveNoViolations();
   }, 15000);
 

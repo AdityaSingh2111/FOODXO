@@ -81,26 +81,26 @@ export function PartnerKycQueue({ initialApplications }: PartnerKycQueueProps) {
   }
 
   return (
-    <div className="space-y-5">
-      <header className="space-y-1">
-        <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+    <div className="space-y-3 sm:space-y-5">
+      <header className="space-y-0.5 sm:space-y-1">
+        <h1 className="font-display text-text-primary text-xl font-bold tracking-tight sm:text-3xl">
           Chef KYC Review Queue
         </h1>
-        <p className="text-text-secondary text-sm">
+        <p className="text-text-secondary hidden text-sm sm:block">
           Inspect FSSAI registrations, hygiene sign-offs, and KYC uploads before activating new home
           kitchens.
         </p>
       </header>
 
-      <Tabs defaultValue="submitted" className="space-y-4">
-        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
+      <Tabs defaultValue="submitted" className="space-y-3 sm:space-y-4">
+        <TabsList className="-mx-4 flex h-auto w-auto scrollbar-none flex-nowrap justify-start gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:w-full sm:flex-wrap sm:px-0">
           {FILTER_TABS.map((tab) => {
             const count = apps.filter((a) => a.status === tab.value).length;
             return (
               <TabsTrigger
                 key={tab.value}
                 value={tab.value}
-                className="min-h-[var(--control-hit-size)]"
+                className="min-h-[var(--control-hit-size)] shrink-0"
               >
                 {tab.label} ({count})
               </TabsTrigger>

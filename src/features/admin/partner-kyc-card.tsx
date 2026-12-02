@@ -89,7 +89,8 @@ export function PartnerKycCard({ item, isSubmitting, onDecision }: PartnerKycCar
             className="text-text-link inline-flex min-h-[var(--control-hit-size)] items-center gap-1 font-medium hover:underline"
           >
             <MapPin aria-hidden="true" className="size-3.5" />
-            <span>
+            <span className="sm:hidden">View location pin</span>
+            <span className="hidden sm:inline">
               Pin: {item.latitude.toFixed(4)}, {item.longitude.toFixed(4)}
             </span>
             <ExternalLink aria-hidden="true" className="size-3" />
