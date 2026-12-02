@@ -31,7 +31,7 @@ export function StorefrontMenuFilters({
   const showDietaryGroup = dietaryOptions.length > 1;
 
   return (
-    <div className="-mx-4 flex scrollbar-none items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+    <div className="-mx-4 flex scrollbar-none items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
       <TabsList
         aria-label="Meal slot filter"
         className="w-auto shrink-0 flex-nowrap gap-2 rounded-none border-0 bg-transparent p-0"

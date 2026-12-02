@@ -95,6 +95,11 @@ describe("Prompt 24-D Sprint 4 Partner Onboarding & Customer Order UX", () => {
       />
     );
 
+    const wizardHeading = screen.getByRole("heading", {
+      level: 1,
+      name: "Home Chef Onboarding Application",
+    });
+    expect(wizardHeading).toHaveClass("sr-only", "sm:not-sr-only");
     expect(screen.getByRole("progressbar", { name: "Onboarding progress" })).toHaveAttribute(
       "aria-valuenow",
       "1"

@@ -46,22 +46,24 @@ export default async function PartnerApplyPage() {
         showAccount: false,
       }}
     >
-      <div className="hidden flex-wrap items-center justify-between gap-2 lg:flex">
-        <Button asChild variant="ghost" size="md" className="px-2">
-          <Link href={routes.public.partner}>← Partner overview</Link>
-        </Button>
-      </div>
+      <div className="space-y-0 lg:space-y-6">
+        <div className="hidden flex-wrap items-center justify-between gap-2 lg:flex">
+          <Button asChild variant="ghost" size="md" className="px-2">
+            <Link href={routes.public.partner}>← Partner overview</Link>
+          </Button>
+        </div>
 
-      <PartnerApplyClient
-        application={application}
-        existingKitchen={existingKitchen}
-        localities={localities.map((l) => ({
-          id: l.id,
-          name: l.name,
-          city: l.city,
-          slug: l.slug,
-        }))}
-      />
+        <PartnerApplyClient
+          application={application}
+          existingKitchen={existingKitchen}
+          localities={localities.map((l) => ({
+            id: l.id,
+            name: l.name,
+            city: l.city,
+            slug: l.slug,
+          }))}
+        />
+      </div>
     </AuthenticatedMarketplaceShell>
   );
 }

@@ -20,3 +20,6 @@ export type { OrderSummaryCardProps } from "./order-summary-card";
 
 export { OrderTimeline } from "./order-timeline";
 export type { OrderTimelineEntry, OrderTimelineProps } from "./order-timeline";
+
+export { ResponsiveDetailsDisclosure } from "./responsive-details-disclosure";
+export type { ResponsiveDetailsDisclosureProps } from "./responsive-details-disclosure";

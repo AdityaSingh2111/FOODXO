@@ -144,19 +144,19 @@ export function ChefOnboardingWizard({
   return (
     <section
       aria-labelledby="onboarding-wizard-title"
-      className="sm:border-border-subtle sm:bg-surface space-y-5 sm:rounded-[var(--card-radius)] sm:border sm:p-6 sm:shadow-[var(--shadow-sm)]"
+      className="sm:border-border-subtle sm:bg-surface space-y-3 sm:space-y-5 sm:rounded-[var(--card-radius)] sm:border sm:p-6 sm:shadow-[var(--shadow-sm)]"
     >
-      <header className="space-y-3">
+      <header className="space-y-0 sm:space-y-3">
         <h1
           id="onboarding-wizard-title"
-          className="font-display text-text-primary text-xl font-bold tracking-tight sm:text-2xl"
+          className="font-display text-text-primary sr-only text-xl font-bold tracking-tight sm:not-sr-only sm:text-2xl"
         >
           Home Chef Onboarding Application
         </h1>
         <PartnerWizardProgress step={step} />
       </header>
 
-      <div className="space-y-5">
+      <div className="space-y-4 sm:space-y-5">
         {step === 1 ? (
           <PartnerKitchenStep
             kitchenName={kitchenName}

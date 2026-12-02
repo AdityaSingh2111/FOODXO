@@ -9,6 +9,7 @@ import type { ManualRefundStatus } from "@/lib/domain/state-machines";
 
 export interface OrderItemLineView {
   readonly id: string;
+  readonly menuItemId?: string | undefined;
   readonly name: string;
   readonly quantity: number;
   readonly unitPricePaise: number;

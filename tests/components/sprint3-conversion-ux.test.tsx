@@ -21,8 +21,8 @@ import { StorefrontMenuFilters } from "@/features/discovery/storefront-menu-filt
 const ITEM_ID = "33333333-3333-4333-8333-333333333333";
 
 describe("Prompt 24-C Sprint 3 Storefront Cover, Filters & Dish Detail Sheet", () => {
-  it("renders KitchenCoverHeader compact summary with FSSAI disclosure and zero axe violations", async () => {
-    const { container } = render(
+  it("renders compact KitchenCoverHeader and opens KitchenInfoSheet with bio and 14-digit FSSAI license", async () => {
+    const { baseElement, container } = render(
       <KitchenCoverHeader
         kitchenName="Tiffin Ghar"
         kitchenSlug="tiffin-ghar"
@@ -44,8 +44,15 @@ describe("Prompt 24-C Sprint 3 Storefront Cover, Filters & Dish Detail Sheet", (
     expect(screen.getByRole("button", { name: "Share kitchen" })).toHaveClass(
       "size-[var(--control-hit-size)]"
     );
-    expect(screen.getByText(/21524001000999/)).toBeInTheDocument();
+    expect(screen.queryByText(/21524001000999/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Homestyle North Indian meals/)).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
+
+    fireEvent.click(screen.getByRole("button", { name: /Kitchen info & FSSAI/i }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Homestyle North Indian meals.");
+    expect(dialog).toHaveTextContent("21524001000999");
+    expect(await axe(baseElement)).toHaveNoViolations();
   });
 
   it("hides redundant dietary group in StorefrontMenuFilters when only All remains", async () => {

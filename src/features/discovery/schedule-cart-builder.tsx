@@ -186,7 +186,11 @@ export function ScheduleCartBuilder({
           />
 
           {["all", ...uniqueSlots].map((tabValue) => (
-            <TabsContent key={tabValue} value={tabValue} className="mt-5 space-y-6">
+            <TabsContent
+              key={tabValue}
+              value={tabValue}
+              className="mt-3 space-y-4 sm:mt-5 sm:space-y-6"
+            >
               {tabValue === effectiveSlotTab
                 ? visibleSchedules.map((schedule) => {
                     const isOpen = isBeforeCutoff(now, new Date(schedule.orderCutoffAt));

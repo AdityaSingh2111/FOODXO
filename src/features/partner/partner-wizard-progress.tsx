@@ -22,13 +22,13 @@ export function PartnerWizardProgress({ step }: PartnerWizardProgressProps) {
   const progressPercent = Math.round((clampedStep / STEP_META.length) * 100);
 
   return (
-    <div className="space-y-2.5">
-      <div className="space-y-1.5 sm:hidden">
+    <div className="space-y-0 sm:space-y-2.5">
+      <div className="space-y-1 py-0.5 sm:hidden">
         <div className="flex items-baseline justify-between gap-2">
-          <p className="text-text-primary text-xs font-semibold">
+          <p className="text-text-primary truncate text-xs font-semibold">
             Step {clampedStep} of {STEP_META.length} · {currentMeta.title}
           </p>
-          <span className="text-text-secondary text-[11px] font-medium tabular-nums">
+          <span className="text-text-secondary shrink-0 text-[11px] font-medium tabular-nums">
             {progressPercent}%
           </span>
         </div>

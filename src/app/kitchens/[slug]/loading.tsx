@@ -30,46 +30,52 @@ function DishRowSkeleton() {
 export default function KitchenStorefrontLoading() {
   return (
     <MarketplaceLoadingShell label="Loading kitchen storefront" headerVariant="compact">
-      <Skeleton className="h-36 w-full rounded-[var(--card-radius)] sm:h-48" />
+      <div className="space-y-2.5 sm:space-y-5">
+        <div className="space-y-2 sm:space-y-3">
+          <Skeleton className="h-32 w-full rounded-[var(--card-radius)] sm:h-48" />
 
-      <div className="bg-surface ring-border-subtle/60 space-y-2.5 rounded-[var(--card-radius)] p-4 shadow-[var(--shadow-sm)] ring-1 sm:p-5">
-        <div className="flex items-center justify-between gap-2">
-          <Skeleton className="h-7 w-56 sm:w-72" />
-          <Skeleton className="h-5 w-16 rounded-[var(--badge-radius)]" />
-        </div>
-        <Skeleton className="h-4 w-48" />
-        <Skeleton className="h-4 w-full max-w-2xl" />
-      </div>
-
-      <div className="border-border-subtle flex gap-6 border-b pb-2.5">
-        <Skeleton className="h-6 w-28" />
-        <Skeleton className="h-6 w-28" />
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-        <div className="min-w-0 space-y-5 lg:col-span-8">
-          <div className="flex items-center gap-2 overflow-hidden">
-            <Skeleton className="h-10 w-24 shrink-0 rounded-[var(--badge-radius)]" />
-            <Skeleton className="h-10 w-20 shrink-0 rounded-[var(--badge-radius)]" />
-            <Skeleton className="h-10 w-20 shrink-0 rounded-[var(--badge-radius)]" />
-            <Skeleton className="h-10 w-20 shrink-0 rounded-[var(--badge-radius)]" />
-          </div>
-
-          <Skeleton className="h-7 w-72" />
-
-          <div className="divide-border-subtle grid grid-cols-1 divide-y">
-            <DishRowSkeleton />
-            <DishRowSkeleton />
-            <DishRowSkeleton />
-            <DishRowSkeleton />
+          <div className="bg-surface ring-border-subtle/60 space-y-2 rounded-[var(--card-radius)] px-3 py-2.5 shadow-[var(--shadow-sm)] ring-1 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <Skeleton className="h-6 w-48 sm:h-7 sm:w-72" />
+              <Skeleton className="h-5 w-16 rounded-[var(--badge-radius)]" />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <Skeleton className="h-4 w-44" />
+              <Skeleton className="h-11 w-32 rounded-[var(--badge-radius)]" />
+            </div>
           </div>
         </div>
 
-        <div className="bg-surface ring-border-subtle/60 hidden space-y-4 rounded-[var(--card-radius)] p-5 shadow-[var(--shadow-sm)] ring-1 lg:col-span-4 lg:block">
-          <Skeleton className="h-6 w-32" />
-          <Skeleton className="h-14 w-full rounded-[var(--radius-lg)]" />
-          <Skeleton className="h-24 w-full rounded-[var(--radius-lg)]" />
-          <Skeleton className="h-12 w-full rounded-[var(--btn-radius)]" />
+        <div className="border-border-subtle flex gap-6 border-b pb-2">
+          <Skeleton className="h-6 w-28" />
+          <Skeleton className="h-6 w-28" />
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+          <div className="min-w-0 space-y-5 lg:col-span-8">
+            <div className="flex items-center gap-2 overflow-hidden">
+              <Skeleton className="h-10 w-24 shrink-0 rounded-[var(--badge-radius)]" />
+              <Skeleton className="h-10 w-20 shrink-0 rounded-[var(--badge-radius)]" />
+              <Skeleton className="h-10 w-20 shrink-0 rounded-[var(--badge-radius)]" />
+              <Skeleton className="h-10 w-20 shrink-0 rounded-[var(--badge-radius)]" />
+            </div>
+
+            <Skeleton className="h-7 w-72" />
+
+            <div className="divide-border-subtle grid grid-cols-1 divide-y">
+              <DishRowSkeleton />
+              <DishRowSkeleton />
+              <DishRowSkeleton />
+              <DishRowSkeleton />
+            </div>
+          </div>
+
+          <div className="bg-surface ring-border-subtle/60 hidden space-y-4 rounded-[var(--card-radius)] p-5 shadow-[var(--shadow-sm)] ring-1 lg:col-span-4 lg:block">
+            <Skeleton className="h-6 w-32" />
+            <Skeleton className="h-14 w-full rounded-[var(--radius-lg)]" />
+            <Skeleton className="h-24 w-full rounded-[var(--radius-lg)]" />
+            <Skeleton className="h-12 w-full rounded-[var(--btn-radius)]" />
+          </div>
         </div>
       </div>
     </MarketplaceLoadingShell>

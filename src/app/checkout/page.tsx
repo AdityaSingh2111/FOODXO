@@ -60,8 +60,8 @@ function normalizeDietaryType(raw: string): DietaryType {
   return (DIETARY_TYPES as readonly string[]).includes(raw) ? (raw as DietaryType) : "veg";
 }
 
-function checkoutHeader(backHref: string, backLabel: string) {
-  return { title: "Checkout", backHref, backLabel, showAccount: false } as const;
+function checkoutHeader(backHref: string, backLabel: string, title = "Checkout") {
+  return { title, backHref, backLabel, showAccount: false } as const;
 }
 
 /**
@@ -155,7 +155,8 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
 
   const kitchenBackHeader = checkoutHeader(
     routes.public.kitchen(kitchen.slug),
-    `Back to ${kitchen.display_name}`
+    `Back to ${kitchen.display_name}`,
+    `Checkout · ${kitchen.display_name}`
   );
 
   if (checkoutItems.length === 0) {

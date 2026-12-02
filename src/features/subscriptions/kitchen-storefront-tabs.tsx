@@ -30,7 +30,7 @@ export interface KitchenStorefrontTabsProps {
 }
 
 const UNDERLINE_TAB_TRIGGER_CLASS =
-  "min-h-[var(--control-hit-size)] flex-none rounded-none border-b-2 border-transparent bg-transparent px-1 pb-2.5 pt-2 text-sm font-semibold text-text-secondary hover:text-text-primary data-[state=active]:border-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none";
+  "min-h-[var(--control-hit-size)] flex-none rounded-none border-b-2 border-transparent bg-transparent px-1 py-2 text-sm font-semibold text-text-secondary hover:text-text-primary data-[state=active]:border-primary data-[state=active]:border-x-0 data-[state=active]:border-t-0 data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none";
 
 /** Switches smoothly between daily portion booking and Mon-Sat tiffin subscription plans. */
 export function KitchenStorefrontTabs({
@@ -51,8 +51,8 @@ export function KitchenStorefrontTabs({
   initialTab,
 }: KitchenStorefrontTabsProps) {
   return (
-    <Tabs defaultValue={initialTab ?? "single-meals"} className="space-y-4">
-      <TabsList className="border-border-subtle w-full justify-start gap-6 rounded-none border-0 border-b bg-transparent p-0">
+    <Tabs defaultValue={initialTab ?? "single-meals"} className="space-y-2 sm:space-y-4">
+      <TabsList className="border-border-subtle h-auto w-full justify-start gap-6 rounded-none border-0 border-b bg-transparent p-0">
         <TabsTrigger value="single-meals" className={UNDERLINE_TAB_TRIGGER_CLASS}>
           Single Meals
         </TabsTrigger>

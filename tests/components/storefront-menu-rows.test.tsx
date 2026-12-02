@@ -180,38 +180,43 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("reveals KitchenStickySubheader when scrollY exceeds 220px and passes axe", async () => {
+  it("reveals single 52px KitchenStickySubheader at top-0 lg:top-16 when scrollY exceeds 180px and passes axe", async () => {
     const { container, rerender } = render(
-      <KitchenStickySubheader kitchenName="Annapurna Home Kitchen" isAcceptingOrders />
+      <KitchenStickySubheader
+        kitchenName="Annapurna Home Kitchen"
+        kitchenSlug="annapurna-home-kitchen"
+        baseUrl="https://example.test"
+        isAcceptingOrders
+      />
     );
 
     const hiddenRegion = screen.getByRole("region", { hidden: true });
-    expect(hiddenRegion).toHaveAttribute("aria-label", "Annapurna Home Kitchen quick navigation");
     expect(hiddenRegion).toHaveAttribute("aria-hidden", "true");
-    const backLinkHidden = screen.getByRole("link", { name: "Back to kitchens", hidden: true });
-    expect(backLinkHidden).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByRole("link", { name: "Back to kitchens", hidden: true })).toHaveAttribute(
+      "tabindex",
+      "-1"
+    );
+    expect(screen.getByRole("button", { name: "Share kitchen", hidden: true })).toHaveAttribute(
+      "tabindex",
+      "-1"
+    );
     expect(await axe(container)).toHaveNoViolations();
 
-    Object.defineProperty(window, "scrollY", { configurable: true, writable: true, value: 300 });
+    Object.defineProperty(window, "scrollY", { configurable: true, writable: true, value: 240 });
     fireEvent.scroll(window);
 
     const visibleRegion = screen.getByRole("region", {
       name: "Annapurna Home Kitchen quick navigation",
     });
     expect(visibleRegion).not.toHaveAttribute("aria-hidden");
-    expect(visibleRegion).toHaveClass(
-      "top-[calc(var(--header-mobile-collapsed-height)+env(safe-area-inset-top))]",
-      "lg:top-[calc(4rem+env(safe-area-inset-top))]"
-    );
-    Object.defineProperty(window, "scrollY", { configurable: true, writable: true, value: 240 });
-    fireEvent.scroll(window);
-    expect(visibleRegion).toHaveClass(
-      "top-[calc(var(--header-mobile-height)+env(safe-area-inset-top))]"
-    );
+    expect(visibleRegion).toHaveClass("top-0", "lg:top-16", "z-[var(--z-sticky)]");
+    expect(visibleRegion.className).not.toContain("--header-mobile-height");
+    expect(visibleRegion.className).not.toContain("--header-mobile-collapsed-height");
     expect(screen.getByRole("link", { name: "Back to kitchens" })).toHaveAttribute(
       "href",
       routes.public.kitchens
     );
+    expect(screen.getByRole("button", { name: "Share kitchen" })).toBeInTheDocument();
     expect(screen.getByText("Open now")).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
 

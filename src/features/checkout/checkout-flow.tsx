@@ -84,9 +84,17 @@ export function CheckoutFlow({
     setSubmitError(null);
   }
 
+  function handleSelectAddress(addressId: string) {
+    if (addressId !== selectedAddressId) {
+      idempotencyKeyRef.current = createIdempotencyKey();
+      setSubmitError(null);
+    }
+    setSelectedAddressId(addressId);
+  }
+
   function handleSavedAddress(saved: AddressView) {
     setAddresses((prev) => [saved, ...prev.filter((item) => item.id !== saved.id)]);
-    setSelectedAddressId(saved.id);
+    handleSelectAddress(saved.id);
     router.refresh();
   }
 
@@ -159,16 +167,22 @@ export function CheckoutFlow({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 sm:space-y-5">
       <div className="space-y-2">
-        <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
-          Checkout — {kitchen.displayName}
-        </h1>
-        <p className="text-text-secondary text-sm capitalize">
-          {schedule.mealSlot} · {formatIstServiceDate(schedule.serviceDate)} ·{" "}
-          {formatIstTimeRange(schedule.deliveryWindowStart, schedule.deliveryWindowEnd)}
-        </p>
-        <CutoffCountdownBanner cutoffAt={schedule.orderCutoffAt} slotLabel={schedule.mealSlot} />
+        <div className="sr-only lg:not-sr-only lg:space-y-1.5">
+          <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
+            Checkout — {kitchen.displayName}
+          </h1>
+          <p className="text-text-secondary text-sm capitalize">
+            {schedule.mealSlot} · {formatIstServiceDate(schedule.serviceDate)} ·{" "}
+            {formatIstTimeRange(schedule.deliveryWindowStart, schedule.deliveryWindowEnd)}
+          </p>
+        </div>
+        <CutoffCountdownBanner
+          cutoffAt={schedule.orderCutoffAt}
+          slotLabel={schedule.mealSlot}
+          className="px-3.5 py-2 text-xs sm:px-4 sm:py-3 sm:text-sm"
+        />
       </div>
 
       {submitError ? (
@@ -180,22 +194,23 @@ export function CheckoutFlow({
         </div>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <section aria-labelledby="checkout-details-heading" className="space-y-4 lg:col-span-2">
+      <div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
+        <section
+          aria-labelledby="checkout-details-heading"
+          className="space-y-3 lg:col-span-2 lg:space-y-4"
+        >
           <h2 id="checkout-details-heading" className="sr-only">
             Delivery and dish details
           </h2>
-
           <CheckoutAddressSection
             kitchenLocalityId={kitchen.localityId}
             kitchenName={kitchen.displayName}
             addresses={addresses}
             selectedAddressId={selectedAddressId}
             canAddAddress={localities.length > 0}
-            onSelectAddress={setSelectedAddressId}
+            onSelectAddress={handleSelectAddress}
             onOpenAddModal={() => setAddressModalOpen(true)}
           />
-
           <CheckoutItemsCard
             items={cartItems}
             kitchenSlug={kitchen.slug}
@@ -214,9 +229,7 @@ export function CheckoutFlow({
             freeDeliveryThresholdPaise={pricingConfig.freeDeliveryThresholdPaise}
             canSubmit={addresses.length > 0 && !localityMismatch && cartItems.length > 0}
             isSubmitting={isPlacing}
-            onSubmit={() => {
-              void handlePlaceOrder();
-            }}
+            onSubmit={() => void handlePlaceOrder()}
           />
         </section>
       </div>

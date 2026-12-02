@@ -93,8 +93,8 @@ export function MealCalendarList({
   }
 
   return (
-    <section aria-labelledby="meal-calendar-heading" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section aria-labelledby="meal-calendar-heading" className="space-y-2.5 sm:space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
         <div className="space-y-0.5">
           <h2
             id="meal-calendar-heading"

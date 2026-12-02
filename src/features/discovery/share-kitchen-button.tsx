@@ -28,6 +28,8 @@ export interface ShareKitchenButtonProps {
   readonly iconOnly?: boolean | undefined;
   /** Optional class override on the share button trigger. */
   readonly className?: string | undefined;
+  /** Optional tabIndex override (e.g., `-1` inside hidden sticky headers). */
+  readonly tabIndex?: number | undefined;
 }
 
 /**
@@ -40,6 +42,7 @@ export function ShareKitchenButton({
   baseUrl,
   iconOnly = false,
   className,
+  tabIndex,
 }: ShareKitchenButtonProps) {
   const [fallbackOpen, setFallbackOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -90,6 +93,7 @@ export function ShareKitchenButton({
         type="button"
         variant={iconOnly ? "ghost" : "outline"}
         size="md"
+        tabIndex={tabIndex}
         onClick={() => void handleShareClick()}
         aria-label={iconOnly ? "Share kitchen" : `Share ${kitchenName}`}
         className={className}

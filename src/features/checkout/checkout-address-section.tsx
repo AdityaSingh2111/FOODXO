@@ -1,21 +1,12 @@
 // src/features/checkout/checkout-address-section.tsx
-// Delivery address radio selector and quick-add trigger for customer checkout.
+// Single-row selected delivery address card opening CheckoutAddressSheet for 1-tap switching.
 "use client";
 
 import { MapPin, Plus } from "lucide-react";
-import Link from "next/link";
+import { useState } from "react";
 
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  EmptyState,
-} from "@/components/ui";
-import { routes } from "@/config/routes";
+import { Badge, Button } from "@/components/ui";
+import { CheckoutAddressSheet } from "@/features/checkout/checkout-address-sheet";
 
 import type { AddressView } from "@/features/identity/address-form-modal";
 
@@ -30,7 +21,8 @@ export interface CheckoutAddressSectionProps {
 }
 
 /**
- * Renders customer delivery address selection with locality mismatch warnings and quick-add CTA.
+ * Renders a compact 1-row selected delivery address summary card (`Delivering to <Label>` + `Change`
+ * sheet trigger) or a clean single prompt card when the customer has 0 saved addresses.
  */
 export function CheckoutAddressSection({
   kitchenLocalityId,
@@ -41,86 +33,84 @@ export function CheckoutAddressSection({
   onSelectAddress,
   onOpenAddModal,
 }: CheckoutAddressSectionProps) {
-  const selectedAddress = addresses.find((addr) => addr.id === selectedAddressId) ?? null;
-  const localityMismatch =
-    selectedAddress !== null && selectedAddress.localityId !== kitchenLocalityId;
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  if (addresses.length === 0) {
+    return (
+      <section
+        aria-label="Delivery address"
+        className="border-border-subtle bg-surface flex flex-wrap items-center justify-between gap-3 rounded-[var(--card-radius)] border px-3.5 py-3 shadow-[var(--shadow-xs)] sm:px-4"
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <MapPin aria-hidden="true" className="text-primary size-4 shrink-0" />
+          <p className="text-text-primary text-sm font-medium">
+            Add a delivery address to place your order
+          </p>
+        </div>
+        <Button type="button" size="md" disabled={!canAddAddress} onClick={onOpenAddModal}>
+          <Plus aria-hidden="true" className="size-4" />
+          <span>Add address</span>
+        </Button>
+      </section>
+    );
+  }
+
+  const selectedAddress = addresses.find((addr) => addr.id === selectedAddressId) ?? addresses[0];
+  if (!selectedAddress) {
+    return null;
+  }
+
+  const localityMismatch = selectedAddress.localityId !== kitchenLocalityId;
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-        <div>
-          <CardTitle className="text-base">Delivery address</CardTitle>
-          <CardDescription>Choose a saved address in the kitchen&apos;s locality.</CardDescription>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="md"
-            onClick={onOpenAddModal}
-            disabled={!canAddAddress}
-          >
-            <Plus aria-hidden="true" className="size-4" />
-            <span>Add address</span>
-          </Button>
-          <Button asChild variant="ghost" size="md">
-            <Link href={routes.customer.addresses}>Manage</Link>
-          </Button>
-        </div>
-      </CardHeader>
-
-      <CardContent className="space-y-3">
-        {addresses.length === 0 ? (
-          <EmptyState
-            icon={<MapPin className="size-5" />}
-            title="No delivery address found"
-            description="Add a delivery address to proceed with checkout."
-            action={
-              <Button type="button" size="md" onClick={onOpenAddModal}>
-                Add delivery address
-              </Button>
-            }
-          />
-        ) : (
-          <div role="radiogroup" aria-label="Select delivery address" className="space-y-2">
-            {addresses.map((address) => {
-              const selected = address.id === selectedAddressId;
-              const outsideArea = address.localityId !== kitchenLocalityId;
-              return (
-                <button
-                  key={address.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => onSelectAddress(address.id)}
-                  className={`flex min-h-[var(--btn-height-lg)] w-full flex-col gap-1 rounded-[var(--radius-lg)] border p-3 text-left transition-colors ${
-                    selected
-                      ? "border-primary bg-primary-subtle"
-                      : "border-border-subtle bg-bg hover:bg-surface"
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-text-primary text-sm font-semibold">
-                      {address.label} · {address.recipientName}
-                    </span>
-                    {outsideArea ? <Badge variant="warning">Different locality</Badge> : null}
-                  </div>
-                  <span className="text-text-secondary text-xs">
-                    {address.line1}, {address.landmark} · {address.pincode} (
-                    {address.recipientPhone})
-                  </span>
-                </button>
-              );
-            })}
+    <section
+      aria-label="Selected delivery address"
+      className="border-border-subtle bg-surface rounded-[var(--card-radius)] border px-3.5 py-2.5 shadow-[var(--shadow-xs)] sm:px-4 sm:py-3"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <MapPin aria-hidden="true" className="text-primary size-4 shrink-0" />
+            <p className="text-text-primary truncate text-sm font-semibold">
+              Delivering to {selectedAddress.label}
+            </p>
+            {localityMismatch ? <Badge variant="warning">Different locality</Badge> : null}
           </div>
-        )}
-
-        {localityMismatch ? (
-          <p role="alert" className="text-warning text-xs font-medium">
-            The selected address belongs to a different service locality than {kitchenName}.
+          <p className="text-text-secondary truncate pl-5.5 text-xs">
+            {selectedAddress.line1}, {selectedAddress.landmark} · {selectedAddress.pincode}
           </p>
-        ) : null}
-      </CardContent>
-    </Card>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="md"
+          preventDoubleClick={false}
+          onClick={() => setSheetOpen(true)}
+          className="h-11 min-h-[var(--control-hit-size)] shrink-0 px-3.5 text-xs font-semibold"
+        >
+          Change
+        </Button>
+      </div>
+
+      {localityMismatch ? (
+        <p role="alert" className="text-warning mt-1.5 pl-5.5 text-xs font-medium">
+          The selected address belongs to a different service locality than {kitchenName}.
+        </p>
+      ) : null}
+
+      {sheetOpen ? (
+        <CheckoutAddressSheet
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+          kitchenLocalityId={kitchenLocalityId}
+          addresses={addresses}
+          selectedAddressId={selectedAddress.id}
+          canAddAddress={canAddAddress}
+          onSelectAddress={onSelectAddress}
+          onOpenAddModal={onOpenAddModal}
+        />
+      ) : null}
+    </section>
   );
 }

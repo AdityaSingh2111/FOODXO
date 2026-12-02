@@ -191,38 +191,42 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
       <KitchenStickySubheader
         kitchenName={kitchen.display_name}
         isAcceptingOrders={kitchen.is_accepting_orders}
-      />
-
-      <KitchenCoverHeader
-        kitchenName={kitchen.display_name}
         kitchenSlug={kitchen.slug}
-        description={kitchen.description}
-        isAcceptingOrders={kitchen.is_accepting_orders}
-        isPureVeg={kitchen.is_pure_veg}
-        fssaiNumber={kitchen.fssai_number}
-        localityName={locality?.name}
-        distanceKm={distanceKm}
-        coverPhotoUrl={coverPhotoUrl}
         baseUrl={baseUrl}
       />
 
-      <KitchenStorefrontTabs
-        kitchenId={kitchen.id}
-        kitchenSlug={kitchen.slug}
-        kitchenName={kitchen.display_name}
-        isAcceptingOrders={kitchen.is_accepting_orders}
-        isPureVegKitchen={kitchen.is_pure_veg}
-        globalVegMode={vegModeActive}
-        schedules={schedules}
-        minOrderPaise={effectiveConfig.minOrderPaise}
-        freeDeliveryThresholdPaise={effectiveConfig.freeDeliveryThresholdPaise}
-        tiffinPlans={tiffinPlans}
-        addresses={customerAddresses}
-        isAuthenticated={sessionUser !== null}
-        defaultStartDate={getIstDateIso(1)}
-        maxStartDate={getIstDateIso(60)}
-        initialTab={initialTab}
-      />
+      <div className="space-y-2.5 sm:space-y-5">
+        <KitchenCoverHeader
+          kitchenName={kitchen.display_name}
+          kitchenSlug={kitchen.slug}
+          description={kitchen.description}
+          isAcceptingOrders={kitchen.is_accepting_orders}
+          isPureVeg={kitchen.is_pure_veg}
+          fssaiNumber={kitchen.fssai_number}
+          localityName={locality?.name}
+          distanceKm={distanceKm}
+          coverPhotoUrl={coverPhotoUrl}
+          baseUrl={baseUrl}
+        />
+
+        <KitchenStorefrontTabs
+          kitchenId={kitchen.id}
+          kitchenSlug={kitchen.slug}
+          kitchenName={kitchen.display_name}
+          isAcceptingOrders={kitchen.is_accepting_orders}
+          isPureVegKitchen={kitchen.is_pure_veg}
+          globalVegMode={vegModeActive}
+          schedules={schedules}
+          minOrderPaise={effectiveConfig.minOrderPaise}
+          freeDeliveryThresholdPaise={effectiveConfig.freeDeliveryThresholdPaise}
+          tiffinPlans={tiffinPlans}
+          addresses={customerAddresses}
+          isAuthenticated={sessionUser !== null}
+          defaultStartDate={getIstDateIso(1)}
+          maxStartDate={getIstDateIso(60)}
+          initialTab={initialTab}
+        />
+      </div>
     </AuthenticatedMarketplaceShell>
   );
 }
