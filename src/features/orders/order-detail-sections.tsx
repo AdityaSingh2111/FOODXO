@@ -131,7 +131,7 @@ export function DeliverySnapshotCard({ snapshot }: { snapshot: unknown }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Delivery address snapshot</CardTitle>
+        <CardTitle className="text-base">Delivering to</CardTitle>
       </CardHeader>
       <CardContent className="text-text-secondary space-y-1 text-sm">
         {recipientName ? (

@@ -75,7 +75,7 @@ test.describe("Admin AAL2 verification & Chef portal workflows", () => {
         .filter({ hasText: fixtures.placedOrderNumber });
       await expect(targetPlacedCard).toBeVisible();
 
-      await targetPlacedCard.getByRole("button", { name: "Accept" }).click();
+      await targetPlacedCard.getByRole("button", { name: "Accept Order" }).click();
       await expect(chefPage.getByText(/Order updated to accepted\./i)).toBeVisible();
 
       await chefPage.getByRole("tab", { name: /^In Kitchen/ }).click();
@@ -85,10 +85,10 @@ test.describe("Admin AAL2 verification & Chef portal workflows", () => {
         .filter({ hasText: fixtures.placedOrderNumber });
       await expect(targetKitchenCard).toBeVisible();
 
-      await targetKitchenCard.getByRole("button", { name: "Start Preparing" }).click();
+      await targetKitchenCard.getByRole("button", { name: "Start Cooking" }).click();
       await expect(chefPage.getByText(/Order updated to preparing\./i)).toBeVisible();
 
-      await targetKitchenCard.getByRole("button", { name: "Mark Ready for Pickup" }).click();
+      await targetKitchenCard.getByRole("button", { name: "Mark Ready" }).click();
       await expect(chefPage.getByText(/Order updated to ready for pickup\./i)).toBeVisible();
 
       // Open R2 dish photo uploader inside Add dish modal on /chef/menu

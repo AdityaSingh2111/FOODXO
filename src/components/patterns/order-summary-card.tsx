@@ -1,10 +1,10 @@
 // src/components/patterns/order-summary-card.tsx
-// Server-compatible compact order card presenting status, kitchen identity, item summary, INR total, and IST time.
+// Server-compatible compact order card presenting kitchen identity, status, dish summary, INR total, and tappable surface.
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 import { MoneyDisplay } from "@/components/patterns/money-display";
 import {
-  Button,
   Card,
   CardContent,
   CardFooter,
@@ -32,11 +32,11 @@ export interface OrderSummaryCardProps extends Omit<React.ComponentProps<"div">,
   totalPaise: number;
   /** Order creation timestamp rendered in IST (`Asia/Kolkata`). */
   createdAt: string | Date;
-  /** Optional relative destination link for viewing order details. */
+  /** Optional relative destination link making the whole card tappable. */
   href?: string | undefined;
   /** Label for the optional destination link; defaults to `"View details"`. */
   hrefLabel?: string | undefined;
-  /** Optional right-aligned footer action element. */
+  /** Optional right-aligned footer action element rendered above the stretched card link. */
   action?: React.ReactNode | undefined;
 }
 
@@ -82,8 +82,7 @@ function formatIstTimestamp(value: string | Date): { iso: string; display: strin
 }
 
 /**
- * Compact responsive order summary card suitable for customer order history,
- * chef order queues, and admin oversight panels.
+ * Compact responsive order summary card with kitchen-first hierarchy and full-card navigation.
  */
 export function OrderSummaryCard({
   orderNumber,
@@ -104,43 +103,65 @@ export function OrderSummaryCard({
   const itemCountLabel = itemCount === 1 ? "1 item" : `${itemCount} items`;
 
   return (
-    <Card className={cn("overflow-hidden", className)} {...props}>
-      <CardHeader className="gap-2">
+    <Card
+      className={cn(
+        "relative overflow-hidden transition-shadow duration-[var(--duration-fast)]",
+        href && "hover:shadow-[var(--shadow-md)]",
+        className
+      )}
+      {...props}
+    >
+      <CardHeader className="gap-1.5 pb-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 space-y-0.5">
-            <p className="tabular-nums-currency text-text-secondary text-xs font-medium tracking-wide uppercase">
-              {orderNumber}
-            </p>
-            <CardTitle className="truncate text-base sm:text-lg">{kitchenName}</CardTitle>
-          </div>
+          <CardTitle className="min-w-0 flex-1 truncate text-base sm:text-lg">
+            {kitchenName}
+          </CardTitle>
           <StatusIndicator label={statusMeta.label} tone={statusMeta.tone} />
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-2.5">
-        <div className="text-text-secondary flex flex-wrap items-center justify-between gap-2 text-sm">
-          <p className="min-w-0 truncate">
+      <CardContent className="space-y-2 pb-3">
+        <div className="text-text-secondary flex items-baseline justify-between gap-3 text-sm">
+          <p className="min-w-0 flex-1 truncate">
             <span className="text-text-primary font-medium">{itemCountLabel}</span>
             {itemSummary ? ` · ${itemSummary}` : null}
           </p>
           <MoneyDisplay amountPaise={totalPaise} size="md" />
         </div>
 
-        <p className="text-text-tertiary text-xs">
-          Placed on <time dateTime={timestamp.iso}>{timestamp.display}</time>
-        </p>
+        <div className="text-text-tertiary flex flex-wrap items-center justify-between gap-2 text-xs">
+          <p className="min-w-0 truncate">
+            <time dateTime={timestamp.iso}>{timestamp.display}</time>
+            <span> · </span>
+            <span className="tabular-nums-currency font-mono uppercase">{orderNumber}</span>
+          </p>
+
+          {href && !action ? (
+            <Link
+              href={href}
+              className="text-text-link focus-visible:outline-focus-ring inline-flex items-center gap-0.5 rounded-[var(--radius-sm)] font-semibold after:absolute after:inset-0 after:z-0 focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <span>{hrefLabel}</span>
+              <ChevronRight aria-hidden="true" className="size-3.5" />
+            </Link>
+          ) : null}
+        </div>
       </CardContent>
 
-      {href || action ? (
-        <CardFooter className="border-border-subtle bg-surface flex-wrap justify-between border-t pt-3">
+      {action || (href && action) ? (
+        <CardFooter className="border-border-subtle/70 relative z-10 flex-wrap items-center justify-between gap-2 border-t pt-3">
           {href ? (
-            <Button asChild variant="outline" size="md">
-              <Link href={href}>{hrefLabel}</Link>
-            </Button>
+            <Link
+              href={href}
+              className="text-text-link focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center gap-0.5 rounded-[var(--radius-sm)] text-xs font-semibold after:absolute after:inset-0 after:z-[-1] focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <span>{hrefLabel}</span>
+              <ChevronRight aria-hidden="true" className="size-3.5" />
+            </Link>
           ) : (
             <span />
           )}
-          {action ?? null}
+          <div className="relative z-10">{action ?? null}</div>
         </CardFooter>
       ) : null}
     </Card>

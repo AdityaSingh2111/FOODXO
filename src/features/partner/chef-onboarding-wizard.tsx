@@ -4,16 +4,18 @@
 
 import { useState } from "react";
 
-import { Button, Card, CardContent, CardHeader, CardTitle, toast } from "@/components/ui";
-import { CHEF_APPLICATION_STATUSES, chefApplicationSchema } from "@/lib/validation";
+import { toast } from "@/components/ui";
+import { chefApplicationSchema } from "@/lib/validation";
 import { submitChefApplicationAction } from "@/server/actions/partner.actions";
 
 import { PartnerGuidelinesStep, PartnerReviewStep } from "./partner-guidelines-step";
 import { PartnerKitchenStep } from "./partner-kitchen-step";
 import { PartnerKycStep } from "./partner-kyc-step";
-import { PartnerWizardProgress } from "./partner-wizard-progress";
+import { buildSubmittedApplicationView, validatePartnerStep1 } from "./partner-wizard-helpers";
+import { PartnerWizardFooter, PartnerWizardProgress } from "./partner-wizard-progress";
 import { EMPTY_GUIDELINES_CHECKLIST, PARTNER_GUIDELINES } from "./types";
 
+import type { PartnerKitchenFieldErrors, PartnerKitchenFieldKey } from "./partner-wizard-helpers";
 import type { ChefApplicationView, PartnerLocalityOption } from "./types";
 import type { GuidelinesChecklist, KycDocKeys } from "@/lib/validation";
 
@@ -45,27 +47,37 @@ export function ChefOnboardingWizard({
     initialApplication?.guidelinesChecklist ?? EMPTY_GUIDELINES_CHECKLIST
   );
   const [kycDocKeys, setKycDocKeys] = useState<KycDocKeys>(initialApplication?.kycDocKeys ?? {});
+  const [step1Errors, setStep1Errors] = useState<PartnerKitchenFieldErrors>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const allGuidelinesChecked = PARTNER_GUIDELINES.every((item) => checklist[item.key]);
   const selectedLocality = localities.find((l) => l.id === localityId);
 
+  function clearStep1FieldError(field: PartnerKitchenFieldKey) {
+    setStep1Errors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
   function validateStep1AndAdvance() {
+    const errors = validatePartnerStep1({
+      kitchenName,
+      localityId,
+      addressLine,
+      fssaiNumber,
+      cuisineSummary,
+    });
+    setStep1Errors(errors);
+    if (Object.keys(errors).length > 0) {
+      setErrorMsg("Please review the highlighted kitchen fields above.");
+      return;
+    }
     setErrorMsg(null);
-    if (kitchenName.trim().length < 2) {
-      return setErrorMsg("Kitchen name must be at least 2 characters.");
-    }
-    if (!localityId) return setErrorMsg("Select a service locality.");
-    if (addressLine.trim().length < 5) return setErrorMsg("Enter your complete street address.");
-    if (!/^\d{14}$/.test(fssaiNumber.trim())) {
-      return setErrorMsg("Enter a valid 14-digit FSSAI registration number.");
-    }
-    if (cuisineSummary.trim().length < 5) {
-      return setErrorMsg("Describe your specialty home dishes (at least 5 characters).");
-    }
     setStep(2);
-    return undefined;
   }
 
   async function handleFinalSubmit() {
@@ -98,19 +110,15 @@ export function ChefOnboardingWizard({
         return;
       }
       toast.success("Chef partner application submitted for verification!");
-      const localityName = selectedLocality?.name ?? null;
-      const createdKitchenId = initialApplication?.createdKitchenId ?? null;
-      const resolvedStatus =
-        CHEF_APPLICATION_STATUSES.find((entry) => entry === res.data.status) ?? "submitted";
-      onSubmitted({
-        id: res.data.application_id,
-        ...parsed.data,
-        localityName,
-        status: resolvedStatus,
-        adminNote: null,
-        createdKitchenId,
-        updatedAt: new Date().toISOString(),
-      });
+      onSubmitted(
+        buildSubmittedApplicationView({
+          applicationId: res.data.application_id,
+          rawStatus: res.data.status,
+          input: parsed.data,
+          localityName: selectedLocality?.name ?? null,
+          createdKitchenId: initialApplication?.createdKitchenId ?? null,
+        })
+      );
     } catch {
       setErrorMsg("Unable to submit chef application right now.");
     } finally {
@@ -118,14 +126,37 @@ export function ChefOnboardingWizard({
     }
   }
 
-  return (
-    <Card>
-      <CardHeader className="space-y-3">
-        <CardTitle className="text-xl">Home Chef Onboarding Application</CardTitle>
-        <PartnerWizardProgress step={step} />
-      </CardHeader>
+  const bindStep1Field =
+    (setter: (val: string) => void, field: PartnerKitchenFieldKey) => (val: string) => {
+      setter(val);
+      clearStep1FieldError(field);
+    };
 
-      <CardContent className="space-y-5">
+  function handleNextStepClick() {
+    if (step === 1) {
+      validateStep1AndAdvance();
+      return;
+    }
+    setErrorMsg(null);
+    setStep((s) => Math.min(4, s + 1));
+  }
+
+  return (
+    <section
+      aria-labelledby="onboarding-wizard-title"
+      className="sm:border-border-subtle sm:bg-surface space-y-5 pb-24 sm:rounded-[var(--card-radius)] sm:border sm:p-6 sm:pb-6 sm:shadow-[var(--shadow-sm)]"
+    >
+      <header className="space-y-3">
+        <h1
+          id="onboarding-wizard-title"
+          className="font-display text-text-primary text-xl font-bold tracking-tight sm:text-2xl"
+        >
+          Home Chef Onboarding Application
+        </h1>
+        <PartnerWizardProgress step={step} />
+      </header>
+
+      <div className="space-y-5">
         {step === 1 ? (
           <PartnerKitchenStep
             kitchenName={kitchenName}
@@ -138,16 +169,17 @@ export function ChefOnboardingWizard({
             cuisineSummary={cuisineSummary}
             isPureVeg={isPureVeg}
             localities={localities}
-            onKitchenNameChange={setKitchenName}
-            onLocalityIdChange={setLocalityId}
-            onAddressLineChange={setAddressLine}
+            fieldErrors={step1Errors}
+            onKitchenNameChange={bindStep1Field(setKitchenName, "kitchenName")}
+            onLocalityIdChange={bindStep1Field(setLocalityId, "localityId")}
+            onAddressLineChange={bindStep1Field(setAddressLine, "addressLine")}
             onCoordinatesChange={(coords) => {
               setLatitude(coords.lat);
               setLongitude(coords.lng);
             }}
             onRadiusKmChange={setRadiusKm}
-            onFssaiChange={setFssaiNumber}
-            onCuisineChange={setCuisineSummary}
+            onFssaiChange={bindStep1Field(setFssaiNumber, "fssaiNumber")}
+            onCuisineChange={bindStep1Field(setCuisineSummary, "cuisineSummary")}
             onIsPureVegChange={setIsPureVeg}
           />
         ) : step === 2 ? (
@@ -178,63 +210,19 @@ export function ChefOnboardingWizard({
           </p>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-          {step > 1 ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={() => {
-                setErrorMsg(null);
-                setStep((s) => Math.max(1, s - 1));
-              }}
-              disabled={submitting}
-            >
-              Back
-            </Button>
-          ) : (
-            <span />
-          )}
-
-          {step === 1 ? (
-            <Button type="button" size="md" onClick={validateStep1AndAdvance}>
-              Continue to Guidelines
-            </Button>
-          ) : step === 2 ? (
-            <Button
-              type="button"
-              size="md"
-              disabled={!allGuidelinesChecked}
-              onClick={() => {
-                setErrorMsg(null);
-                setStep(3);
-              }}
-            >
-              Continue to KYC Upload
-            </Button>
-          ) : step === 3 ? (
-            <Button
-              type="button"
-              size="md"
-              onClick={() => {
-                setErrorMsg(null);
-                setStep(4);
-              }}
-            >
-              Review Application
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              size="md"
-              isLoading={submitting}
-              onClick={() => void handleFinalSubmit()}
-            >
-              {submitting ? "Submitting…" : "Submit Application"}
-            </Button>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+        <PartnerWizardFooter
+          step={step}
+          submitting={submitting}
+          canAdvanceFromStep2={allGuidelinesChecked}
+          onBack={() => {
+            setErrorMsg(null);
+            setStep1Errors({});
+            setStep((s) => Math.max(1, s - 1));
+          }}
+          onNext={handleNextStepClick}
+          onSubmit={() => void handleFinalSubmit()}
+        />
+      </div>
+    </section>
   );
 }

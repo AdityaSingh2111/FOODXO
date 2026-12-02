@@ -66,13 +66,45 @@ export interface DailyPrepSheetView {
 
 export interface DailyPrepSheetProps {
   readonly initialData: DailyPrepSheetView;
+  readonly defaultSlot?: "breakfast" | "lunch" | "dinner" | undefined;
+}
+
+/**
+ * Selects the default active prep slot using current IST hour (`< 11:00` breakfast,
+ * `11:00–16:59` lunch, `>= 17:00` dinner), falling back to an active non-empty slot if needed.
+ */
+export function resolveDefaultPrepSlot(
+  now: Date = new Date(),
+  data?: Pick<DailyPrepSheetView, "breakfast" | "lunch" | "dinner">
+): "breakfast" | "lunch" | "dinner" {
+  const hourStr = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    hour12: false,
+  }).format(now);
+  const hour = Number(hourStr);
+  const istSlot: "breakfast" | "lunch" | "dinner" =
+    Number.isFinite(hour) && hour < 11
+      ? "breakfast"
+      : Number.isFinite(hour) && hour >= 17
+        ? "dinner"
+        : "lunch";
+
+  if (!data || data[istSlot].kpis.totalToCook > 0) {
+    return istSlot;
+  }
+  const activeFallback = (["lunch", "breakfast", "dinner"] as const).find(
+    (slot) => data[slot].kpis.totalToCook > 0
+  );
+  return activeFallback ?? istSlot;
 }
 
 /** Interactive Breakfast/Lunch/Dinner batch prep dashboard with Print and 1-tap Mark Delivered. */
-export function DailyPrepSheet({ initialData }: DailyPrepSheetProps) {
+export function DailyPrepSheet({ initialData, defaultSlot }: DailyPrepSheetProps) {
   const router = useRouter();
   const [data, setData] = useState<DailyPrepSheetView>(initialData);
   const [deliveringId, setDeliveringId] = useState<string | null>(null);
+  const initialActiveSlot = defaultSlot ?? resolveDefaultPrepSlot(new Date(), initialData);
 
   async function handleMarkDelivered(slot: "breakfast" | "lunch" | "dinner", mealDayId: string) {
     setDeliveringId(mealDayId);
@@ -145,7 +177,7 @@ export function DailyPrepSheet({ initialData }: DailyPrepSheetProps) {
         </div>
       </header>
 
-      <Tabs defaultValue="lunch" className="space-y-4">
+      <Tabs defaultValue={initialActiveSlot} className="space-y-4">
         <TabsList className="w-full max-w-md justify-start print:hidden">
           <TabsTrigger
             value="breakfast"

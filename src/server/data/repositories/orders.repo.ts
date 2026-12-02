@@ -75,6 +75,12 @@ export type KitchenOrderSummaryRow = Tables<"orders"> & {
     readonly item_name_snapshot: string;
     readonly quantity: number;
   }[];
+  readonly menu_schedules?: {
+    readonly meal_slot: string;
+    readonly service_date: string;
+    readonly delivery_window_start: string;
+    readonly delivery_window_end: string;
+  } | null;
 };
 
 /**
@@ -136,11 +142,7 @@ export async function getOrderByIdWithItems(
     .select("*, order_items(*)")
     .eq("id", orderId)
     .maybeSingle();
-
-  if (error) {
-    throw mapPostgresError(error, "Unable to fetch order details.");
-  }
-
+  if (error) throw mapPostgresError(error, "Unable to fetch order details.");
   return data;
 }
 
@@ -158,11 +160,7 @@ export async function listCustomerOrders(
     .eq("customer_id", customerId)
     .order("created_at", { ascending: false })
     .limit(limit);
-
-  if (error) {
-    throw mapPostgresError(error, "Unable to list customer orders.");
-  }
-
+  if (error) throw mapPostgresError(error, "Unable to list customer orders.");
   return data ?? [];
 }
 
@@ -196,7 +194,9 @@ export async function listKitchenOrderSummaries(
 ): Promise<KitchenOrderSummaryRow[]> {
   const { data, error } = await client
     .from("orders")
-    .select("*, order_items(item_name_snapshot, quantity)")
+    .select(
+      "*, order_items(item_name_snapshot, quantity), menu_schedules(meal_slot, service_date, delivery_window_start, delivery_window_end)"
+    )
     .eq("kitchen_id", kitchenId)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -218,11 +218,7 @@ export async function listOrderStatusHistory(
     .select("*")
     .eq("order_id", orderId)
     .order("created_at", { ascending: true });
-
-  if (error) {
-    throw mapPostgresError(error, "Unable to list order status history.");
-  }
-
+  if (error) throw mapPostgresError(error, "Unable to list order status history.");
   return data ?? [];
 }
 
@@ -237,10 +233,6 @@ export async function expireUnpaidOrdersRpc(
   const { data, error } = await client.rpc("rpc_expire_unpaid_orders", {
     p_batch_limit: batchLimit,
   });
-
-  if (error) {
-    throw mapPostgresError(error, "Unable to expire stale unpaid orders.");
-  }
-
+  if (error) throw mapPostgresError(error, "Unable to expire stale unpaid orders.");
   return expireUnpaidOrdersSchema.parse(data);
 }

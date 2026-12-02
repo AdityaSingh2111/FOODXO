@@ -1,13 +1,13 @@
 // src/features/chef/chef-order-card-list.tsx
-// Renders filtered kitchen order cards with strictly valid ORDER_TRANSITION_MAP chef actions.
+// Renders filtered kitchen order tickets using ChefOrderTicket with 48px high-stakes chef actions.
 "use client";
 
 import { ShoppingBag } from "lucide-react";
 
-import { OrderSummaryCard } from "@/components/patterns";
-import { Button, EmptyState } from "@/components/ui";
-import { canTransitionOrder } from "@/lib/domain/state-machines";
+import { EmptyState } from "@/components/ui";
+import { ChefOrderTicket } from "@/features/chef/chef-order-ticket";
 
+import type { ChefOrderTicketLineItem } from "@/features/chef/chef-order-ticket";
 import type { OrderStatus } from "@/lib/domain/state-machines";
 
 export interface ChefOrderQueueItem {
@@ -18,6 +18,10 @@ export interface ChefOrderQueueItem {
   readonly totalPaise: number;
   readonly itemCount: number;
   readonly itemSummary: string;
+  readonly items?: readonly ChefOrderTicketLineItem[] | undefined;
+  readonly customerName?: string | undefined;
+  readonly deliveryArea?: string | undefined;
+  readonly slotWindowLabel?: string | undefined;
   readonly createdAt: string;
 }
 
@@ -29,8 +33,7 @@ export interface ChefOrderCardListProps {
 }
 
 /**
- * Renders order summary cards with 48px high-stakes chef action controls scoped strictly
- * by `canTransitionOrder(order.status, target, "chef")`.
+ * Renders kitchen-first order fulfilment tickets scoped strictly by `ORDER_TRANSITION_MAP`.
  */
 export function ChefOrderCardList({
   orders,
@@ -50,74 +53,24 @@ export function ChefOrderCardList({
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      {orders.map((order) => {
-        const isBusy = busyOrderId === order.id;
-        const canAccept = canTransitionOrder(order.status, "accepted", "chef");
-        const canReject = canTransitionOrder(order.status, "rejected", "chef");
-        const canPrepare = canTransitionOrder(order.status, "preparing", "chef");
-        const canReady = canTransitionOrder(order.status, "ready_for_pickup", "chef");
-
-        const actionSlot =
-          canAccept || canReject || canPrepare || canReady ? (
-            <div className="flex flex-wrap gap-2">
-              {canAccept ? (
-                <Button
-                  type="button"
-                  size="lg"
-                  isLoading={isBusy}
-                  onClick={() => onTransition(order.id, "accepted")}
-                >
-                  Accept
-                </Button>
-              ) : null}
-              {canReject ? (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="lg"
-                  disabled={isBusy}
-                  onClick={() => onOpenReject(order)}
-                >
-                  Reject
-                </Button>
-              ) : null}
-              {canPrepare ? (
-                <Button
-                  type="button"
-                  size="lg"
-                  isLoading={isBusy}
-                  onClick={() => onTransition(order.id, "preparing")}
-                >
-                  Start Preparing
-                </Button>
-              ) : null}
-              {canReady ? (
-                <Button
-                  type="button"
-                  size="lg"
-                  isLoading={isBusy}
-                  onClick={() => onTransition(order.id, "ready_for_pickup")}
-                >
-                  Mark Ready for Pickup
-                </Button>
-              ) : null}
-            </div>
-          ) : undefined;
-
-        return (
-          <OrderSummaryCard
-            key={order.id}
-            orderNumber={order.orderNumber}
-            kitchenName={order.kitchenName}
-            itemCount={order.itemCount}
-            itemSummary={order.itemSummary || undefined}
-            status={order.status}
-            totalPaise={order.totalPaise}
-            createdAt={order.createdAt}
-            action={actionSlot}
-          />
-        );
-      })}
+      {orders.map((order) => (
+        <ChefOrderTicket
+          key={order.id}
+          id={order.id}
+          orderNumber={order.orderNumber}
+          status={order.status}
+          totalPaise={order.totalPaise}
+          createdAt={order.createdAt}
+          slotWindowLabel={order.slotWindowLabel}
+          customerName={order.customerName}
+          deliveryArea={order.deliveryArea}
+          items={order.items}
+          itemSummary={order.itemSummary}
+          isBusy={busyOrderId === order.id}
+          onTransition={onTransition}
+          onOpenReject={() => onOpenReject(order)}
+        />
+      ))}
     </div>
   );
 }

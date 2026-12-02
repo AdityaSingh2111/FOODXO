@@ -2,7 +2,7 @@
 // Step 1 form fields, Pure Veg vs Mixed kitchen selector, and Leaflet pin-drop map for onboarding.
 "use client";
 
-import { Leaf, MapPin, UtensilsCrossed } from "lucide-react";
+import { Leaf, UtensilsCrossed } from "lucide-react";
 
 import {
   Input,
@@ -13,9 +13,10 @@ import {
   SelectValue,
   Textarea,
 } from "@/components/ui";
-import { DynamicPinMap } from "@/features/location/dynamic-pin-map";
+import { PartnerLocationPin } from "@/features/partner/partner-location-pin";
 import { cn } from "@/lib/utils/cn";
 
+import type { PartnerKitchenFieldErrors } from "./partner-wizard-helpers";
 import type { PartnerLocalityOption } from "./types";
 
 export interface PartnerKitchenStepProps {
@@ -29,6 +30,7 @@ export interface PartnerKitchenStepProps {
   readonly cuisineSummary: string;
   readonly isPureVeg: boolean;
   readonly localities: readonly PartnerLocalityOption[];
+  readonly fieldErrors?: PartnerKitchenFieldErrors | undefined;
   readonly onKitchenNameChange: (val: string) => void;
   readonly onLocalityIdChange: (val: string) => void;
   readonly onAddressLineChange: (val: string) => void;
@@ -39,7 +41,7 @@ export interface PartnerKitchenStepProps {
   readonly onIsPureVegChange: (val: boolean) => void;
 }
 
-/** Step 1 fields capturing kitchen metadata, Pure Veg classification, 14-digit FSSAI, and pin location. */
+/** Step 1 fields capturing kitchen metadata, Pure Veg classification, 14-digit FSSAI, and assisted pin location. */
 export function PartnerKitchenStep({
   kitchenName,
   localityId,
@@ -51,6 +53,7 @@ export function PartnerKitchenStep({
   cuisineSummary,
   isPureVeg,
   localities,
+  fieldErrors,
   onKitchenNameChange,
   onLocalityIdChange,
   onAddressLineChange,
@@ -60,6 +63,26 @@ export function PartnerKitchenStep({
   onCuisineChange,
   onIsPureVegChange,
 }: PartnerKitchenStepProps) {
+  const selectedLocality = localities.find((loc) => loc.id === localityId);
+  const localityLabel = selectedLocality
+    ? `${selectedLocality.name}, ${selectedLocality.city}`
+    : undefined;
+
+  const radioBtnClass = (active: boolean, activeStyle: string) =>
+    cn(
+      "focus-visible:outline-focus-ring flex min-h-[var(--control-hit-size)] cursor-pointer items-center gap-2.5 rounded-[var(--radius-md)] border px-3.5 py-2.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+      active
+        ? activeStyle
+        : "border-border-subtle bg-surface text-text-primary hover:bg-surface-muted"
+    );
+
+  const renderFieldError = (id: string, msg?: string) =>
+    msg ? (
+      <p id={id} role="alert" className="text-error text-xs font-medium">
+        {msg}
+      </p>
+    ) : null;
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -71,9 +94,12 @@ export function PartnerKitchenStep({
             id="partner-kitchen-name"
             value={kitchenName}
             onChange={(e) => onKitchenNameChange(e.target.value)}
+            error={Boolean(fieldErrors?.kitchenName)}
+            aria-describedby={fieldErrors?.kitchenName ? "partner-kitchen-name-err" : undefined}
             placeholder="e.g. Sunita Homestyle Rasoi"
             required
           />
+          {renderFieldError("partner-kitchen-name-err", fieldErrors?.kitchenName)}
         </div>
 
         <div className="space-y-1.5">
@@ -86,9 +112,12 @@ export function PartnerKitchenStep({
             maxLength={14}
             value={fssaiNumber}
             onChange={(e) => onFssaiChange(e.target.value.replace(/\D/g, "").slice(0, 14))}
+            error={Boolean(fieldErrors?.fssaiNumber)}
+            aria-describedby={fieldErrors?.fssaiNumber ? "partner-fssai-err" : undefined}
             placeholder="e.g. 13326011000421"
             required
           />
+          {renderFieldError("partner-fssai-err", fieldErrors?.fssaiNumber)}
         </div>
 
         <div className="space-y-1.5">
@@ -107,6 +136,7 @@ export function PartnerKitchenStep({
               ))}
             </SelectContent>
           </Select>
+          {renderFieldError("partner-locality-err", fieldErrors?.localityId)}
         </div>
 
         <div className="space-y-1.5">
@@ -142,11 +172,9 @@ export function PartnerKitchenStep({
             role="radio"
             aria-checked={isPureVeg}
             onClick={() => onIsPureVegChange(true)}
-            className={cn(
-              "focus-visible:outline-focus-ring flex min-h-[var(--control-hit-size)] cursor-pointer items-center gap-2.5 rounded-[var(--radius-md)] border px-3.5 py-2.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
-              isPureVeg
-                ? "border-success bg-success-bg text-success font-semibold"
-                : "border-border-subtle bg-surface text-text-primary hover:bg-surface-muted"
+            className={radioBtnClass(
+              isPureVeg,
+              "border-success bg-success-bg text-success font-semibold"
             )}
           >
             <Leaf aria-hidden="true" className="size-4 shrink-0" />
@@ -158,11 +186,9 @@ export function PartnerKitchenStep({
             role="radio"
             aria-checked={!isPureVeg}
             onClick={() => onIsPureVegChange(false)}
-            className={cn(
-              "focus-visible:outline-focus-ring flex min-h-[var(--control-hit-size)] cursor-pointer items-center gap-2.5 rounded-[var(--radius-md)] border px-3.5 py-2.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
-              !isPureVeg
-                ? "border-primary bg-primary-subtle text-primary font-semibold"
-                : "border-border-subtle bg-surface text-text-primary hover:bg-surface-muted"
+            className={radioBtnClass(
+              !isPureVeg,
+              "border-primary bg-primary-subtle text-primary font-semibold"
             )}
           >
             <UtensilsCrossed aria-hidden="true" className="size-4 shrink-0" />
@@ -182,9 +208,12 @@ export function PartnerKitchenStep({
           id="partner-address"
           value={addressLine}
           onChange={(e) => onAddressLineChange(e.target.value)}
+          error={Boolean(fieldErrors?.addressLine)}
+          aria-describedby={fieldErrors?.addressLine ? "partner-address-err" : undefined}
           placeholder="House/Flat no, Street, Landmark"
           required
         />
+        {renderFieldError("partner-address-err", fieldErrors?.addressLine)}
       </div>
 
       <div className="space-y-1.5">
@@ -196,23 +225,20 @@ export function PartnerKitchenStep({
           rows={2}
           value={cuisineSummary}
           onChange={(e) => onCuisineChange(e.target.value)}
+          error={Boolean(fieldErrors?.cuisineSummary)}
+          aria-describedby={fieldErrors?.cuisineSummary ? "partner-cuisine-err" : undefined}
           placeholder="Fresh vegetarian homestyle thalis, rotis, dal, and seasonal sabzis."
           required
         />
+        {renderFieldError("partner-cuisine-err", fieldErrors?.cuisineSummary)}
       </div>
 
-      <div className="space-y-2">
-        <p className="text-text-primary flex items-center gap-1.5 text-sm font-medium">
-          <MapPin aria-hidden="true" className="size-4" />
-          <span>
-            Pin kitchen location ({latitude.toFixed(4)}, {longitude.toFixed(4)})
-          </span>
-        </p>
-        <DynamicPinMap
-          center={{ lat: latitude, lng: longitude }}
-          onCoordinatesChange={onCoordinatesChange}
-        />
-      </div>
+      <PartnerLocationPin
+        latitude={latitude}
+        longitude={longitude}
+        selectedLocalityLabel={localityLabel}
+        onCoordinatesChange={onCoordinatesChange}
+      />
     </div>
   );
 }

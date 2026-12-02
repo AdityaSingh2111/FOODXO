@@ -2,8 +2,8 @@
 // Step 3 KYC document uploader slots using presigned R2 URLs with clean local-dev fallback.
 "use client";
 
-import { CheckCircle2, FileUp } from "lucide-react";
-import { useState } from "react";
+import { CheckCircle2, FileText, FileUp } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { Badge, Button, Card, CardContent, toast } from "@/components/ui";
 import { PARTNER_KYC_SLOTS } from "@/lib/validation";
@@ -21,13 +21,50 @@ export interface PartnerKycStepProps {
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 const MAX_BYTES = 10 * 1024 * 1024;
 
-/** Renders FSSAI Certificate, Government ID, and Kitchen Photo R2 upload cards with local-dev fallback. */
+interface LocalKycPreview {
+  readonly url: string;
+  readonly fileName: string;
+  readonly isImage: boolean;
+}
+
+/** Renders FSSAI Certificate, Government ID, and Kitchen Photo R2 upload cards with local-dev fallback and image thumbnails. */
 export function PartnerKycStep({ kycDocKeys, onUpdateKey }: PartnerKycStepProps) {
   const [uploadingSlot, setUploadingSlot] = useState<PartnerKycSlot | null>(null);
   const [localFallbackSlots, setLocalFallbackSlots] = useState<Readonly<Record<string, string>>>(
     {}
   );
+  const [previews, setPreviews] = useState<Partial<Record<PartnerKycSlot, LocalKycPreview>>>({});
+  const previewUrlsRef = useRef<Partial<Record<PartnerKycSlot, string>>>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const urlsRef = previewUrlsRef;
+    return () => {
+      Object.values(urlsRef.current).forEach((url) => {
+        if (url && typeof URL.revokeObjectURL === "function") {
+          URL.revokeObjectURL(url);
+        }
+      });
+    };
+  }, []);
+
+  function attachLocalPreview(slot: PartnerKycSlot, file: File, contentType: string) {
+    if (typeof URL.createObjectURL !== "function") return;
+    const prevUrl = previewUrlsRef.current[slot];
+    if (prevUrl && typeof URL.revokeObjectURL === "function") {
+      URL.revokeObjectURL(prevUrl);
+    }
+    const nextUrl = URL.createObjectURL(file);
+    previewUrlsRef.current[slot] = nextUrl;
+    setPreviews((prev) => ({
+      ...prev,
+      [slot]: {
+        url: nextUrl,
+        fileName: file.name,
+        isImage: contentType.startsWith("image/"),
+      },
+    }));
+  }
 
   async function handleFileSelect(
     slot: PartnerKycSlot,
@@ -67,6 +104,7 @@ export function PartnerKycStep({ kycDocKeys, onUpdateKey }: PartnerKycStepProps)
       }
 
       if (!res.data.configured || !res.data.uploadUrl || !res.data.objectKey) {
+        attachLocalPreview(slot, file, contentType);
         setLocalFallbackSlots((prev) => ({ ...prev, [slot]: file.name }));
         toast.success(`${file.name} attached.`);
         return;
@@ -84,6 +122,7 @@ export function PartnerKycStep({ kycDocKeys, onUpdateKey }: PartnerKycStepProps)
         return;
       }
 
+      attachLocalPreview(slot, file, contentType);
       onUpdateKey(meta.fieldKey, res.data.objectKey);
       toast.success(`${meta.title} uploaded securely.`);
     } catch {
@@ -113,34 +152,51 @@ export function PartnerKycStep({ kycDocKeys, onUpdateKey }: PartnerKycStepProps)
           const meta = PARTNER_KYC_LABELS[slot];
           const uploadedKey = kycDocKeys[meta.fieldKey];
           const localFileName = localFallbackSlots[slot];
+          const preview = previews[slot];
           const inputId = `kyc-upload-${slot}`;
           const isBusy = uploadingSlot === slot;
 
           return (
             <Card key={slot}>
               <CardContent className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label htmlFor={inputId} className="text-text-primary text-sm font-semibold">
-                      {meta.title}
-                    </label>
-                    {uploadedKey ? (
-                      <Badge variant="success" className="gap-1">
-                        <CheckCircle2 aria-hidden="true" className="size-3" />
-                        <span>Uploaded</span>
-                      </Badge>
-                    ) : localFileName ? (
-                      <Badge variant="info">Attached: {localFileName}</Badge>
-                    ) : null}
+                <div className="flex min-w-0 items-start gap-3">
+                  {preview ? (
+                    preview.isImage ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- local blob preview via createObjectURL
+                      <img
+                        src={preview.url}
+                        alt={`${meta.title} preview`}
+                        className="border-border-subtle size-12 shrink-0 rounded-[var(--radius-md)] border object-cover"
+                      />
+                    ) : (
+                      <div className="border-border-subtle bg-surface-muted text-text-secondary flex size-12 shrink-0 items-center justify-center rounded-[var(--radius-md)] border">
+                        <FileText aria-hidden="true" className="size-5" />
+                      </div>
+                    )
+                  ) : null}
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label htmlFor={inputId} className="text-text-primary text-sm font-semibold">
+                        {meta.title}
+                      </label>
+                      {uploadedKey ? (
+                        <Badge variant="success" className="gap-1">
+                          <CheckCircle2 aria-hidden="true" className="size-3" />
+                          <span>Uploaded</span>
+                        </Badge>
+                      ) : localFileName ? (
+                        <Badge variant="info">Attached: {localFileName}</Badge>
+                      ) : null}
+                    </div>
+                    <p className="text-text-secondary text-xs">{meta.helper}</p>
                   </div>
-                  <p className="text-text-secondary text-xs">{meta.helper}</p>
                 </div>
 
                 <div className="shrink-0">
                   <input
                     id={inputId}
                     type="file"
-                    accept=".jpg,.jpeg,.png,.webp,.pdf"
+                    accept="image/*,application/pdf"
                     className="sr-only"
                     onChange={(e) => void handleFileSelect(slot, e)}
                     disabled={isBusy}

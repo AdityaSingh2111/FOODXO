@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ORDER_STATUS_META, OrderTimeline } from "@/components/patterns";
+import { ORDER_STATUS_META } from "@/components/patterns";
 import { Button, Card, CardContent, CardHeader, CardTitle, StatusIndicator } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
@@ -14,6 +14,7 @@ import {
   OrderBreakdownCard,
   OrderRefundsCard,
 } from "@/features/orders/order-detail-sections";
+import { OrderProgressStepper } from "@/features/orders/order-progress-stepper";
 import { ReorderButton } from "@/features/orders/reorder-button";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { formatIstDateTime } from "@/lib/utils/ist-format";
@@ -114,8 +115,8 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
   return (
     <AuthenticatedMarketplaceShell>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button asChild variant="ghost" size="md">
-          <Link href={routes.customer.orders}>Back to your orders</Link>
+        <Button asChild variant="ghost" size="md" className="px-2">
+          <Link href={routes.customer.orders}>← Your orders</Link>
         </Button>
         {canReorder && kitchen?.slug ? (
           <ReorderButton
@@ -219,10 +220,11 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Order timeline</CardTitle>
+            <CardTitle className="text-base">Order progress</CardTitle>
           </CardHeader>
           <CardContent>
-            <OrderTimeline
+            <OrderProgressStepper
+              status={order.status}
               entries={history.map((entry) => ({
                 id: entry.id,
                 fromStatus: entry.from_status,

@@ -19,8 +19,8 @@ export const dynamic = "force-dynamic";
 const ADMIN_NAV_ITEMS: readonly PortalNavDescriptor[] = [
   { id: "admin-overview", label: "Overview", href: routes.admin.dashboard, iconKey: "overview" },
   { id: "admin-payments", label: "Payments", href: routes.admin.payments, iconKey: "payments" },
-  { id: "admin-refunds", label: "Refunds", href: routes.admin.refunds, iconKey: "refunds" },
   { id: "admin-partners", label: "Partners", href: routes.admin.partners, iconKey: "partners" },
+  { id: "admin-refunds", label: "Refunds", href: routes.admin.refunds, iconKey: "refunds" },
   { id: "admin-demand", label: "Demand", href: routes.admin.demand, iconKey: "demand" },
   { id: "admin-config", label: "Config", href: routes.admin.config, iconKey: "config" },
 ];

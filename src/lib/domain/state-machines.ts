@@ -29,6 +29,16 @@ export const ORDER_STATUSES = [
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
+/** In-flight customer order states eligible for Active Orders spotlight and live tracking. */
+export const ACTIVE_CUSTOMER_ORDER_STATUSES: readonly OrderStatus[] = [
+  "awaiting_payment",
+  "placed",
+  "accepted",
+  "preparing",
+  "ready_for_pickup",
+  "out_for_delivery",
+] as const;
+
 /**
  * Stage-1 Manual UPI payment states. Kept separate from future automated `PaymentProvider` states.
  */

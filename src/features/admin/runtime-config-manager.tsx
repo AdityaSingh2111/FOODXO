@@ -16,6 +16,10 @@ import {
   CardTitle,
   EmptyState,
 } from "@/components/ui";
+import {
+  formatRuntimeConfigTitle,
+  formatRuntimeConfigValue,
+} from "@/features/admin/runtime-config-format";
 import { RuntimeConfigModal } from "@/features/admin/runtime-config-modal";
 import { formatIstDateTime } from "@/lib/utils/ist-format";
 import { RUNTIME_CONFIG_KEYS } from "@/lib/validation";
@@ -77,8 +81,13 @@ export function RuntimeConfigManager({ initialConfigs }: RuntimeConfigManagerPro
               return (
                 <Card key={entry.key} className="flex flex-col justify-between">
                   <CardHeader className="space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <CardTitle className="font-mono text-sm sm:text-base">{entry.key}</CardTitle>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-0.5">
+                        <CardTitle className="text-base">
+                          {formatRuntimeConfigTitle(entry.key)}
+                        </CardTitle>
+                        <p className="text-text-tertiary font-mono text-[11px]">{entry.key}</p>
+                      </div>
                       <Badge variant={entry.isPublic ? "accent" : "neutral"}>
                         {entry.isPublic ? "Public" : "Private"}
                       </Badge>
@@ -87,9 +96,9 @@ export function RuntimeConfigManager({ initialConfigs }: RuntimeConfigManagerPro
                   </CardHeader>
 
                   <CardContent className="flex flex-wrap items-center justify-between gap-3">
-                    <code className="border-border-subtle bg-surface text-text-primary rounded-[var(--radius-sm)] border px-2.5 py-1 font-mono text-xs break-all">
-                      {JSON.stringify(entry.value)}
-                    </code>
+                    <span className="border-border-subtle bg-surface-muted/60 text-text-primary rounded-[var(--radius-md)] border px-3 py-1.5 font-sans text-sm font-semibold tabular-nums">
+                      {formatRuntimeConfigValue(entry.key, entry.value)}
+                    </span>
 
                     {editableKey ? (
                       <Button

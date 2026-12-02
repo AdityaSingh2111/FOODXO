@@ -2,8 +2,17 @@
 // Domain-agnostic role-aware shell rendering a mobile bottom bar (<1024px) and desktop sidebar (>=1024px).
 "use client";
 
+import { MoreHorizontal } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
+import {
+  BottomSheet,
+  BottomSheetContent,
+  BottomSheetDescription,
+  BottomSheetHeader,
+  BottomSheetTitle,
+} from "@/components/ui/bottom-sheet";
 import { cn } from "@/lib/utils/cn";
 
 export interface NavigationItem {
@@ -51,6 +60,12 @@ export function NavigationShell({
   children,
   className,
 }: NavigationShellProps) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const hasOverflow = navItems.length > 5;
+  const mobilePrimaryItems = hasOverflow ? navItems.slice(0, 4) : navItems;
+  const mobileOverflowItems = hasOverflow ? navItems.slice(4) : [];
+  const isOverflowActive = mobileOverflowItems.some((item) => item.isActive);
+
   return (
     <div
       className={cn(
@@ -122,13 +137,13 @@ export function NavigationShell({
         className="border-border-subtle bg-bg fixed inset-x-0 bottom-0 z-[var(--z-sticky)] border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         <ul className="flex items-stretch justify-around px-1">
-          {navItems.map((item) => (
+          {mobilePrimaryItems.map((item) => (
             <li key={item.id} className="flex min-w-0 flex-1">
               <Link
                 href={item.href}
                 aria-current={item.isActive ? "page" : undefined}
                 className={cn(
-                  "relative flex min-h-[var(--btn-height-md)] w-full min-w-[var(--btn-height-md)] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 font-sans text-xs font-medium",
+                  "relative flex min-h-[var(--control-hit-size)] w-full min-w-[var(--control-hit-size)] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 font-sans text-xs font-medium",
                   "focus-visible:outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2",
                   item.isActive ? "text-primary" : "text-text-secondary hover:text-text-primary"
                 )}
@@ -145,8 +160,71 @@ export function NavigationShell({
               </Link>
             </li>
           ))}
+
+          {hasOverflow ? (
+            <li className="flex min-w-0 flex-1">
+              <button
+                type="button"
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen(true)}
+                className={cn(
+                  "relative flex min-h-[var(--control-hit-size)] w-full min-w-[var(--control-hit-size)] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 font-sans text-xs font-medium",
+                  "focus-visible:outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2",
+                  isOverflowActive ? "text-primary" : "text-text-secondary hover:text-text-primary"
+                )}
+              >
+                <MoreHorizontal aria-hidden="true" className="size-4" />
+                <span className="max-w-full truncate">More</span>
+              </button>
+            </li>
+          ) : null}
         </ul>
       </nav>
+
+      {hasOverflow ? (
+        <BottomSheet open={moreOpen} onOpenChange={setMoreOpen}>
+          <BottomSheetContent>
+            <BottomSheetHeader>
+              <BottomSheetTitle>More sections</BottomSheetTitle>
+              <BottomSheetDescription>
+                Additional operational portal destinations.
+              </BottomSheetDescription>
+            </BottomSheetHeader>
+            <nav aria-label={`${navAriaLabel} overflow`}>
+              <ul className="space-y-1.5">
+                {mobileOverflowItems.map((item) => (
+                  <li key={item.id}>
+                    <Link
+                      href={item.href}
+                      aria-current={item.isActive ? "page" : undefined}
+                      onClick={() => setMoreOpen(false)}
+                      className={cn(
+                        "flex min-h-[var(--control-hit-size)] items-center justify-between gap-3 rounded-[var(--radius-md)] px-3.5 py-2.5 font-sans text-sm font-medium",
+                        "focus-visible:outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2",
+                        item.isActive
+                          ? "bg-primary-subtle text-primary"
+                          : "text-text-primary hover:bg-surface-muted"
+                      )}
+                    >
+                      <span className="flex items-center gap-3">
+                        <span aria-hidden="true" className="shrink-0">
+                          {item.icon}
+                        </span>
+                        <span>{item.label}</span>
+                      </span>
+                      {item.badgeCount !== undefined && item.badgeCount > 0 ? (
+                        <span className="bg-primary text-primary-fg inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums">
+                          {item.badgeCount}
+                        </span>
+                      ) : null}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </BottomSheetContent>
+        </BottomSheet>
+      ) : null}
     </div>
   );
 }

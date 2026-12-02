@@ -2,7 +2,7 @@
 // Interactive kitchen operational status overview and order-acceptance Switch for home chefs.
 "use client";
 
-import { CalendarClock, ShieldCheck, ShoppingBag, Utensils } from "lucide-react";
+import { CalendarClock, ClipboardList, ShieldCheck, ShoppingBag, Utensils } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -155,6 +155,12 @@ export function KitchenStatusCard({
       </div>
 
       <div className="flex flex-wrap gap-3">
+        <Button asChild size="lg" variant="secondary">
+          <Link href={routes.chef.prep}>
+            <ClipboardList aria-hidden="true" className="size-4" />
+            <span>Open Daily Prep Sheet</span>
+          </Link>
+        </Button>
         <Button asChild variant="outline" size="lg">
           <Link href={routes.chef.menu}>
             <Utensils aria-hidden="true" className="size-4" />

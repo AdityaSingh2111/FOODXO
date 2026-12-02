@@ -216,7 +216,7 @@ describe("Prompt 09 Chef & Admin Operational Portals", () => {
 
       expect(await axe(container)).toHaveNoViolations();
 
-      const acceptButtons = screen.getAllByRole("button", { name: "Accept" });
+      const acceptButtons = screen.getAllByRole("button", { name: "Accept Order" });
       expect(acceptButtons[0]).toBeDefined();
       fireEvent.click(acceptButtons[0]!);
 

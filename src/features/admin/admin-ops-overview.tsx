@@ -14,6 +14,7 @@ import Link from "next/link";
 
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { cn } from "@/lib/utils/cn";
 import { formatIstServiceDate } from "@/lib/utils/ist-format";
 
 import type { AdminOpsOverviewView } from "./admin-ops.types";
@@ -28,9 +29,10 @@ export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
     {
       label: "Active Tiffins",
       value: summary.activeSubscriptions,
-      sub: "Recurring Mon–Sat plans",
+      sub: "Recurring active plans",
       icon: CalendarCheck2,
       href: routes.admin.payments,
+      urgent: false,
     },
     {
       label: "Today's Meals",
@@ -38,6 +40,7 @@ export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
       sub: `${summary.todayMealsSkipped} skipped · ${summary.todaySingleOrders} single orders`,
       icon: Utensils,
       href: routes.admin.payments,
+      urgent: false,
     },
     {
       label: "Pending Payments",
@@ -45,6 +48,7 @@ export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
       sub: `${summary.pendingOrderUtrs} orders · ${summary.pendingSubscriptionUtrs} tiffins`,
       icon: CreditCard,
       href: routes.admin.payments,
+      urgent: summary.pendingPaymentsTotal > 0,
     },
     {
       label: "Chef KYC Queue",
@@ -52,6 +56,7 @@ export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
       sub: "Applications awaiting verification",
       icon: Users,
       href: routes.admin.partners,
+      urgent: summary.pendingPartnerApplications > 0,
     },
     {
       label: "Demand Radar",
@@ -59,6 +64,7 @@ export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
       sub: "Unserved GPS expansion requests",
       icon: MapPin,
       href: routes.admin.demand,
+      urgent: summary.totalDemandPings > 0,
     },
   ] as const;
 
@@ -84,15 +90,32 @@ export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
         <h2 id="admin-pulse-heading" className="font-display text-text-primary text-lg font-bold">
           Today&apos;s Live Pulse
         </h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {kpiCards.map(({ label, value, sub, icon: Icon, href }) => (
-            <Card key={label} className="flex flex-col justify-between">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
+          {kpiCards.map(({ label, value, sub, icon: Icon, href, urgent }) => (
+            <Card
+              key={label}
+              className={cn(
+                "flex flex-col justify-between",
+                urgent && "border-warning/45 bg-warning-bg/30"
+              )}
+            >
               <CardHeader className="space-y-1 pb-2">
-                <div className="flex items-center justify-between gap-2">
-                  <CardDescription>{label}</CardDescription>
-                  <Icon aria-hidden="true" className="text-text-secondary size-4 shrink-0" />
+                <div className="flex items-center justify-between gap-1.5">
+                  <CardDescription className="truncate font-medium">{label}</CardDescription>
+                  {urgent ? (
+                    <Badge variant="warning" className="shrink-0">
+                      Action
+                    </Badge>
+                  ) : (
+                    <Icon aria-hidden="true" className="text-text-secondary size-4 shrink-0" />
+                  )}
                 </div>
-                <p className="font-display text-text-primary text-2xl font-bold tabular-nums">
+                <p
+                  className={cn(
+                    "font-display text-2xl font-bold tabular-nums",
+                    urgent ? "text-warning" : "text-text-primary"
+                  )}
+                >
                   {value}
                 </p>
               </CardHeader>

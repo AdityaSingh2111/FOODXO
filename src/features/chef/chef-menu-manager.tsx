@@ -3,6 +3,7 @@
 "use client";
 
 import { Pencil, Plus, Utensils } from "lucide-react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -19,6 +20,7 @@ import {
   EmptyState,
   StatusIndicator,
 } from "@/components/ui";
+import { resolveDishPhotoUrl } from "@/config/meal-photos";
 import { ChefMenuModal } from "@/features/chef/chef-menu-modal";
 
 import type { ChefMenuItemView } from "@/features/chef/chef-menu-modal";
@@ -95,7 +97,7 @@ export function ChefMenuManager({ initialItems }: ChefMenuManagerProps) {
           <div className="grid gap-4 sm:grid-cols-2">
             {items.map((item) => (
               <Card key={item.id} className="flex flex-col justify-between">
-                <CardHeader className="space-y-2">
+                <CardHeader className="space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <DietaryMark dietaryType={item.dietaryType} />
                     <StatusIndicator
@@ -103,8 +105,22 @@ export function ChefMenuManager({ initialItems }: ChefMenuManagerProps) {
                       tone={item.isActive ? "success" : "neutral"}
                     />
                   </div>
-                  <CardTitle className="text-base">{item.name}</CardTitle>
-                  <CardDescription>{item.description}</CardDescription>
+                  <div className="flex items-start gap-3">
+                    <div className="border-border-subtle bg-surface-muted relative size-14 shrink-0 overflow-hidden rounded-[var(--radius-md)] border">
+                      <Image
+                        unoptimized
+                        fill
+                        src={resolveDishPhotoUrl(item.photoUrl, item.id)}
+                        alt={item.name}
+                        sizes="56px"
+                        className="object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <CardTitle className="truncate text-base">{item.name}</CardTitle>
+                      <CardDescription className="line-clamp-2">{item.description}</CardDescription>
+                    </div>
+                  </div>
                 </CardHeader>
 
                 <CardContent className="space-y-2.5 text-sm">

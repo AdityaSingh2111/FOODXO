@@ -2,6 +2,7 @@
 // Customer self-cancellation confirmation dialog and verified-payment manual refund entry point.
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -16,6 +17,7 @@ import {
   Textarea,
   toast,
 } from "@/components/ui";
+import { routes } from "@/config/routes";
 import { RefundRequestModal } from "@/features/orders/refund-request-modal";
 import { evaluateCustomerCancellation } from "@/lib/domain/policy.engine";
 import { cancelCustomerOrderAction } from "@/server/actions/orders.actions";
@@ -116,26 +118,40 @@ export function OrderActionsPanel({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex flex-wrap gap-3">
-          <Button
-            type="button"
-            variant="destructive"
-            size="md"
-            disabled={!canCancel}
-            onClick={() => setCancelOpen(true)}
-          >
-            Cancel order
-          </Button>
+        {canCancel || canRequestRefund ? (
+          <div className="flex flex-wrap gap-3">
+            {canCancel ? (
+              <Button
+                type="button"
+                variant="destructive"
+                size="md"
+                onClick={() => setCancelOpen(true)}
+              >
+                Cancel order
+              </Button>
+            ) : null}
 
-          {canRequestRefund ? (
-            <Button type="button" variant="outline" size="md" onClick={() => setRefundOpen(true)}>
-              Request manual refund
-            </Button>
-          ) : null}
-        </div>
+            {canRequestRefund ? (
+              <Button type="button" variant="outline" size="md" onClick={() => setRefundOpen(true)}>
+                Request manual refund
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
 
         {!cancellationDecision.ok ? (
-          <p className="text-text-tertiary text-xs">{cancellationDecision.error.message}</p>
+          <div className="space-y-1.5">
+            <p className="text-text-tertiary text-xs">{cancellationDecision.error.message}</p>
+            <p className="text-text-secondary text-xs">
+              Need help with this order?{" "}
+              <Link
+                href={routes.public.support}
+                className="text-text-link font-medium underline underline-offset-4"
+              >
+                Contact Support
+              </Link>
+            </p>
+          </div>
         ) : null}
       </CardContent>
 

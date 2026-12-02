@@ -84,7 +84,7 @@ export default async function SubscriptionDetailPage({
     <AuthenticatedMarketplaceShell>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button asChild variant="ghost" size="md" className="px-2">
-          <Link href={routes.customer.subscriptions}>← All subscriptions</Link>
+          <Link href={routes.customer.subscriptions}>← Your tiffins</Link>
         </Button>
         <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
       </div>

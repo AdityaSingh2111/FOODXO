@@ -69,12 +69,14 @@ export default async function ChefOverviewPage() {
         />
       </section>
 
-      <section aria-labelledby="chef-kyc-heading">
-        <h2 id="chef-kyc-heading" className="sr-only">
-          Compliance and KYC document uploads
-        </h2>
-        <ChefKycUploader kitchenName={kitchen.display_name} />
-      </section>
+      {kitchen.status !== "approved" ? (
+        <section aria-labelledby="chef-kyc-heading">
+          <h2 id="chef-kyc-heading" className="sr-only">
+            Compliance and KYC document uploads
+          </h2>
+          <ChefKycUploader kitchenName={kitchen.display_name} />
+        </section>
+      ) : null}
     </div>
   );
 }

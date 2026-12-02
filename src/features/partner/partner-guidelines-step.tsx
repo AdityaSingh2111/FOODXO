@@ -23,21 +23,19 @@ export function PartnerGuidelinesStep({ checklist, onToggle }: PartnerGuidelines
 
   return (
     <div className="space-y-3">
-      <p className="text-text-secondary flex flex-wrap items-center gap-x-1.5 text-sm">
-        <span>
-          Confirm all five Hygiene, FSSAI &amp; Packaging Guidelines to continue ({acceptedCount} of{" "}
-          {PARTNER_GUIDELINES.length} confirmed). Review our
-        </span>
+      <p className="text-text-secondary text-sm leading-relaxed">
+        Confirm all five Hygiene, FSSAI &amp; Packaging Guidelines to continue ({acceptedCount} of{" "}
+        {PARTNER_GUIDELINES.length} confirmed). Review our{" "}
         <Link
           href={routes.public.foodSafety}
-          className="text-text-link inline-flex min-h-[var(--control-hit-size)] items-center font-medium underline"
+          className="text-text-link font-medium underline underline-offset-4"
         >
           Food Safety Standards
-        </Link>
-        <span>and</span>
+        </Link>{" "}
+        and{" "}
         <Link
           href={routes.public.terms}
-          className="text-text-link inline-flex min-h-[var(--control-hit-size)] items-center font-medium underline"
+          className="text-text-link font-medium underline underline-offset-4"
         >
           Partner Terms
         </Link>

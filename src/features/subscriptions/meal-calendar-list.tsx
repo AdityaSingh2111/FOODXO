@@ -122,7 +122,7 @@ export function MealCalendarList({
         </div>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="divide-border-subtle/70 border-border-subtle bg-surface divide-y overflow-hidden rounded-[var(--card-radius)] border shadow-[var(--shadow-sm)]">
         {mealDays.map((day) => {
           const cutoffMs = Date.parse(day.cutoffAt);
           const beforeCutoff = Number.isFinite(cutoffMs) && cutoffMs > serverNowMs;
@@ -135,16 +135,14 @@ export function MealCalendarList({
             <div
               key={day.id}
               data-meal-day-id={day.id}
-              className="border-border-subtle bg-surface flex flex-col justify-between gap-3 rounded-[var(--card-radius)] border p-4 sm:flex-row sm:items-center"
+              className="flex flex-col justify-between gap-2.5 px-4 py-3 sm:flex-row sm:items-center"
             >
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-text-primary text-sm font-semibold">
                     {formatIstServiceDate(day.serviceDate)}
                   </p>
-                  <Badge variant="neutral" className="capitalize">
-                    {day.mealSlot}
-                  </Badge>
+                  <span className="text-text-secondary text-xs capitalize">· {day.mealSlot}</span>
                   {isScheduled ? (
                     <Badge variant="accent">Scheduled</Badge>
                   ) : isSkipped ? (
@@ -155,9 +153,8 @@ export function MealCalendarList({
                     <Badge variant="danger">Cancelled</Badge>
                   )}
                 </div>
-                <p className="text-text-secondary text-xs leading-relaxed">{dishSummary}</p>
-                <p className="text-text-tertiary text-[11px]">
-                  Cut-off: {formatIstDateTime(day.cutoffAt)}
+                <p className="text-text-secondary truncate text-xs">
+                  {dishSummary} · Cut-off {formatIstDateTime(day.cutoffAt)}
                 </p>
               </div>
 

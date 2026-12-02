@@ -2,19 +2,13 @@
 // Customer-scoped order summary queries including menu item IDs for reorder and active order tracking.
 import "server-only";
 
+import { ACTIVE_CUSTOMER_ORDER_STATUSES } from "@/lib/domain/state-machines";
 import { mapPostgresError } from "@/server/data/pg-error";
 
 import type { Enums, Tables } from "@/server/data/database.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
-export const ACTIVE_CUSTOMER_ORDER_STATUSES: readonly Enums<"order_status">[] = [
-  "awaiting_payment",
-  "placed",
-  "accepted",
-  "preparing",
-  "ready_for_pickup",
-  "out_for_delivery",
-];
+export { ACTIVE_CUSTOMER_ORDER_STATUSES };
 
 export type CustomerOrderSummaryRow = Tables<"orders"> & {
   readonly kitchens: { readonly display_name: string; readonly slug: string } | null;
