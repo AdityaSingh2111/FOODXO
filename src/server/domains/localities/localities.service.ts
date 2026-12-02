@@ -1,12 +1,23 @@
 // src/server/domains/localities/localities.service.ts
-// Public and server-side reads for active service localities.
+// Public reads and aal2-admin management for database-driven service localities.
 import "server-only";
 
 import { AppError } from "@/lib/errors/app-error";
-import { slugSchema } from "@/lib/validation";
 import {
-  listActiveLocalities as listActiveLocalitiesRepo,
+  createLocalitySchema,
+  slugSchema,
+  toggleLocalityActiveSchema,
+  updateLocalitySchema,
+} from "@/lib/validation";
+import { authorize } from "@/server/auth/authorize";
+import {
+  createLocality as createLocalityRepo,
+  getLocalityById,
   getLocalityBySlug,
+  listActiveLocalities as listActiveLocalitiesRepo,
+  listAllLocalities as listAllLocalitiesRepo,
+  setLocalityActive as setLocalityActiveRepo,
+  updateLocality as updateLocalityRepo,
 } from "@/server/data/repositories";
 import { createPublicSupabaseClient } from "@/server/data/supabase/public";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
@@ -56,4 +67,90 @@ export async function listPublicSitemapLocalities(): Promise<Tables<"localities"
   } catch {
     return [];
   }
+}
+
+/**
+ * Lists all service localities (active and inactive) for `aal2`-verified admin management.
+ */
+export async function listAdminLocalities(
+  client?: TypedSupabaseClient
+): Promise<Tables<"localities">[]> {
+  const db = client ?? (await createServerSupabaseClient());
+  await authorize({ requiredRole: "admin", requireAdminAal2: true, client: db });
+  return listAllLocalitiesRepo(db);
+}
+
+/**
+ * Validates and creates a new service locality as an `aal2`-verified admin.
+ */
+export async function createAdminLocality(
+  input: unknown,
+  client?: TypedSupabaseClient
+): Promise<Tables<"localities">> {
+  const db = client ?? (await createServerSupabaseClient());
+  const actor = await authorize({ requiredRole: "admin", requireAdminAal2: true, client: db });
+  const parsed = createLocalitySchema.parse(input);
+
+  return createLocalityRepo(db, {
+    slug: parsed.slug,
+    name: parsed.name,
+    city: parsed.city,
+    stateName: parsed.stateName,
+    pincodes: parsed.pincodes,
+    isActive: parsed.isActive,
+    actorId: actor.userId,
+  });
+}
+
+/**
+ * Validates and updates an existing service locality as an `aal2`-verified admin.
+ */
+export async function updateAdminLocality(
+  input: unknown,
+  client?: TypedSupabaseClient
+): Promise<Tables<"localities">> {
+  const db = client ?? (await createServerSupabaseClient());
+  const actor = await authorize({ requiredRole: "admin", requireAdminAal2: true, client: db });
+  const parsed = updateLocalitySchema.parse(input);
+
+  const existing = await getLocalityById(db, parsed.id);
+  if (!existing) {
+    throw new AppError("NOT_FOUND", "Locality not found.");
+  }
+
+  return updateLocalityRepo(db, {
+    id: parsed.id,
+    slug: parsed.slug,
+    name: parsed.name,
+    city: parsed.city,
+    stateName: parsed.stateName,
+    pincodes: parsed.pincodes,
+    isActive: parsed.isActive,
+    actorId: actor.userId,
+    before: existing,
+  });
+}
+
+/**
+ * Activates or deactivates an existing service locality as an `aal2`-verified admin.
+ */
+export async function toggleAdminLocalityActive(
+  input: unknown,
+  client?: TypedSupabaseClient
+): Promise<Tables<"localities">> {
+  const db = client ?? (await createServerSupabaseClient());
+  const actor = await authorize({ requiredRole: "admin", requireAdminAal2: true, client: db });
+  const parsed = toggleLocalityActiveSchema.parse(input);
+
+  const existing = await getLocalityById(db, parsed.id);
+  if (!existing) {
+    throw new AppError("NOT_FOUND", "Locality not found.");
+  }
+
+  return setLocalityActiveRepo(db, {
+    id: parsed.id,
+    isActive: parsed.isActive,
+    actorId: actor.userId,
+    before: existing,
+  });
 }

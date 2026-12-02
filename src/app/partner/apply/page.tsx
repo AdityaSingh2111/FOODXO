@@ -36,8 +36,17 @@ export default async function PartnerApplyPage() {
   ]);
 
   return (
-    <AuthenticatedMarketplaceShell>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <AuthenticatedMarketplaceShell
+      chromeMode="transactional"
+      hasStickyActionBar
+      mobileHeader={{
+        title: "Chef Application",
+        backHref: routes.public.partner,
+        backLabel: "Back to partner overview",
+        showAccount: false,
+      }}
+    >
+      <div className="hidden flex-wrap items-center justify-between gap-2 lg:flex">
         <Button asChild variant="ghost" size="md" className="px-2">
           <Link href={routes.public.partner}>← Partner overview</Link>
         </Button>

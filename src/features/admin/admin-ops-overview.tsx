@@ -4,6 +4,7 @@ import {
   CalendarCheck2,
   CreditCard,
   MapPin,
+  MapPinned,
   RotateCcw,
   Settings,
   ShieldCheck,
@@ -174,6 +175,12 @@ export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
             <Link href={routes.admin.refunds}>
               <RotateCcw aria-hidden="true" className="size-4" />
               <span>Manual Refunds ({summary.pendingRefunds})</span>
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="md">
+            <Link href={routes.admin.localities}>
+              <MapPinned aria-hidden="true" className="size-4" />
+              <span>Manage Localities</span>
             </Link>
           </Button>
           <Button asChild variant="ghost" size="md">

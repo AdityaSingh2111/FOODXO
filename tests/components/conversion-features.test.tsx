@@ -153,13 +153,21 @@ describe("Prompt 13-B high-conversion consumer features", () => {
     expect(screen.getByRole("link", { name: "Track" })).toHaveAttribute("href", "/orders/ord-123");
     expect(await axe(container)).toHaveNoViolations();
 
-    for (const hiddenRoute of ["/orders/ord-123", "/checkout", "/kitchens/tiffin-ghar-demo"]) {
+    for (const hiddenRoute of [
+      "/orders",
+      "/orders/ord-123",
+      "/subscriptions/sub-123",
+      "/checkout",
+      "/kitchens/tiffin-ghar-demo",
+      "/partner/apply",
+      "/addresses",
+    ]) {
       pathnameRef.current = hiddenRoute;
       rerender(<ActiveOrderPill order={order} />);
       expect(screen.queryByRole("complementary", { name: "Active order tracker" })).toBeNull();
     }
 
-    pathnameRef.current = "/orders";
+    pathnameRef.current = "/kitchens";
     rerender(<ActiveOrderPill order={order} />);
     fireEvent.click(screen.getByRole("button", { name: "Dismiss active order tracker" }));
     expect(screen.queryByRole("complementary", { name: "Active order tracker" })).toBeNull();

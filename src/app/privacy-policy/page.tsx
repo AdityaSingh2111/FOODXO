@@ -17,7 +17,15 @@ export const metadata: Metadata = buildPageMetadata({
 /** Public `/privacy-policy` governance policy page. */
 export default async function PrivacyPolicyPage() {
   return (
-    <AuthenticatedMarketplaceShell>
+    <AuthenticatedMarketplaceShell
+      chromeMode="editorial"
+      mobileHeader={{
+        title: "Privacy Policy",
+        backHref: routes.public.home,
+        backLabel: "Back to home",
+        showAccount: true,
+      }}
+    >
       <PrivacyPolicyView />
     </AuthenticatedMarketplaceShell>
   );

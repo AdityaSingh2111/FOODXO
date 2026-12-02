@@ -59,7 +59,20 @@ export {
   updateKitchenOperationalStatus,
 } from "./kitchens.repo";
 
-export { getLocalityById, getLocalityBySlug, listActiveLocalities } from "./localities.repo";
+export {
+  createLocality,
+  getLocalityById,
+  getLocalityBySlug,
+  listActiveLocalities,
+  listAllLocalities,
+  setLocalityActive,
+  updateLocality,
+} from "./localities.repo";
+export type {
+  CreateLocalityRepoInput,
+  SetLocalityActiveRepoInput,
+  UpdateLocalityRepoInput,
+} from "./localities.repo";
 
 export {
   hasLocationDemandWaitlistRequest,

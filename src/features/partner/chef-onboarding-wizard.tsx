@@ -144,7 +144,7 @@ export function ChefOnboardingWizard({
   return (
     <section
       aria-labelledby="onboarding-wizard-title"
-      className="sm:border-border-subtle sm:bg-surface space-y-5 pb-24 sm:rounded-[var(--card-radius)] sm:border sm:p-6 sm:pb-6 sm:shadow-[var(--shadow-sm)]"
+      className="sm:border-border-subtle sm:bg-surface space-y-5 sm:rounded-[var(--card-radius)] sm:border sm:p-6 sm:shadow-[var(--shadow-sm)]"
     >
       <header className="space-y-3">
         <h1

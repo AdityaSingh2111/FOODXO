@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ORDER_STATUS_META } from "@/components/patterns";
+import { ORDER_STATUS_META, PAYMENT_STATUS_META } from "@/components/patterns";
 import { Button, Card, CardContent, CardHeader, CardTitle, StatusIndicator } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { MobileHeaderHelpLink } from "@/features/navigation/compact-mobile-header";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { ManualUpiPanel } from "@/features/orders/manual-upi-panel";
 import { OrderActionsPanel } from "@/features/orders/order-actions-panel";
@@ -33,8 +34,6 @@ import {
 import { getAuthorizedOrderPayment } from "@/server/domains/payments/payments.service";
 import { listAuthorizedOrderRefunds } from "@/server/domains/payments/refunds.service";
 
-import type { StatusIndicatorProps } from "@/components/ui";
-import type { ManualUpiPaymentStatus } from "@/lib/domain/state-machines";
 import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
@@ -42,18 +41,6 @@ export const dynamic = "force-dynamic";
 interface OrderDetailPageProps {
   params: Promise<{ id: string }>;
 }
-
-const PAYMENT_STATUS_META: Record<
-  ManualUpiPaymentStatus,
-  { label: string; tone: NonNullable<StatusIndicatorProps["tone"]> }
-> = {
-  initiated: { label: "Payment initiated", tone: "warning" },
-  submitted: { label: "UTR submitted", tone: "info" },
-  under_review: { label: "Under review", tone: "info" },
-  verified: { label: "Payment verified", tone: "success" },
-  rejected: { label: "UTR rejected", tone: "danger" },
-  expired: { label: "Payment expired", tone: "neutral" },
-};
 
 export async function generateMetadata({ params }: OrderDetailPageProps): Promise<Metadata> {
   const { id } = await params;
@@ -113,9 +100,24 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
     order.order_items.length > 0;
 
   return (
-    <AuthenticatedMarketplaceShell>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button asChild variant="ghost" size="md" className="px-2">
+    <AuthenticatedMarketplaceShell
+      chromeMode="transactional"
+      mobileHeader={{
+        title: order.order_number,
+        backHref: routes.customer.orders,
+        backLabel: "Back to your orders",
+        showAccount: false,
+        rightSlot: <MobileHeaderHelpLink />,
+      }}
+    >
+      <div
+        className={
+          canReorder && kitchen?.slug
+            ? "flex flex-wrap items-center justify-end gap-2 lg:justify-between"
+            : "hidden flex-wrap items-center justify-between gap-2 lg:flex"
+        }
+      >
+        <Button asChild variant="ghost" size="md" className="hidden px-2 lg:inline-flex">
           <Link href={routes.customer.orders}>← Your orders</Link>
         </Button>
         {canReorder && kitchen?.slug ? (

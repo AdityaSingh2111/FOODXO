@@ -60,6 +60,10 @@ function normalizeDietaryType(raw: string): DietaryType {
   return (DIETARY_TYPES as readonly string[]).includes(raw) ? (raw as DietaryType) : "veg";
 }
 
+function checkoutHeader(backHref: string, backLabel: string) {
+  return { title: "Checkout", backHref, backLabel, showAccount: false } as const;
+}
+
 /**
  * Authenticated customer checkout route (`/checkout`).
  */
@@ -82,10 +86,11 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
 
   const parsedScheduleId = uuidSchema.safeParse(scheduleIdRaw);
   const requestedQuantities = parseItemQuantities(itemsRaw);
+  const kitchensHeader = checkoutHeader(routes.public.kitchens, "Back to kitchens");
 
   if (!parsedScheduleId.success || requestedQuantities.size === 0) {
     return (
-      <AuthenticatedMarketplaceShell>
+      <AuthenticatedMarketplaceShell chromeMode="transactional" mobileHeader={kitchensHeader}>
         <EmptyState
           icon={<ShoppingBag className="size-5" />}
           title="Your checkout basket is empty"
@@ -113,7 +118,7 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
 
   if (!schedule || !kitchen) {
     return (
-      <AuthenticatedMarketplaceShell>
+      <AuthenticatedMarketplaceShell chromeMode="transactional" mobileHeader={kitchensHeader}>
         <EmptyState
           icon={<ShoppingBag className="size-5" />}
           title="Schedule no longer available"
@@ -148,9 +153,14 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
       };
     });
 
+  const kitchenBackHeader = checkoutHeader(
+    routes.public.kitchen(kitchen.slug),
+    `Back to ${kitchen.display_name}`
+  );
+
   if (checkoutItems.length === 0) {
     return (
-      <AuthenticatedMarketplaceShell>
+      <AuthenticatedMarketplaceShell chromeMode="transactional" mobileHeader={kitchenBackHeader}>
         <EmptyState
           icon={<ShoppingBag className="size-5" />}
           title="Selected dishes are unavailable"
@@ -174,7 +184,11 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
   ]);
 
   return (
-    <AuthenticatedMarketplaceShell>
+    <AuthenticatedMarketplaceShell
+      chromeMode="transactional"
+      hasStickyActionBar
+      mobileHeader={kitchenBackHeader}
+    >
       <CheckoutFlow
         kitchen={{
           id: kitchen.id,

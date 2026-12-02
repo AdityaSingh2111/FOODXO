@@ -173,7 +173,12 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
       : null;
 
   return (
-    <AuthenticatedMarketplaceShell activeLocalitySlug={locality?.slug}>
+    <AuthenticatedMarketplaceShell
+      chromeMode="transactional"
+      mobileHeader={false}
+      hasStickyActionBar
+      activeLocalitySlug={locality?.slug}
+    >
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(kitchenJsonLd) }}

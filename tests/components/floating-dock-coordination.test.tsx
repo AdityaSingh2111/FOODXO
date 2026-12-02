@@ -94,7 +94,7 @@ describe("Prompt 19-A Single Floating Dock Coordination", () => {
     cleanup();
   });
 
-  it("stacks floating View Cart Bar and ActiveOrderPill cleanly without colliding PwaInstallBanner popups", async () => {
+  it("enforces max 1 floating dock on mobile (<lg): Cart Bar yields ActiveOrderPill until cart clears, without PwaInstallBanner collisions", async () => {
     syncSessionCart(
       KITCHEN_ID,
       LUNCH_ID,
@@ -138,14 +138,20 @@ describe("Prompt 19-A Single Floating Dock Coordination", () => {
     );
     const dockContainer = screen.getByTestId("mobile-bottom-dock");
     expect(dockContainer).toHaveClass("flex-col", "gap-2");
-    expect(screen.getByRole("complementary", { name: "Active order tracker" })).toBeVisible();
     expect(screen.getByTestId("mobile-floating-cart-bar")).toBeVisible();
+    expect(screen.queryByRole("complementary", { name: "Active order tracker" })).toBeNull();
     expect(screen.queryByTestId("pwa-install-banner")).toBeNull();
     expect(await axe(baseElement)).toHaveNoViolations();
 
     fireEvent.click(screen.getByRole("button", { name: "View Cart" }));
     expect(await screen.findByTestId("global-cart-drawer")).toBeVisible();
     expect(await axe(baseElement)).toHaveNoViolations();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close sheet" }));
+    act(() => clearSessionCart());
+    expect(screen.queryByTestId("mobile-floating-cart-bar")).toBeNull();
+    expect(screen.getByRole("complementary", { name: "Active order tracker" })).toBeVisible();
+    expect(screen.queryByTestId("pwa-install-banner")).toBeNull();
   });
 
   it("mounts ScheduleStickyBar and PwaInstallGuideSheet listeners with zero popup interference", () => {

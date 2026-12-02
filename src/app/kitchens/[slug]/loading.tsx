@@ -29,7 +29,7 @@ function DishRowSkeleton() {
  */
 export default function KitchenStorefrontLoading() {
   return (
-    <MarketplaceLoadingShell label="Loading kitchen storefront">
+    <MarketplaceLoadingShell label="Loading kitchen storefront" headerVariant="compact">
       <Skeleton className="h-36 w-full rounded-[var(--card-radius)] sm:h-48" />
 
       <div className="bg-surface ring-border-subtle/60 space-y-2.5 rounded-[var(--card-radius)] p-4 shadow-[var(--shadow-sm)] ring-1 sm:p-5">

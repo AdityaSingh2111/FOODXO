@@ -25,7 +25,7 @@ function SupportRoutingCardSkeleton() {
  */
 export default function SupportLoading() {
   return (
-    <MarketplaceLoadingShell label="Loading support hub">
+    <MarketplaceLoadingShell label="Loading support hub" headerVariant="compact">
       <div className="mx-auto w-full max-w-5xl space-y-8">
         <div className="border-border-subtle bg-surface space-y-3 rounded-[var(--card-radius)] border p-6 sm:p-8">
           <Skeleton className="h-6 w-36 rounded-[var(--badge-radius)]" />

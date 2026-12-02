@@ -77,7 +77,10 @@ export default async function HomePage() {
       : false;
 
   return (
-    <AuthenticatedMarketplaceShell locationLabel={resolvedLocation?.areaLabel}>
+    <AuthenticatedMarketplaceShell
+      chromeMode="discovery"
+      locationLabel={resolvedLocation?.areaLabel}
+    >
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationJsonLd) }}

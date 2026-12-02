@@ -34,7 +34,7 @@ function OrderCardSkeleton() {
  */
 export default function CustomerOrdersLoading() {
   return (
-    <MarketplaceLoadingShell label="Loading your orders">
+    <MarketplaceLoadingShell label="Loading your orders" headerVariant="compact">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 space-y-2">
           <Skeleton className="h-8 w-40 sm:h-9 sm:w-48" />

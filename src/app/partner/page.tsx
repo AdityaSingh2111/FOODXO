@@ -39,7 +39,20 @@ const BENEFITS = [
 /** Public `/partner` onboarding showcase page linking verified cooks into `/partner/apply`. */
 export default async function PartnerLandingPage() {
   return (
-    <AuthenticatedMarketplaceShell>
+    <AuthenticatedMarketplaceShell
+      chromeMode="editorial"
+      mobileHeader={{
+        title: "Partner Chef",
+        backHref: routes.public.home,
+        backLabel: "Back to home",
+        showAccount: false,
+        rightSlot: (
+          <Button asChild size="md">
+            <Link href={routes.public.partnerApply}>Apply</Link>
+          </Button>
+        ),
+      }}
+    >
       <section
         aria-labelledby="partner-hero-heading"
         className="border-border-subtle from-primary-subtle via-surface to-bg rounded-[var(--card-radius)] border bg-gradient-to-br p-6 sm:p-10"

@@ -49,7 +49,15 @@ export default async function AddressesPage() {
   }));
 
   return (
-    <AuthenticatedMarketplaceShell>
+    <AuthenticatedMarketplaceShell
+      chromeMode="transactional"
+      mobileHeader={{
+        title: "Saved Addresses",
+        backHref: routes.public.home,
+        backLabel: "Back to home",
+        showAccount: false,
+      }}
+    >
       <AddressManager initialAddresses={addresses} localities={localities} />
     </AuthenticatedMarketplaceShell>
   );

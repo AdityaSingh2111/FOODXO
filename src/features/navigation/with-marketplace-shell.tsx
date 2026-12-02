@@ -9,6 +9,8 @@ import { listActiveLocalities } from "@/server/domains/localities/localities.ser
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
 import { getOptionalCustomerActiveOrder } from "@/server/domains/orders/customer-order-tracker.service";
 
+import type { MobileChromeMode, MobileHeaderConfig } from "@/features/navigation/marketplace-shell";
+
 export interface AuthenticatedMarketplaceShellProps {
   /** Active locality slug pre-selected in the header selector on filtered discovery pages. */
   activeLocalitySlug?: string | undefined;
@@ -16,6 +18,12 @@ export interface AuthenticatedMarketplaceShellProps {
   locationLabel?: string | undefined;
   /** Optional SSR `?q=` search query forwarded to the header search bar on `/kitchens`. */
   initialSearchQuery?: string | undefined;
+  /** Explicit mobile chrome mode governing header, footer, bottom tabs, and dock clearance. */
+  chromeMode?: MobileChromeMode | undefined;
+  /** Compact mobile header configuration (or `false` when the route renders its own top bar). */
+  mobileHeader?: MobileHeaderConfig | false | undefined;
+  /** Reserves bottom main clearance on transactional routes with a route-owned sticky CTA bar. */
+  hasStickyActionBar?: boolean | undefined;
   /** Page body rendered inside the shared editorial marketplace shell. */
   children: React.ReactNode;
 }
@@ -28,6 +36,9 @@ export async function AuthenticatedMarketplaceShell({
   activeLocalitySlug,
   locationLabel,
   initialSearchQuery,
+  chromeMode,
+  mobileHeader,
+  hasStickyActionBar,
   children,
 }: AuthenticatedMarketplaceShellProps) {
   const [session, localitiesRaw, resolvedCookieLocation, cookieStore] = await Promise.all([
@@ -59,6 +70,9 @@ export async function AuthenticatedMarketplaceShell({
       initialSearchQuery={initialSearchQuery}
       activeOrder={activeOrder}
       initialVegMode={initialVegMode}
+      chromeMode={chromeMode}
+      mobileHeader={mobileHeader}
+      hasStickyActionBar={hasStickyActionBar}
     >
       {children}
     </MarketplaceShell>

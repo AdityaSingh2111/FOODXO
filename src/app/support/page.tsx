@@ -17,7 +17,15 @@ export const metadata: Metadata = buildPageMetadata({
 /** Public `/support` Contact & FAQ Hub route. */
 export default async function SupportPage() {
   return (
-    <AuthenticatedMarketplaceShell>
+    <AuthenticatedMarketplaceShell
+      chromeMode="editorial"
+      mobileHeader={{
+        title: "Help & Support",
+        backHref: routes.public.home,
+        backLabel: "Back to home",
+        showAccount: true,
+      }}
+    >
       <SupportHubView />
     </AuthenticatedMarketplaceShell>
   );

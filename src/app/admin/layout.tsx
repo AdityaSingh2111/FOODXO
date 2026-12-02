@@ -22,6 +22,12 @@ const ADMIN_NAV_ITEMS: readonly PortalNavDescriptor[] = [
   { id: "admin-partners", label: "Partners", href: routes.admin.partners, iconKey: "partners" },
   { id: "admin-refunds", label: "Refunds", href: routes.admin.refunds, iconKey: "refunds" },
   { id: "admin-demand", label: "Demand", href: routes.admin.demand, iconKey: "demand" },
+  {
+    id: "admin-localities",
+    label: "Localities",
+    href: routes.admin.localities,
+    iconKey: "localities",
+  },
   { id: "admin-config", label: "Config", href: routes.admin.config, iconKey: "config" },
 ];
 

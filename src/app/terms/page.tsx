@@ -17,7 +17,15 @@ export const metadata: Metadata = buildPageMetadata({
 /** Public `/terms` governance policy page. */
 export default async function TermsPage() {
   return (
-    <AuthenticatedMarketplaceShell>
+    <AuthenticatedMarketplaceShell
+      chromeMode="editorial"
+      mobileHeader={{
+        title: "Terms of Service",
+        backHref: routes.public.home,
+        backLabel: "Back to home",
+        showAccount: true,
+      }}
+    >
       <TermsPolicyView />
     </AuthenticatedMarketplaceShell>
   );

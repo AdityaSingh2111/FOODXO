@@ -127,6 +127,7 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
 
   return (
     <AuthenticatedMarketplaceShell
+      chromeMode="discovery"
       activeLocalitySlug={matchedLocality?.slug}
       locationLabel={resolvedLocation?.areaLabel}
       initialSearchQuery={searchQuery}

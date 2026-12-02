@@ -44,7 +44,10 @@ export default async function CustomerSubscriptionsPage() {
   const subscriptions = await listCustomerSubscriptionsForCurrentUser();
 
   return (
-    <AuthenticatedMarketplaceShell>
+    <AuthenticatedMarketplaceShell
+      chromeMode="consumer-tab"
+      mobileHeader={{ title: "My Tiffins", showAccount: true }}
+    >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">

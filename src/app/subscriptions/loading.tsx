@@ -39,7 +39,7 @@ function SubscriptionCardSkeleton() {
  */
 export default function CustomerSubscriptionsLoading() {
   return (
-    <MarketplaceLoadingShell label="Loading your tiffin subscriptions">
+    <MarketplaceLoadingShell label="Loading your tiffin subscriptions" headerVariant="compact">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-2">
           <Skeleton className="h-9 w-40" />

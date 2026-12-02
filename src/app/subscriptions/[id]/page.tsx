@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 
 import { Badge, Button, Card, CardContent, CardHeader } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { MobileHeaderHelpLink } from "@/features/navigation/compact-mobile-header";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { MealCalendarList } from "@/features/subscriptions/meal-calendar-list";
 import { SubscriptionUpiPanel } from "@/features/subscriptions/subscription-upi-panel";
@@ -81,9 +82,18 @@ export default async function SubscriptionDetailPage({
   const serverNowIso = new Date().toISOString();
 
   return (
-    <AuthenticatedMarketplaceShell>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button asChild variant="ghost" size="md" className="px-2">
+    <AuthenticatedMarketplaceShell
+      chromeMode="transactional"
+      mobileHeader={{
+        title: subscription.subscription_number,
+        backHref: routes.customer.subscriptions,
+        backLabel: "Back to My Tiffins",
+        showAccount: false,
+        rightSlot: <MobileHeaderHelpLink />,
+      }}
+    >
+      <div className="flex flex-wrap items-center justify-end gap-2 lg:justify-between">
+        <Button asChild variant="ghost" size="md" className="hidden px-2 lg:inline-flex">
           <Link href={routes.customer.subscriptions}>← Your tiffins</Link>
         </Button>
         <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>

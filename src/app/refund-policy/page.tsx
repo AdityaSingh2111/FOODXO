@@ -17,7 +17,15 @@ export const metadata: Metadata = buildPageMetadata({
 /** Public `/refund-policy` governance policy page. */
 export default async function RefundPolicyPage() {
   return (
-    <AuthenticatedMarketplaceShell>
+    <AuthenticatedMarketplaceShell
+      chromeMode="editorial"
+      mobileHeader={{
+        title: "Refund Policy",
+        backHref: routes.public.home,
+        backLabel: "Back to home",
+        showAccount: true,
+      }}
+    >
       <RefundPolicyView />
     </AuthenticatedMarketplaceShell>
   );

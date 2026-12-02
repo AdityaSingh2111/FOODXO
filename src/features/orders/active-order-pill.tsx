@@ -10,6 +10,7 @@ import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { useRegisterFloatingDock } from "@/lib/ui/floating-dock-store";
+import { useIsBelowLgViewport } from "@/lib/utils/viewport";
 
 import type { OrderStatus } from "@/lib/domain/state-machines";
 
@@ -26,6 +27,10 @@ export interface ActiveOrderPillProps {
   readonly order: ActiveOrderPillData | null | undefined;
   /** When true, renders in-flow inside a shared floating dock stack rather than fixed positioning. */
   readonly docked?: boolean | undefined;
+  /** Shell-level gate disabling the tracker on transactional chrome routes. */
+  readonly enabled?: boolean | undefined;
+  /** Suppresses the tracker on `< lg` viewports when a higher-priority mobile dock is active. */
+  readonly suppressOnMobile?: boolean | undefined;
 }
 
 const DISMISS_KEY_PREFIX = "homefood.dismiss-active-order.";
@@ -41,16 +46,36 @@ const ACTIVE_STATUS_COPY: Partial<Record<OrderStatus, string>> = {
 };
 
 function shouldHideTrackerOnPath(pathname: string): boolean {
+  const normalized =
+    pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
   if (
-    pathname === routes.customer.checkout ||
-    pathname.startsWith(`${routes.customer.checkout}/`)
+    normalized === routes.customer.checkout ||
+    normalized.startsWith(`${routes.customer.checkout}/`)
   ) {
     return true;
   }
-  if (pathname.startsWith(`${routes.customer.orders}/`)) {
+  if (
+    normalized === routes.customer.orders ||
+    normalized.startsWith(`${routes.customer.orders}/`)
+  ) {
     return true;
   }
-  if (pathname.startsWith(`${routes.public.kitchens}/`)) {
+  if (normalized.startsWith(`${routes.customer.subscriptions}/`)) {
+    return true;
+  }
+  if (normalized.startsWith(`${routes.public.kitchens}/`)) {
+    return true;
+  }
+  if (
+    normalized === routes.public.partnerApply ||
+    normalized.startsWith(`${routes.public.partnerApply}/`)
+  ) {
+    return true;
+  }
+  if (
+    normalized === routes.customer.addresses ||
+    normalized.startsWith(`${routes.customer.addresses}/`)
+  ) {
     return true;
   }
   return false;
@@ -99,8 +124,15 @@ export function useActiveOrderPillVisible(order: ActiveOrderPillData | null | un
  * High-contrast floating live order tracker bar offering 1-tap access to `/orders/[id]`
  * while staying clear of MobileBottomNav, checkout flows, and storefront sticky bars.
  */
-export function ActiveOrderPill({ order, docked = false }: ActiveOrderPillProps) {
-  const isVisible = useActiveOrderPillVisible(order);
+export function ActiveOrderPill({
+  order,
+  docked = false,
+  enabled = true,
+  suppressOnMobile = false,
+}: ActiveOrderPillProps) {
+  const isBelowLg = useIsBelowLgViewport();
+  const routeVisible = useActiveOrderPillVisible(order);
+  const isVisible = enabled && routeVisible && !(suppressOnMobile && isBelowLg);
   useRegisterFloatingDock(isVisible);
 
   if (!order || !isVisible) {

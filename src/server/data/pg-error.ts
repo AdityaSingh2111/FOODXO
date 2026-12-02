@@ -148,6 +148,9 @@ export function mapPostgresError(
     if (/chef_kitchen_already_exists/i.test(combinedText)) {
       return new AppError("CONFLICT", "Your account already owns a registered kitchen.");
     }
+    if (/localities_slug_key/i.test(combinedText)) {
+      return new AppError("CONFLICT", "A locality with this URL slug already exists.");
+    }
     return new AppError("CONFLICT", "A conflicting record already exists.");
   }
 

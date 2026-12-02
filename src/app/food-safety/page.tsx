@@ -17,7 +17,15 @@ export const metadata: Metadata = buildPageMetadata({
 /** Public `/food-safety` governance policy page. */
 export default async function FoodSafetyPage() {
   return (
-    <AuthenticatedMarketplaceShell>
+    <AuthenticatedMarketplaceShell
+      chromeMode="editorial"
+      mobileHeader={{
+        title: "Food Safety",
+        backHref: routes.public.home,
+        backLabel: "Back to home",
+        showAccount: true,
+      }}
+    >
       <FoodSafetyView />
     </AuthenticatedMarketplaceShell>
   );

@@ -84,7 +84,10 @@ export default async function CustomerOrdersPage() {
   const pastOrders = orders.filter((order) => !ACTIVE_STATUS_SET.has(order.status));
 
   return (
-    <AuthenticatedMarketplaceShell>
+    <AuthenticatedMarketplaceShell
+      chromeMode="consumer-tab"
+      mobileHeader={{ title: "Your Orders", showAccount: true }}
+    >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">

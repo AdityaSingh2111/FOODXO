@@ -58,6 +58,8 @@ export interface MarketplaceHeaderProps {
   readonly cartHref?: string | undefined;
   /** Optional SSR-resolved Pure Veg Mode boolean preventing initial switch flash. */
   readonly initialVegMode?: boolean | undefined;
+  /** Hides the mobile 2-row header (< lg) while preserving the sticky 64px desktop bar. */
+  readonly desktopOnly?: boolean | undefined;
 }
 
 /**
@@ -77,6 +79,7 @@ export function MarketplaceHeader({
   cartCount,
   cartHref,
   initialVegMode = false,
+  desktopOnly = false,
 }: MarketplaceHeaderProps) {
   const pathname = usePathname() ?? routes.public.home;
   const router = useRouter();
@@ -109,6 +112,10 @@ export function MarketplaceHeader({
   const shouldCollapseRow1 =
     isBelowLg && isHeaderCollapsed && !pickerOpen && !cartOpen && !accountOpen;
 
+  if (desktopOnly && isBelowLg) {
+    return null;
+  }
+
   function handleLocalitySelection(nextSlug: string) {
     setSelectedLocality(nextSlug);
     onLocalityChange?.(nextSlug);
@@ -121,13 +128,22 @@ export function MarketplaceHeader({
 
   return (
     <>
-      {/* Constant mobile flow spacer prevents fixed-header Row-1 collapse from shifting document height or scroll anchoring. */}
-      <div
-        aria-hidden="true"
-        data-testid="marketplace-header-spacer"
-        className="h-[calc(var(--header-mobile-height)+env(safe-area-inset-top))] w-full shrink-0 lg:hidden"
-      />
-      <header className="border-border bg-surface/90 fixed inset-x-0 top-0 z-[var(--z-sticky)] w-full border-b pt-[env(safe-area-inset-top)] backdrop-blur-md lg:sticky">
+      {!desktopOnly ? (
+        /* Constant mobile flow spacer prevents fixed-header Row-1 collapse from shifting document height or scroll anchoring. */
+        <div
+          aria-hidden="true"
+          data-testid="marketplace-header-spacer"
+          className="h-[calc(var(--header-mobile-height)+env(safe-area-inset-top))] w-full shrink-0 lg:hidden"
+        />
+      ) : null}
+      <header
+        className={cn(
+          "border-border bg-surface/90 w-full border-b backdrop-blur-md",
+          desktopOnly
+            ? "hidden lg:sticky lg:top-0 lg:z-[var(--z-sticky)] lg:block"
+            : "fixed inset-x-0 top-0 z-[var(--z-sticky)] pt-[env(safe-area-inset-top)] lg:sticky"
+        )}
+      >
         <div className="mx-auto flex w-full max-w-7xl flex-col px-3 py-2 sm:px-6 lg:h-16 lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between lg:gap-2.5 lg:px-8 lg:py-0 xl:gap-3">
           <div
             data-testid="header-row-1"

@@ -103,7 +103,7 @@ export function CheckoutSummaryCard({
         <div
           role="region"
           aria-label="Checkout payment bar"
-          className="border-border-subtle bg-surface/95 fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-floating)] backdrop-blur-md lg:hidden"
+          className="border-border-subtle bg-surface/95 fixed inset-x-0 bottom-0 z-[var(--z-sticky)] flex items-center justify-between gap-3 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-floating)] backdrop-blur-md lg:hidden"
         >
           <div className="min-w-0">
             <MoneyDisplay amountPaise={breakdown.grandTotalPaise} size="lg" />

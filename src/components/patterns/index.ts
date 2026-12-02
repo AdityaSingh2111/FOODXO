@@ -15,7 +15,7 @@ export type { MoneyDisplayProps, MoneyDisplaySize, MoneyDisplayTone } from "./mo
 export { OfflineGuardBanner } from "./offline-guard-banner";
 export type { OfflineGuardBannerProps } from "./offline-guard-banner";
 
-export { ORDER_STATUS_META, OrderSummaryCard } from "./order-summary-card";
+export { ORDER_STATUS_META, OrderSummaryCard, PAYMENT_STATUS_META } from "./order-summary-card";
 export type { OrderSummaryCardProps } from "./order-summary-card";
 
 export { OrderTimeline } from "./order-timeline";

@@ -17,15 +17,26 @@ const TOP_LEVEL_MOBILE_NAV_ROUTES: ReadonlySet<string> = new Set([
   routes.customer.subscriptions,
 ]);
 
+function normalizePath(pathname: string): string {
+  return pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+}
+
 /**
  * Returns `true` exclusively on top-level consumer tab routes (`/`, `/kitchens`, `/subscriptions`,
  * `/orders`) so deep action flows (`/kitchens/[slug]`, `/checkout`, `/support`, legal) keep
  * the bottom edge clear for sticky action bars.
  */
 export function isTopLevelMobileNavRoute(pathname: string): boolean {
-  const normalized =
-    pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
-  return TOP_LEVEL_MOBILE_NAV_ROUTES.has(normalized);
+  return TOP_LEVEL_MOBILE_NAV_ROUTES.has(normalizePath(pathname));
+}
+
+/**
+ * Returns `true` strictly on food-discovery routes (`/` and `/kitchens`) where the floating
+ * mobile cart dock is surfaced above `MobileBottomNav`.
+ */
+export function isDiscoveryCartRoute(pathname: string): boolean {
+  const normalized = normalizePath(pathname);
+  return normalized === routes.public.home || normalized === routes.public.kitchens;
 }
 
 const MOBILE_TABS = [
@@ -59,14 +70,19 @@ function ActiveTabIndicator() {
   );
 }
 
+export interface MobileBottomNavProps {
+  /** Shell-level gate ensuring non-discovery/non-tab chrome modes suppress bottom tabs. */
+  readonly enabled?: boolean | undefined;
+}
+
 /**
  * Route-aware 4-tab bottom navigation bar (`lg:hidden`) matching desktop IA (Home, Kitchens,
  * Tiffins, Orders) with pending feedback indicators and safe-area inset padding.
  */
-export function MobileBottomNav() {
+export function MobileBottomNav({ enabled = true }: MobileBottomNavProps = {}) {
   const pathname = usePathname() ?? routes.public.home;
 
-  if (!isTopLevelMobileNavRoute(pathname)) {
+  if (!enabled || !isTopLevelMobileNavRoute(pathname)) {
     return null;
   }
 

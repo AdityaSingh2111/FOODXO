@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   MapPin,
+  MapPinned,
   RotateCcw,
   Settings,
   ShoppingBag,
@@ -36,6 +37,7 @@ export type PortalIconKey =
   | "payments"
   | "partners"
   | "demand"
+  | "localities"
   | "refunds"
   | "config"
   | "chef";
@@ -69,6 +71,7 @@ const PORTAL_ICONS: Record<PortalIconKey, React.ReactNode> = {
   payments: <CreditCard className="size-4" />,
   partners: <Users className="size-4" />,
   demand: <MapPin className="size-4" />,
+  localities: <MapPinned className="size-4" />,
   refunds: <RotateCcw className="size-4" />,
   config: <Settings className="size-4" />,
   chef: <ChefHat className="size-4" />,

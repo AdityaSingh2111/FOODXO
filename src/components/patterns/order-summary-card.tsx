@@ -15,7 +15,7 @@ import {
 import { cn } from "@/lib/utils/cn";
 
 import type { StatusIndicatorProps } from "@/components/ui";
-import type { OrderStatus } from "@/lib/domain/state-machines";
+import type { ManualUpiPaymentStatus, OrderStatus } from "@/lib/domain/state-machines";
 
 export interface OrderSummaryCardProps extends Omit<React.ComponentProps<"div">, "children"> {
   /** Human-readable order reference number (e.g., ORD-2026-0001). */
@@ -58,6 +58,21 @@ export const ORDER_STATUS_META: Record<OrderStatus, { label: string; tone: Statu
   cancelled: { label: "Cancelled", tone: "neutral" },
   delivery_failed: { label: "Delivery failed", tone: "danger" },
   expired: { label: "Expired", tone: "neutral" },
+};
+
+/**
+ * Shared human labels and WCAG AA tones for all 6 `ManualUpiPaymentStatus` values.
+ */
+export const PAYMENT_STATUS_META: Record<
+  ManualUpiPaymentStatus,
+  { label: string; tone: StatusTone }
+> = {
+  initiated: { label: "Payment initiated", tone: "warning" },
+  submitted: { label: "UTR submitted", tone: "info" },
+  under_review: { label: "Under review", tone: "info" },
+  verified: { label: "Payment verified", tone: "success" },
+  rejected: { label: "UTR rejected", tone: "danger" },
+  expired: { label: "Payment expired", tone: "neutral" },
 };
 
 const istTimestampFormatter = new Intl.DateTimeFormat("en-IN", {

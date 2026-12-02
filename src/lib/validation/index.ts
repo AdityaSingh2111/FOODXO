@@ -123,6 +123,20 @@ export {
   partnerKycUploadRequestSchema,
   reviewChefApplicationSchema,
 } from "./partner.schema";
+
+export {
+  createLocalitySchema,
+  parseLocalityPincodesText,
+  slugifyLocalityName,
+  toggleLocalityActiveSchema,
+  updateLocalitySchema,
+} from "./locality.schema";
+export type {
+  AdminLocalityView,
+  CreateLocalityInput,
+  ToggleLocalityActiveInput,
+  UpdateLocalityInput,
+} from "./locality.schema";
 export type {
   ChefApplicationInput,
   ChefApplicationStatus,

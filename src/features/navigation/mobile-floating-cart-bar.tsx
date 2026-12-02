@@ -3,31 +3,35 @@
 "use client";
 
 import { ShoppingBag } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui";
+import { routes } from "@/config/routes";
 import { GlobalCartDrawer } from "@/features/cart/global-cart-drawer";
+import { isDiscoveryCartRoute } from "@/features/navigation/mobile-bottom-nav";
 import { useIsBelowLgViewport, useSessionCartSummary } from "@/lib/cart/session-cart";
 import { useRegisterFloatingDock } from "@/lib/ui/floating-dock-store";
 import { formatInrFromPaise } from "@/lib/utils/money";
 
 export interface MobileFloatingCartBarProps {
-  /** True only on top-level mobile nav routes when no higher-priority dock or slot is active. */
+  /** True only on discovery routes (`/`, `/kitchens`) when no higher-priority dock is active. */
   readonly enabled: boolean;
   /** When true, renders in-flow inside a shared floating dock stack rather than fixed positioning. */
   readonly docked?: boolean | undefined;
 }
 
 /**
- * Compact terracotta floating cart dock rendered above `MobileBottomNav` on top-level routes
+ * Compact terracotta floating cart dock rendered above `MobileBottomNav` on discovery routes
  * whenever the session cart holds items.
  */
 export function MobileFloatingCartBar({ enabled, docked = false }: MobileFloatingCartBarProps) {
+  const pathname = usePathname() ?? routes.public.home;
   const sessionCart = useSessionCartSummary();
   const isBelowLg = useIsBelowLgViewport();
   const [cartOpen, setCartOpen] = useState(false);
 
-  const isBarVisible = enabled && sessionCart.itemCount > 0;
+  const isBarVisible = enabled && isDiscoveryCartRoute(pathname) && sessionCart.itemCount > 0;
   useRegisterFloatingDock(isBarVisible && isBelowLg);
 
   if (!isBarVisible && !cartOpen) {
