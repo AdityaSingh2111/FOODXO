@@ -25,6 +25,10 @@ import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
 import { getChefOwnKitchen } from "@/server/domains/kitchens/kitchens.service";
 import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
+import {
+  syncOrderDeliveryTransition,
+  verifyDeliveryPinForDeliveredTransition,
+} from "@/server/domains/orders/delivery-pin.service";
 import { notifyOrderTransition } from "@/server/domains/orders/order-notifications";
 import { assertOrderTransitionEligible } from "@/server/domains/orders/order-transition-policy";
 
@@ -42,6 +46,7 @@ const transitionOrderInputSchema = z.object({
   orderId: uuidSchema,
   toStatus: z.enum(ORDER_STATUSES),
   reason: z.string().trim().max(500).optional(),
+  deliveryPin: z.string().trim().max(12).optional(),
 });
 
 const cancellationReasonSchema = z
@@ -108,25 +113,13 @@ export async function getAuthorizedOrderDetail(
   const validatedId = uuidSchema.parse(orderId);
 
   const order = await getOrderByIdWithItems(db, validatedId);
-  if (!order) {
-    throw new AppError("NOT_FOUND", "Order not found.");
-  }
-
-  if (order.customer_id === actor.userId) {
-    return order;
-  }
-
-  if (actor.roles.includes("admin") && actor.aal === "aal2") {
-    return order;
-  }
-
+  if (!order) throw new AppError("NOT_FOUND", "Order not found.");
+  if (order.customer_id === actor.userId) return order;
+  if (actor.roles.includes("admin") && actor.aal === "aal2") return order;
   if (actor.roles.includes("chef")) {
     const kitchen = await getKitchenByOwnerId(db, actor.userId);
-    if (kitchen && kitchen.id === order.kitchen_id) {
-      return order;
-    }
+    if (kitchen && kitchen.id === order.kitchen_id) return order;
   }
-
   throw new AppError("FORBIDDEN", "You do not have permission to access this order.");
 }
 
@@ -146,11 +139,32 @@ export async function transitionOrderStatus(
 
   await assertOrderTransitionEligible(db, actor, order, parsed.toStatus);
 
+  let verifiedWithPin = false;
+  if (parsed.toStatus === "delivered" && order.status === "out_for_delivery") {
+    const verification = await verifyDeliveryPinForDeliveredTransition({
+      orderId: order.id,
+      deliveryPinHash: order.delivery_pin_hash,
+      deliveryPin: parsed.deliveryPin,
+      isAal2Admin: actor.roles.includes("admin") && actor.aal === "aal2",
+    });
+    verifiedWithPin = verification.verifiedWithPin;
+  }
+
   const transitioned = await transitionOrderStatusRepo(db, {
     orderId: parsed.orderId,
     toStatus: parsed.toStatus,
     ...(parsed.reason !== undefined ? { reason: parsed.reason } : {}),
   });
+
+  if (parsed.toStatus === "out_for_delivery" || parsed.toStatus === "delivered") {
+    await syncOrderDeliveryTransition({
+      orderId: order.id,
+      customerId: order.customer_id,
+      orderNumber: order.order_number,
+      toStatus: parsed.toStatus,
+      verifiedWithPin,
+    });
+  }
 
   await notifyOrderTransition({
     order,

@@ -4,6 +4,7 @@ import "server-only";
 
 import { AppError } from "@/lib/errors/app-error";
 import { calculateProRataSubscriptionRefund } from "@/lib/subscriptions/prorata-refund";
+import { getIstDateString } from "@/lib/utils/time";
 import {
   cancelSubscriptionAdminSchema,
   kycDocKeysSchema,
@@ -19,6 +20,7 @@ import {
   listAdminCancellableSubscriptionsRepo,
   listAdminChefApplications,
   listAdminLocationDemandWaitlist,
+  listFailedOutboxNotificationsRepo,
   listFailedWebhookEvents,
   reviewChefApplicationRpc,
   updateKitchenCoverImageUrl,
@@ -54,7 +56,7 @@ export type {
 } from "./admin-ops.mappers";
 
 function getTodayIstDate(): string {
-  return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+  return getIstDateString();
 }
 
 /** Loads real-time Today IST operational KPIs strictly for `aal2` admin sessions. */
@@ -65,11 +67,16 @@ export async function getAdminOpsCommandSummary(
   await authorize({ requiredRole: "admin", client: db });
 
   const todayIst = getTodayIstDate();
-  const [counts, failedRows] = await Promise.all([
+  const [counts, failedRows, outboxFailures] = await Promise.all([
     getAdminDailyOpsSummary(db, todayIst),
     listFailedWebhookEvents(db, 5).catch(() => []),
+    listFailedOutboxNotificationsRepo(db, 5).catch(() => ({
+      failedOutboxCount: 0,
+      items: [],
+    })),
   ]);
   const failedWebhookCount = counts.failedWebhookCount ?? failedRows.length;
+  const failedOutboxCount = outboxFailures.failedOutboxCount;
   const pendingPaymentsTotal = counts.pendingOrderUtrs + counts.pendingSubscriptionUtrs;
 
   return {
@@ -86,12 +93,15 @@ export async function getAdminOpsCommandSummary(
       attemptCount: row.attempt_count,
       createdAt: row.created_at,
     })),
+    failedOutboxCount,
+    failedOutboxItems: outboxFailures.items,
     hasActionNeeded:
       pendingPaymentsTotal > 0 ||
       counts.pendingPartnerApplications > 0 ||
       counts.pendingVerificationRequests > 0 ||
       counts.totalDemandPings > 0 ||
-      failedWebhookCount > 0,
+      failedWebhookCount > 0 ||
+      failedOutboxCount > 0,
   };
 }
 

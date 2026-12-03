@@ -136,7 +136,7 @@ export async function createKitchenPayoutBatchRepo(
   return batch;
 }
 
-/** Marks an approved/pending kitchen payout batch `paid`, posts balanced ledger entries & audit. */
+/** Marks an approved/pending payout batch `paid` atomically via `mark_kitchen_payout_paid` RPC. */
 export async function markKitchenPayoutPaidRepo(
   svc: TypedSupabaseClient,
   input: {
@@ -150,88 +150,23 @@ export async function markKitchenPayoutPaidRepo(
   readonly kitchenOwnerProfileId: string | null;
   readonly kitchenName: string;
 }> {
-  const { data: batch, error: findErr } = await svc
-    .from("kitchen_payouts")
-    .select("*, kitchens(owner_profile_id, display_name)")
-    .eq("id", input.payoutId)
-    .maybeSingle();
-  if (findErr) throw mapPostgresError(findErr, "Unable to locate kitchen payout batch.");
-  if (!batch) throw new AppError("NOT_FOUND", "Kitchen payout batch not found.");
-  if (batch.status === "paid" || batch.status === "cancelled") {
-    throw new AppError("CONFLICT", `Payout batch is already ${batch.status}.`);
-  }
-
-  if (batch.net_payout_paise > 0) {
-    const idemKey = `ledger:payout_paid:${batch.id}`;
-    const { data: existingJournal } = await svc
-      .from("ledger_journals")
-      .select("id")
-      .eq("idempotency_key", idemKey)
-      .maybeSingle();
-    if (!existingJournal) {
-      const { data: journal, error: jErr } = await svc
-        .from("ledger_journals")
-        .insert({
-          reference_type: "kitchen_payout_paid",
-          reference_id: batch.id,
-          idempotency_key: idemKey,
-          description: `Kitchen payout UTR ${input.bankReference} (${batch.period_start}..${batch.period_end})`,
-          created_by: input.adminId,
-        })
-        .select("id")
-        .single();
-      if (jErr) throw mapPostgresError(jErr, "Unable to record payout ledger journal.");
-
-      const { error: eErr } = await svc.from("ledger_entries").insert([
-        {
-          journal_id: journal.id,
-          account_code: "KITCHEN_PAYABLE",
-          direction: "debit",
-          amount_paise: batch.net_payout_paise,
-          kitchen_id: batch.kitchen_id,
-        },
-        {
-          journal_id: journal.id,
-          account_code: "PLATFORM_BANK",
-          direction: "credit",
-          amount_paise: batch.net_payout_paise,
-          kitchen_id: batch.kitchen_id,
-        },
-      ]);
-      if (eErr) throw mapPostgresError(eErr, "Unable to record balanced payout ledger entries.");
-    }
-  }
-
-  const { data: updated, error: updErr } = await svc
-    .from("kitchen_payouts")
-    .update({
-      status: "paid",
-      utr_reference: input.bankReference,
-      paid_by: input.adminId,
-      paid_at: new Date().toISOString(),
-      ...(input.notes ? { notes: input.notes } : {}),
-    })
-    .eq("id", batch.id)
-    .select("*")
-    .single();
-  if (updErr) throw mapPostgresError(updErr, "Unable to mark kitchen payout paid.");
-
-  await insertAuditLog(svc, {
-    actorId: input.adminId,
-    actorRole: "admin",
-    action: "payout.marked_paid",
-    entityType: "kitchen_payouts",
-    entityId: updated.id,
-    metadata: {
-      kitchen_id: updated.kitchen_id,
-      net_payout_paise: updated.net_payout_paise,
-      utr_reference: input.bankReference,
-    },
+  const { data: updated, error: rpcErr } = await svc.rpc("mark_kitchen_payout_paid", {
+    p_payout_id: input.payoutId,
+    p_actor_id: input.adminId,
+    p_bank_reference: input.bankReference,
+    ...(input.notes ? { p_notes: input.notes } : {}),
   });
+  if (rpcErr) throw mapPostgresError(rpcErr, "Unable to mark kitchen payout paid.");
+
+  const { data: kitchenMeta } = await svc
+    .from("kitchens")
+    .select("owner_profile_id, display_name")
+    .eq("id", updated.kitchen_id)
+    .maybeSingle();
 
   return {
     batch: updated,
-    kitchenOwnerProfileId: batch.kitchens?.owner_profile_id ?? null,
-    kitchenName: batch.kitchens?.display_name ?? "Kitchen",
+    kitchenOwnerProfileId: kitchenMeta?.owner_profile_id ?? null,
+    kitchenName: kitchenMeta?.display_name ?? "Kitchen",
   };
 }

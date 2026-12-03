@@ -10,6 +10,7 @@ import {
 } from "@/components/patterns";
 import { Button, Card, CardContent, CardHeader, CardTitle, StatusIndicator } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { DeliveryPinBanner } from "@/features/orders/delivery-pin-banner";
 import { OrderActionsPanel } from "@/features/orders/order-actions-panel";
 import {
   DeliverySnapshotCard,
@@ -62,6 +63,7 @@ export interface OrderDetailContentProps {
   readonly cancelCutoffMinutes: number;
   readonly deliveryWindowStart: string;
   readonly canReorder: boolean;
+  readonly deliveryHandoverPin?: string | null | undefined;
   readonly paymentAvailability?: {
     readonly razorpayAvailable: boolean;
     readonly manualUpiAvailable: boolean;
@@ -221,6 +223,9 @@ export function OrderDetailContent(props: OrderDetailContentProps) {
             </>
           ) : (
             <>
+              {orderStatus === "out_for_delivery" && props.deliveryHandoverPin ? (
+                <DeliveryPinBanner pin={props.deliveryHandoverPin} />
+              ) : null}
               {progressCard}
 
               <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">

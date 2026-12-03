@@ -3,6 +3,7 @@
 import { routes } from "@/config/routes";
 import { AdminPayoutsView } from "@/features/admin/admin-payouts-view";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { getIstDateString } from "@/lib/utils/time";
 import { listAdminPayoutOverview } from "@/server/domains/settlements/payouts.service";
 
 import type { Metadata } from "next";
@@ -16,7 +17,7 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 function getIstMonthRange(): { readonly start: string; readonly end: string } {
-  const istNow = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+  const istNow = getIstDateString();
   return { start: `${istNow.slice(0, 8)}01`, end: istNow };
 }
 

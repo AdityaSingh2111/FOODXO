@@ -3,6 +3,7 @@
 "use client";
 
 import { Clock, MapPin, User } from "lucide-react";
+import { useState } from "react";
 
 import { ORDER_STATUS_META } from "@/components/patterns";
 import {
@@ -11,6 +12,7 @@ import {
   CardContent,
   CardFooter,
   CardHeader,
+  Input,
   StatusIndicator,
 } from "@/components/ui";
 import { canTransitionOrder } from "@/lib/domain/state-machines";
@@ -36,7 +38,7 @@ export interface ChefOrderTicketProps {
   readonly items?: readonly ChefOrderTicketLineItem[] | undefined;
   readonly itemSummary?: string | undefined;
   readonly isBusy: boolean;
-  readonly onTransition: (orderId: string, toStatus: OrderStatus) => void;
+  readonly onTransition: (orderId: string, toStatus: OrderStatus, deliveryPin?: string) => void;
   readonly onOpenReject: () => void;
 }
 
@@ -77,13 +79,18 @@ export function ChefOrderTicket({
   onTransition,
   onOpenReject,
 }: ChefOrderTicketProps) {
+  const [handoverPin, setHandoverPin] = useState("");
   const statusMeta = ORDER_STATUS_META[status];
   const lineItems = parseLineItems(items, itemSummary);
   const canAccept = canTransitionOrder(status, "accepted", "chef");
   const canReject = canTransitionOrder(status, "rejected", "chef");
   const canPrepare = canTransitionOrder(status, "preparing", "chef");
   const canReady = canTransitionOrder(status, "ready_for_pickup", "chef");
-  const hasActions = canAccept || canReject || canPrepare || canReady;
+  const canDispatch = canTransitionOrder(status, "out_for_delivery", "chef");
+  const canConfirmDelivered =
+    status === "out_for_delivery" && canTransitionOrder(status, "delivered", "chef");
+  const hasActions =
+    canAccept || canReject || canPrepare || canReady || canDispatch || canConfirmDelivered;
 
   return (
     <Card className="flex flex-col justify-between overflow-hidden">
@@ -191,6 +198,42 @@ export function ChefOrderTicket({
             >
               Mark Ready
             </Button>
+          ) : null}
+          {canDispatch ? (
+            <Button
+              type="button"
+              size="lg"
+              isLoading={isBusy}
+              className="min-h-[48px] w-full sm:flex-1"
+              onClick={() => onTransition(id, "out_for_delivery")}
+            >
+              Dispatch Delivery
+            </Button>
+          ) : null}
+          {canConfirmDelivered ? (
+            <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
+              <Input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]{4}"
+                maxLength={4}
+                aria-label="Customer 4-digit handover PIN"
+                placeholder="4-digit PIN"
+                value={handoverPin}
+                onChange={(e) => setHandoverPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                className="min-h-[44px] w-full text-center font-mono text-base tracking-widest tabular-nums sm:w-32"
+              />
+              <Button
+                type="button"
+                size="lg"
+                isLoading={isBusy}
+                disabled={handoverPin.length !== 4}
+                className="min-h-[48px] w-full sm:flex-1"
+                onClick={() => onTransition(id, "delivered", handoverPin)}
+              >
+                Confirm Delivery
+              </Button>
+            </div>
           ) : null}
         </CardFooter>
       ) : null}

@@ -66,36 +66,30 @@ vi.mock("@/server/data/supabase/server", () => ({
   createServerSupabaseClient: vi.fn(() => Promise.resolve(buildIdemClient())),
 }));
 vi.mock("@/server/auth/authorize", () => ({
-  authorize: vi.fn(() =>
-    Promise.resolve({
-      userId: ID.user,
-      fullName: "Test",
-      phoneE164: "+919876543210",
-      roles: ["customer"],
-      aal: "aal1",
-    })
-  ),
+  authorize: vi.fn(async () => ({
+    userId: ID.user,
+    fullName: "Test",
+    phoneE164: "+919876543210",
+    roles: ["customer"],
+    aal: "aal1",
+  })),
 }));
 vi.mock("@/server/domains/operations/operations.service", () => ({
-  getEffectiveRuntimeConfig: vi.fn(() =>
-    Promise.resolve({
-      minOrderPaise: 10000,
-      deliveryFeePaise: 3000,
-      freeDeliveryThresholdPaise: 40000,
-      foodTaxBps: 500,
-      deliveryTaxBps: 1800,
-    })
-  ),
+  getEffectiveRuntimeConfig: vi.fn(async () => ({
+    minOrderPaise: 10000,
+    deliveryFeePaise: 3000,
+    freeDeliveryThresholdPaise: 40000,
+    foodTaxBps: 500,
+    deliveryTaxBps: 1800,
+  })),
 }));
 vi.mock("@/server/domains/identity/identity.service", () => ({
-  listCurrentUserAddresses: vi.fn(() =>
-    Promise.resolve([{ id: ID.address, locality_id: "aaaa1111-1111-4111-8111-111111111111" }])
-  ),
+  listCurrentUserAddresses: vi.fn(async () => [
+    { id: ID.address, locality_id: "aaaa1111-1111-4111-8111-111111111111" },
+  ]),
 }));
 vi.mock("@/server/domains/kitchens/kitchens.service", () => ({
-  listActiveKitchensByLocality: vi.fn(() =>
-    Promise.resolve([{ id: ID.kitchen, commission_bps: 1500 }])
-  ),
+  listActiveKitchensByLocality: vi.fn(async () => [{ id: ID.kitchen, commission_bps: 1500 }]),
 }));
 vi.mock("@/server/data/repositories", async (importOriginal) => {
   const actual = await importOriginal<typeof RepositoriesModule>();
@@ -105,6 +99,7 @@ vi.mock("@/server/data/repositories", async (importOriginal) => {
       Promise.resolve({
         id: ID.schedule,
         kitchen_id: ID.kitchen,
+        service_date: "2026-12-03",
         status: "published",
         order_cutoff_at: new Date(Date.now() + 3600_000).toISOString(),
         menu_schedule_items: [
@@ -167,6 +162,7 @@ vi.mock("@/server/data/repositories", async (importOriginal) => {
         utr_submitted_at: ID.ts,
       });
     }),
+    isKitchenOnVacationDateRepo: vi.fn().mockResolvedValue(false),
   };
 });
 

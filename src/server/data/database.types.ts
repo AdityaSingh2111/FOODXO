@@ -438,6 +438,96 @@ export type Database = {
           },
         ];
       };
+      chef_vacations: {
+        Row: {
+          created_at: string;
+          created_by: string;
+          end_date: string;
+          id: string;
+          kitchen_id: string;
+          reason: string | null;
+          start_date: string;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by: string;
+          end_date: string;
+          id?: string;
+          kitchen_id: string;
+          reason?: string | null;
+          start_date: string;
+          status?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string;
+          end_date?: string;
+          id?: string;
+          kitchen_id?: string;
+          reason?: string | null;
+          start_date?: string;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "chef_vacations_kitchen_id_fkey";
+            columns: ["kitchen_id"];
+            isOneToOne: false;
+            referencedRelation: "kitchens";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      delivery_assignments: {
+        Row: {
+          created_at: string;
+          external_tracking_id: string | null;
+          id: string;
+          mode: string;
+          order_id: string;
+          provider_name: string | null;
+          rider_name: string | null;
+          rider_phone_masked: string | null;
+          status: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          external_tracking_id?: string | null;
+          id?: string;
+          mode?: string;
+          order_id: string;
+          provider_name?: string | null;
+          rider_name?: string | null;
+          rider_phone_masked?: string | null;
+          status?: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          external_tracking_id?: string | null;
+          id?: string;
+          mode?: string;
+          order_id?: string;
+          provider_name?: string | null;
+          rider_name?: string | null;
+          rider_phone_masked?: string | null;
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "delivery_assignments_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: true;
+            referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       inventory_movements: {
         Row: {
           created_at: string;
@@ -1193,6 +1283,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      order_delivery_pins: {
+        Row: {
+          created_at: string;
+          customer_id: string;
+          order_id: string;
+          pin_code: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          customer_id: string;
+          order_id: string;
+          pin_code: string;
+        };
+        Update: {
+          created_at?: string;
+          customer_id?: string;
+          order_id?: string;
+          pin_code?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "order_delivery_pins_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: true;
+            referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       order_items: {
         Row: {
           created_at: string;
@@ -1328,11 +1448,14 @@ export type Database = {
           accepted_at: string | null;
           cancellation_reason: string | null;
           cancelled_at: string | null;
+          chef_sla_escalated_at: string | null;
           completed_at: string | null;
           created_at: string;
           customer_id: string;
           delivery_address_snapshot: NonNullable<Json>;
           delivery_fee_paise: number;
+          delivery_pin_hash: string | null;
+          delivery_pin_verified_at: string | null;
           delivery_tax_paise: number;
           discount_paise: number;
           food_tax_paise: number;
@@ -1357,11 +1480,14 @@ export type Database = {
           accepted_at?: string | null;
           cancellation_reason?: string | null;
           cancelled_at?: string | null;
+          chef_sla_escalated_at?: string | null;
           completed_at?: string | null;
           created_at?: string;
           customer_id: string;
           delivery_address_snapshot: NonNullable<Json>;
           delivery_fee_paise?: number;
+          delivery_pin_hash?: string | null;
+          delivery_pin_verified_at?: string | null;
           delivery_tax_paise?: number;
           discount_paise?: number;
           food_tax_paise?: number;
@@ -1385,11 +1511,14 @@ export type Database = {
           accepted_at?: string | null;
           cancellation_reason?: string | null;
           cancelled_at?: string | null;
+          chef_sla_escalated_at?: string | null;
           completed_at?: string | null;
           created_at?: string;
           customer_id?: string;
           delivery_address_snapshot?: NonNullable<Json>;
           delivery_fee_paise?: number;
+          delivery_pin_hash?: string | null;
+          delivery_pin_verified_at?: string | null;
           delivery_tax_paise?: number;
           discount_paise?: number;
           food_tax_paise?: number;
@@ -1827,6 +1956,112 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "subscription_meal_days_subscription_id_fkey";
+            columns: ["subscription_id"];
+            isOneToOne: false;
+            referencedRelation: "tiffin_subscriptions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      support_ticket_messages: {
+        Row: {
+          body: string;
+          created_at: string;
+          id: string;
+          sender_id: string;
+          sender_role: string;
+          ticket_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          created_at?: string;
+          id?: string;
+          sender_id: string;
+          sender_role: string;
+          ticket_id: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          id?: string;
+          sender_id?: string;
+          sender_role?: string;
+          ticket_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "support_ticket_messages_ticket_id_fkey";
+            columns: ["ticket_id"];
+            isOneToOne: false;
+            referencedRelation: "support_tickets";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      support_tickets: {
+        Row: {
+          assigned_admin_id: string | null;
+          category: string;
+          created_at: string;
+          description: string;
+          id: string;
+          order_id: string | null;
+          priority: string;
+          resolved_at: string | null;
+          sla_due_at: string;
+          status: string;
+          subject: string;
+          subscription_id: string | null;
+          ticket_number: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assigned_admin_id?: string | null;
+          category: string;
+          created_at?: string;
+          description: string;
+          id?: string;
+          order_id?: string | null;
+          priority?: string;
+          resolved_at?: string | null;
+          sla_due_at?: string;
+          status?: string;
+          subject: string;
+          subscription_id?: string | null;
+          ticket_number: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          assigned_admin_id?: string | null;
+          category?: string;
+          created_at?: string;
+          description?: string;
+          id?: string;
+          order_id?: string | null;
+          priority?: string;
+          resolved_at?: string | null;
+          sla_due_at?: string;
+          status?: string;
+          subject?: string;
+          subscription_id?: string | null;
+          ticket_number?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "support_tickets_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: false;
+            referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "support_tickets_subscription_id_fkey";
             columns: ["subscription_id"];
             isOneToOne: false;
             referencedRelation: "tiffin_subscriptions";
@@ -2518,6 +2753,31 @@ export type Database = {
         }[];
       };
       longtransactionsenabled: { Args: Record<PropertyKey, never>; Returns: boolean };
+      mark_kitchen_payout_paid: {
+        Args: {
+          p_actor_id: string;
+          p_bank_reference: string;
+          p_notes?: string;
+          p_payout_id: string;
+        };
+        Returns: {
+          adjustments_paise: number;
+          commission_paise: number;
+          created_at: string;
+          gross_paise: number;
+          id: string;
+          kitchen_id: string;
+          net_payout_paise: number;
+          notes: string | null;
+          paid_at: string | null;
+          paid_by: string | null;
+          period_end: string;
+          period_start: string;
+          status: string;
+          updated_at: string;
+          utr_reference: string | null;
+        };
+      };
       mark_subscription_meal_delivered: { Args: { p_meal_day_id: string }; Returns: Json };
       next_invoice_number: { Args: { p_fy: string }; Returns: string };
       populate_geometry_columns:
@@ -2624,6 +2884,10 @@ export type Database = {
           p_kitchen_id: string;
           p_schedule_id: string;
         };
+        Returns: Json;
+      };
+      rpc_system_cancel_unaccepted_order: {
+        Args: { p_order_id: string; p_reason?: string };
         Returns: Json;
       };
       rpc_submit_manual_upi_utr: {

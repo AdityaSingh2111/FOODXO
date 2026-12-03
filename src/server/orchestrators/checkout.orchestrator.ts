@@ -22,6 +22,7 @@ import {
   getApprovedKitchenById,
   listActiveKitchensByLocality,
 } from "@/server/domains/kitchens/kitchens.service";
+import { assertKitchenNotOnVacationDate } from "@/server/domains/kitchens/vacations.service";
 import { tryDispatchNotification } from "@/server/domains/notifications/notification-bus.service";
 import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
 import { enforceActionRateLimit } from "@/server/security/rate-limit";
@@ -128,6 +129,10 @@ async function executePlaceManualUpiOrder(
 
   if (!isBeforeCutoff(new Date(), new Date(schedule.order_cutoff_at))) {
     throw new AppError("CUTOFF_PASSED", "Order cutoff time has passed for this meal slot.");
+  }
+
+  if (schedule.service_date) {
+    await assertKitchenNotOnVacationDate(kitchen.id, schedule.service_date, db);
   }
 
   const scheduleItemMap = new Map(

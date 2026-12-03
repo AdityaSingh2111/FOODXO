@@ -38,13 +38,19 @@ export function ChefOrderQueue({ initialOrders }: ChefOrderQueueProps) {
   const [rejectReason, setRejectReason] = useState("");
   const [rejectError, setRejectError] = useState<string | null>(null);
 
-  async function executeTransition(orderId: string, toStatus: OrderStatus, reason?: string) {
+  async function executeTransition(
+    orderId: string,
+    toStatus: OrderStatus,
+    reason?: string,
+    deliveryPin?: string
+  ) {
     setBusyOrderId(orderId);
     try {
       const result = await transitionOrderStatusAction({
         orderId,
         toStatus,
         ...(reason ? { reason } : {}),
+        ...(deliveryPin ? { deliveryPin } : {}),
       });
 
       if (!result.ok) {
@@ -85,7 +91,11 @@ export function ChefOrderQueue({ initialOrders }: ChefOrderQueueProps) {
 
   const placedOrders = orders.filter((o) => o.status === "placed");
   const activeKitchenOrders = orders.filter(
-    (o) => o.status === "accepted" || o.status === "preparing" || o.status === "ready_for_pickup"
+    (o) =>
+      o.status === "accepted" ||
+      o.status === "preparing" ||
+      o.status === "ready_for_pickup" ||
+      o.status === "out_for_delivery"
   );
   const historyOrders = orders.filter(
     (o) =>
@@ -141,7 +151,9 @@ export function ChefOrderQueue({ initialOrders }: ChefOrderQueueProps) {
               <ChefOrderCardList
                 orders={bucket.items}
                 busyOrderId={busyOrderId}
-                onTransition={(id, status) => void executeTransition(id, status)}
+                onTransition={(id, status, deliveryPin) =>
+                  void executeTransition(id, status, undefined, deliveryPin)
+                }
                 onOpenReject={setRejectTarget}
               />
             </TabsContent>

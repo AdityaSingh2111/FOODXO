@@ -28,11 +28,23 @@ export interface FailedWebhookSummaryView {
   readonly createdAt: string;
 }
 
+export interface FailedOutboxSummaryView {
+  readonly id: string;
+  readonly channel: string;
+  readonly templateKey: string;
+  readonly status: string;
+  readonly attempts: number;
+  readonly errorMessage: string | null;
+  readonly createdAt: string;
+}
+
 export interface AdminOpsCommandSummary extends AdminDailyOpsSummaryRow {
   readonly todayIst: string;
   readonly pendingPaymentsTotal: number;
   readonly failedWebhookCount?: number | undefined;
   readonly failedWebhooks?: readonly FailedWebhookSummaryView[] | undefined;
+  readonly failedOutboxCount?: number | undefined;
+  readonly failedOutboxItems?: readonly FailedOutboxSummaryView[] | undefined;
   readonly hasActionNeeded: boolean;
 }
 

@@ -10,6 +10,7 @@ import { Badge, Button, ResponsiveModal } from "@/components/ui";
 import { resolveDishPhotoUrl } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
 import { formatInrFromPaise } from "@/lib/utils/money";
+import { getIstWeekdayKey } from "@/lib/utils/time";
 
 import type { TiffinMealSlot, TiffinServiceDays, WeeklyMenu } from "@/lib/validation";
 
@@ -47,10 +48,8 @@ const SLOT_LABELS: Record<TiffinMealSlot, string> = {
   dinner: "Dinner",
 };
 
-function getTodayIstKey(): keyof WeeklyMenu | null {
-  const istNow = new Date(Date.now() + 330 * 60 * 1000);
-  const keys: ReadonlyArray<keyof WeeklyMenu> = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-  return keys[istNow.getUTCDay()] ?? null;
+function getTodayIstKey(): keyof WeeklyMenu {
+  return getIstWeekdayKey();
 }
 
 /**

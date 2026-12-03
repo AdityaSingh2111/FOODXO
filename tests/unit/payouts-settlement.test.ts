@@ -47,67 +47,31 @@ describe("Kitchen Payout Repository Ledger & Double-Inclusion Guards", () => {
     ).rejects.toMatchObject({ code: "CONFLICT" });
   });
 
-  it("posts balanced KITCHEN_PAYABLE debit and PLATFORM_BANK credit ledger entries before paid status", async () => {
-    const ledgerInserts: unknown[] = [];
+  it("invokes atomic mark_kitchen_payout_paid RPC and resolves kitchen metadata", async () => {
+    const rpcSpy = vi.fn().mockResolvedValue({
+      data: {
+        id: PAYOUT_ID,
+        kitchen_id: KITCHEN_ID,
+        period_start: "2026-12-01",
+        period_end: "2026-12-03",
+        net_payout_paise: 85000,
+        status: "paid",
+        utr_reference: "NEFT26120355",
+      },
+      error: null,
+    });
     const mockDb = {
+      rpc: rpcSpy,
       from: vi.fn((table: string) => {
-        if (table === "kitchen_payouts") {
+        if (table === "kitchens") {
           return {
             select: () => ({
               eq: () => ({
                 maybeSingle: async () => ({
-                  data: {
-                    id: PAYOUT_ID,
-                    kitchen_id: KITCHEN_ID,
-                    period_start: "2026-12-01",
-                    period_end: "2026-12-03",
-                    net_payout_paise: 85000,
-                    status: "approved",
-                    kitchens: { owner_profile_id: "chef-1", display_name: "Annapurna Rasoi" },
-                  },
+                  data: { owner_profile_id: "chef-1", display_name: "Annapurna Rasoi" },
                   error: null,
                 }),
               }),
-            }),
-            update: (patch: Record<string, unknown>) => ({
-              eq: () => ({
-                select: () => ({
-                  single: async () => ({
-                    data: {
-                      id: PAYOUT_ID,
-                      kitchen_id: KITCHEN_ID,
-                      ...patch,
-                      net_payout_paise: 85000,
-                    },
-                    error: null,
-                  }),
-                }),
-              }),
-            }),
-          };
-        }
-        if (table === "ledger_journals") {
-          return {
-            select: () => ({
-              eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
-            }),
-            insert: () => ({
-              select: () => ({ single: async () => ({ data: { id: "jrn-pay-1" }, error: null }) }),
-            }),
-          };
-        }
-        if (table === "ledger_entries") {
-          return {
-            insert: async (rows: unknown[]) => {
-              ledgerInserts.push(...rows);
-              return { error: null };
-            },
-          };
-        }
-        if (table === "audit_logs") {
-          return {
-            insert: () => ({
-              select: () => ({ single: async () => ({ data: { id: "aud-1" }, error: null }) }),
             }),
           };
         }
@@ -121,19 +85,14 @@ describe("Kitchen Payout Repository Ledger & Double-Inclusion Guards", () => {
       bankReference: "NEFT26120355",
     });
 
+    expect(rpcSpy).toHaveBeenCalledWith("mark_kitchen_payout_paid", {
+      p_payout_id: PAYOUT_ID,
+      p_actor_id: ADMIN_ID,
+      p_bank_reference: "NEFT26120355",
+    });
     expect(result.batch.status).toBe("paid");
     expect(result.batch.utr_reference).toBe("NEFT26120355");
-    expect(ledgerInserts).toEqual([
-      expect.objectContaining({
-        account_code: "KITCHEN_PAYABLE",
-        direction: "debit",
-        amount_paise: 85000,
-      }),
-      expect.objectContaining({
-        account_code: "PLATFORM_BANK",
-        direction: "credit",
-        amount_paise: 85000,
-      }),
-    ]);
+    expect(result.kitchenOwnerProfileId).toBe("chef-1");
+    expect(result.kitchenName).toBe("Annapurna Rasoi");
   });
 });

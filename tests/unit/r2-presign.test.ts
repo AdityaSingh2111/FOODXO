@@ -214,14 +214,25 @@ describe("Cloudflare R2 SigV4 Presigner", () => {
 
 describe("Health Liveness Endpoint", () => {
   it("serves sanitized liveness payload from GET /api/health with no-store caching", async () => {
+    vi.doMock("@/server/domains/operations/operations.service", () => ({
+      probePostgresHealth: vi.fn().mockResolvedValue(true),
+    }));
     const { GET } = await import("@/app/api/health/route");
     const response = await GET();
 
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toContain("no-store");
-    const body = (await response.json()) as { status: string; timestamp: string };
-    expect(Object.keys(body).sort()).toEqual(["status", "timestamp"]);
-    expect(body.status).toBe("ok");
+    const body = (await response.json()) as {
+      ok: boolean;
+      status: string;
+      checks: { database: string };
+      timestamp: string;
+    };
+    expect(Object.keys(body).sort()).toEqual(["checks", "ok", "status", "timestamp"]);
+    expect(body.ok).toBe(true);
+    expect(body.status).toBe("healthy");
+    expect(body.checks.database).toBe("ok");
     expect(Number.isNaN(Date.parse(body.timestamp))).toBe(false);
+    vi.resetModules();
   });
 });

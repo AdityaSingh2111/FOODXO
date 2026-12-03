@@ -25,6 +25,7 @@ import {
   buildKitchenJsonLd,
   serializeJsonLd,
 } from "@/lib/seo/structured-data";
+import { addDaysToIsoDate, getIstDateString } from "@/lib/utils/time";
 import { getOptionalSessionUser } from "@/server/auth/session";
 import { listPublishedKitchenSchedulesWithItems } from "@/server/domains/catalog/catalog.service";
 import { listCurrentUserAddresses } from "@/server/domains/identity/identity.service";
@@ -44,9 +45,7 @@ interface KitchenDetailPageProps {
 }
 
 function getIstDateIso(daysAhead: number): string {
-  return new Date(Date.now() + 5.5 * 3600 * 1000 + daysAhead * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
+  return addDaysToIsoDate(getIstDateString(), daysAhead);
 }
 
 const getCachedKitchen = cache((slug: string) => getActiveKitchenBySlug(slug));

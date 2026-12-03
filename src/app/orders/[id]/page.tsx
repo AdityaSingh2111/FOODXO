@@ -15,6 +15,7 @@ import {
   getEffectiveRuntimeConfig,
   getPublicManualUpiInstructions,
 } from "@/server/domains/operations/operations.service";
+import { getAuthorizedOrderDeliveryPin } from "@/server/domains/orders/delivery-pin.service";
 import {
   getAuthorizedOrderDetail,
   listAuthorizedOrderHistory,
@@ -60,17 +61,29 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
     notFound();
   }
 
-  const [history, payment, refunds, kitchen, schedule, effectiveConfig, upiInstructions, gateway] =
-    await Promise.all([
-      listAuthorizedOrderHistory(order.id),
-      getAuthorizedOrderPayment(order.id),
-      listAuthorizedOrderRefunds(order.id),
-      getApprovedKitchenById(order.kitchen_id).catch(() => null),
-      getOrderScheduleSummary(order.schedule_id).catch(() => null),
-      getEffectiveRuntimeConfig(),
-      getPublicManualUpiInstructions(),
-      getPaymentGatewayAvailability(),
-    ]);
+  const [
+    history,
+    payment,
+    refunds,
+    kitchen,
+    schedule,
+    effectiveConfig,
+    upiInstructions,
+    gateway,
+    deliveryHandoverPin,
+  ] = await Promise.all([
+    listAuthorizedOrderHistory(order.id),
+    getAuthorizedOrderPayment(order.id),
+    listAuthorizedOrderRefunds(order.id),
+    getApprovedKitchenById(order.kitchen_id).catch(() => null),
+    getOrderScheduleSummary(order.schedule_id).catch(() => null),
+    getEffectiveRuntimeConfig(),
+    getPublicManualUpiInstructions(),
+    getPaymentGatewayAvailability(),
+    order.status === "out_for_delivery"
+      ? getAuthorizedOrderDeliveryPin(order.id).catch(() => null)
+      : Promise.resolve(null),
+  ]);
 
   const reservedRefundPaise = refunds
     .filter((entry) => entry.status !== "rejected")
@@ -153,6 +166,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
         cancelCutoffMinutes={effectiveConfig.customerCancelCutoffMinutes}
         deliveryWindowStart={schedule?.delivery_window_start ?? order.created_at}
         canReorder={canReorder}
+        deliveryHandoverPin={deliveryHandoverPin}
         paymentAvailability={{
           razorpayAvailable: gateway.razorpayAvailable,
           manualUpiAvailable: gateway.manualUpiAvailable,

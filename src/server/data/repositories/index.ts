@@ -14,6 +14,9 @@ export {
 export type { ClaimIdempotencyResult, WithServerIdempotencyOptions } from "./idempotency.repo";
 
 export * from "./identity.repo";
+export * from "./delivery.repo";
+export * from "./vacations.helpers";
+export * from "./vacations.repo";
 export * from "./dpdp.repo";
 export * from "./broadcasts.repo";
 
@@ -223,4 +226,8 @@ export * from "./razorpay.repo";
 export * from "./refunds-clawback.repo";
 export * from "./refunds-context.repo";
 export * from "./refunds-gateway.repo";
+export * from "./sla.repo";
+export * from "./failed-outbox.repo";
+export * from "./support-queries.repo";
+export * from "./support.repo";
 export * from "./webhooks.repo";

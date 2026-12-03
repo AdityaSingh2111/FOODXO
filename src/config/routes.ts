@@ -73,10 +73,12 @@ export const routes = {
     config: "/admin/config",
     auditLogs: "/admin/audit-logs",
     payouts: "/admin/payouts",
+    support: "/admin/support",
   },
   api: {
     health: "/api/health",
     cronExpiry: "/api/cron/expire-orders",
+    cronEnforceSlas: "/api/cron/enforce-slas",
     cronReconcilePayments: "/api/cron/reconcile-payments",
     notificationsUnread: "/api/notifications/unread",
     pushSubscription: "/api/notifications/push-subscription",

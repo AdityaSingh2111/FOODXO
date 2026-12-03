@@ -12,6 +12,16 @@ export interface FailedWebhookEventView {
   readonly createdAt: string;
 }
 
+export interface FailedOutboxItemView {
+  readonly id: string;
+  readonly channel: string;
+  readonly templateKey: string;
+  readonly status: string;
+  readonly attempts: number;
+  readonly errorMessage: string | null;
+  readonly createdAt: string;
+}
+
 export interface AdminOpsOverviewView {
   readonly todayIst: string;
   readonly activeSubscriptions: number;
@@ -28,6 +38,8 @@ export interface AdminOpsOverviewView {
   readonly totalDemandPings: number;
   readonly failedWebhookCount?: number | undefined;
   readonly failedWebhooks?: readonly FailedWebhookEventView[] | undefined;
+  readonly failedOutboxCount?: number | undefined;
+  readonly failedOutboxItems?: readonly FailedOutboxItemView[] | undefined;
   readonly hasActionNeeded: boolean;
 }
 

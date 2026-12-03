@@ -5,9 +5,11 @@ import { ChefHat } from "lucide-react";
 import { Button, EmptyState, PendingActionLink } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { ChefProfileEditor } from "@/features/chef/chef-profile-editor";
+import { ChefVacationCard } from "@/features/chef/chef-vacation-card";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { getChefPrivateProfileAndPendingRequest } from "@/server/domains/kitchens/chef-verification.service";
 import { isPartnerKycStorageConfigured } from "@/server/domains/kitchens/partner-onboarding.service";
+import { listChefPortalVacations } from "@/server/domains/kitchens/vacations.service";
 
 import type { Metadata } from "next";
 
@@ -23,8 +25,12 @@ export const metadata: Metadata = buildPageMetadata({
 /** Unified `/chef/profile` verification editor guarded by `ChefPortalLayout`. */
 export default async function ChefProfilePage() {
   let state: Awaited<ReturnType<typeof getChefPrivateProfileAndPendingRequest>> | null = null;
+  let vacationState: Awaited<ReturnType<typeof listChefPortalVacations>> | null = null;
   try {
-    state = await getChefPrivateProfileAndPendingRequest();
+    [state, vacationState] = await Promise.all([
+      getChefPrivateProfileAndPendingRequest(),
+      listChefPortalVacations().catch(() => null),
+    ]);
   } catch {
     state = null;
   }
@@ -45,6 +51,9 @@ export default async function ChefProfilePage() {
   }
 
   return (
-    <ChefProfileEditor initialState={state} storageAvailable={isPartnerKycStorageConfigured()} />
+    <div className="space-y-6">
+      <ChefProfileEditor initialState={state} storageAvailable={isPartnerKycStorageConfigured()} />
+      {vacationState ? <ChefVacationCard initialState={vacationState} /> : null}
+    </div>
   );
 }

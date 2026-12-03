@@ -28,7 +28,7 @@ export interface ChefOrderQueueItem {
 export interface ChefOrderCardListProps {
   readonly orders: readonly ChefOrderQueueItem[];
   readonly busyOrderId: string | null;
-  readonly onTransition: (orderId: string, toStatus: OrderStatus) => void;
+  readonly onTransition: (orderId: string, toStatus: OrderStatus, deliveryPin?: string) => void;
   readonly onOpenReject: (order: ChefOrderQueueItem) => void;
 }
 

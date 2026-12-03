@@ -6,6 +6,7 @@ import {
   calculateKitchenSettlementSummary,
   computeKitchenClawbackSharePaise,
 } from "@/lib/domain/settlement.engine";
+import { getIstDateString } from "@/lib/utils/time";
 
 import type { KitchenSettlementSummary } from "@/lib/domain/settlement.engine";
 import type { Tables } from "@/server/data/database.types";
@@ -50,7 +51,7 @@ export interface KitchenPayoutComputedState {
 function toIstDateString(isoTimestamp: string): string {
   const dt = new Date(isoTimestamp);
   if (Number.isNaN(dt.getTime())) return isoTimestamp.slice(0, 10);
-  return new Date(dt.getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+  return getIstDateString(dt);
 }
 
 /** Computes unsettled orders, subscriptions, and unabsorbed refund clawbacks from raw query sets. */

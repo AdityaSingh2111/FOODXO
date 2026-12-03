@@ -39,7 +39,19 @@ const cloudflareCronWorker = {
       } else if (controller.cron === "*/15 * * * *") {
         await invokeCronEndpoint(baseUrl, "/api/cron/reconcile-payments", secret);
       } else {
-        await invokeCronEndpoint(baseUrl, "/api/cron/dispatch-notifications", secret);
+        const results = await Promise.allSettled([
+          invokeCronEndpoint(baseUrl, "/api/cron/dispatch-notifications", secret),
+          invokeCronEndpoint(baseUrl, "/api/cron/enforce-slas", secret),
+        ]);
+        const failures = results.filter((entry) => entry.status === "rejected");
+        if (failures.length > 0) {
+          const summary = failures
+            .map((entry) =>
+              entry.reason instanceof Error ? entry.reason.message : String(entry.reason)
+            )
+            .join(" | ");
+          throw new Error(`2-minute cron partial failure: ${summary}`);
+        }
       }
     };
 

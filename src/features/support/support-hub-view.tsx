@@ -68,10 +68,14 @@ const QUICK_HELP_CARDS = [
   },
 ] as const;
 
+export interface SupportHubViewProps {
+  readonly disputeDeskSlot?: React.ReactNode | undefined;
+}
+
 /**
  * Renders the `/support` Contact & FAQ Hub with compact hero and direct channels surfaced above FAQs.
  */
-export function SupportHubView() {
+export function SupportHubView({ disputeDeskSlot }: SupportHubViewProps = {}) {
   const { supportEmail, supportPhone, whatsappUrl, supportHours, supportLabel } =
     brandConfig.communications;
   const resolvedEmail = supportEmail ?? brandConfig.contact.supportEmail;
@@ -163,6 +167,15 @@ export function SupportHubView() {
           </CardContent>
         </Card>
       </section>
+
+      {disputeDeskSlot ? (
+        <section aria-labelledby="support-dispute-desk-heading">
+          <h2 id="support-dispute-desk-heading" className="sr-only">
+            Order and tiffin support desk
+          </h2>
+          {disputeDeskSlot}
+        </section>
+      ) : null}
 
       <section aria-labelledby="quick-help-heading" className="space-y-3 sm:space-y-4">
         <h2

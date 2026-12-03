@@ -4,6 +4,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { addDaysToIsoDate, getIstDateString } from "@/lib/utils/time";
 import { markMealDeliveredSchema } from "@/lib/validation";
 import { authorize } from "@/server/auth/authorize";
 import {
@@ -70,9 +71,7 @@ export interface ChefDailyPrepSheetData {
 }
 
 function getIstDateOffset(daysAhead: number): string {
-  return new Date(Date.now() + 5.5 * 3600 * 1000 + daysAhead * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
+  return addDaysToIsoDate(getIstDateString(), daysAhead);
 }
 
 function extractRecipientName(snapshot: Json): string {

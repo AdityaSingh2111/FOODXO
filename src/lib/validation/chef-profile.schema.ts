@@ -2,6 +2,7 @@
 // Shared Zod validation schemas for private chef identity details, 18+ DOB bounds, and verification updates.
 import { z } from "zod";
 
+import { getIstCalendarParts } from "@/lib/utils/time";
 import {
   indianPhoneSchema,
   istDateSchema,
@@ -23,10 +24,9 @@ export const CHEF_VERIFICATION_STATUSES = ["pending", "approved", "rejected"] as
 export type ChefVerificationStatus = (typeof CHEF_VERIFICATION_STATUSES)[number];
 
 function shiftIstCalendarYears(yearsAgo: number, now: Date = new Date()): string {
-  const ist = new Date(now.getTime() + 5.5 * 3600 * 1000);
-  const targetYear = ist.getUTCFullYear() - yearsAgo;
-  const month = ist.getUTCMonth() + 1;
-  let day = ist.getUTCDate();
+  const { year, month, day: rawDay } = getIstCalendarParts(now);
+  const targetYear = year - yearsAgo;
+  let day = rawDay;
   const isLeap = (targetYear % 4 === 0 && targetYear % 100 !== 0) || targetYear % 400 === 0;
   if (month === 2 && day === 29 && !isLeap) {
     day = 28;

@@ -1,12 +1,17 @@
 // src/app/support/page.tsx
-// Public SSR Help & Support Hub route wrapped inside AuthenticatedMarketplaceShell.
+// Public SSR Help & Support Hub route surfacing authenticated dispute desk when signed in.
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { SupportHubView } from "@/features/support/support-hub-view";
+import { SupportTicketPanel } from "@/features/support/support-ticket-panel";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { getOptionalSessionUser } from "@/server/auth/session";
+import { getAuthorizedSupportDeskData } from "@/server/domains/operations/support.service";
 
 import type { Metadata } from "next";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Help & Support",
@@ -14,8 +19,11 @@ export const metadata: Metadata = buildPageMetadata({
   canonicalPath: routes.public.support,
 });
 
-/** Public `/support` Contact & FAQ Hub route. */
+/** `/support` Contact, FAQ, and Authenticated Dispute Desk Hub route. */
 export default async function SupportPage() {
+  const sessionUser = await getOptionalSessionUser().catch(() => null);
+  const supportDesk = sessionUser ? await getAuthorizedSupportDeskData().catch(() => null) : null;
+
   return (
     <AuthenticatedMarketplaceShell
       chromeMode="editorial"
@@ -26,7 +34,9 @@ export default async function SupportPage() {
         showAccount: true,
       }}
     >
-      <SupportHubView />
+      <SupportHubView
+        disputeDeskSlot={supportDesk ? <SupportTicketPanel initialData={supportDesk} /> : null}
+      />
     </AuthenticatedMarketplaceShell>
   );
 }

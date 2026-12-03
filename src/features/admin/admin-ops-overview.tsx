@@ -4,6 +4,7 @@ import {
   CalendarCheck2,
   CreditCard,
   Landmark,
+  LifeBuoy,
   MapPin,
   MapPinned,
   RotateCcw,
@@ -16,6 +17,7 @@ import Link from "next/link";
 
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { FailedOutboxCard } from "@/features/admin/failed-outbox-card";
 import { FailedWebhooksCard } from "@/features/admin/failed-webhooks-card";
 import { cn } from "@/lib/utils/cn";
 import { formatIstServiceDate } from "@/lib/utils/ist-format";
@@ -201,6 +203,12 @@ export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
               <span>Manage Localities</span>
             </Link>
           </Button>
+          <Button asChild variant="outline" size="md">
+            <Link href={routes.admin.support}>
+              <LifeBuoy aria-hidden="true" className="size-4" />
+              <span>Support Desk</span>
+            </Link>
+          </Button>
           <Button asChild variant="ghost" size="md">
             <Link href={routes.admin.config}>
               <Settings aria-hidden="true" className="size-4" />
@@ -213,6 +221,10 @@ export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
       <FailedWebhooksCard
         count={summary.failedWebhookCount ?? 0}
         events={summary.failedWebhooks ?? []}
+      />
+      <FailedOutboxCard
+        count={summary.failedOutboxCount ?? 0}
+        items={summary.failedOutboxItems ?? []}
       />
     </div>
   );

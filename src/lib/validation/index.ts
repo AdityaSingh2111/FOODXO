@@ -179,3 +179,17 @@ export type {
   ChefVerificationRequestInput,
   ChefVerificationStatus,
 } from "./chef-profile.schema";
+
+export { cancelChefVacationSchema, scheduleChefVacationSchema } from "./vacations.schema";
+export type { CancelChefVacationInput, ScheduleChefVacationInput } from "./vacations.schema";
+
+export {
+  createSupportTicketSchema,
+  replySupportTicketSchema,
+  updateSupportTicketStatusSchema,
+} from "./support.schema";
+export type {
+  CreateSupportTicketInput,
+  ReplySupportTicketInput,
+  UpdateSupportTicketStatusInput,
+} from "./support.schema";

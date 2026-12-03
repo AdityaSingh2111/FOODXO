@@ -13,7 +13,9 @@ import {
   getPublicRuntimeConfigs,
   upsertRuntimeConfig,
 } from "@/server/data/repositories";
+import { createPublicSupabaseClient } from "@/server/data/supabase/public";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
+import { createServiceRoleClient } from "@/server/data/supabase/service";
 
 import type { RuntimeFallbackDefaults } from "@/config/defaults";
 import type { RuntimeConfigKey } from "@/lib/validation";
@@ -175,4 +177,50 @@ export async function getPaymentRuntimeFlags(client?: TypedSupabaseClient): Prom
       true
     ),
   };
+}
+
+/**
+ * Reads centralised operational toggles (`ops.autoCancelOnChefTimeout`, `ops.deliveryPinEnabled`).
+ * Accepts an authenticated/admin/service client; falls back cleanly to public configs or defaults.
+ */
+export async function getOpsRuntimeFlags(client?: TypedSupabaseClient): Promise<{
+  readonly autoCancelOnChefTimeout: boolean;
+  readonly deliveryPinEnabled: boolean;
+}> {
+  const db = client ?? (await createServerSupabaseClient());
+  const rows = await getAllRuntimeConfigs(db).catch(() => getPublicRuntimeConfigs(db));
+
+  return {
+    autoCancelOnChefTimeout: readPublicBooleanConfig(rows, "ops.autoCancelOnChefTimeout", true),
+    deliveryPinEnabled: readPublicBooleanConfig(rows, "ops.deliveryPinEnabled", true),
+  };
+}
+
+/**
+ * Performs a bounded 3s Postgres connectivity check for `/api/health` using `runtime_configs`.
+ * Swallows all database errors cleanly so `/api/health` never leaks internal error strings.
+ */
+export async function probePostgresHealth(timeoutMs = 3_000): Promise<boolean> {
+  let client: TypedSupabaseClient | null = null;
+  try {
+    client = createServiceRoleClient();
+  } catch {
+    client = createPublicSupabaseClient();
+  }
+  if (!client) return false;
+
+  const queryPromise = (async (): Promise<boolean> => {
+    try {
+      const { error } = await client.from("runtime_configs").select("key").limit(1);
+      return !error;
+    } catch {
+      return false;
+    }
+  })();
+
+  const timeoutPromise = new Promise<boolean>((resolve) => {
+    setTimeout(() => resolve(false), timeoutMs);
+  });
+
+  return Promise.race([queryPromise, timeoutPromise]);
 }
