@@ -53,9 +53,12 @@ export async function sendResendEmail(
 ): Promise<NotificationDeliveryResult> {
   const env = getServerEnv();
   const apiKey = env.RESEND_API_KEY?.trim();
-  const fromEmail = env.RESEND_FROM_EMAIL?.trim();
+  const fromEmail =
+    env.EMAIL_FROM_ADDRESS?.trim() ||
+    env.RESEND_FROM_EMAIL?.trim() ||
+    brandConfig.contact.noReplyEmail;
 
-  if (!apiKey || !fromEmail) {
+  if (!apiKey) {
     return {
       delivered: false,
       permanent: false,
@@ -66,6 +69,7 @@ export async function sendResendEmail(
   const formattedFrom = fromEmail.includes("<")
     ? fromEmail
     : `${brandConfig.communications.emailSenderName} <${fromEmail}>`;
+  const replyTo = env.EMAIL_REPLY_TO?.trim() || brandConfig.contact.supportEmail;
 
   try {
     const response = await fetch(RESEND_API_URL, {
@@ -77,6 +81,7 @@ export async function sendResendEmail(
       body: JSON.stringify({
         from: formattedFrom,
         to: [input.to],
+        reply_to: replyTo,
         subject: input.subject,
         html: input.html,
         ...(input.text !== undefined ? { text: input.text } : {}),

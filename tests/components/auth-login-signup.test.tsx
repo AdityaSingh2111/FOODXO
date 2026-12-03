@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// tests/components/auth-forms.test.tsx
-// Component rendering, validation, MFA flow, and WCAG accessibility tests for auth client forms.
+// tests/components/auth-login-signup.test.tsx
+// Component rendering, validation, Turnstile/auth guard wiring, and WCAG checks for LoginForm and SignupForm.
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,9 +13,7 @@ const {
   signInWithPasswordMock,
   signUpMock,
   getAalMock,
-  enrollMock,
-  challengeAndVerifyMock,
-  signOutActionMock,
+  verifyAuthAttemptActionMock,
 } = vi.hoisted(() => ({
   pushMock: vi.fn(),
   refreshMock: vi.fn(),
@@ -23,9 +21,7 @@ const {
   signInWithPasswordMock: vi.fn(),
   signUpMock: vi.fn(),
   getAalMock: vi.fn(),
-  enrollMock: vi.fn(),
-  challengeAndVerifyMock: vi.fn(),
-  signOutActionMock: vi.fn(),
+  verifyAuthAttemptActionMock: vi.fn(),
 }));
 
 vi.mock("next/link", () => ({
@@ -51,26 +47,23 @@ vi.mock("@/lib/supabase/browser", () => ({
     auth: {
       signInWithPassword: signInWithPasswordMock,
       signUp: signUpMock,
-      mfa: {
-        getAuthenticatorAssuranceLevel: getAalMock,
-        enroll: enrollMock,
-        challengeAndVerify: challengeAndVerifyMock,
-      },
+      mfa: { getAuthenticatorAssuranceLevel: getAalMock },
     },
   }),
 }));
 
 vi.mock("@/server/actions/auth.actions", () => ({
-  signOutAction: signOutActionMock,
+  signOutAction: vi.fn(),
+  verifyAuthAttemptAction: verifyAuthAttemptActionMock,
 }));
 
 import { LoginForm } from "@/features/auth/login-form";
-import { MfaChallenge } from "@/features/auth/mfa-challenge";
 import { SignupForm } from "@/features/auth/signup-form";
 
-describe("Authentication & TOTP AAL2 Forms", () => {
+describe("Authentication Login & Signup Forms", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    verifyAuthAttemptActionMock.mockResolvedValue({ ok: true, data: { allowed: true } });
     Object.defineProperty(window.navigator, "onLine", {
       configurable: true,
       value: true,
@@ -87,8 +80,7 @@ describe("Authentication & TOTP AAL2 Forms", () => {
       expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Need help?" })).toHaveAttribute("href", "/support");
 
-      const submitButton = screen.getByRole("button", { name: "Sign in" });
-      fireEvent.click(submitButton);
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
       expect(await screen.findByText("Enter a valid email address.")).toBeInTheDocument();
       expect(screen.getByText("Password is required.")).toBeInTheDocument();
@@ -97,7 +89,7 @@ describe("Authentication & TOTP AAL2 Forms", () => {
       expect(await axe(container)).toHaveNoViolations();
     });
 
-    it("maps raw Supabase credential, unconfirmed, rate-limit, and callback errors to user-friendly messages", async () => {
+    it("maps raw Supabase credential, unconfirmed, and callback errors to friendly messages", async () => {
       render(<LoginForm callbackError="auth_callback_failed" />);
 
       expect(
@@ -136,15 +128,14 @@ describe("Authentication & TOTP AAL2 Forms", () => {
       ).toBeInTheDocument();
     });
 
-    it("routes AAL1 accounts with AAL2 requirement to /auth/mfa with sanitized redirect", async () => {
+    it("routes AAL1 accounts with AAL2 requirement to /auth/mfa and honors preferBackFallback", async () => {
       signInWithPasswordMock.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
       getAalMock.mockResolvedValue({
         data: { currentLevel: "aal1", nextLevel: "aal2", currentAuthenticationMethods: [] },
         error: null,
       });
 
-      render(<LoginForm nextPath="/admin/payments" />);
-
+      const { unmount } = render(<LoginForm nextPath="/admin/payments" />);
       fireEvent.change(screen.getByLabelText("Email address"), {
         target: { value: "admin@example.com" },
       });
@@ -154,28 +145,28 @@ describe("Authentication & TOTP AAL2 Forms", () => {
       fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
       await waitFor(() => {
+        expect(verifyAuthAttemptActionMock).toHaveBeenCalledWith({
+          flow: "login",
+          email: "admin@example.com",
+        });
         expect(pushMock).toHaveBeenCalledWith("/auth/mfa?next=%2Fadmin%2Fpayments");
       });
       expect(refreshMock).toHaveBeenCalled();
-    });
+      unmount();
 
-    it("navigates Back directly to / when preferBackFallback is enabled after sign-out", () => {
       Object.defineProperty(window.history, "length", { configurable: true, value: 3 });
       Object.defineProperty(document, "referrer", {
         configurable: true,
         value: `${window.location.origin}/kitchens`,
       });
-
       render(<LoginForm preferBackFallback />);
       fireEvent.click(screen.getByRole("button", { name: "Back" }));
-
       expect(pushMock).toHaveBeenCalledWith("/");
-      expect(backMock).not.toHaveBeenCalled();
     });
   });
 
   describe("SignupForm", () => {
-    it("validates fields, omits brand clutter, maps duplicate signup errors, and passes PKCE callback emailRedirectTo", async () => {
+    it("validates fields, runs pre-flight guard, maps duplicate signup errors, and passes PKCE emailRedirectTo", async () => {
       signUpMock
         .mockResolvedValueOnce({
           data: { user: null, session: null },
@@ -191,12 +182,7 @@ describe("Authentication & TOTP AAL2 Forms", () => {
       expect(screen.getByRole("heading", { level: 1, name: "Create account" })).toBeVisible();
       expect(container.querySelector("img")).toBeNull();
       expect(screen.getByText("Minimum 8 characters.")).toBeVisible();
-      expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
-      expect(screen.getByRole("link", { name: "Refund Policy" })).toHaveAttribute(
-        "href",
-        "/refund-policy"
-      );
       expect(screen.getByRole("link", { name: "Need help?" })).toHaveAttribute("href", "/support");
 
       fireEvent.click(screen.getByRole("button", { name: "Create account" }));
@@ -205,16 +191,13 @@ describe("Authentication & TOTP AAL2 Forms", () => {
       ).toBeInTheDocument();
       expect(screen.getByLabelText("Full name")).toHaveFocus();
 
-      fireEvent.change(screen.getByLabelText("Full name"), {
-        target: { value: "Meera Nair" },
-      });
+      fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Meera Nair" } });
       fireEvent.change(screen.getByLabelText("Email address"), {
         target: { value: "meera@example.com" },
       });
       fireEvent.change(screen.getByLabelText("Password"), {
         target: { value: "strong-password-1" },
       });
-
       expect(await axe(container)).toHaveNoViolations();
 
       fireEvent.click(screen.getByRole("button", { name: "Create account" }));
@@ -225,7 +208,6 @@ describe("Authentication & TOTP AAL2 Forms", () => {
       ).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("button", { name: "Create account" }));
-
       await waitFor(() => {
         expect(signUpMock).toHaveBeenLastCalledWith({
           email: "meera@example.com",
@@ -238,77 +220,6 @@ describe("Authentication & TOTP AAL2 Forms", () => {
       });
 
       expect(await screen.findByText("Check your email")).toBeInTheDocument();
-    });
-  });
-
-  describe("MfaChallenge", () => {
-    it("enrolls a TOTP factor, displays QR image + secret, verifies 6-digit code, and passes axe", async () => {
-      enrollMock.mockResolvedValue({
-        data: {
-          id: "factor-new-1",
-          type: "totp",
-          totp: {
-            qr_code: "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'></svg>",
-            secret: "JBSWY3DPEHPK3PXP",
-            uri: "otpauth://totp/test",
-          },
-        },
-        error: null,
-      });
-      challengeAndVerifyMock.mockResolvedValue({ data: { id: "verify-1" }, error: null });
-
-      const { container } = render(<MfaChallenge initialMode="enroll" nextPath="/admin" />);
-
-      const qrImage = await screen.findByAltText("Authenticator app enrollment QR code");
-      expect(qrImage).toBeInTheDocument();
-      expect(screen.getByText("JBSWY3DPEHPK3PXP")).toBeInTheDocument();
-      expect(await axe(container)).toHaveNoViolations();
-
-      fireEvent.click(screen.getByRole("button", { name: "Activate & verify" }));
-      expect(
-        await screen.findByText("Enter the 6-digit code from your authenticator app.")
-      ).toBeInTheDocument();
-
-      fireEvent.change(screen.getByLabelText("6-digit authenticator code"), {
-        target: { value: "654321" },
-      });
-      fireEvent.click(screen.getByRole("button", { name: "Activate & verify" }));
-
-      await waitFor(() => {
-        expect(challengeAndVerifyMock).toHaveBeenCalledWith({
-          factorId: "factor-new-1",
-          code: "654321",
-        });
-      });
-      expect(pushMock).toHaveBeenCalledWith("/admin");
-    });
-
-    it("challenges existing TOTP factor directly in challenge mode without re-enrolling", async () => {
-      challengeAndVerifyMock.mockResolvedValue({ data: { id: "verify-2" }, error: null });
-
-      const { container } = render(
-        <MfaChallenge
-          initialMode="challenge"
-          existingFactorId="factor-verified-9"
-          nextPath="/admin/refunds"
-        />
-      );
-
-      expect(enrollMock).not.toHaveBeenCalled();
-      expect(await axe(container)).toHaveNoViolations();
-
-      fireEvent.change(screen.getByLabelText("6-digit authenticator code"), {
-        target: { value: "123456" },
-      });
-      fireEvent.click(screen.getByRole("button", { name: "Verify & continue" }));
-
-      await waitFor(() => {
-        expect(challengeAndVerifyMock).toHaveBeenCalledWith({
-          factorId: "factor-verified-9",
-          code: "123456",
-        });
-      });
-      expect(pushMock).toHaveBeenCalledWith("/admin/refunds");
     });
   });
 });

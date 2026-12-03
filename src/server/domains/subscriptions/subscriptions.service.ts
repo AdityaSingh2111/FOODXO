@@ -26,6 +26,7 @@ import {
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { getPublicManualUpiInstructions } from "@/server/domains/operations/operations.service";
+import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
 import type { WeeklyMenu } from "@/lib/validation";
 import type {
@@ -109,6 +110,10 @@ export async function createCustomerSubscription(
 ): Promise<CreateSubscriptionRpcResult> {
   const db = client ?? (await createServerSupabaseClient());
   const actor = await authorize({ client: db });
+  await enforceActionRateLimit(
+    { key: `subscriptions:create:user:${actor.userId}`, limit: 10, windowSeconds: 300 },
+    "Too many subscription attempts. Please wait a minute and try again."
+  );
   const parsed = createSubscriptionSchema.parse(input);
 
   if (parsed.idempotencyKey) {
@@ -169,6 +174,10 @@ export async function submitCustomerSubscriptionUtr(
 ): Promise<SubmitSubscriptionUtrRpcResult> {
   const db = client ?? (await createServerSupabaseClient());
   const actor = await authorize({ client: db });
+  await enforceActionRateLimit(
+    { key: `subscriptions:utr:user:${actor.userId}`, limit: 10, windowSeconds: 300 },
+    "Too many UTR submissions. Please wait a few minutes before retrying."
+  );
   const parsed = submitSubscriptionUtrSchema.parse(input);
 
   if (parsed.idempotencyKey) {

@@ -1,12 +1,45 @@
 // src/server/adapters/storage/upload-route-helpers.ts
-// Shared server-only multipart upload pre-check (Content-Length -> 413) and error mapper for upload routes.
+// Shared same-origin guard, Upstash IP rate limit, Content-Length 413 guard, and error mapper.
 import "server-only";
 
 import { NextResponse } from "next/server";
 
 import { AppError } from "@/lib/errors/app-error";
+import { assertSameOriginRequest } from "@/server/security/origin-guard";
+import { buildRateLimitHeaders, checkRateLimit } from "@/server/security/rate-limit";
+import { extractClientIpFromHeaders } from "@/server/security/request-meta";
 
 import { PayloadTooLargeError, assertRequestContentLengthWithinLimit } from "./image-sanitizer";
+
+const UPLOAD_IP_LIMIT = 15;
+const UPLOAD_WINDOW_SECONDS = 300;
+
+/**
+ * Enforces first-party Origin/Referer checks and a `15 req / 5 min` IP rate limit
+ * BEFORE reading multipart streams from incoming upload requests.
+ */
+export async function guardUploadRelayRequest(
+  request: Request,
+  bucketPrefix: string
+): Promise<Readonly<Record<string, string>>> {
+  assertSameOriginRequest(request);
+  const ip = extractClientIpFromHeaders(request.headers);
+  const rate = await checkRateLimit({
+    key: `${bucketPrefix}:ip:${ip}`,
+    limit: UPLOAD_IP_LIMIT,
+    windowSeconds: UPLOAD_WINDOW_SECONDS,
+  });
+  const headers = buildRateLimitHeaders(rate, UPLOAD_IP_LIMIT);
+
+  if (!rate.allowed) {
+    throw new AppError("RATE_LIMITED", "Too many upload attempts. Please wait a few minutes.", {
+      retryAfterSeconds: rate.retryAfterSeconds,
+      rateHeaders: headers,
+    });
+  }
+
+  return headers;
+}
 
 /**
  * Verifies request `Content-Length` and `Blob.size` BEFORE buffering bytes via `arrayBuffer()`,
@@ -35,12 +68,26 @@ export async function readMultipartUploadBytes(
   return { bytes, formData };
 }
 
-/** Maps upload validation/auth/payload errors to sanitized JSON responses with exact HTTP codes. */
+/** Maps upload origin, rate-limit, auth, and payload errors to sanitized JSON responses. */
 export function uploadRouteErrorResponse(err: unknown, fallbackMessage: string): NextResponse {
   if (err instanceof PayloadTooLargeError) {
     return NextResponse.json({ ok: false, error: err.message }, { status: 413 });
   }
   if (err instanceof AppError) {
+    if (err.code === "RATE_LIMITED") {
+      const retryAfter =
+        typeof err.details?.retryAfterSeconds === "number" ? err.details.retryAfterSeconds : 60;
+      const customHeaders = err.details?.rateHeaders as
+        Readonly<Record<string, string>> | undefined;
+      return NextResponse.json(
+        { ok: false, error: err.message },
+        {
+          status: 429,
+          headers: customHeaders ?? { "Retry-After": String(Math.max(1, retryAfter)) },
+        }
+      );
+    }
+
     const status =
       err.code === "UNAUTHORIZED"
         ? 401

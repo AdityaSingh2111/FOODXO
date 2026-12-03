@@ -1,20 +1,14 @@
 // src/server/adapters/notifications/templates.ts
-// Brand-driven Resend email and Telegram operational alert formatters for notification_outbox.
+// Brand-driven email and Telegram operational alert formatters for notification_outbox.
 import "server-only";
 
-import { brandConfig } from "@/config/brand";
+import { brandConfig, getCanonicalSiteUrl } from "@/config/brand";
+import { routes } from "@/config/routes";
 import { formatInrFromPaise } from "@/lib/utils/money";
 
-import type { Json } from "@/server/data/database.types";
+import { renderBrandedEmailHtml } from "./email-layout";
 
-function escapeHtml(raw: string): string {
-  return raw
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
+import type { Json } from "@/server/data/database.types";
 
 function asRecord(payload: NonNullable<Json>): Record<string, unknown> {
   if (typeof payload === "object" && !Array.isArray(payload)) {
@@ -33,9 +27,13 @@ function readNumber(data: Record<string, unknown>, key: string): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-function buildSupportGuidance(): string {
-  const { supportLabel, supportEmail } = brandConfig.communications;
-  return supportEmail ? `${supportLabel} (${supportEmail})` : supportLabel;
+/** Resolves customer-visible support email (`NEXT_PUBLIC_SUPPORT_EMAIL` or default contact). */
+function resolveActiveSupportEmail(): string {
+  return brandConfig.communications.supportEmail ?? brandConfig.contact.supportEmail;
+}
+
+function buildSupportGuidance(supportEmail: string): string {
+  return `${brandConfig.communications.supportLabel} (${supportEmail})`;
 }
 
 /**
@@ -46,25 +44,44 @@ export function buildEmailContent(
   payload: NonNullable<Json>
 ): { readonly subject: string; readonly html: string; readonly text: string } {
   const data = asRecord(payload);
-  const orderRef = readString(data, "order_number") ?? readString(data, "order_id") ?? "your order";
+  const orderId = readString(data, "order_id");
+  const orderRef = readString(data, "order_number") ?? orderId ?? "your order";
   const amountPaise = readNumber(data, "amount_paise");
   const formattedAmount = amountPaise !== null ? formatInrFromPaise(amountPaise) : null;
+  const siteUrl = getCanonicalSiteUrl();
+  const supportEmail = resolveActiveSupportEmail();
 
   let rawSubject = `Order Notification (${orderRef})`;
   let headline = `Update for order ${orderRef}`;
   let detail = `Status update recorded for order ${orderRef}.`;
+  let ctaLabel = "View your orders";
+  let ctaHref = orderId
+    ? `${siteUrl}${routes.customer.orderDetail(orderId)}`
+    : `${siteUrl}${routes.customer.orders}`;
 
   switch (templateKey) {
+    case "order_placed": {
+      rawSubject = `Order Placed — ${orderRef}`;
+      headline = `Your order ${orderRef} is placed`;
+      detail = formattedAmount
+        ? `We have received your order ${orderRef} (${formattedAmount}) and routed it to your neighborhood kitchen.`
+        : `We have received your order ${orderRef} and routed it to your neighborhood kitchen.`;
+      ctaLabel = "Track your order";
+      break;
+    }
     case "order_expired": {
       rawSubject = `Order ${orderRef} Expired`;
       headline = `Payment window expired for ${orderRef}`;
       detail = `Your order ${orderRef} was automatically expired because the UPI payment window elapsed before confirmation. Reserved portions have been released.`;
+      ctaLabel = "Browse kitchens";
+      ctaHref = `${siteUrl}${routes.public.kitchens}`;
       break;
     }
     case "customer_order_payment_verified": {
       rawSubject = `Payment Verified — Order ${orderRef}`;
       headline = `Your payment for ${orderRef} is verified`;
       detail = `Your manual UPI payment for order ${orderRef} has been confirmed and the kitchen has been notified.`;
+      ctaLabel = "Track kitchen prep";
       break;
     }
     case "customer_manual_upi_rejected": {
@@ -73,7 +90,8 @@ export function buildEmailContent(
       headline = `Payment could not be verified for ${orderRef}`;
       detail = note
         ? `Your UPI submission for order ${orderRef} was rejected: ${note}`
-        : `Your UPI submission for order ${orderRef} could not be verified. Please submit a valid 12-digit UTR or contact ${buildSupportGuidance()}.`;
+        : `Your UPI submission for order ${orderRef} could not be verified. Please submit a valid 12-digit UTR or contact ${buildSupportGuidance(supportEmail)}.`;
+      ctaLabel = "Re-check payment details";
       break;
     }
     case "order_status_updated": {
@@ -81,6 +99,7 @@ export function buildEmailContent(
       rawSubject = `Order ${orderRef} is now ${toStatus.replaceAll("_", " ")}`;
       headline = `Order ${orderRef} status updated`;
       detail = `Order ${orderRef} transitioned to "${toStatus.replaceAll("_", " ")}".`;
+      ctaLabel = "View order status";
       break;
     }
     case "customer_refund_approved": {
@@ -109,35 +128,37 @@ export function buildEmailContent(
         : `Your refund request for order ${orderRef} was declined.`;
       break;
     }
+    case "partner_application_decided": {
+      const decision = readString(data, "decision") ?? "updated";
+      const note = readString(data, "admin_note");
+      rawSubject = `Chef Partner Application ${decision}`;
+      headline = `Partner application ${decision}`;
+      detail = note
+        ? `Your home chef application status is now "${decision}": ${note}`
+        : `Your home chef application status has been updated to "${decision}".`;
+      ctaLabel = decision === "approved" ? "Open Chef Portal" : "View Application";
+      ctaHref =
+        decision === "approved"
+          ? `${siteUrl}${routes.chef.dashboard}`
+          : `${siteUrl}${routes.public.partnerApply}`;
+      break;
+    }
     default:
       break;
   }
 
   const subject = `[${brandConfig.name}] ${rawSubject}`;
-  const supportEmail = brandConfig.communications.supportEmail;
-  const supportHtml = supportEmail
-    ? `${escapeHtml(brandConfig.communications.supportLabel)}: <a href="mailto:${escapeHtml(supportEmail)}" style="color:${escapeHtml(brandConfig.theme.themeColor)}">${escapeHtml(supportEmail)}</a>`
-    : escapeHtml(brandConfig.communications.supportLabel);
-
-  const html = [
-    `<div style="font-family:sans-serif;line-height:1.5;color:#18181B;max-width:560px">`,
-    `<p style="margin:0 0 12px;font-weight:700;font-size:14px;color:${escapeHtml(brandConfig.theme.themeColor)}">${escapeHtml(brandConfig.name)}</p>`,
-    `<h2 style="margin:0 0 12px;font-size:18px">${escapeHtml(headline)}</h2>`,
-    `<p style="margin:0 0 16px">${escapeHtml(detail)}</p>`,
-    `<hr style="border:0;border-top:1px solid #E4E4E7;margin:16px 0" />`,
-    `<p style="margin:0;font-size:12px;color:#52525B"><strong>${escapeHtml(brandConfig.name)}</strong> — ${escapeHtml(brandConfig.tagline)}<br />${escapeHtml(brandConfig.supportingMessage)}<br />${supportHtml}</p>`,
-    `</div>`,
-  ].join("");
-
+  const html = renderBrandedEmailHtml({ headline, detail, ctaLabel, ctaHref, supportEmail });
   const text = [
     headline,
     "",
     detail,
     "",
+    `${ctaLabel}: ${ctaHref}`,
     "--",
     `${brandConfig.name} — ${brandConfig.tagline}`,
     brandConfig.supportingMessage,
-    buildSupportGuidance(),
+    buildSupportGuidance(supportEmail),
   ].join("\n");
 
   return { subject, html, text };

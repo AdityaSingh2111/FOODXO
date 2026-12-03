@@ -19,6 +19,7 @@ import { authorize } from "@/server/auth/authorize";
 import { getKitchenByOwnerId } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { submitChefVerificationUpdate } from "@/server/domains/kitchens/chef-verification.service";
+import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
 import type { Tables } from "@/server/data/database.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
@@ -50,6 +51,10 @@ export async function uploadChefDishPhotoBytes(
 ): Promise<ChefDishPhotoUploadOutcome> {
   const db = client ?? (await createServerSupabaseClient());
   const actor = await authorize({ requiredRole: "chef", client: db });
+  await enforceActionRateLimit(
+    { key: `upload:dish:user:${actor.userId}`, limit: 15, windowSeconds: 300 },
+    "Too many dish photo uploads. Please wait a few minutes and try again."
+  );
   const kitchen = await getKitchenByOwnerId(db, actor.userId);
   if (!kitchen) {
     throw new AppError("NOT_FOUND", "No kitchen profile is registered for this chef account.");
@@ -77,6 +82,10 @@ export async function uploadChefKitchenCoverBytes(
 ): Promise<ChefCoverUploadOutcome> {
   const db = client ?? (await createServerSupabaseClient());
   const actor = await authorize({ requiredRole: "chef", client: db });
+  await enforceActionRateLimit(
+    { key: `upload:cover:user:${actor.userId}`, limit: 15, windowSeconds: 300 },
+    "Too many workspace cover uploads. Please wait a few minutes and try again."
+  );
   const kitchen = await getKitchenByOwnerId(db, actor.userId);
   if (!kitchen) {
     throw new AppError("NOT_FOUND", "No kitchen profile is registered for this chef account.");

@@ -77,10 +77,19 @@ export interface BrandConfig {
     readonly supportHours: string;
     readonly supportLabel: string;
   };
+  readonly contact: {
+    readonly supportEmail: string;
+    readonly noReplyEmail: string;
+    readonly grievanceOfficerTitle: string;
+    readonly grievanceLocation: string;
+    readonly grievanceResponseSla: string;
+  };
 }
 
 const DEFAULT_CANONICAL_SITE_URL = "https://foodxo.in";
 const DEFAULT_MEDIA_CDN_URL = "https://media.foodxo.in";
+const DEFAULT_SUPPORT_EMAIL = "support@foodxo.in";
+const DEFAULT_NO_REPLY_EMAIL = "no-reply@foodxo.in";
 const DEFAULT_BRAND_NAME = "FOODXO";
 const DEFAULT_TAGLINE = "Good Food. Good Feelings.";
 const DEFAULT_SUPPORTING_MESSAGE = "Freshly cooked in verified neighborhood kitchens.";
@@ -207,5 +216,14 @@ export const brandConfig: BrandConfig = {
     },
     supportHours: DEFAULT_SUPPORT_HOURS,
     supportLabel: `${brandName} Support`,
+  },
+  contact: {
+    get supportEmail(): string {
+      return resolveSupportEmail() || DEFAULT_SUPPORT_EMAIL;
+    },
+    noReplyEmail: DEFAULT_NO_REPLY_EMAIL,
+    grievanceOfficerTitle: "Grievance Officer & Customer Support",
+    grievanceLocation: "Delhi, India",
+    grievanceResponseSla: "within 24–48 hours",
   },
 };

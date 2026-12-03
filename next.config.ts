@@ -74,6 +74,7 @@ function buildContentSecurityPolicy(isProduction: boolean): string {
     "https://*.r2.cloudflarestorage.com",
     "https://*.r2.dev",
     "https://*.ingest.sentry.io",
+    "https://challenges.cloudflare.com",
   ]);
 
   if (supabaseOrigin) {
@@ -106,10 +107,11 @@ function buildContentSecurityPolicy(isProduction: boolean): string {
     "frame-ancestors 'none'",
     "object-src 'none'",
     isProduction
-      ? "script-src 'self' 'unsafe-inline'"
-      : "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+      ? "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com"
+      : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
+    "frame-src 'self' https://challenges.cloudflare.com",
     `img-src ${Array.from(imgSources).join(" ")}`,
     `connect-src ${Array.from(connectSources).join(" ")}`,
   ];

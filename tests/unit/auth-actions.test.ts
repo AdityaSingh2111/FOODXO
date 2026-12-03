@@ -3,6 +3,8 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
+
 const { redirectMock, signOutMock, createServerSupabaseClientMock } = vi.hoisted(() => ({
   redirectMock: vi.fn((url: string): never => {
     throw new Error(`NEXT_REDIRECT:${url}`);

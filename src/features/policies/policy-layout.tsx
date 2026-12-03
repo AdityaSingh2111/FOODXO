@@ -34,7 +34,7 @@ export function PolicyPageLayout({
   icon,
   children,
 }: PolicyShellSectionProps) {
-  const supportEmail = brandConfig.communications.supportEmail;
+  const supportEmail = brandConfig.contact.supportEmail;
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-3.5 sm:space-y-6">
@@ -89,19 +89,11 @@ export function PolicyPageLayout({
       <aside className="border-border-subtle bg-surface-muted rounded-[var(--card-radius)] border p-4 text-xs leading-relaxed">
         <p className="text-text-secondary">
           Questions about {brandConfig.name} marketplace policies? Reach{" "}
-          {brandConfig.communications.supportLabel}
-          {supportEmail ? (
-            <>
-              {" "}
-              at{" "}
-              <a href={`mailto:${supportEmail}`} className="text-text-link font-medium underline">
-                {supportEmail}
-              </a>
-            </>
-          ) : (
-            " via your active order or subscription help links"
-          )}
-          .
+          {brandConfig.communications.supportLabel} at{" "}
+          <a href={`mailto:${supportEmail}`} className="text-text-link font-medium underline">
+            {supportEmail}
+          </a>{" "}
+          ({brandConfig.contact.grievanceResponseSla}, {brandConfig.contact.grievanceLocation}).
         </p>
       </aside>
     </div>

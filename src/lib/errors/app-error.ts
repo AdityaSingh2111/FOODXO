@@ -6,6 +6,7 @@ export type AppErrorCode =
   | "UNAUTHORIZED"
   | "FORBIDDEN"
   | "MFA_REQUIRED"
+  | "RATE_LIMITED"
   | "VALIDATION_ERROR"
   | "NOT_FOUND"
   | "CONFLICT"

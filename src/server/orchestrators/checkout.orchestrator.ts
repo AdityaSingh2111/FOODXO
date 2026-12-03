@@ -23,6 +23,7 @@ import {
   listActiveKitchensByLocality,
 } from "@/server/domains/kitchens/kitchens.service";
 import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
+import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
 import type { OrderPricingBreakdown } from "@/lib/domain/pricing.engine";
 import type { ReserveAndCreateOrderResult } from "@/server/data/repositories";
@@ -60,6 +61,10 @@ export async function placeManualUpiOrder(
 ): Promise<PlaceManualUpiOrderResult> {
   const db = client ?? (await createServerSupabaseClient());
   const actor = await authorize({ client: db });
+  await enforceActionRateLimit(
+    { key: `checkout:order:user:${actor.userId}`, limit: 10, windowSeconds: 300 },
+    "Too many checkout attempts. Please wait a minute before trying again."
+  );
   const parsed = placeManualUpiOrderSchema.parse(input);
 
   return withServerIdempotency(

@@ -6,14 +6,21 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
-const { pathnameMock, signInWithOAuthMock, signInWithPasswordMock, getAalMock, signOutMock } =
-  vi.hoisted(() => ({
-    pathnameMock: vi.fn(() => "/kitchens"),
-    signInWithOAuthMock: vi.fn(),
-    signInWithPasswordMock: vi.fn(),
-    getAalMock: vi.fn(),
-    signOutMock: vi.fn(),
-  }));
+const {
+  pathnameMock,
+  signInWithOAuthMock,
+  signInWithPasswordMock,
+  getAalMock,
+  signOutMock,
+  verifyAuthMock,
+} = vi.hoisted(() => ({
+  pathnameMock: vi.fn(() => "/kitchens"),
+  signInWithOAuthMock: vi.fn(),
+  signInWithPasswordMock: vi.fn(),
+  getAalMock: vi.fn(),
+  signOutMock: vi.fn(),
+  verifyAuthMock: vi.fn().mockResolvedValue({ ok: true, data: { allowed: true } }),
+}));
 
 vi.mock("next/link", () => ({
   default: ({ children, href, ...props }: React.ComponentProps<"a"> & { href: string }) => (
@@ -43,6 +50,7 @@ vi.mock("@/lib/supabase/browser", () => ({
 }));
 vi.mock("@/server/actions/auth.actions", () => ({
   signOutAction: signOutMock,
+  verifyAuthAttemptAction: verifyAuthMock,
 }));
 
 import { GoogleOAuthButton } from "@/features/auth/google-oauth-button";

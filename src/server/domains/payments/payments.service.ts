@@ -15,6 +15,7 @@ import {
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { getAuthorizedOrderDetail } from "@/server/domains/orders/orders.service";
+import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
 import type { Tables } from "@/server/data/database.types";
 import type {
@@ -34,6 +35,10 @@ export async function submitCustomerManualUpiUtr(
 ): Promise<SubmitManualUpiUtrResult> {
   const db = client ?? (await createServerSupabaseClient());
   const actor = await authorize({ client: db });
+  await enforceActionRateLimit(
+    { key: `payments:utr:user:${actor.userId}`, limit: 10, windowSeconds: 300 },
+    "Too many UTR submissions. Please wait a few minutes before retrying."
+  );
   const parsed = submitManualUpiUtrSchema.parse(input);
 
   const executeSubmission = async (): Promise<SubmitManualUpiUtrResult> => {

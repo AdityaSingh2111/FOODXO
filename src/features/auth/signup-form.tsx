@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { Button, Card, CardContent, CardFooter, toast } from "@/components/ui";
+import { Button, Card, CardContent, CardFooter, TurnstileWidget, toast } from "@/components/ui";
 import { routes } from "@/config/routes";
 import {
   AuthCardFrame,
@@ -19,6 +19,7 @@ import { SignupConfirmationView, SignupFormInputs } from "@/features/auth/signup
 import { PolicyConsentLinks } from "@/features/policies/policy-consent-links";
 import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { verifyAuthAttemptAction } from "@/server/actions/auth.actions";
 
 import type { SignupFieldErrors, SignupFieldName } from "@/features/auth/signup-fields";
 
@@ -44,6 +45,8 @@ export function SignupForm({ nextPath }: SignupFormProps) {
   const [fieldErrors, setFieldErrors] = useState<SignupFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const loginHref =
@@ -91,6 +94,18 @@ export function SignupForm({ nextPath }: SignupFormProps) {
     setIsSubmitting(true);
 
     try {
+      const guard = await verifyAuthAttemptAction({
+        flow: "signup",
+        email: parsed.data.email,
+        ...(turnstileToken ? { turnstileToken } : {}),
+      });
+      if (!guard.ok) {
+        setFormError(guard.error.message);
+        setTurnstileResetKey((k) => k + 1);
+        setTurnstileToken("");
+        return;
+      }
+
       const supabase = createBrowserSupabaseClient();
       const callbackPath = `${routes.auth.callback}?next=${encodeURIComponent(safeNext)}`;
       const emailRedirectTo =
@@ -104,6 +119,8 @@ export function SignupForm({ nextPath }: SignupFormProps) {
 
       if (signUpError) {
         setFormError(mapAuthErrorMessage(signUpError, "signup"));
+        setTurnstileResetKey((k) => k + 1);
+        setTurnstileToken("");
         return;
       }
 
@@ -146,6 +163,14 @@ export function SignupForm({ nextPath }: SignupFormProps) {
               passwordRef={passwordRef}
               onChangeField={handleFieldChange}
               onBlurField={validateFieldOnBlur}
+            />
+
+            <TurnstileWidget
+              action="signup"
+              resetKey={turnstileResetKey}
+              onToken={setTurnstileToken}
+              onExpire={() => setTurnstileToken("")}
+              onError={() => setFormError("Security check could not load. Refresh and retry.")}
             />
 
             <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full">

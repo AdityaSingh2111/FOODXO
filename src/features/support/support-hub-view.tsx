@@ -74,6 +74,7 @@ const QUICK_HELP_CARDS = [
 export function SupportHubView() {
   const { supportEmail, supportPhone, whatsappUrl, supportHours, supportLabel } =
     brandConfig.communications;
+  const resolvedEmail = supportEmail ?? brandConfig.contact.supportEmail;
   const telHref = supportPhone ? `tel:${supportPhone.replace(/[^\d+]/g, "")}` : null;
   const hasUnconfiguredOptionalChannels = !supportPhone || !whatsappUrl;
 
@@ -125,14 +126,12 @@ export function SupportHubView() {
 
           <CardContent className="space-y-3 p-4 pt-0 sm:space-y-4 sm:p-6 sm:pt-0">
             <div className="flex flex-wrap gap-2.5 sm:gap-3">
-              {supportEmail ? (
-                <Button asChild variant="primary" size="md">
-                  <a href={`mailto:${supportEmail}`}>
-                    <Mail aria-hidden="true" className="size-4" />
-                    <span>Email {supportEmail}</span>
-                  </a>
-                </Button>
-              ) : null}
+              <Button asChild variant="primary" size="md">
+                <a href={`mailto:${resolvedEmail}`}>
+                  <Mail aria-hidden="true" className="size-4" />
+                  <span>Email {resolvedEmail}</span>
+                </a>
+              </Button>
 
               {whatsappUrl ? (
                 <Button asChild variant="outline" size="md">

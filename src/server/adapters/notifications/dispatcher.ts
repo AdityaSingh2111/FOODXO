@@ -12,7 +12,7 @@ import {
 } from "@/server/data/repositories";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
 
-import { sendResendEmail } from "./resend.adapter";
+import { sendTransactionalEmail } from "./email-provider";
 import { sendTelegramMessage } from "./telegram.adapter";
 import { buildEmailContent, buildTelegramMessage } from "./templates";
 
@@ -105,7 +105,7 @@ async function deliverSingleNotification(
     }
 
     const content = buildEmailContent(row.template_key, row.payload);
-    return sendResendEmail({
+    return sendTransactionalEmail({
       to: resolved.email,
       subject: content.subject,
       html: content.html,

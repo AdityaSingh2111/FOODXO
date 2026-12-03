@@ -22,6 +22,7 @@ import {
 } from "@/server/adapters/storage/r2.adapter";
 import { authorize } from "@/server/auth/authorize";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
+import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
 import type { PartnerKycSlot } from "@/lib/validation";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
@@ -64,6 +65,10 @@ export async function uploadPartnerKycDocumentViaServer(
 ): Promise<PartnerKycRelayResult> {
   const db = client ?? (await createServerSupabaseClient());
   const actor = await authorize({ client: db });
+  await enforceActionRateLimit(
+    { key: `upload:kyc:user:${actor.userId}`, limit: 15, windowSeconds: 300 },
+    "Too many document upload attempts. Please wait a few minutes and try again."
+  );
 
   const parsedSlot = kycSlotSchema.safeParse(input.documentType);
   if (!parsedSlot.success) {

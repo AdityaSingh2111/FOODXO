@@ -6,7 +6,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { Button, Card, CardContent, CardFooter, Input, toast } from "@/components/ui";
+import {
+  Button,
+  Card,
+  CardContent,
+  CardFooter,
+  Input,
+  TurnstileWidget,
+  toast,
+} from "@/components/ui";
 import { routes } from "@/config/routes";
 import {
   AuthCardFrame,
@@ -18,6 +26,7 @@ import { extractAuthFieldErrors, loginFormSchema } from "@/features/auth/auth-sc
 import { PasswordInput } from "@/features/auth/password-input";
 import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { verifyAuthAttemptAction } from "@/server/actions/auth.actions";
 
 export interface LoginFormProps {
   /** Candidate relative destination URL supplied via query parameters. */
@@ -46,6 +55,8 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
   const [formError, setFormError] = useState<string | null>(() =>
     mapAuthCallbackErrorMessage(callbackError)
   );
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   function validateFieldOnBlur(field: "email" | "password", value: string) {
@@ -80,6 +91,18 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
     setIsSubmitting(true);
 
     try {
+      const guard = await verifyAuthAttemptAction({
+        flow: "login",
+        email: parsed.data.email,
+        ...(turnstileToken ? { turnstileToken } : {}),
+      });
+      if (!guard.ok) {
+        setFormError(guard.error.message);
+        setTurnstileResetKey((k) => k + 1);
+        setTurnstileToken("");
+        return;
+      }
+
       const supabase = createBrowserSupabaseClient();
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email: parsed.data.email,
@@ -88,6 +111,8 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
 
       if (signInError) {
         setFormError(mapAuthErrorMessage(signInError, "login"));
+        setTurnstileResetKey((k) => k + 1);
+        setTurnstileToken("");
         return;
       }
 
@@ -192,6 +217,14 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
                 </p>
               ) : null}
             </div>
+
+            <TurnstileWidget
+              action="login"
+              resetKey={turnstileResetKey}
+              onToken={setTurnstileToken}
+              onExpire={() => setTurnstileToken("")}
+              onError={() => setFormError("Security check could not load. Refresh and retry.")}
+            />
 
             <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full">
               {isSubmitting ? "Signing in..." : "Sign in"}

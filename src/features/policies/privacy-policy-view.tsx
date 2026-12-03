@@ -1,5 +1,5 @@
 // src/features/policies/privacy-policy-view.tsx
-// Plain-English Privacy Policy explaining data collection, location cookies, manual UPI privacy, and security controls.
+// Plain-English Privacy Policy explaining data collection, location cookies, security, and Grievance Officer contact.
 import { Lock } from "lucide-react";
 import Link from "next/link";
 
@@ -12,7 +12,8 @@ import { PolicyPageLayout, PolicySectionCard } from "./policy-layout";
 
 /** Accessible Privacy Policy content driven by `brandConfig` and centralised storage/route constants. */
 export function PrivacyPolicyView() {
-  const supportEmail = brandConfig.communications.supportEmail;
+  const { supportEmail, grievanceOfficerTitle, grievanceLocation, grievanceResponseSla } =
+    brandConfig.contact;
 
   return (
     <PolicyPageLayout
@@ -100,14 +101,13 @@ export function PrivacyPolicyView() {
         <p>
           Database tables enforce Row Level Security (RLS) so customers, partner chefs, and
           administrators access only records authorised for their role. Chef KYC and FSSAI documents
-          are uploaded into private storage via short-lived presigned links without public URLs.
+          pass through authenticated private server relays that strip EXIF/GPS metadata without
+          public URLs.
         </p>
         <p>
           You can update or delete saved delivery addresses anytime, clear location or Pure Veg
           preferences from the header, or sign out to invalidate your refresh session (short-lived
-          access tokens expire within 15 minutes). For access, correction, or account deletion
-          requests, contact {brandConfig.communications.supportLabel}
-          {supportEmail ? ` at ${supportEmail}` : ""}.
+          access tokens expire within 15 minutes).
         </p>
         <div className="flex flex-wrap gap-2 pt-1">
           <Link
@@ -123,6 +123,31 @@ export function PrivacyPolicyView() {
             Contact Help &amp; Support
           </Link>
         </div>
+      </PolicySectionCard>
+
+      <PolicySectionCard title={`5. ${grievanceOfficerTitle}`}>
+        <p>
+          For access, correction, data export, account deletion, or DPDP Act / Consumer Protection
+          grievances, contact the{" "}
+          <strong>
+            {brandConfig.name} {grievanceOfficerTitle}
+          </strong>
+          :
+        </p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <strong className="text-text-primary">Email:</strong>{" "}
+            <a href={`mailto:${supportEmail}`} className="text-text-link font-medium underline">
+              {supportEmail}
+            </a>
+          </li>
+          <li>
+            <strong className="text-text-primary">Response SLA:</strong> {grievanceResponseSla}
+          </li>
+          <li>
+            <strong className="text-text-primary">Operating Location:</strong> {grievanceLocation}
+          </li>
+        </ul>
       </PolicySectionCard>
     </PolicyPageLayout>
   );

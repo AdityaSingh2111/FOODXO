@@ -88,6 +88,9 @@ describe("Centralized FOODXO brandConfig & appConfig delegation", () => {
     expect(brandConfig.communications.emailSenderName).toBe(brandConfig.name);
     expect(brandConfig.communications.supportLabel).toBe(`${brandConfig.name} Support`);
     expect(brandConfig.communications.supportEmail).toBeNull();
+    expect(brandConfig.contact.supportEmail).toBe("support@foodxo.in");
+    expect(brandConfig.contact.noReplyEmail).toBe("no-reply@foodxo.in");
+    expect(brandConfig.contact.grievanceLocation).toBe("Delhi, India");
     expect(brandConfig.communications.supportPhone).toBeNull();
     expect(brandConfig.communications.whatsappUrl).toBeNull();
     expect(brandConfig.communications.supportHours).toBe("7:00 AM – 10:00 PM IST, Everyday");

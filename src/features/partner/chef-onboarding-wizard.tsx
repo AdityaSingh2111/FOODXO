@@ -4,7 +4,7 @@
 
 import { useState } from "react";
 
-import { toast } from "@/components/ui";
+import { TurnstileWidget, toast } from "@/components/ui";
 import { chefApplicationSchema } from "@/lib/validation";
 import { submitChefApplicationAction } from "@/server/actions/partner.actions";
 
@@ -60,6 +60,8 @@ export function ChefOnboardingWizard({
   }));
   const [step1Errors, setStep1Errors] = useState<PartnerStep1FieldErrors>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
   const allGuidelinesChecked = PARTNER_GUIDELINES.every((item) => checklist[item.key]);
@@ -116,9 +118,14 @@ export function ChefOnboardingWizard({
     setErrorMsg(null);
     setSubmitting(true);
     try {
-      const res = await submitChefApplicationAction(parsed.data);
+      const res = await submitChefApplicationAction({
+        ...parsed.data,
+        ...(turnstileToken ? { turnstileToken } : {}),
+      });
       if (!res.ok) {
         setErrorMsg(res.error.message);
+        setTurnstileResetKey((k) => k + 1);
+        setTurnstileToken("");
         toast.error(res.error.message);
         return;
       }
@@ -199,6 +206,16 @@ export function ChefOnboardingWizard({
             personalDetails={personalDetails}
           />
         )}
+
+        {step === 4 ? (
+          <TurnstileWidget
+            action="partner_apply"
+            resetKey={turnstileResetKey}
+            onToken={setTurnstileToken}
+            onExpire={() => setTurnstileToken("")}
+            onError={() => setErrorMsg("Security check could not load. Please retry.")}
+          />
+        ) : null}
 
         {errorMsg ? (
           <p role="alert" className="text-error text-xs font-medium">

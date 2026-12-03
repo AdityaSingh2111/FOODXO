@@ -105,3 +105,6 @@ export type { TextareaProps } from "./textarea";
 
 export { Toaster, toast } from "./toast";
 export type { ToasterProps } from "./toast";
+
+export { TurnstileWidget } from "./turnstile-widget";
+export type { TurnstileWidgetProps } from "./turnstile-widget";

@@ -30,6 +30,7 @@ const ALL_DOMAINS = [
 
 const SERVER_ONLY_LAYERS = [
   "server-auth",
+  "server-security",
   "server-data",
   "server-adapters",
   "server-orchestrators",
@@ -88,6 +89,7 @@ const config = [
         { type: "features", pattern: "src/features/**" },
         { type: "app", pattern: "src/app/**" },
         { type: "server-auth", pattern: "src/server/auth/**" },
+        { type: "server-security", pattern: "src/server/security/**" },
         { type: "server-data", pattern: "src/server/data/**" },
         { type: "domain-operations", pattern: "src/server/domains/operations/**" },
         { type: "domain-localities", pattern: "src/server/domains/localities/**" },

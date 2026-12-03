@@ -54,6 +54,7 @@ export const clientEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_ANON_KEY: optionalNonEmptyStringSchema,
   NEXT_PUBLIC_R2_PUBLIC_URL: optionalHttpUrlSchema,
   NEXT_PUBLIC_SENTRY_DSN: optionalHttpUrlSchema,
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: optionalNonEmptyStringSchema,
 });
 
 export type ClientEnv = z.infer<typeof clientEnvSchema>;
@@ -80,5 +81,6 @@ export function getClientEnv(): ClientEnv {
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     NEXT_PUBLIC_R2_PUBLIC_URL: process.env.NEXT_PUBLIC_R2_PUBLIC_URL,
     NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
   });
 }

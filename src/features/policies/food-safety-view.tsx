@@ -9,7 +9,8 @@ import { PolicyPageLayout, PolicySectionCard } from "./policy-layout";
 
 /** Food Safety & FSSAI standards view consuming `brandConfig` and centralized constants. */
 export function FoodSafetyView() {
-  const supportEmail = brandConfig.communications.supportEmail;
+  const { supportEmail, grievanceOfficerTitle, grievanceLocation, grievanceResponseSla } =
+    brandConfig.contact;
 
   return (
     <PolicyPageLayout
@@ -55,10 +56,13 @@ export function FoodSafetyView() {
       <PolicySectionCard title="4. Reporting a Hygiene or Quality Issue">
         <p>
           If a delivered meal arrives compromised, unsealed, or mismatched against dietary
-          expectations, request a refund directly from your order detail page or contact{" "}
-          {brandConfig.communications.supportLabel}
-          {supportEmail ? ` (${supportEmail})` : ""} so operations can suspend affected menus and
-          issue a penalty-free refund review.
+          expectations, request a refund directly from your order detail page or contact our{" "}
+          <strong>{grievanceOfficerTitle}</strong> ({brandConfig.communications.supportLabel}) at{" "}
+          <a href={`mailto:${supportEmail}`} className="text-text-link font-medium underline">
+            {supportEmail}
+          </a>{" "}
+          (response {grievanceResponseSla}, operating in {grievanceLocation}) so operations can
+          suspend affected menus and issue a penalty-free refund review.
         </p>
       </PolicySectionCard>
     </PolicyPageLayout>
