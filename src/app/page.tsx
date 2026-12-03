@@ -1,5 +1,5 @@
 // src/app/page.tsx
-// Food-first marketplace homepage with visual banner, circular craving rail, and snap-scroll nearby shelf.
+// Food-first marketplace homepage with tagged public catalog cache, single fetch, and crisp LCP hero.
 import { ChefHat, UtensilsCrossed } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -13,24 +13,19 @@ import { LandingHero } from "@/features/discovery/landing-hero";
 import { LandingTrustStrip } from "@/features/discovery/landing-trust-strip";
 import { UnserviceableAreaCard } from "@/features/location/unserviceable-area-card";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
+import { resolveDiscoveryKitchensFromCache } from "@/lib/domain/kitchen-discovery";
 import { buildWaitlistAreaKey } from "@/lib/location/location-cookie";
 import { VEG_MODE_COOKIE_NAME, parseVegModeCookie } from "@/lib/preferences/veg-mode-cookie";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { buildOrganizationJsonLd, serializeJsonLd } from "@/lib/seo/structured-data";
 import { getOptionalNavigationSession } from "@/server/auth/session";
-import { listPublicKitchens } from "@/server/domains/kitchens/kitchens.service";
-import { listActiveLocalities } from "@/server/domains/localities/localities.service";
+import { getCachedActiveLocalities, getCachedPublicKitchens } from "@/server/cache/catalog-cache";
 import { hasUserRequestedLocationWaitlist } from "@/server/domains/location/location.service";
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
-import { loadLocationAwareKitchens } from "@/server/orchestrators/discovery.orchestrator";
 
 import type { Metadata } from "next";
 
-export const dynamic = "force-dynamic";
-
-/**
- * Builds canonical landing metadata from `brandConfig.seo`.
- */
+/** Builds canonical landing metadata from `brandConfig.seo`. */
 export function generateMetadata(): Metadata {
   return buildPageMetadata({
     title: brandConfig.seo.defaultTitle,
@@ -39,30 +34,27 @@ export function generateMetadata(): Metadata {
   });
 }
 
-/**
- * Food-first discovery entry prioritizing compact hero, craving chips, and live home kitchens.
- */
+/** Food-first discovery entry prioritizing compact hero, craving chips, and single-fetch live kitchens. */
 export default async function HomePage() {
   const [resolvedLocation, session, localities, allKitchens, cookieStore] = await Promise.all([
     resolveDiscoveryLocation().catch(() => null),
     getOptionalNavigationSession(),
-    listActiveLocalities().catch(() => []),
-    listPublicKitchens().catch(() => []),
+    getCachedActiveLocalities().catch(() => []),
+    getCachedPublicKitchens().catch(() => []),
     cookies().catch(() => null),
   ]);
+
   const vegModeActive = parseVegModeCookie(cookieStore?.get(VEG_MODE_COOKIE_NAME)?.value);
-  const visibleKitchens = vegModeActive
-    ? allKitchens.filter((kitchen) => kitchen.is_pure_veg)
-    : allKitchens;
-
-  const localityById = new Map(localities.map((loc) => [loc.id, loc.name] as const));
-
-  const discovery = await loadLocationAwareKitchens({
+  const activeLocalityIds = new Set(localities.map((loc) => loc.id));
+  const discovery = resolveDiscoveryKitchensFromCache(allKitchens, {
     location: resolvedLocation,
-    localityNameById: localityById,
+    activeLocalityIds,
     limit: 50,
-  }).catch(() => ({ items: [], isRadiusFiltered: false, isUnserviceable: false }));
+  });
 
+  const visibleKitchens = vegModeActive
+    ? allKitchens.filter((kitchen) => kitchen.isPureVeg)
+    : allKitchens;
   const filteredItems = vegModeActive
     ? discovery.items.filter((kitchen) => kitchen.isPureVeg)
     : discovery.items;
@@ -72,6 +64,7 @@ export default async function HomePage() {
     : discovery.isRadiusFiltered
       ? filteredItems.length
       : visibleKitchens.length;
+
   const organizationJsonLd = buildOrganizationJsonLd();
   const hasWaitlistRequest =
     resolvedLocation && discovery.isUnserviceable && session
@@ -81,9 +74,16 @@ export default async function HomePage() {
         }).catch(() => false)
       : false;
 
+  const headerLocalities = localities.map((loc) => ({
+    id: loc.id,
+    slug: loc.slug,
+    name: loc.name,
+  }));
+
   return (
     <AuthenticatedMarketplaceShell
       chromeMode="discovery"
+      localities={headerLocalities}
       locationLabel={resolvedLocation?.areaLabel}
     >
       <script
@@ -91,7 +91,6 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationJsonLd) }}
       />
       <LandingHero activeKitchenCount={heroKitchenCount} />
-
       <CravingChipsRail />
 
       <section aria-labelledby="featured-kitchens-heading" className="space-y-3.5">
@@ -136,12 +135,12 @@ export default async function HomePage() {
           />
         ) : (
           <div className="-mx-4 flex snap-x snap-mandatory scrollbar-none gap-3.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-3">
-            {featuredKitchens.map((kitchen) => (
+            {featuredKitchens.map((kitchen, index) => (
               <div
                 key={kitchen.id}
                 className="w-[82vw] max-w-[320px] shrink-0 snap-start sm:w-auto sm:max-w-none"
               >
-                <KitchenCard kitchen={kitchen} />
+                <KitchenCard kitchen={kitchen} priority={index < 2} />
               </div>
             ))}
           </div>

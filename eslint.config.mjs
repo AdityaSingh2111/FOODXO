@@ -31,6 +31,7 @@ const ALL_DOMAINS = [
 
 const SERVER_ONLY_LAYERS = [
   "server-auth",
+  "server-cache",
   "server-security",
   "server-data",
   "server-adapters",
@@ -90,6 +91,7 @@ const config = [
         { type: "features", pattern: "src/features/**" },
         { type: "app", pattern: "src/app/**" },
         { type: "server-auth", pattern: "src/server/auth/**" },
+        { type: "server-cache", pattern: "src/server/cache/**" },
         { type: "server-security", pattern: "src/server/security/**" },
         { type: "server-data", pattern: "src/server/data/**" },
         { type: "domain-operations", pattern: "src/server/domains/operations/**" },
@@ -213,6 +215,32 @@ const config = [
               disallow: { to: { file: { categories: "server-env" } } },
               message:
                 "Client modules and shared libraries must not import server-only environment configuration.",
+            },
+            // src/server/cache/** must remain strictly bottom-tier with zero domain/feature/app imports.
+            {
+              from: { element: { type: "server-cache" } },
+              disallow: {
+                to: {
+                  element: {
+                    types: [
+                      ...ALL_DOMAINS,
+                      "server-orchestrators",
+                      "server-actions",
+                      "features",
+                      "app",
+                    ],
+                  },
+                },
+              },
+              message:
+                "src/server/cache modules must not depend on domains, orchestrators, actions, features, or app routes.",
+            },
+            // Features cannot import server-cache directly (routes/domains consume cached readers).
+            {
+              from: { element: { type: "features" } },
+              disallow: { to: { element: { type: "server-cache" } } },
+              message:
+                "Features must not directly import src/server/cache/** (pass cached data via app Server Components).",
             },
             // src/app/** and src/features/** cannot directly import src/server/data/**.
             {

@@ -8,6 +8,7 @@ import { formatIstServiceDate } from "@/lib/utils/ist-format";
 import { getIstDateString } from "@/lib/utils/time";
 import { cancelChefVacationSchema, scheduleChefVacationSchema } from "@/lib/validation";
 import { authorize } from "@/server/auth/authorize";
+import { revalidatePublicKitchens } from "@/server/cache/catalog-cache";
 import {
   cancelChefVacationRepo,
   countActiveKitchenSubscriptionsRepo,
@@ -126,6 +127,8 @@ export async function scheduleChefVacation(
     )
   );
 
+  revalidatePublicKitchens(kitchen.slug);
+
   return {
     vacation: mapVacationView(result.vacation),
     impactedSubscriptionsCount: result.impactedSubscriptions.length,
@@ -150,6 +153,7 @@ export async function cancelChefVacation(
     actorId: actor.userId,
     todayIst: getIstDateString(),
   });
+  revalidatePublicKitchens(kitchen.slug);
   return mapVacationView(updated);
 }
 

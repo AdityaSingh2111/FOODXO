@@ -1,5 +1,5 @@
 // src/app/kitchens/[slug]/page.tsx
-// Public kitchen detail page with culinary cover banner, tight metadata, and portion cart builder.
+// Public kitchen storefront backed by tagged unstable_cache with FoodEstablishment, Menu & Breadcrumb JSON-LD.
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -25,19 +25,18 @@ import {
   buildKitchenJsonLd,
   serializeJsonLd,
 } from "@/lib/seo/structured-data";
+import { buildMenuJsonLdFromSchedules } from "@/lib/seo/structured-data-hubs";
 import { addDaysToIsoDate, getIstDateString } from "@/lib/utils/time";
 import { getOptionalSessionUser } from "@/server/auth/session";
-import { listPublishedKitchenSchedulesWithItems } from "@/server/domains/catalog/catalog.service";
+import {
+  getCachedActiveLocalities,
+  getCachedKitchenStorefrontBySlug,
+} from "@/server/cache/catalog-cache";
 import { listCurrentUserAddresses } from "@/server/domains/identity/identity.service";
-import { getActiveKitchenBySlug } from "@/server/domains/kitchens/kitchens.service";
-import { listActiveLocalities } from "@/server/domains/localities/localities.service";
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
 import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
-import { listKitchenTiffinPlans } from "@/server/domains/subscriptions/subscriptions.service";
 
 import type { Metadata } from "next";
-
-export const dynamic = "force-dynamic";
 
 interface KitchenDetailPageProps {
   params: Promise<{ slug: string }>;
@@ -48,11 +47,10 @@ function getIstDateIso(daysAhead: number): string {
   return addDaysToIsoDate(getIstDateString(), daysAhead);
 }
 
-const getCachedKitchen = cache((slug: string) => getActiveKitchenBySlug(slug));
-const getCachedSchedules = cache((kitchenId: string) =>
-  listPublishedKitchenSchedulesWithItems(kitchenId)
+const getStorefront = cache((slug: string) =>
+  getCachedKitchenStorefrontBySlug(slug, getIstDateString())
 );
-const getCachedLocalities = cache(() => listActiveLocalities());
+const getLocalities = cache(() => getCachedActiveLocalities());
 
 export async function generateMetadata({
   params,
@@ -60,13 +58,15 @@ export async function generateMetadata({
   const { slug } = await params;
 
   try {
-    const kitchen = await getCachedKitchen(slug);
-    const [schedulesRaw, localities] = await Promise.all([
-      getCachedSchedules(kitchen.id).catch(() => []),
-      getCachedLocalities().catch(() => []),
+    const [storefront, localities] = await Promise.all([
+      getStorefront(slug),
+      getLocalities().catch(() => []),
     ]);
+    if (!storefront) throw new Error("NOT_FOUND");
+
+    const { kitchen, schedules } = storefront;
     const localityName = localities.find((loc) => loc.id === kitchen.locality_id)?.name;
-    const firstDishPhoto = schedulesRaw
+    const firstDishPhoto = schedules
       .flatMap((s) => s.menu_schedule_items)
       .find((item) => item.menu_items?.is_active && Boolean(item.menu_items?.photo_url))
       ?.menu_items?.photo_url;
@@ -93,36 +93,26 @@ export async function generateMetadata({
   }
 }
 
-/**
- * Kitchen detail & daily meal schedule ordering route with structured Schema.org metadata.
- */
+/** Kitchen storefront and meal ordering route combining tagged catalog caching with user cart/diet overlays. */
 export default async function KitchenDetailPage({ params, searchParams }: KitchenDetailPageProps) {
   const [{ slug }, resolvedSearchParams] = await Promise.all([params, searchParams]);
-  const tabParam = readSingleQueryParam(resolvedSearchParams.tab);
   const initialTab: "single-meals" | "tiffin-plans" =
-    tabParam === "plans" ? "tiffin-plans" : "single-meals";
+    readSingleQueryParam(resolvedSearchParams.tab) === "plans" ? "tiffin-plans" : "single-meals";
 
-  let kitchen: Awaited<ReturnType<typeof getActiveKitchenBySlug>>;
-  try {
-    kitchen = await getCachedKitchen(slug);
-  } catch {
-    notFound();
-  }
+  const storefront = await getStorefront(slug).catch(() => null);
+  if (!storefront) notFound();
 
-  const [sessionUser, cookieStore, resolvedLocation] = await Promise.all([
-    getOptionalSessionUser(),
-    cookies().catch(() => null),
-    resolveDiscoveryLocation().catch(() => null),
-  ]);
+  const { kitchen, schedules: schedulesRaw, tiffinPlans } = storefront;
+  const [sessionUser, cookieStore, resolvedLocation, localities, effectiveConfig] =
+    await Promise.all([
+      getOptionalSessionUser(),
+      cookies().catch(() => null),
+      resolveDiscoveryLocation().catch(() => null),
+      getLocalities().catch(() => []),
+      getEffectiveRuntimeConfig(),
+    ]);
   const vegModeActive = parseVegModeCookie(cookieStore?.get(VEG_MODE_COOKIE_NAME)?.value);
-
-  const [schedulesRaw, localities, effectiveConfig, tiffinPlans, rawAddresses] = await Promise.all([
-    getCachedSchedules(kitchen.id),
-    getCachedLocalities(),
-    getEffectiveRuntimeConfig(),
-    listKitchenTiffinPlans(kitchen.id),
-    sessionUser ? listCurrentUserAddresses() : Promise.resolve([]),
-  ]);
+  const rawAddresses = sessionUser ? await listCurrentUserAddresses() : [];
   const customerAddresses = rawAddresses.map((a) => ({
     id: a.id,
     label: a.label,
@@ -133,6 +123,7 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
 
   const locality = localities.find((loc) => loc.id === kitchen.locality_id);
   const baseUrl = getCanonicalSiteUrl();
+  const kitchenUrl = `${baseUrl}${routes.public.kitchen(kitchen.slug)}`;
   const schedules = mapKitchenSchedulesToView(schedulesRaw);
   const firstDishPhotoUrl =
     schedules.flatMap((s) => s.items).find((item) => item.photoUrl)?.photoUrl ?? null;
@@ -141,17 +132,21 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
   const kitchenJsonLd = buildKitchenJsonLd({
     name: kitchen.display_name,
     description: kitchen.description,
-    url: `${baseUrl}${routes.public.kitchen(kitchen.slug)}`,
+    url: kitchenUrl,
     ...(locality ? { localityName: locality.name } : {}),
     ...(kitchen.fssai_number ? { fssaiLicenseNumber: kitchen.fssai_number } : {}),
     ...(jsonLdImageUrl ? { imageUrl: jsonLdImageUrl } : {}),
   });
-
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
     { name: "Home", url: `${baseUrl}${routes.public.home}` },
     { name: "Kitchens", url: `${baseUrl}${routes.public.kitchens}` },
-    { name: kitchen.display_name, url: `${baseUrl}${routes.public.kitchen(kitchen.slug)}` },
+    { name: kitchen.display_name, url: kitchenUrl },
   ]);
+  const menuJsonLd = buildMenuJsonLdFromSchedules({
+    kitchenName: kitchen.display_name,
+    kitchenUrl,
+    schedules,
+  });
 
   const coverPhotoUrl = resolveKitchenPhotoUrl(
     firstDishPhotoUrl ?? kitchen.cover_image_url ?? null,
@@ -172,6 +167,7 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
       chromeMode="transactional"
       mobileHeader={false}
       hasStickyActionBar
+      localities={localities.map((l) => ({ id: l.id, slug: l.slug, name: l.name }))}
       activeLocalitySlug={locality?.slug}
     >
       <script
@@ -182,6 +178,12 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }}
       />
+      {menuJsonLd ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(menuJsonLd) }}
+        />
+      ) : null}
 
       <KitchenStickySubheader
         kitchenName={kitchen.display_name}

@@ -132,6 +132,7 @@ describe("Kitchen Cover Photo Promotion & Discovery Priority", () => {
       cancelTiffinSubscriptionAdminRpc: vi.fn(),
       getAdminChefApplicationKycMeta: getKycMetaMock,
       getAdminDailyOpsSummary: vi.fn(),
+      getKitchenSlugById: vi.fn().mockResolvedValue("spice-hearth"),
       listAdminCancellableSubscriptionsRepo: vi.fn(),
       listAdminChefApplications: vi.fn(),
       listAdminLocationDemandWaitlist: vi.fn(),

@@ -10,6 +10,7 @@ import {
   updateLocalitySchema,
 } from "@/lib/validation";
 import { authorize } from "@/server/auth/authorize";
+import { revalidateLocalitiesCache } from "@/server/cache/catalog-cache";
 import {
   createLocality as createLocalityRepo,
   getLocalityById,
@@ -91,7 +92,7 @@ export async function createAdminLocality(
   const actor = await authorize({ requiredRole: "admin", requireAdminAal2: true, client: db });
   const parsed = createLocalitySchema.parse(input);
 
-  return createLocalityRepo(db, {
+  const created = await createLocalityRepo(db, {
     slug: parsed.slug,
     name: parsed.name,
     city: parsed.city,
@@ -100,6 +101,8 @@ export async function createAdminLocality(
     isActive: parsed.isActive,
     actorId: actor.userId,
   });
+  revalidateLocalitiesCache();
+  return created;
 }
 
 /**
@@ -118,7 +121,7 @@ export async function updateAdminLocality(
     throw new AppError("NOT_FOUND", "Locality not found.");
   }
 
-  return updateLocalityRepo(db, {
+  const updated = await updateLocalityRepo(db, {
     id: parsed.id,
     slug: parsed.slug,
     name: parsed.name,
@@ -129,6 +132,8 @@ export async function updateAdminLocality(
     actorId: actor.userId,
     before: existing,
   });
+  revalidateLocalitiesCache();
+  return updated;
 }
 
 /**
@@ -147,10 +152,12 @@ export async function toggleAdminLocalityActive(
     throw new AppError("NOT_FOUND", "Locality not found.");
   }
 
-  return setLocalityActiveRepo(db, {
+  const updated = await setLocalityActiveRepo(db, {
     id: parsed.id,
     isActive: parsed.isActive,
     actorId: actor.userId,
     before: existing,
   });
+  revalidateLocalitiesCache();
+  return updated;
 }

@@ -68,6 +68,7 @@ export function LandingHero({ activeKitchenCount }: LandingHeroProps) {
         <Image
           unoptimized
           priority
+          fetchPriority="high"
           fill
           decoding="sync"
           src={CURATED_MEAL_PHOTOS.kitchenHeroPlatter}

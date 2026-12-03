@@ -7,6 +7,7 @@ import { z } from "zod";
 import { AppError } from "@/lib/errors/app-error";
 import { slugSchema, uuidSchema } from "@/lib/validation";
 import { authorize } from "@/server/auth/authorize";
+import { revalidatePublicKitchens } from "@/server/cache/catalog-cache";
 import {
   getApprovedKitchenById as getApprovedKitchenByIdRepo,
   listActiveKitchensByLocality as listActiveKitchensByLocalityRepo,
@@ -68,7 +69,9 @@ export async function toggleChefAcceptingOrders(
   if (kitchen.status !== "approved") {
     throw new AppError("FORBIDDEN", "Only approved kitchens can toggle order acceptance.");
   }
-  return updateKitchenOperationalStatus(db, kitchen.id, accepting);
+  const updated = await updateKitchenOperationalStatus(db, kitchen.id, accepting);
+  revalidatePublicKitchens(updated.slug);
+  return updated;
 }
 
 /**

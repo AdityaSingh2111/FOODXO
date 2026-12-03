@@ -22,7 +22,6 @@ export async function transitionOrderStatusAction(
     revalidatePath(routes.customer.orders);
     revalidatePath(routes.customer.orderDetail(result.order_id));
     revalidatePath(routes.chef.orders);
-    revalidatePath(routes.chef.orderDetail(result.order_id));
     return result;
   });
 }

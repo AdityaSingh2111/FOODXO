@@ -49,6 +49,7 @@ export function KitchenCoverHeader({
         <Image
           unoptimized
           priority
+          fetchPriority="high"
           fill
           decoding="sync"
           src={coverPhotoUrl}

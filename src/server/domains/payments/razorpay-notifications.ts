@@ -53,7 +53,7 @@ export async function notifyRazorpayPaymentConfirmed(
               category: "order",
               title: `New confirmed order — ${orderRef}`,
               body: `Instant Razorpay payment confirmed for ${orderRef}. Open Chef Orders to accept.`,
-              actionUrl: routes.chef.orderDetail(result.targetId),
+              actionUrl: routes.chef.orders,
               dedupeKey: `rzp-capture:chef:${result.paymentId ?? result.targetId}`,
               metadata: { order_id: result.targetId, order_number: orderRef },
               sendEmail: true,

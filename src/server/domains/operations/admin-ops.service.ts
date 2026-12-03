@@ -13,10 +13,12 @@ import {
 import { promotePrivateKycPhotoToPublicCover } from "@/server/adapters/storage/kitchen-cover-storage";
 import { isR2StorageConfigured } from "@/server/adapters/storage/r2-read.adapter";
 import { authorize } from "@/server/auth/authorize";
+import { revalidatePublicKitchens } from "@/server/cache/catalog-cache";
 import {
   cancelTiffinSubscriptionAdminRpc,
   getAdminChefApplicationKycMeta,
   getAdminDailyOpsSummary,
+  getKitchenSlugById,
   listAdminCancellableSubscriptionsRepo,
   listAdminChefApplications,
   listAdminLocationDemandWaitlist,
@@ -166,6 +168,10 @@ export async function reviewPartnerApplication(
     } catch {
       // Non-blocking: storage/network issues must never roll back an approved kitchen.
     }
+    const createdSlug = await getKitchenSlugById(db, reviewResult.created_kitchen_id).catch(
+      () => null
+    );
+    revalidatePublicKitchens(createdSlug ?? undefined);
   }
 
   await notifyPartnerApplicationDecision({

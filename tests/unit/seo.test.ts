@@ -4,6 +4,30 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/server/cache/catalog-cache", () => ({
+  getCachedKitchenStorefrontBySlug: vi.fn().mockResolvedValue({
+    kitchen: {
+      id: "k-1",
+      slug: "spice-hearth",
+      display_name: "Spice Hearth",
+      description: "Slow-simmered homestyle thalis.",
+      locality_id: "loc-1",
+      is_pure_veg: true,
+      cover_image_url: "https://media.foodxo.in/kitchens/k-1/cover/cover.jpg",
+    },
+    schedules: [
+      {
+        menu_schedule_items: [
+          {
+            menu_items: { is_active: true, photo_url: "https://media.foodxo.in/kyc/u1/bad.jpg" },
+          },
+        ],
+      },
+    ],
+    tiffinPlans: [],
+  }),
+  getCachedActiveLocalities: vi.fn().mockResolvedValue([{ id: "loc-1", name: "Indiranagar" }]),
+}));
 vi.mock("@/server/domains/kitchens/kitchens.service", () => ({
   getActiveKitchenBySlug: vi.fn().mockResolvedValue({
     id: "k-1",

@@ -22,7 +22,7 @@ import type { Tables } from "@/server/data/database.types";
 export async function updateProfileAction(input: unknown): Promise<AppResult<Tables<"profiles">>> {
   return runServerAction(async () => {
     const updated = await updateCurrentUserProfile(input);
-    revalidatePath(routes.customer.account);
+    revalidatePath(routes.customer.settings);
     return updated;
   });
 }

@@ -1,5 +1,7 @@
 // src/lib/domain/kitchen-discovery.ts
-// Pure domain types, filter predicates, and deterministic sorting for public kitchen discovery.
+// Pure domain types, radius resolution, filter predicates, and deterministic sorting for public kitchen discovery.
+import { computeHaversineKm } from "@/lib/location/location-cookie";
+
 import type { TiffinMealSlot, TiffinServiceDays, WeeklyMenu } from "@/lib/validation";
 import type { DietaryType } from "@/lib/validation/catalog.schema";
 
@@ -33,6 +35,13 @@ export interface DiscoveryKitchenSummary {
   readonly searchableDishes: readonly string[];
 }
 
+export interface CachedPublicKitchen extends DiscoveryKitchenSummary {
+  readonly latitude: number | null;
+  readonly longitude: number | null;
+  readonly deliveryRadiusKm: number;
+  readonly updatedAt: string;
+}
+
 export interface KitchenDirectoryFilterCriteria {
   readonly searchQuery?: string | undefined;
   readonly acceptingOnly?: boolean | undefined;
@@ -59,9 +68,55 @@ function parseTimestampOrNull(iso: string | null): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
-/**
- * Applies directory filter predicates and deterministic sorting to discovery kitchen summaries.
- */
+/** Resolves radius-filtered or locality-filtered kitchens cleanly in memory from cached public records. */
+export function resolveDiscoveryKitchensFromCache(
+  kitchens: readonly CachedPublicKitchen[],
+  options: {
+    readonly location: { readonly lat: number; readonly lng: number } | null;
+    readonly localityId?: string | undefined;
+    readonly activeLocalityIds?: ReadonlySet<string> | undefined;
+    readonly limit?: number | undefined;
+  }
+): {
+  readonly items: readonly DiscoveryKitchenSummary[];
+  readonly isRadiusFiltered: boolean;
+  readonly isUnserviceable: boolean;
+} {
+  const limit = options.limit ?? 50;
+  if (options.location) {
+    const origin = options.location;
+    const nearby = kitchens
+      .filter((k) => !options.activeLocalityIds || options.activeLocalityIds.has(k.localityId))
+      .flatMap((kitchen): readonly DiscoveryKitchenSummary[] => {
+        if (kitchen.latitude === null || kitchen.longitude === null) return [];
+        const rawKm = computeHaversineKm(
+          origin.lat,
+          origin.lng,
+          kitchen.latitude,
+          kitchen.longitude
+        );
+        const distanceKm = Math.round(rawKm * 100) / 100;
+        if (distanceKm > kitchen.deliveryRadiusKm) return [];
+        return [{ ...kitchen, distanceKm }];
+      })
+      .sort(
+        (a, b) =>
+          compareNullableAsc(a.distanceKm, b.distanceKm) ||
+          Number(b.isAcceptingOrders) - Number(a.isAcceptingOrders) ||
+          a.displayName.localeCompare(b.displayName)
+      )
+      .slice(0, limit);
+
+    return { items: nearby, isRadiusFiltered: true, isUnserviceable: nearby.length === 0 };
+  }
+
+  const items = options.localityId
+    ? kitchens.filter((kitchen) => kitchen.localityId === options.localityId)
+    : [...kitchens];
+  return { items: items.slice(0, limit), isRadiusFiltered: false, isUnserviceable: false };
+}
+
+/** Applies directory filter predicates and deterministic sorting to discovery kitchen summaries. */
 export function filterAndSortDiscoveryKitchens(
   items: readonly DiscoveryKitchenSummary[],
   criteria: KitchenDirectoryFilterCriteria

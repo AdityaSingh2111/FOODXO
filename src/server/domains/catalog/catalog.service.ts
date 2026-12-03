@@ -11,6 +11,7 @@ import {
   publishScheduleSchema,
   uuidSchema,
 } from "@/lib/validation";
+import { revalidatePublicKitchens } from "@/server/cache/catalog-cache";
 import {
   batchLoadKitchenDiscoveryEnrichments,
   createMenuScheduleWithItems,
@@ -45,29 +46,30 @@ export async function listChefMenuItems(
   return listKitchenMenuItems(db, kitchen.id, true);
 }
 
-/** Validates and creates/updates a reusable menu item owned by the chef's kitchen. */
+/** Validates and creates/updates a reusable dish owned by the chef's kitchen, busting public cache. */
 export async function upsertChefMenuItem(
   input: unknown,
   client?: TypedSupabaseClient
 ): Promise<Tables<"menu_items">> {
   const db = client ?? (await createServerSupabaseClient());
   const kitchen = await getChefOwnKitchen(db);
-  const parsed = chefMenuItemPayloadSchema.parse(input);
-
-  return upsertMenuItem(db, {
+  const p = chefMenuItemPayloadSchema.parse(input);
+  const saved = await upsertMenuItem(db, {
     kitchenId: kitchen.id,
-    name: parsed.name,
-    description: parsed.description,
-    portionDescription: parsed.portionDescription,
-    category: parsed.category,
-    dietaryType: parsed.dietaryType,
-    allergenTags: parsed.allergenTags,
-    basePricePaise: parsed.basePricePaise,
-    packagingFeePaise: parsed.packagingFeePaise,
-    ...(parsed.id !== undefined ? { id: parsed.id } : {}),
-    ...(parsed.photoUrl !== undefined ? { photoUrl: parsed.photoUrl } : {}),
-    ...(parsed.isActive !== undefined ? { isActive: parsed.isActive } : {}),
+    name: p.name,
+    description: p.description,
+    portionDescription: p.portionDescription,
+    category: p.category,
+    dietaryType: p.dietaryType,
+    allergenTags: p.allergenTags,
+    basePricePaise: p.basePricePaise,
+    packagingFeePaise: p.packagingFeePaise,
+    ...(p.id !== undefined ? { id: p.id } : {}),
+    ...(p.photoUrl !== undefined ? { photoUrl: p.photoUrl } : {}),
+    ...(p.isActive !== undefined ? { isActive: p.isActive } : {}),
   });
+  revalidatePublicKitchens(kitchen.slug);
+  return saved;
 }
 
 /** Lists currently published daily schedules for `kitchenId`. */
@@ -76,11 +78,10 @@ export async function listPublishedKitchenSchedules(
   client?: TypedSupabaseClient
 ): Promise<Tables<"menu_schedules">[]> {
   const db = client ?? (await createServerSupabaseClient());
-  const validatedId = uuidSchema.parse(kitchenId);
-  return getPublishedSchedulesByKitchen(db, validatedId);
+  return getPublishedSchedulesByKitchen(db, uuidSchema.parse(kitchenId));
 }
 
-/** Validates `publishScheduleSchema`, verifies chef ownership, and publishes a meal schedule atomically. */
+/** Validates schedule input, verifies chef ownership, and publishes a meal schedule, busting cache. */
 export async function publishChefSchedule(
   input: unknown,
   client?: TypedSupabaseClient
@@ -92,18 +93,15 @@ export async function publishChefSchedule(
   }
 
   const parsed = publishScheduleSchema.parse(input);
-  const ownedItems = await listKitchenMenuItems(db, kitchen.id, false);
-  const ownedIds = new Set(ownedItems.map((item) => item.id));
-  for (const item of parsed.items) {
-    if (!ownedIds.has(item.menuItemId)) {
-      throw new AppError(
-        "FORBIDDEN",
-        "All scheduled items must be active dishes owned by your kitchen."
-      );
-    }
+  const ownedIds = new Set((await listKitchenMenuItems(db, kitchen.id, false)).map((i) => i.id));
+  if (parsed.items.some((item) => !ownedIds.has(item.menuItemId))) {
+    throw new AppError(
+      "FORBIDDEN",
+      "All scheduled items must be active dishes owned by your kitchen."
+    );
   }
 
-  return createMenuScheduleWithItems(db, {
+  const published = await createMenuScheduleWithItems(db, {
     kitchenId: kitchen.id,
     serviceDate: parsed.serviceDate,
     mealSlot: parsed.mealSlot,
@@ -120,6 +118,8 @@ export async function publishChefSchedule(
         : {}),
     })),
   });
+  revalidatePublicKitchens(kitchen.slug);
+  return published;
 }
 
 /** Lists published meal schedules with dishes and remaining portions for a kitchen detail page. */

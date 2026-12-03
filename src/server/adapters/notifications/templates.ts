@@ -111,9 +111,7 @@ export function buildEmailContent(
       headline = `New order ${orderRef} confirmed`;
       detail = `Customer payment for order ${orderRef} is verified. Open your Chef Orders queue to accept and start prep.`;
       ctaLabel = "Open Chef Orders";
-      ctaHref = orderId
-        ? `${siteUrl}${routes.chef.orderDetail(orderId)}`
-        : `${siteUrl}${routes.chef.orders}`;
+      ctaHref = `${siteUrl}${routes.chef.orders}`;
       break;
     }
     case "customer_refund_approved": {

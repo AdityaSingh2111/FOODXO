@@ -9,9 +9,12 @@ import { listActiveLocalities } from "@/server/domains/localities/localities.ser
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
 import { getOptionalCustomerActiveOrder } from "@/server/domains/orders/customer-order-tracker.service";
 
+import type { HeaderLocalityOption } from "@/features/navigation/marketplace-header";
 import type { MobileChromeMode, MobileHeaderConfig } from "@/features/navigation/marketplace-shell";
 
 export interface AuthenticatedMarketplaceShellProps {
+  /** Pre-loaded active localities to avoid redundant DB queries on cached discovery pages. */
+  localities?: readonly HeaderLocalityOption[] | undefined;
   /** Active locality slug pre-selected in the header selector on filtered discovery pages. */
   activeLocalitySlug?: string | undefined;
   /** Optional pre-resolved location label passed by SSR discovery routes. */
@@ -33,6 +36,7 @@ export interface AuthenticatedMarketplaceShellProps {
  * session roles into `MarketplaceShell` without exposing server modules to client routes.
  */
 export async function AuthenticatedMarketplaceShell({
+  localities: providedLocalities,
   activeLocalitySlug,
   locationLabel,
   initialSearchQuery,
@@ -43,7 +47,7 @@ export async function AuthenticatedMarketplaceShell({
 }: AuthenticatedMarketplaceShellProps) {
   const [session, localitiesRaw, resolvedCookieLocation, cookieStore] = await Promise.all([
     getOptionalNavigationSession(),
-    listActiveLocalities().catch(() => []),
+    providedLocalities ? Promise.resolve(null) : listActiveLocalities().catch(() => []),
     locationLabel ? Promise.resolve(null) : resolveDiscoveryLocation().catch(() => null),
     cookies().catch(() => null),
   ]);
@@ -52,11 +56,13 @@ export async function AuthenticatedMarketplaceShell({
   const initialLocationLabel = locationLabel ?? resolvedCookieLocation?.areaLabel;
   const initialVegMode = parseVegModeCookie(cookieStore?.get(VEG_MODE_COOKIE_NAME)?.value);
 
-  const localities = localitiesRaw.map((loc) => ({
-    id: loc.id,
-    slug: loc.slug,
-    name: loc.name,
-  }));
+  const localities: readonly HeaderLocalityOption[] =
+    providedLocalities ??
+    (localitiesRaw ?? []).map((loc) => ({
+      id: loc.id,
+      slug: loc.slug,
+      name: loc.name,
+    }));
 
   return (
     <MarketplaceShell

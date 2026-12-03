@@ -6,6 +6,9 @@ import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-market
 import { SupportHubView } from "@/features/support/support-hub-view";
 import { SupportTicketPanel } from "@/features/support/support-ticket-panel";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { serializeJsonLd } from "@/lib/seo/structured-data";
+import { buildFaqPageJsonLd } from "@/lib/seo/structured-data-hubs";
+import { SUPPORT_FAQS } from "@/lib/seo/support-faqs";
 import { getOptionalSessionUser } from "@/server/auth/session";
 import { getAuthorizedSupportDeskData } from "@/server/domains/operations/support.service";
 
@@ -34,6 +37,10 @@ export default async function SupportPage() {
         showAccount: true,
       }}
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildFaqPageJsonLd(SUPPORT_FAQS)) }}
+      />
       <SupportHubView
         disputeDeskSlot={supportDesk ? <SupportTicketPanel initialData={supportDesk} /> : null}
       />

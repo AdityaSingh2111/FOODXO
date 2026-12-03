@@ -4,6 +4,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { DEFAULT_TIFFIN_WEEKLY_MENU, mapTiffinPlanRow } from "@/lib/domain/tiffin-plan";
 import { AppError } from "@/lib/errors/app-error";
 import {
   createSubscriptionSchema,
@@ -33,6 +34,7 @@ import {
 } from "@/server/domains/subscriptions/subscription-notifications";
 import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
+import type { TiffinPlanView } from "@/lib/domain/tiffin-plan";
 import type { WeeklyMenu } from "@/lib/validation";
 import type {
   CreateSubscriptionRpcResult,
@@ -40,62 +42,14 @@ import type {
   SubmitSubscriptionUtrRpcResult,
   SubscriptionDetailRow,
   SubscriptionListRow,
-  TiffinPlanRow,
   ToggleMealSkipRpcResult,
   VerifySubscriptionPaymentRpcResult,
 } from "@/server/data/repositories";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
-export interface TiffinPlanView {
-  readonly id: string;
-  readonly kitchenId: string;
-  readonly name: string;
-  readonly planType: "trial_3d" | "weekly_6d" | "monthly_24d";
-  readonly mealSlot: "breakfast" | "lunch" | "dinner";
-  readonly dietaryType: "veg" | "egg" | "non_veg";
-  readonly serviceDays: "everyday" | "weekdays_6d";
-  readonly maxSkips: number;
-  readonly mealCredits: number;
-  readonly pricePaise: number;
-  readonly cutoffTimeIst: string;
-  readonly weeklyMenu: WeeklyMenu;
-}
+export type { TiffinPlanView };
 
-const FALLBACK_MENU: WeeklyMenu = {
-  mon: "Homestyle thali",
-  tue: "Homestyle thali",
-  wed: "Homestyle thali",
-  thu: "Homestyle thali",
-  fri: "Homestyle thali",
-  sat: "Homestyle weekend special",
-  sun: "Sunday homestyle special thali",
-};
-
-function mapTiffinPlanRow(row: TiffinPlanRow): TiffinPlanView {
-  const menuParsed = weeklyMenuSchema.safeParse(row.weekly_menu);
-  const planType =
-    row.plan_type === "trial_3d" || row.plan_type === "monthly_24d" ? row.plan_type : "weekly_6d";
-  const mealSlot =
-    row.meal_slot === "breakfast" || row.meal_slot === "dinner" ? row.meal_slot : "lunch";
-  const dietaryType =
-    row.dietary_type === "egg" || row.dietary_type === "non_veg" ? row.dietary_type : "veg";
-  const serviceDays = row.service_days === "weekdays_6d" ? "weekdays_6d" : "everyday";
-
-  return {
-    id: row.id,
-    kitchenId: row.kitchen_id,
-    name: row.name,
-    planType,
-    mealSlot,
-    dietaryType,
-    serviceDays,
-    maxSkips: row.max_skips,
-    mealCredits: row.meal_credits,
-    pricePaise: row.price_paise,
-    cutoffTimeIst: row.cutoff_time_ist,
-    weeklyMenu: menuParsed.success ? menuParsed.data : FALLBACK_MENU,
-  };
-}
+const FALLBACK_MENU = DEFAULT_TIFFIN_WEEKLY_MENU;
 
 /** Lists active tiffin plans for a storefront kitchen page with parsed Mon-Sat menu schedules. */
 export async function listKitchenTiffinPlans(

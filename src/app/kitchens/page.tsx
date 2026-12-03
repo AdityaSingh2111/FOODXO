@@ -1,6 +1,5 @@
 // src/app/kitchens/page.tsx
-// Public home-kitchen directory supporting PostGIS radius, Pure Veg Mode, ?verified=1, ?locality=<slug>,
-// ?q=, ?accepting=1, ?veg=1, ?diet=pure_veg, ?slot=breakfast|lunch|dinner, ?tiffin=1, and ?sort=open_first|nearest.
+// Public home-kitchen directory served from tagged unstable_cache with user cookie overlays and SEO hub links.
 import { UtensilsCrossed } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -9,25 +8,24 @@ import { Button, EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { KitchenCard } from "@/features/discovery/kitchen-card";
 import { KitchenDirectoryFilters } from "@/features/discovery/kitchen-directory-filters";
+import { LocalitySeoLinksStrip } from "@/features/discovery/locality-seo-links-strip";
 import { UnserviceableAreaCard } from "@/features/location/unserviceable-area-card";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { readSingleQueryParam } from "@/lib/auth/safe-redirect";
+import {
+  filterAndSortDiscoveryKitchens,
+  resolveDiscoveryKitchensFromCache,
+} from "@/lib/domain/kitchen-discovery";
 import { buildWaitlistAreaKey } from "@/lib/location/location-cookie";
 import { VEG_MODE_COOKIE_NAME, parseVegModeCookie } from "@/lib/preferences/veg-mode-cookie";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { getOptionalNavigationSession } from "@/server/auth/session";
-import { listActiveLocalities } from "@/server/domains/localities/localities.service";
+import { getCachedActiveLocalities, getCachedPublicKitchens } from "@/server/cache/catalog-cache";
 import { hasUserRequestedLocationWaitlist } from "@/server/domains/location/location.service";
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
-import {
-  filterAndSortDiscoveryKitchens,
-  loadLocationAwareKitchens,
-} from "@/server/orchestrators/discovery.orchestrator";
 
-import type { KitchenDirectorySortBy } from "@/server/orchestrators/discovery.orchestrator";
+import type { KitchenDirectorySortBy } from "@/lib/domain/kitchen-discovery";
 import type { Metadata } from "next";
-
-export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Home Kitchens",
@@ -61,9 +59,7 @@ function parseSortParam(
   return null;
 }
 
-/**
- * Public directory of approved kitchens supporting PostGIS radius, verified/veg/slot/tiffin filters, and dish search.
- */
+/** Public directory of approved kitchens powered by tagged public catalog caching + user overlays. */
 export default async function KitchensDirectoryPage({ searchParams }: KitchensPageProps) {
   const resolved = await searchParams;
   const localitySlug = readSingleQueryParam(resolved.locality)?.trim() || null;
@@ -78,30 +74,31 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
     slotRaw === "breakfast" || slotRaw === "lunch" || slotRaw === "dinner" ? slotRaw : null;
   const tiffinOnly = readSingleQueryParam(resolved.tiffin) === "1";
 
-  const [resolvedLocation, session, localities, cookieStore] = await Promise.all([
+  const [resolvedLocation, session, localities, cachedKitchens, cookieStore] = await Promise.all([
     resolveDiscoveryLocation(resolved).catch(() => null),
     getOptionalNavigationSession(),
-    listActiveLocalities().catch(() => []),
+    getCachedActiveLocalities().catch(() => []),
+    getCachedPublicKitchens().catch(() => []),
     cookies().catch(() => null),
   ]);
+
   const vegModeActive = parseVegModeCookie(cookieStore?.get(VEG_MODE_COOKIE_NAME)?.value);
   const sortBy = parseSortParam(readSingleQueryParam(resolved.sort), Boolean(resolvedLocation));
-
   const matchedLocality =
     !resolvedLocation && localitySlug
       ? localities.find((loc) => loc.slug === localitySlug)
       : undefined;
-  const localityById = new Map(localities.map((loc) => [loc.id, loc.name] as const));
+  const activeLocalityIds = new Set(localities.map((loc) => loc.id));
 
   const discovery =
     !resolvedLocation && localitySlug && !matchedLocality
       ? { items: [], isRadiusFiltered: false, isUnserviceable: false }
-      : await loadLocationAwareKitchens({
+      : resolveDiscoveryKitchensFromCache(cachedKitchens, {
           location: resolvedLocation,
           localityId: matchedLocality?.id,
-          localityNameById: localityById,
+          activeLocalityIds,
           limit: 50,
-        }).catch(() => ({ items: [], isRadiusFiltered: false, isUnserviceable: false }));
+        });
 
   const normalizedQuery = searchQuery.toLowerCase();
   const filteredKitchens = filterAndSortDiscoveryKitchens(discovery.items, {
@@ -134,9 +131,16 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
         }).catch(() => false)
       : false;
 
+  const headerLocalities = localities.map((loc) => ({
+    id: loc.id,
+    slug: loc.slug,
+    name: loc.name,
+  }));
+
   return (
     <AuthenticatedMarketplaceShell
       chromeMode="discovery"
+      localities={headerLocalities}
       activeLocalitySlug={matchedLocality?.slug}
       locationLabel={resolvedLocation?.areaLabel}
       initialSearchQuery={searchQuery}
@@ -144,7 +148,7 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
       <h1 className="sr-only">Home Kitchens</h1>
 
       <KitchenDirectoryFilters
-        localities={localities.map((loc) => ({ id: loc.id, slug: loc.slug, name: loc.name }))}
+        localities={headerLocalities}
         activeLocalitySlug={matchedLocality?.slug ?? null}
         searchQuery={searchQuery}
         acceptingOnly={acceptingOnly}
@@ -192,7 +196,7 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
           />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredKitchens.map((kitchen) => {
+            {filteredKitchens.map((kitchen, index) => {
               const matchedDishLabel =
                 normalizedQuery && !kitchen.displayName.toLowerCase().includes(normalizedQuery)
                   ? (kitchen.searchableDishes.find((dish) =>
@@ -204,12 +208,15 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
                   key={kitchen.id}
                   kitchen={kitchen}
                   matchedDishLabel={matchedDishLabel}
+                  priority={index < 2}
                 />
               );
             })}
           </div>
         )}
       </section>
+
+      <LocalitySeoLinksStrip localities={localities} />
     </AuthenticatedMarketplaceShell>
   );
 }

@@ -19,7 +19,7 @@ export async function updateRuntimeConfigAction(
 ): Promise<AppResult<Tables<"runtime_configs">>> {
   return runServerAction(async () => {
     const updated = await updateRuntimeConfig(input);
-    revalidatePath(routes.admin.configs);
+    revalidatePath(routes.admin.config);
     revalidatePath(routes.public.home);
     return updated;
   });

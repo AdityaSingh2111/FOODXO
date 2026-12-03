@@ -104,7 +104,7 @@ export async function notifyOrderTransition(params: {
             category: "order",
             title: `Order cancelled by customer — ${order.order_number}`,
             body: `Customer cancelled order ${order.order_number}. Reserved items were returned to stock.`,
-            actionUrl: routes.chef.orderDetail(order.id),
+            actionUrl: routes.chef.orders,
             dedupeKey: `chef-order-cancelled:${order.id}`,
             metadata: {
               order_id: order.id,

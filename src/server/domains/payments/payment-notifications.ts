@@ -83,9 +83,7 @@ export async function notifyManualUpiVerified(
           : note
             ? `Your UTR submission was rejected: ${note}`
             : `Your UTR submission for ${order.order_number} could not be verified.`,
-        actionUrl: approved
-          ? routes.customer.orderDetail(order.id)
-          : routes.customer.orderPayment(order.id),
+        actionUrl: routes.customer.orderDetail(order.id),
         dedupeKey: `payment-verify:cust:${result.payment_id}:${result.payment_status}`,
         metadata: {
           order_id: order.id,
@@ -109,7 +107,7 @@ export async function notifyManualUpiVerified(
             category: "order",
             title: `New confirmed order — ${order.order_number}`,
             body: `Payment verified for order ${order.order_number}. Open Chef Orders to accept and start prep.`,
-            actionUrl: routes.chef.orderDetail(order.id),
+            actionUrl: routes.chef.orders,
             dedupeKey: `chef-new-order:${result.payment_id}`,
             metadata: { order_id: order.id, order_number: order.order_number },
             sendEmail: true,

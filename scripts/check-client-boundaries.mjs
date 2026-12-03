@@ -17,6 +17,7 @@ import ts from "typescript";
 
 const SERVER_ONLY_PATTERNS = [
   /^server\/data\//,
+  /^server\/cache\//,
   /^server\/domains\//,
   /^server\/auth\//,
   /^server\/security\//,

@@ -14,6 +14,7 @@ import {
   tryCreateR2PresignedGetUrl,
 } from "@/server/adapters/storage/r2-read.adapter";
 import { authorize } from "@/server/auth/authorize";
+import { revalidatePublicKitchens } from "@/server/cache/catalog-cache";
 import {
   getChefPrivateProfileByUserId,
   getChefVerificationRequestById,
@@ -216,6 +217,9 @@ export async function reviewChefVerificationRequest(
     decision: parsed.decision,
     adminNotes: parsed.adminNotes,
   });
+  if (parsed.decision === "approved") {
+    revalidatePublicKitchens(kitchenSlug ?? undefined);
+  }
   safeRevalidate(
     parsed.decision === "approved"
       ? [

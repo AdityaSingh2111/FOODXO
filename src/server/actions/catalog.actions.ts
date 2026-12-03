@@ -24,7 +24,8 @@ export async function upsertMenuItemAction(
 ): Promise<AppResult<Tables<"menu_items">>> {
   return runServerAction(async () => {
     const item = await upsertChefMenuItem(input);
-    revalidatePath(routes.chef.dishes);
+    revalidatePath(routes.chef.menu);
+    revalidatePath(routes.public.home);
     revalidatePath(routes.public.kitchens);
     return item;
   });
@@ -38,7 +39,8 @@ export async function publishScheduleAction(
 ): Promise<AppResult<CreatedScheduleWithItems>> {
   return runServerAction(async () => {
     const published = await publishChefSchedule(input);
-    revalidatePath(routes.chef.schedule);
+    revalidatePath(routes.chef.schedules);
+    revalidatePath(routes.public.home);
     revalidatePath(routes.public.kitchens);
     return published;
   });
@@ -53,6 +55,7 @@ export async function toggleKitchenAcceptingOrdersAction(
   return runServerAction(async () => {
     const updated = await toggleChefAcceptingOrders(isAcceptingOrders);
     revalidatePath(routes.chef.dashboard);
+    revalidatePath(routes.public.home);
     revalidatePath(routes.public.kitchens);
     revalidatePath(routes.public.kitchen(updated.slug));
     return updated;

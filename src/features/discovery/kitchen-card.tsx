@@ -52,13 +52,15 @@ export interface KitchenCardProps {
   readonly kitchen: PublicKitchenCardData;
   /** Matched dish name highlighted when a keyword search hits a menu dish. */
   readonly matchedDishLabel?: string | null | undefined;
+  /** Marks above-the-fold cards as high-priority LCP images. */
+  readonly priority?: boolean | undefined;
 }
 
 /**
  * Clean 3-line discovery card displaying unobstructed food photography, at most one top-left
  * diet pill, conditional bottom-left tiffin rate scrim, verified shield, and concise metadata.
  */
-export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
+export function KitchenCard({ kitchen, matchedDishLabel, priority = false }: KitchenCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
 
   const resolvedPhotoUrl = resolveKitchenPhotoUrl(
@@ -94,6 +96,8 @@ export function KitchenCard({ kitchen, matchedDishLabel }: KitchenCardProps) {
           <Image
             unoptimized
             fill
+            priority={priority}
+            {...(priority ? { fetchPriority: "high" as const } : {})}
             loading="eager"
             decoding="sync"
             src={resolvedPhotoUrl}

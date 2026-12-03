@@ -165,11 +165,12 @@ describe("SEO Metadata, 1200x630 OpenGraph Asset, robots.ts & sitemap.ts", () =>
   });
 
   it("emits https://foodxo.in URLs from sitemap.ts and degrades gracefully if DB lookup fails", async () => {
-    const listMock = vi
-      .fn()
-      .mockResolvedValue([{ slug: "spice-hearth", updatedAt: "2026-12-01T10:00:00.000Z" }]);
-    vi.doMock("@/server/domains/kitchens/kitchens.service", () => ({
-      listPublicSitemapKitchenSlugs: listMock,
+    const sitemapMock = vi.fn().mockResolvedValue({
+      kitchens: [{ slug: "spice-hearth", updatedAt: "2026-12-01T10:00:00.000Z" }],
+      localities: [],
+    });
+    vi.doMock("@/server/cache/catalog-cache", () => ({
+      getCachedSitemapEntries: sitemapMock,
     }));
 
     const { default: sitemap } = await import("@/app/sitemap");
@@ -181,7 +182,7 @@ describe("SEO Metadata, 1200x630 OpenGraph Asset, robots.ts & sitemap.ts", () =>
     expect(urls).toContain("https://foodxo.in/kitchens/spice-hearth");
     expect(urls.every((u) => u.startsWith("https://foodxo.in/"))).toBe(true);
 
-    listMock.mockRejectedValueOnce(new Error("DB offline"));
+    sitemapMock.mockRejectedValueOnce(new Error("DB offline"));
     const fallbackEntries = await sitemap();
     expect(fallbackEntries.map((e) => e.url)).toEqual(
       expect.arrayContaining(["https://foodxo.in/", "https://foodxo.in/kitchens"])
