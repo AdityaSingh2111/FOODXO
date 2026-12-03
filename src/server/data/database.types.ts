@@ -145,6 +145,45 @@ export type Database = {
           },
         ];
       };
+      cart_drafts: {
+        Row: {
+          items: NonNullable<Json>;
+          kitchen_id: string | null;
+          meal_slot: string | null;
+          promo_code: string | null;
+          service_date: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          items?: NonNullable<Json>;
+          kitchen_id?: string | null;
+          meal_slot?: string | null;
+          promo_code?: string | null;
+          service_date?: string | null;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          items?: NonNullable<Json>;
+          kitchen_id?: string | null;
+          meal_slot?: string | null;
+          promo_code?: string | null;
+          service_date?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "cart_drafts_kitchen_id_fkey";
+            columns: ["kitchen_id"];
+            isOneToOne: false;
+            referencedRelation: "kitchens";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       chef_documents: {
         Row: {
           created_at: string;
@@ -528,6 +567,33 @@ export type Database = {
           },
         ];
       };
+      favorite_kitchens: {
+        Row: {
+          created_at: string;
+          kitchen_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          kitchen_id: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          kitchen_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "favorite_kitchens_kitchen_id_fkey";
+            columns: ["kitchen_id"];
+            isOneToOne: false;
+            referencedRelation: "kitchens";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       inventory_movements: {
         Row: {
           created_at: string;
@@ -796,10 +862,72 @@ export type Database = {
           },
         ];
       };
+      kitchen_reviews: {
+        Row: {
+          chef_replied_at: string | null;
+          chef_reply: string | null;
+          comment: string | null;
+          created_at: string;
+          customer_id: string;
+          id: string;
+          is_hidden: boolean;
+          kitchen_id: string;
+          order_id: string;
+          rating: number;
+          tags: string[];
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          chef_replied_at?: string | null;
+          chef_reply?: string | null;
+          comment?: string | null;
+          created_at?: string;
+          customer_id: string;
+          id?: string;
+          is_hidden?: boolean;
+          kitchen_id: string;
+          order_id: string;
+          rating: number;
+          tags?: string[];
+          updated_at?: string;
+        };
+        Update: {
+          chef_replied_at?: string | null;
+          chef_reply?: string | null;
+          comment?: string | null;
+          created_at?: string;
+          customer_id?: string;
+          id?: string;
+          is_hidden?: boolean;
+          kitchen_id?: string;
+          order_id?: string;
+          rating?: number;
+          tags?: string[];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "kitchen_reviews_kitchen_id_fkey";
+            columns: ["kitchen_id"];
+            isOneToOne: false;
+            referencedRelation: "kitchens";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "kitchen_reviews_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: true;
+            referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       kitchens: {
         Row: {
           approved_at: string | null;
           approved_by: string | null;
+          avg_rating: number;
           commission_bps: number;
           cover_image_url: string | null;
           created_at: string;
@@ -816,6 +944,8 @@ export type Database = {
           location: unknown;
           longitude: number | null;
           owner_profile_id: string;
+          reliability_score: number | null;
+          review_count: number;
           slug: string;
           status: string;
           suspension_reason: string | null;
@@ -825,6 +955,7 @@ export type Database = {
         Insert: {
           approved_at?: string | null;
           approved_by?: string | null;
+          avg_rating?: number;
           commission_bps?: number;
           cover_image_url?: string | null;
           created_at?: string;
@@ -841,6 +972,8 @@ export type Database = {
           location?: unknown;
           longitude?: number | null;
           owner_profile_id: string;
+          reliability_score?: number | null;
+          review_count?: number;
           slug: string;
           status?: string;
           suspension_reason?: string | null;
@@ -849,6 +982,7 @@ export type Database = {
         Update: {
           approved_at?: string | null;
           approved_by?: string | null;
+          avg_rating?: number;
           commission_bps?: number;
           cover_image_url?: string | null;
           created_at?: string;
@@ -865,6 +999,8 @@ export type Database = {
           location?: unknown;
           longitude?: number | null;
           owner_profile_id?: string;
+          reliability_score?: number | null;
+          review_count?: number;
           slug?: string;
           status?: string;
           suspension_reason?: string | null;
@@ -1686,6 +1822,7 @@ export type Database = {
           id: string;
           is_active: boolean;
           phone_e164: string | null;
+          referral_code: string | null;
           updated_at: string;
         };
         ComputedFields: never;
@@ -1697,6 +1834,7 @@ export type Database = {
           id: string;
           is_active?: boolean;
           phone_e164?: string | null;
+          referral_code?: string | null;
           updated_at?: string;
         };
         Update: {
@@ -1707,9 +1845,178 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           phone_e164?: string | null;
+          referral_code?: string | null;
           updated_at?: string;
         };
         Relationships: [];
+      };
+      promo_codes: {
+        Row: {
+          assigned_user_id: string | null;
+          code: string;
+          created_at: string;
+          created_by: string | null;
+          description: string | null;
+          discount_type: string;
+          discount_value: number;
+          ends_at: string | null;
+          first_order_only: boolean;
+          id: string;
+          is_active: boolean;
+          max_discount_paise: number | null;
+          max_per_user: number;
+          max_total_redemptions: number | null;
+          min_order_paise: number;
+          redemption_count: number;
+          starts_at: string;
+          title: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assigned_user_id?: string | null;
+          code: string;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          discount_type: string;
+          discount_value: number;
+          ends_at?: string | null;
+          first_order_only?: boolean;
+          id?: string;
+          is_active?: boolean;
+          max_discount_paise?: number | null;
+          max_per_user?: number;
+          max_total_redemptions?: number | null;
+          min_order_paise?: number;
+          redemption_count?: number;
+          starts_at?: string;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          assigned_user_id?: string | null;
+          code?: string;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          discount_type?: string;
+          discount_value?: number;
+          ends_at?: string | null;
+          first_order_only?: boolean;
+          id?: string;
+          is_active?: boolean;
+          max_discount_paise?: number | null;
+          max_per_user?: number;
+          max_total_redemptions?: number | null;
+          min_order_paise?: number;
+          redemption_count?: number;
+          starts_at?: string;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      promo_redemptions: {
+        Row: {
+          address_fingerprint_hash: string | null;
+          created_at: string;
+          discount_paise: number;
+          id: string;
+          order_id: string;
+          promo_id: string;
+          status: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          address_fingerprint_hash?: string | null;
+          created_at?: string;
+          discount_paise: number;
+          id?: string;
+          order_id: string;
+          promo_id: string;
+          status?: string;
+          user_id: string;
+        };
+        Update: {
+          address_fingerprint_hash?: string | null;
+          created_at?: string;
+          discount_paise?: number;
+          id?: string;
+          order_id?: string;
+          promo_id?: string;
+          status?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "promo_redemptions_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: true;
+            referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "promo_redemptions_promo_id_fkey";
+            columns: ["promo_id"];
+            isOneToOne: false;
+            referencedRelation: "promo_codes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      referrals: {
+        Row: {
+          created_at: string;
+          id: string;
+          qualifying_order_id: string | null;
+          referee_id: string;
+          referral_code: string;
+          referrer_id: string;
+          reward_promo_id: string | null;
+          rewarded_at: string | null;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          qualifying_order_id?: string | null;
+          referee_id: string;
+          referral_code: string;
+          referrer_id: string;
+          reward_promo_id?: string | null;
+          rewarded_at?: string | null;
+          status?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          qualifying_order_id?: string | null;
+          referee_id?: string;
+          referral_code?: string;
+          referrer_id?: string;
+          reward_promo_id?: string | null;
+          rewarded_at?: string | null;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "referrals_qualifying_order_id_fkey";
+            columns: ["qualifying_order_id"];
+            isOneToOne: false;
+            referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "referrals_reward_promo_id_fkey";
+            columns: ["reward_promo_id"];
+            isOneToOne: false;
+            referencedRelation: "promo_codes";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       refunds: {
         Row: {
@@ -2861,6 +3168,15 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      rpc_apply_promo_to_order: {
+        Args: {
+          p_address_fingerprint_hash?: string;
+          p_order_id: string;
+          p_promo_code: string;
+          p_user_id: string;
+        };
+        Returns: Json;
+      };
       rpc_expire_unpaid_orders: { Args: { p_batch_limit?: number }; Returns: Json };
       rpc_manage_manual_refund: {
         Args: {
@@ -2876,6 +3192,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      rpc_release_order_promo: { Args: { p_order_id: string }; Returns: boolean };
       rpc_reserve_and_create_order: {
         Args: {
           p_address_id: string;

@@ -14,9 +14,12 @@ import {
   listApprovedKitchens,
   listPublishedSchedulesWithItemsByKitchen,
   listUpcomingPublishedScheduleCutoffs,
+  listVisibleKitchenReviewsRepo,
+  toPublicKitchenReviewView,
 } from "@/server/data/repositories";
 import { createPublicSupabaseClient } from "@/server/data/supabase/public";
 
+import type { PublicKitchenReviewView } from "@/lib/domain/growth.types";
 import type { CachedPublicKitchen } from "@/lib/domain/kitchen-discovery";
 import type { TiffinPlanView } from "@/lib/domain/tiffin-plan";
 import type { Tables } from "@/server/data/database.types";
@@ -33,6 +36,7 @@ export interface CachedKitchenStorefront {
   readonly kitchen: Tables<"kitchens">;
   readonly schedules: readonly ScheduleWithItems[];
   readonly tiffinPlans: readonly TiffinPlanView[];
+  readonly recentReviews?: readonly PublicKitchenReviewView[] | undefined;
 }
 
 export interface CachedSitemapData {
@@ -66,11 +70,9 @@ async function runCached<T>(
 
 function safeRevalidateTag(tag: string): void {
   try {
-    if (typeof nextCache.revalidateTag === "function") {
-      nextCache.revalidateTag(tag, "max");
-    }
+    if (typeof nextCache.revalidateTag === "function") nextCache.revalidateTag(tag, "max");
   } catch {
-    // No-op when invoked in unit tests outside Next.js request lifecycle.
+    // No-op in unit tests outside Next.js request lifecycle.
   }
 }
 
@@ -78,9 +80,7 @@ function safeRevalidateTag(tag: string): void {
 export function revalidatePublicKitchens(slug?: string): void {
   safeRevalidateTag(CACHE_TAGS.publicKitchens);
   safeRevalidateTag(CACHE_TAGS.publicSitemap);
-  if (slug) {
-    safeRevalidateTag(CACHE_TAGS.kitchen(slug));
-  }
+  if (slug) safeRevalidateTag(CACHE_TAGS.kitchen(slug));
 }
 
 /** Purges active locality, public kitchen discovery, and sitemap cache entries cleanly. */
@@ -95,8 +95,7 @@ export async function getCachedActiveLocalities(): Promise<readonly Tables<"loca
   return runCached(
     async () => {
       const db = createPublicSupabaseClient();
-      if (!db) return [];
-      return listActiveLocalitiesRepo(db);
+      return db ? listActiveLocalitiesRepo(db) : [];
     },
     ["active-localities"],
     { revalidate: 3600, tags: [CACHE_TAGS.activeLocalities, CACHE_TAGS.publicSitemap] }
@@ -159,6 +158,9 @@ export async function getCachedPublicKitchens(): Promise<readonly CachedPublicKi
           lowestPerMealPaise: enrich?.lowestPerMealPaise ?? null,
           weeklyMenuPreview: enrich?.weeklyMenuPreview ?? null,
           searchableDishes: enrich?.searchableDishes ?? [],
+          avgRating: Number(k.avg_rating ?? 0),
+          reviewCount: Number(k.review_count ?? 0),
+          reliabilityScore: k.reliability_score != null ? Number(k.reliability_score) : null,
           latitude: k.latitude,
           longitude: k.longitude,
           deliveryRadiusKm: Number(k.delivery_radius_km),
@@ -188,15 +190,19 @@ export async function getCachedKitchenStorefrontBySlug(
       const kitchen = await getKitchenBySlug(db, validSlug);
       if (!kitchen || kitchen.status !== "approved") return null;
 
-      const [schedules, tiffinRows] = await Promise.all([
+      const [schedules, tiffinRows, rawReviews] = await Promise.all([
         listPublishedSchedulesWithItemsByKitchen(db, kitchen.id),
         listActiveTiffinPlansByKitchen(db, kitchen.id),
+        Promise.resolve()
+          .then(() => listVisibleKitchenReviewsRepo(db, kitchen.id, 12))
+          .catch(() => []),
       ]);
 
       return {
         kitchen,
         schedules,
         tiffinPlans: tiffinRows.map(mapTiffinPlanRow),
+        recentReviews: rawReviews.map(toPublicKitchenReviewView),
       };
     },
     ["kitchen-storefront", validSlug, istDate],

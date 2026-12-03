@@ -1,5 +1,6 @@
 // src/features/checkout/checkout-helpers.ts
 // Cart quantity, pricing preview, and Razorpay/Manual UPI submission helpers for CheckoutFlow.
+import { clearLocalCartBackup } from "@/lib/cart/local-cart-backup";
 import { adjustSessionCartItemQuantity, readSessionCartSnapshot } from "@/lib/cart/session-cart";
 import { calculateOrderPricing } from "@/lib/domain/pricing.engine";
 import {
@@ -37,12 +38,14 @@ export function clearCheckoutCartStorage(scheduleId: string): void {
   } catch {
     // Ignore restricted storage contexts.
   }
+  clearLocalCartBackup();
 }
 
 export function computeCheckoutPricingPreview(
   cartItems: readonly CheckoutLineItemView[],
   pricingConfig: CheckoutFlowProps["pricingConfig"],
-  commissionBps: number
+  commissionBps: number,
+  discountPaise = 0
 ): AppResult<OrderPricingBreakdown> | null {
   if (cartItems.length === 0) return null;
   return calculateOrderPricing({
@@ -54,6 +57,7 @@ export function computeCheckoutPricingPreview(
     deliveryFeePaise: pricingConfig.deliveryFeePaise,
     freeDeliveryThresholdPaise: pricingConfig.freeDeliveryThresholdPaise,
     commissionBps,
+    discountPaise,
     foodTaxBps: pricingConfig.foodTaxBps,
     deliveryTaxBps: pricingConfig.deliveryTaxBps,
   });
@@ -65,6 +69,7 @@ function buildPayloadOrError(input: {
   readonly kitchenId: string;
   readonly scheduleId: string;
   readonly idempotencyKey: string;
+  readonly promoCode?: string | undefined;
 }) {
   if (input.cartItems.length === 0) {
     return { error: "Add at least one dish before placing your order.", payload: null };
@@ -86,6 +91,7 @@ function buildPayloadOrError(input: {
         quantity: item.quantity,
       })),
       idempotencyKey: input.idempotencyKey,
+      ...(input.promoCode ? { promoCode: input.promoCode } : {}),
     },
   };
 }
@@ -96,6 +102,7 @@ export async function runRazorpayOrderRequest(input: {
   readonly kitchenId: string;
   readonly scheduleId: string;
   readonly idempotencyKey: string;
+  readonly promoCode?: string | undefined;
 }): Promise<AppResult<RazorpayLaunchPayload>> {
   const built = buildPayloadOrError(input);
   if (!built.payload) {
@@ -113,6 +120,7 @@ export async function runManualUpiOrderRequest(input: {
   readonly kitchenId: string;
   readonly scheduleId: string;
   readonly idempotencyKey: string;
+  readonly promoCode?: string | undefined;
 }): Promise<
   { readonly ok: true; readonly orderId: string } | { readonly ok: false; readonly message: string }
 > {

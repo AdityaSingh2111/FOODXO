@@ -196,10 +196,33 @@ export async function getOpsRuntimeFlags(client?: TypedSupabaseClient): Promise<
   };
 }
 
-/**
- * Performs a bounded 3s Postgres connectivity check for `/api/health` using `runtime_configs`.
- * Swallows all database errors cleanly so `/api/health` never leaks internal error strings.
- */
+function readRuntimeIntConfig(
+  rows: readonly Tables<"runtime_configs">[],
+  key: string,
+  fallback: number
+): number {
+  const match = rows.find((row) => row.key === key);
+  return typeof match?.value === "number" && Number.isFinite(match.value) && match.value >= 0
+    ? Math.trunc(match.value)
+    : fallback;
+}
+
+/** Reads centralised growth promo, referral reward, and opt-in nudge defaults cleanly. */
+export async function getGrowthRuntimeFlags(client?: TypedSupabaseClient): Promise<{
+  readonly referralRewardPaise: number;
+  readonly referralMinOrderPaise: number;
+  readonly nudgesEnabled: boolean;
+}> {
+  const db = client ?? (await createServerSupabaseClient());
+  const rows = await getAllRuntimeConfigs(db).catch(() => getPublicRuntimeConfigs(db));
+  return {
+    referralRewardPaise: readRuntimeIntConfig(rows, "growth.referralRewardPaise", 10_000),
+    referralMinOrderPaise: readRuntimeIntConfig(rows, "growth.referralMinOrderPaise", 29_900),
+    nudgesEnabled: readPublicBooleanConfig(rows, "growth.nudgesEnabled", true),
+  };
+}
+
+/** Bounded 3s Postgres connectivity probe for `/api/health`; swallows errors safely. */
 export async function probePostgresHealth(timeoutMs = 3_000): Promise<boolean> {
   let client: TypedSupabaseClient | null = null;
   try {
@@ -209,18 +232,11 @@ export async function probePostgresHealth(timeoutMs = 3_000): Promise<boolean> {
   }
   if (!client) return false;
 
-  const queryPromise = (async (): Promise<boolean> => {
-    try {
-      const { error } = await client.from("runtime_configs").select("key").limit(1);
-      return !error;
-    } catch {
-      return false;
-    }
-  })();
-
+  const queryPromise = Promise.resolve(client.from("runtime_configs").select("key").limit(1))
+    .then(({ error }) => !error)
+    .catch(() => false);
   const timeoutPromise = new Promise<boolean>((resolve) => {
     setTimeout(() => resolve(false), timeoutMs);
   });
-
   return Promise.race([queryPromise, timeoutPromise]);
 }

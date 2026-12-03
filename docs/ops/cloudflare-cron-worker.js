@@ -4,7 +4,7 @@
 //
 // wrangler.toml triggers:
 // [triggers]
-// crons = ["*/2 * * * *", "*/5 * * * *", "*/15 * * * *"]
+// crons = ["*/2 * * * *", "*/5 * * * *", "*/15 * * * *", "*/30 * * * *"]
 
 async function invokeCronEndpoint(baseUrl, path, secret) {
   const url = `${baseUrl.replace(/\/+$/, "")}${path}`;
@@ -38,6 +38,8 @@ const cloudflareCronWorker = {
         await invokeCronEndpoint(baseUrl, "/api/cron/expire-orders", secret);
       } else if (controller.cron === "*/15 * * * *") {
         await invokeCronEndpoint(baseUrl, "/api/cron/reconcile-payments", secret);
+      } else if (controller.cron === "*/30 * * * *") {
+        await invokeCronEndpoint(baseUrl, "/api/cron/growth-nudges", secret);
       } else {
         const results = await Promise.allSettled([
           invokeCronEndpoint(baseUrl, "/api/cron/dispatch-notifications", secret),

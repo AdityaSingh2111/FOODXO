@@ -1,0 +1,53 @@
+// src/server/domains/engagement/favorites.service.ts
+// Authenticated customer favorite kitchen lookup and toggle workflows with rate limiting.
+import "server-only";
+
+import { AppError } from "@/lib/errors/app-error";
+import { toggleFavoriteKitchenSchema } from "@/lib/validation";
+import { authorize } from "@/server/auth/authorize";
+import { getOptionalSessionUser } from "@/server/auth/session";
+import {
+  getApprovedKitchenById,
+  listUserFavoriteKitchenIdsRepo,
+  toggleFavoriteKitchenRepo,
+} from "@/server/data/repositories";
+import { createServerSupabaseClient } from "@/server/data/supabase/server";
+import { enforceActionRateLimit } from "@/server/security/rate-limit";
+
+import type { TypedSupabaseClient } from "@/server/data/supabase/types";
+
+/** Returns the current visitor's saved kitchen IDs, or `[]` when signed out. */
+export async function listOptionalUserFavoriteKitchenIds(
+  client?: TypedSupabaseClient
+): Promise<string[]> {
+  try {
+    const session = await getOptionalSessionUser();
+    if (!session) return [];
+    const db = client ?? (await createServerSupabaseClient());
+    return await listUserFavoriteKitchenIdsRepo(db, session.userId);
+  } catch {
+    return [];
+  }
+}
+
+/** Toggles saved favorite state for an approved kitchen on behalf of the authenticated caller. */
+export async function toggleFavoriteKitchen(
+  input: unknown,
+  client?: TypedSupabaseClient
+): Promise<{ readonly kitchenId: string; readonly favorited: boolean }> {
+  const db = client ?? (await createServerSupabaseClient());
+  const actor = await authorize({ client: db });
+  await enforceActionRateLimit(
+    { key: `favorites:toggle:user:${actor.userId}`, limit: 30, windowSeconds: 60 },
+    "Too many favorite updates. Please pause briefly and try again."
+  );
+
+  const parsed = toggleFavoriteKitchenSchema.parse(input);
+  const kitchen = await getApprovedKitchenById(db, parsed.kitchenId);
+  if (!kitchen) {
+    throw new AppError("NOT_FOUND", "Approved kitchen not found.");
+  }
+
+  const res = await toggleFavoriteKitchenRepo(db, actor.userId, kitchen.id);
+  return { kitchenId: kitchen.id, favorited: res.favorited };
+}

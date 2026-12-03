@@ -17,6 +17,7 @@ import { HeaderDesktopNav } from "@/features/navigation/header-desktop-nav";
 import { HeaderRightControls } from "@/features/navigation/header-right-controls";
 import { HeaderSearchBar } from "@/features/navigation/header-search-bar";
 import { VegModeToggle } from "@/features/navigation/veg-mode-toggle";
+import { useOAuthCartDraftSync } from "@/lib/cart/local-cart-sync";
 import { useSessionCartSummary } from "@/lib/cart/session-cart";
 import { useDeviceLocation } from "@/lib/location/device-location";
 import { cn } from "@/lib/utils/cn";
@@ -87,6 +88,7 @@ export function MarketplaceHeader({
 }: MarketplaceHeaderProps) {
   const pathname = usePathname() ?? routes.public.home;
   const router = useRouter();
+  useOAuthCartDraftSync(isAuthenticated);
   const sessionCart = useSessionCartSummary();
   const deviceLocation = useDeviceLocation();
   const { isHeaderCollapsed } = useScrollDirection();

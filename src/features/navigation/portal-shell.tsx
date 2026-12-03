@@ -18,6 +18,7 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
+  Tag,
   Users,
   Utensils,
 } from "lucide-react";
@@ -46,6 +47,7 @@ export type PortalIconKey =
   | "broadcasts"
   | "refunds"
   | "payouts"
+  | "promos"
   | "support"
   | "config"
   | "chef";
@@ -89,6 +91,7 @@ const PORTAL_ICONS: Record<PortalIconKey, React.ReactNode> = {
   broadcasts: <Megaphone className="size-4" />,
   refunds: <RotateCcw className="size-4" />,
   payouts: <IndianRupee className="size-4" />,
+  promos: <Tag className="size-4" />,
   support: <LifeBuoy className="size-4" />,
   config: <Settings className="size-4" />,
   chef: <ChefHat className="size-4" />,

@@ -13,6 +13,7 @@ import { LandingHero } from "@/features/discovery/landing-hero";
 import { LandingTrustStrip } from "@/features/discovery/landing-trust-strip";
 import { UnserviceableAreaCard } from "@/features/location/unserviceable-area-card";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
+import { ReorderBanner } from "@/features/orders/reorder-banner";
 import { resolveDiscoveryKitchensFromCache } from "@/lib/domain/kitchen-discovery";
 import { buildWaitlistAreaKey } from "@/lib/location/location-cookie";
 import { VEG_MODE_COOKIE_NAME, parseVegModeCookie } from "@/lib/preferences/veg-mode-cookie";
@@ -20,8 +21,10 @@ import { buildPageMetadata } from "@/lib/seo/metadata";
 import { buildOrganizationJsonLd, serializeJsonLd } from "@/lib/seo/structured-data";
 import { getOptionalNavigationSession } from "@/server/auth/session";
 import { getCachedActiveLocalities, getCachedPublicKitchens } from "@/server/cache/catalog-cache";
+import { listOptionalUserFavoriteKitchenIds } from "@/server/domains/engagement/favorites.service";
 import { hasUserRequestedLocationWaitlist } from "@/server/domains/location/location.service";
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
+import { getLatestReorderBannerForOptionalUser } from "@/server/domains/orders/reorder.service";
 
 import type { Metadata } from "next";
 
@@ -43,6 +46,13 @@ export default async function HomePage() {
     getCachedPublicKitchens().catch(() => []),
     cookies().catch(() => null),
   ]);
+  const [favoriteIds, latestReorder] = session
+    ? await Promise.all([
+        listOptionalUserFavoriteKitchenIds().catch(() => []),
+        getLatestReorderBannerForOptionalUser().catch(() => null),
+      ])
+    : [[], null];
+  const favoriteSet = new Set(favoriteIds);
 
   const vegModeActive = parseVegModeCookie(cookieStore?.get(VEG_MODE_COOKIE_NAME)?.value);
   const activeLocalityIds = new Set(localities.map((loc) => loc.id));
@@ -91,6 +101,7 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationJsonLd) }}
       />
       <LandingHero activeKitchenCount={heroKitchenCount} />
+      {latestReorder ? <ReorderBanner latestOrder={latestReorder} /> : null}
       <CravingChipsRail />
 
       <section aria-labelledby="featured-kitchens-heading" className="space-y-3.5">
@@ -140,7 +151,12 @@ export default async function HomePage() {
                 key={kitchen.id}
                 className="w-[82vw] max-w-[320px] shrink-0 snap-start sm:w-auto sm:max-w-none"
               >
-                <KitchenCard kitchen={kitchen} priority={index < 2} />
+                <KitchenCard
+                  kitchen={kitchen}
+                  priority={index < 2}
+                  isFavorited={favoriteSet.has(kitchen.id)}
+                  isAuthenticated={session !== null}
+                />
               </div>
             ))}
           </div>

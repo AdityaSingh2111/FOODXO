@@ -21,6 +21,7 @@ import { VEG_MODE_COOKIE_NAME, parseVegModeCookie } from "@/lib/preferences/veg-
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { getOptionalNavigationSession } from "@/server/auth/session";
 import { getCachedActiveLocalities, getCachedPublicKitchens } from "@/server/cache/catalog-cache";
+import { listOptionalUserFavoriteKitchenIds } from "@/server/domains/engagement/favorites.service";
 import { hasUserRequestedLocationWaitlist } from "@/server/domains/location/location.service";
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
 
@@ -46,6 +47,7 @@ interface KitchensPageProps {
     diet?: string | string[] | undefined;
     slot?: string | string[] | undefined;
     tiffin?: string | string[] | undefined;
+    saved?: string | string[] | undefined;
     sort?: string | string[] | undefined;
   }>;
 }
@@ -73,6 +75,7 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
   const slotFilter =
     slotRaw === "breakfast" || slotRaw === "lunch" || slotRaw === "dinner" ? slotRaw : null;
   const tiffinOnly = readSingleQueryParam(resolved.tiffin) === "1";
+  const savedOnly = readSingleQueryParam(resolved.saved) === "1";
 
   const [resolvedLocation, session, localities, cachedKitchens, cookieStore] = await Promise.all([
     resolveDiscoveryLocation(resolved).catch(() => null),
@@ -81,6 +84,8 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
     getCachedPublicKitchens().catch(() => []),
     cookies().catch(() => null),
   ]);
+  const favoriteIds = session ? await listOptionalUserFavoriteKitchenIds().catch(() => []) : [];
+  const favoriteSet = new Set(favoriteIds);
 
   const vegModeActive = parseVegModeCookie(cookieStore?.get(VEG_MODE_COOKIE_NAME)?.value);
   const sortBy = parseSortParam(readSingleQueryParam(resolved.sort), Boolean(resolvedLocation));
@@ -108,6 +113,8 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
     pureVegOnly: vegModeActive || vegFromUrl,
     slotFilter,
     tiffinOnly,
+    savedOnly,
+    favoriteKitchenIds: favoriteSet,
     sortBy,
     hasCoordinates: Boolean(resolvedLocation),
   });
@@ -121,6 +128,7 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
     vegModeActive ||
     slotFilter ||
     tiffinOnly ||
+    savedOnly ||
     sortBy
   );
   const hasWaitlistRequest =
@@ -157,6 +165,8 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
         initialVegMode={vegModeActive}
         slotFilter={slotFilter}
         tiffinOnly={tiffinOnly}
+        savedOnly={savedOnly}
+        showSavedFilter={session !== null}
         sortBy={sortBy}
         matchedCount={filteredKitchens.length}
         activeLat={resolvedLocation?.lat ?? null}
@@ -209,6 +219,8 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
                   kitchen={kitchen}
                   matchedDishLabel={matchedDishLabel}
                   priority={index < 2}
+                  isFavorited={favoriteSet.has(kitchen.id)}
+                  isAuthenticated={session !== null}
                 />
               );
             })}

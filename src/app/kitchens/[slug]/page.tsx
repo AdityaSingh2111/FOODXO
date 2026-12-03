@@ -4,10 +4,12 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
+import { buildKitchenStorefrontJsonLd } from "@/app/kitchens/[slug]/kitchen-jsonld";
 import { getCanonicalSiteUrl } from "@/config/brand";
 import { resolveKitchenPhotoUrl } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
 import { KitchenCoverHeader } from "@/features/discovery/kitchen-cover-header";
+import { KitchenReviewsSection } from "@/features/discovery/kitchen-reviews-section";
 import { mapKitchenSchedulesToView } from "@/features/discovery/kitchen-schedule-mapper";
 import { KitchenStickySubheader } from "@/features/discovery/kitchen-sticky-subheader";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
@@ -20,18 +22,13 @@ import {
   buildPageMetadata,
   pickSafePublicImageUrl,
 } from "@/lib/seo/metadata";
-import {
-  buildBreadcrumbJsonLd,
-  buildKitchenJsonLd,
-  serializeJsonLd,
-} from "@/lib/seo/structured-data";
-import { buildMenuJsonLdFromSchedules } from "@/lib/seo/structured-data-hubs";
 import { addDaysToIsoDate, getIstDateString } from "@/lib/utils/time";
 import { getOptionalSessionUser } from "@/server/auth/session";
 import {
   getCachedActiveLocalities,
   getCachedKitchenStorefrontBySlug,
 } from "@/server/cache/catalog-cache";
+import { listOptionalUserFavoriteKitchenIds } from "@/server/domains/engagement/favorites.service";
 import { listCurrentUserAddresses } from "@/server/domains/identity/identity.service";
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
 import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
@@ -102,14 +99,15 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
   const storefront = await getStorefront(slug).catch(() => null);
   if (!storefront) notFound();
 
-  const { kitchen, schedules: schedulesRaw, tiffinPlans } = storefront;
-  const [sessionUser, cookieStore, resolvedLocation, localities, effectiveConfig] =
+  const { kitchen, schedules: schedulesRaw, tiffinPlans, recentReviews = [] } = storefront;
+  const [sessionUser, cookieStore, resolvedLocation, localities, effectiveConfig, favoriteIds] =
     await Promise.all([
       getOptionalSessionUser(),
       cookies().catch(() => null),
       resolveDiscoveryLocation().catch(() => null),
       getLocalities().catch(() => []),
       getEffectiveRuntimeConfig(),
+      listOptionalUserFavoriteKitchenIds(),
     ]);
   const vegModeActive = parseVegModeCookie(cookieStore?.get(VEG_MODE_COOKIE_NAME)?.value);
   const rawAddresses = sessionUser ? await listCurrentUserAddresses() : [];
@@ -123,28 +121,20 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
 
   const locality = localities.find((loc) => loc.id === kitchen.locality_id);
   const baseUrl = getCanonicalSiteUrl();
-  const kitchenUrl = `${baseUrl}${routes.public.kitchen(kitchen.slug)}`;
   const schedules = mapKitchenSchedulesToView(schedulesRaw);
   const firstDishPhotoUrl =
     schedules.flatMap((s) => s.items).find((item) => item.photoUrl)?.photoUrl ?? null;
-  const jsonLdImageUrl = pickSafePublicImageUrl([firstDishPhotoUrl, kitchen.cover_image_url]);
-
-  const kitchenJsonLd = buildKitchenJsonLd({
-    name: kitchen.display_name,
-    description: kitchen.description,
-    url: kitchenUrl,
-    ...(locality ? { localityName: locality.name } : {}),
-    ...(kitchen.fssai_number ? { fssaiLicenseNumber: kitchen.fssai_number } : {}),
-    ...(jsonLdImageUrl ? { imageUrl: jsonLdImageUrl } : {}),
-  });
-  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
-    { name: "Home", url: `${baseUrl}${routes.public.home}` },
-    { name: "Kitchens", url: `${baseUrl}${routes.public.kitchens}` },
-    { name: kitchen.display_name, url: kitchenUrl },
-  ]);
-  const menuJsonLd = buildMenuJsonLdFromSchedules({
+  const { itemsJsonLd } = buildKitchenStorefrontJsonLd({
+    baseUrl,
+    kitchenSlug: kitchen.slug,
     kitchenName: kitchen.display_name,
-    kitchenUrl,
+    description: kitchen.description,
+    localityName: locality?.name,
+    fssaiNumber: kitchen.fssai_number,
+    coverImageUrl: kitchen.cover_image_url,
+    firstDishPhotoUrl,
+    avgRating: Number(kitchen.avg_rating ?? 0),
+    reviewCount: Number(kitchen.review_count ?? 0),
     schedules,
   });
 
@@ -170,20 +160,13 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
       localities={localities.map((l) => ({ id: l.id, slug: l.slug, name: l.name }))}
       activeLocalitySlug={locality?.slug}
     >
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(kitchenJsonLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }}
-      />
-      {menuJsonLd ? (
+      {itemsJsonLd.map((rawJson, idx) => (
         <script
+          key={idx}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: serializeJsonLd(menuJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: rawJson }}
         />
-      ) : null}
+      ))}
 
       <KitchenStickySubheader
         kitchenName={kitchen.display_name}
@@ -194,6 +177,9 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
 
       <div className="space-y-2.5 sm:space-y-5">
         <KitchenCoverHeader
+          kitchenId={kitchen.id}
+          isAuthenticated={sessionUser !== null}
+          isFavorited={favoriteIds.includes(kitchen.id)}
           kitchenName={kitchen.display_name}
           kitchenSlug={kitchen.slug}
           description={kitchen.description}
@@ -203,6 +189,11 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
           fssaiNumber={kitchen.fssai_number}
           localityName={locality?.name}
           distanceKm={distanceKm}
+          avgRating={Number(kitchen.avg_rating ?? 0)}
+          reviewCount={Number(kitchen.review_count ?? 0)}
+          reliabilityScore={
+            kitchen.reliability_score != null ? Number(kitchen.reliability_score) : null
+          }
           coverPhotoUrl={coverPhotoUrl}
           kitchenPhotoUrl={kitchen.cover_image_url}
           baseUrl={baseUrl}
@@ -226,6 +217,16 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
           kitchenPhotoUrl={kitchen.cover_image_url}
           isVerifiedChef={Boolean(kitchen.is_verified_chef)}
           initialTab={initialTab}
+        />
+
+        <KitchenReviewsSection
+          avgRating={Number(kitchen.avg_rating ?? 0)}
+          reviewCount={Number(kitchen.review_count ?? 0)}
+          reliabilityScore={
+            kitchen.reliability_score != null ? Number(kitchen.reliability_score) : null
+          }
+          reviews={recentReviews}
+          canChefReply={Boolean(sessionUser && sessionUser.userId === kitchen.owner_profile_id)}
         />
       </div>
     </AuthenticatedMarketplaceShell>

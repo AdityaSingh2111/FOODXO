@@ -33,6 +33,9 @@ export interface DiscoveryKitchenSummary {
     readonly menu: WeeklyMenu;
   } | null;
   readonly searchableDishes: readonly string[];
+  readonly avgRating?: number | undefined;
+  readonly reviewCount?: number | undefined;
+  readonly reliabilityScore?: number | null | undefined;
 }
 
 export interface CachedPublicKitchen extends DiscoveryKitchenSummary {
@@ -49,6 +52,8 @@ export interface KitchenDirectoryFilterCriteria {
   readonly pureVegOnly?: boolean | undefined;
   readonly slotFilter?: string | null | undefined;
   readonly tiffinOnly?: boolean | undefined;
+  readonly savedOnly?: boolean | undefined;
+  readonly favoriteKitchenIds?: ReadonlySet<string> | undefined;
   readonly sortBy?: KitchenDirectorySortBy | null | undefined;
   readonly hasCoordinates?: boolean | undefined;
 }
@@ -128,6 +133,7 @@ export function filterAndSortDiscoveryKitchens(
     if (criteria.pureVegOnly && !kitchen.isPureVeg) return false;
     if (criteria.slotFilter && !kitchen.openSlots.includes(criteria.slotFilter)) return false;
     if (criteria.tiffinOnly && !kitchen.hasTiffinPlans) return false;
+    if (criteria.savedOnly && !criteria.favoriteKitchenIds?.has(kitchen.id)) return false;
     if (!normalizedQuery) return true;
 
     const matchesKitchen =

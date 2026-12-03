@@ -1,16 +1,20 @@
 // src/features/discovery/kitchen-cover-header.tsx
 // Compact storefront culinary cover photo overlay and single-line summary strip with KitchenInfoSheet trigger.
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ShieldCheck, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
 import { VerifiedChefBadge } from "@/components/patterns";
 import { LinkPendingSpinner } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { FavoriteKitchenButton } from "@/features/discovery/favorite-kitchen-button";
 import { KitchenInfoSheet } from "@/features/discovery/kitchen-info-sheet";
 import { ShareKitchenButton } from "@/features/discovery/share-kitchen-button";
 
 export interface KitchenCoverHeaderProps {
+  readonly kitchenId?: string | undefined;
+  readonly isAuthenticated?: boolean | undefined;
+  readonly isFavorited?: boolean | undefined;
   readonly kitchenName: string;
   readonly kitchenSlug: string;
   readonly description: string;
@@ -20,6 +24,9 @@ export interface KitchenCoverHeaderProps {
   readonly fssaiNumber: string | null;
   readonly localityName?: string | undefined;
   readonly distanceKm?: number | null | undefined;
+  readonly avgRating?: number | undefined;
+  readonly reviewCount?: number | undefined;
+  readonly reliabilityScore?: number | null | undefined;
   readonly coverPhotoUrl: string;
   readonly kitchenPhotoUrl?: string | null | undefined;
   readonly baseUrl: string;
@@ -27,9 +34,12 @@ export interface KitchenCoverHeaderProps {
 
 /**
  * Compact culinary cover banner (`128px` on mobile) paired with a tight elevated card showing
- * kitchen title, Open/Paused status, 1-line locality/FSSAI strip, and `KitchenInfoSheet` trigger.
+ * kitchen title, Open/Paused status, ratings/reliability, locality/FSSAI strip, and sheet trigger.
  */
 export function KitchenCoverHeader({
+  kitchenId,
+  isAuthenticated = false,
+  isFavorited = false,
   kitchenName,
   kitchenSlug,
   description,
@@ -39,6 +49,9 @@ export function KitchenCoverHeader({
   fssaiNumber,
   localityName,
   distanceKm = null,
+  avgRating = 0,
+  reviewCount = 0,
+  reliabilityScore = null,
   coverPhotoUrl,
   kitchenPhotoUrl = null,
   baseUrl,
@@ -70,13 +83,23 @@ export function KitchenCoverHeader({
             <ArrowLeft aria-hidden="true" className="size-4" />
             <LinkPendingSpinner />
           </Link>
-          <ShareKitchenButton
-            kitchenName={kitchenName}
-            kitchenSlug={kitchenSlug}
-            baseUrl={baseUrl}
-            iconOnly
-            className="size-[var(--control-hit-size)] rounded-full bg-stone-950/65 px-0 text-white backdrop-blur-sm hover:bg-stone-950/85 hover:text-white"
-          />
+          <div className="flex items-center gap-2">
+            {kitchenId ? (
+              <FavoriteKitchenButton
+                kitchenId={kitchenId}
+                initialFavorited={isFavorited}
+                isAuthenticated={isAuthenticated}
+                compactOverlay
+              />
+            ) : null}
+            <ShareKitchenButton
+              kitchenName={kitchenName}
+              kitchenSlug={kitchenSlug}
+              baseUrl={baseUrl}
+              iconOnly
+              className="size-[var(--control-hit-size)] rounded-full bg-stone-950/65 px-0 text-white backdrop-blur-sm hover:bg-stone-950/85 hover:text-white"
+            />
+          </div>
         </div>
       </div>
 
@@ -87,6 +110,19 @@ export function KitchenCoverHeader({
               {kitchenName}
             </h1>
             {isVerifiedChef ? <VerifiedChefBadge size="md" /> : null}
+            {reviewCount > 0 && avgRating > 0 ? (
+              <span className="bg-surface-muted text-text-primary tabular-nums-currency inline-flex items-center gap-1 rounded-[var(--badge-radius)] px-2 py-0.5 text-xs font-semibold">
+                <Star aria-hidden="true" className="fill-primary text-primary size-3.5" />
+                <span>
+                  {avgRating.toFixed(1)} ({reviewCount})
+                </span>
+              </span>
+            ) : null}
+            {reliabilityScore !== null && reliabilityScore >= 80 ? (
+              <span className="bg-success-bg text-success tabular-nums-currency rounded-[var(--badge-radius)] px-2 py-0.5 text-xs font-semibold">
+                {Math.round(reliabilityScore)}% Reliable
+              </span>
+            ) : null}
           </div>
           <span
             className={

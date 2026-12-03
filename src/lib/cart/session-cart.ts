@@ -5,6 +5,11 @@
 import { useSyncExternalStore } from "react";
 
 import {
+  clearLocalCartBackup,
+  readFreshLocalCartBackup,
+  saveLocalCartBackup,
+} from "@/lib/cart/local-cart-backup";
+import {
   EMPTY_CART_SUMMARY,
   buildCheckoutHref,
   buildSummaryFromStoredCart,
@@ -46,13 +51,11 @@ function dispatchCartChange(): void {
 }
 
 function readExistingStoredCart(): StoredScheduleCart | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
+  if (typeof window === "undefined") return null;
   try {
     for (let idx = 0; idx < window.sessionStorage.length; idx += 1) {
       const key = window.sessionStorage.key(idx);
-      if (!key || !key.startsWith(SESSION_CART_KEY_PREFIX)) continue;
+      if (!key?.startsWith(SESSION_CART_KEY_PREFIX)) continue;
       const rawValue = window.sessionStorage.getItem(key);
       if (!rawValue) continue;
       const parsed = parseStoredScheduleCart(rawValue, key.slice(SESSION_CART_KEY_PREFIX.length));
@@ -64,43 +67,30 @@ function readExistingStoredCart(): StoredScheduleCart | null {
   return null;
 }
 
-/**
- * Persists active schedule quantities plus optional display metadata and notifies subscribed UI.
- * Clears stale keys from prior meal schedules to enforce single-slot cart integrity.
- */
+/** Persists active schedule quantities cleanly and mirrors to localStorage OAuth backup. */
 export function syncSessionCart(
   kitchenId: string,
   scheduleId: string,
   quantities: Record<string, number>,
   metadata?: SessionCartMetadata
 ): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-
+  if (typeof window === "undefined") return;
   try {
     const targetKey = `${SESSION_CART_KEY_PREFIX}${scheduleId}`;
-    const keysToRemove: string[] = [];
-    for (let idx = 0; idx < window.sessionStorage.length; idx += 1) {
+    for (let idx = window.sessionStorage.length - 1; idx >= 0; idx -= 1) {
       const key = window.sessionStorage.key(idx);
-      if (key && key.startsWith(SESSION_CART_KEY_PREFIX) && key !== targetKey) {
-        keysToRemove.push(key);
-      }
+      if (key?.startsWith(SESSION_CART_KEY_PREFIX) && key !== targetKey)
+        window.sessionStorage.removeItem(key);
     }
-    for (const staleKey of keysToRemove) {
-      window.sessionStorage.removeItem(staleKey);
-    }
-
     const normalizedQuantities = parseQuantitiesMap(quantities);
-    const hasAny = Object.keys(normalizedQuantities).length > 0;
-    if (!hasAny) {
+    if (Object.keys(normalizedQuantities).length === 0) {
       window.sessionStorage.removeItem(targetKey);
+      clearLocalCartBackup();
     } else {
       const existingRaw = window.sessionStorage.getItem(targetKey);
       const existing = existingRaw ? parseStoredScheduleCart(existingRaw, scheduleId) : null;
       const preserved = existing && existing.kitchenId === kitchenId ? existing : null;
-
-      const payload = {
+      const serialized = JSON.stringify({
         kitchenId,
         quantities: normalizedQuantities,
         ...(metadata?.kitchenName || preserved?.kitchenName
@@ -115,13 +105,13 @@ export function syncSessionCart(
         ...(metadata?.itemsById || preserved?.itemsById
           ? { itemsById: metadata?.itemsById ?? preserved?.itemsById }
           : {}),
-      };
-      window.sessionStorage.setItem(targetKey, JSON.stringify(payload));
+      });
+      window.sessionStorage.setItem(targetKey, serialized);
+      saveLocalCartBackup(scheduleId, serialized);
     }
   } catch {
     // sessionStorage may be blocked in strict private browsing; URL handoff continues cleanly.
   }
-
   dispatchCartChange();
 }
 
@@ -174,6 +164,7 @@ export function clearSessionCart(): void {
     for (const key of keysToRemove) {
       window.sessionStorage.removeItem(key);
     }
+    clearLocalCartBackup();
   } catch {
     // Ignore storage access errors cleanly.
   }
@@ -205,6 +196,16 @@ export function readSessionCartSnapshot(): SessionCartSummary {
       }
     }
 
+    if (!bestStored) {
+      const backup = readFreshLocalCartBackup();
+      if (backup) {
+        const key = `${SESSION_CART_KEY_PREFIX}${backup.scheduleId}`;
+        window.sessionStorage.setItem(key, backup.raw);
+        parts.push(`${key}=${backup.raw}`);
+        bestStored = backup.parsed;
+      }
+    }
+
     const signature = parts.sort().join("|");
     if (signature === cachedRawSignature) {
       return cachedSummary;
@@ -230,9 +231,7 @@ function subscribeSessionCart(onStoreChange: () => void): () => void {
   };
 }
 
-/**
- * React 19 hydration-safe hook exposing active session cart items, subtotal, and checkout link.
- */
+/** React 19 hydration-safe hook exposing active session cart items, subtotal, and checkout link. */
 export function useSessionCartSummary(): SessionCartSummary {
   return useSyncExternalStore(
     subscribeSessionCart,

@@ -5,10 +5,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { CutoffCountdownBanner } from "@/components/patterns";
 import { toast } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { CheckoutAddressSection } from "@/features/checkout/checkout-address-section";
+import { CheckoutHeaderBar } from "@/features/checkout/checkout-header-bar";
 import {
   applyCartItemDelta,
   clearCheckoutCartStorage,
@@ -17,14 +17,15 @@ import {
   runRazorpayOrderRequest,
 } from "@/features/checkout/checkout-helpers";
 import { CheckoutEmptyBagCard, CheckoutItemsCard } from "@/features/checkout/checkout-items-card";
+import { CheckoutPromoField } from "@/features/checkout/checkout-promo-field";
 import { CheckoutSummaryCard } from "@/features/checkout/checkout-summary-card";
 import { AddressFormModal } from "@/features/identity/address-form-modal";
 import { createIdempotencyKey } from "@/lib/utils/idempotency";
-import { formatIstServiceDate, formatIstTimeRange } from "@/lib/utils/ist-format";
 
 import type { SelectedCheckoutRail } from "@/features/checkout/checkout-method-selector";
 import type { CheckoutFlowProps } from "@/features/checkout/checkout-types";
 import type { AddressView } from "@/features/identity/address-form-modal";
+import type { PromoPreviewResult } from "@/lib/domain/growth.types";
 import type { AppResult } from "@/lib/errors/app-error";
 import type { RazorpayLaunchPayload } from "@/lib/payments/razorpay-script";
 
@@ -50,6 +51,7 @@ export function CheckoutFlow({
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isPlacing, setIsPlacing] = useState(false);
+  const [appliedPromo, setAppliedPromo] = useState<PromoPreviewResult | null>(null);
   const [selectedRail, setSelectedRail] = useState<SelectedCheckoutRail>(
     paymentAvailability.razorpayAvailable ? "razorpay" : "manual_upi"
   );
@@ -62,18 +64,21 @@ export function CheckoutFlow({
   const pricingResult = computeCheckoutPricingPreview(
     cartItems,
     pricingConfig,
-    kitchen.commissionBps
+    kitchen.commissionBps,
+    appliedPromo?.discountPaise ?? 0
   );
 
   function handleAdjustQuantity(menuScheduleItemId: string, delta: number) {
     if (isPlacing) return;
     setCartItems((prev) => applyCartItemDelta(prev, schedule.id, menuScheduleItemId, delta));
+    setAppliedPromo(null);
     idempotencyKeyRef.current = createIdempotencyKey();
     setSubmitError(null);
   }
 
   function handleSelectAddress(addressId: string) {
     if (addressId !== selectedAddressId) {
+      setAppliedPromo(null);
       idempotencyKeyRef.current = createIdempotencyKey();
       setSubmitError(null);
     }
@@ -97,6 +102,7 @@ export function CheckoutFlow({
         kitchenId: kitchen.id,
         scheduleId: schedule.id,
         idempotencyKey,
+        ...(appliedPromo ? { promoCode: appliedPromo.code } : {}),
       });
       if (!res.ok) setSubmitError(res.error.message);
       return res;
@@ -116,6 +122,7 @@ export function CheckoutFlow({
         kitchenId: kitchen.id,
         scheduleId: schedule.id,
         idempotencyKey,
+        ...(appliedPromo ? { promoCode: appliedPromo.code } : {}),
       });
       if (!outcome.ok) {
         setSubmitError(outcome.message);
@@ -136,7 +143,6 @@ export function CheckoutFlow({
   if (cartItems.length === 0 || !pricingResult) {
     return <CheckoutEmptyBagCard kitchenName={kitchen.displayName} kitchenSlug={kitchen.slug} />;
   }
-
   if (!pricingResult.ok) {
     return (
       <div
@@ -147,34 +153,17 @@ export function CheckoutFlow({
       </div>
     );
   }
-
   return (
     <div className="space-y-3 sm:space-y-5">
-      <div className="space-y-2">
-        <div className="sr-only lg:not-sr-only lg:space-y-1.5">
-          <h1 className="font-display text-text-primary text-2xl font-bold tracking-tight sm:text-3xl">
-            Checkout — {kitchen.displayName}
-          </h1>
-          <p className="text-text-secondary text-sm capitalize">
-            {schedule.mealSlot} · {formatIstServiceDate(schedule.serviceDate)} ·{" "}
-            {formatIstTimeRange(schedule.deliveryWindowStart, schedule.deliveryWindowEnd)}
-          </p>
-        </div>
-        <CutoffCountdownBanner
-          cutoffAt={schedule.orderCutoffAt}
-          slotLabel={schedule.mealSlot}
-          className="px-3.5 py-2 text-xs sm:px-4 sm:py-3 sm:text-sm"
-        />
-      </div>
-
-      {submitError ? (
-        <div
-          role="alert"
-          className="border-error/30 bg-error-bg text-error rounded-[var(--card-radius)] border px-4 py-3 text-sm font-medium"
-        >
-          {submitError}
-        </div>
-      ) : null}
+      <CheckoutHeaderBar
+        kitchenName={kitchen.displayName}
+        mealSlot={schedule.mealSlot}
+        serviceDate={schedule.serviceDate}
+        deliveryWindowStart={schedule.deliveryWindowStart}
+        deliveryWindowEnd={schedule.deliveryWindowEnd}
+        orderCutoffAt={schedule.orderCutoffAt}
+        submitError={submitError}
+      />
 
       <div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
         <section
@@ -198,6 +187,21 @@ export function CheckoutFlow({
             kitchenSlug={kitchen.slug}
             disabled={isPlacing}
             onAdjustQuantity={handleAdjustQuantity}
+          />
+          <CheckoutPromoField
+            kitchenId={kitchen.id}
+            subtotalPaise={pricingResult.data.subtotalPaise}
+            addressId={selectedAddressId || undefined}
+            appliedPromo={appliedPromo}
+            disabled={isPlacing}
+            onApply={(p) => {
+              setAppliedPromo(p);
+              idempotencyKeyRef.current = createIdempotencyKey();
+            }}
+            onRemove={() => {
+              setAppliedPromo(null);
+              idempotencyKeyRef.current = createIdempotencyKey();
+            }}
           />
         </section>
 

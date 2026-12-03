@@ -6,10 +6,12 @@ import { routes } from "@/config/routes";
 import { MobileHeaderHelpLink } from "@/features/navigation/compact-mobile-header";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { OrderDetailContent } from "@/features/orders/order-detail-content";
+import { OrderReviewCard } from "@/features/orders/order-review-card";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { uuidSchema } from "@/lib/validation";
 import { requireAuthenticatedUser } from "@/server/auth/session";
 import { getOrderScheduleSummary } from "@/server/domains/catalog/catalog.service";
+import { getCustomerOrderReview } from "@/server/domains/engagement/reviews.service";
 import { getApprovedKitchenById } from "@/server/domains/kitchens/kitchens.service";
 import {
   getEffectiveRuntimeConfig,
@@ -71,6 +73,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
     upiInstructions,
     gateway,
     deliveryHandoverPin,
+    existingReview,
   ] = await Promise.all([
     listAuthorizedOrderHistory(order.id),
     getAuthorizedOrderPayment(order.id),
@@ -82,6 +85,9 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
     getPaymentGatewayAvailability(),
     order.status === "out_for_delivery"
       ? getAuthorizedOrderDeliveryPin(order.id).catch(() => null)
+      : Promise.resolve(null),
+    order.status === "delivered" || order.status === "completed"
+      ? getCustomerOrderReview(order.id).catch(() => null)
       : Promise.resolve(null),
   ]);
 
@@ -167,6 +173,25 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
         deliveryWindowStart={schedule?.delivery_window_start ?? order.created_at}
         canReorder={canReorder}
         deliveryHandoverPin={deliveryHandoverPin}
+        reviewSlot={
+          order.status === "delivered" || order.status === "completed" ? (
+            <OrderReviewCard
+              orderId={order.id}
+              kitchenName={kitchen?.display_name ?? "Home kitchen"}
+              initialReview={
+                existingReview
+                  ? {
+                      id: existingReview.id,
+                      rating: existingReview.rating,
+                      tags: existingReview.tags,
+                      comment: existingReview.comment,
+                      chefReply: existingReview.chef_reply,
+                    }
+                  : null
+              }
+            />
+          ) : null
+        }
         paymentAvailability={{
           razorpayAvailable: gateway.razorpayAvailable,
           manualUpiAvailable: gateway.manualUpiAvailable,

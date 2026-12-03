@@ -62,7 +62,7 @@ function renderCustomerOrderCard(order: CustomerOrderListItemView) {
             <Link href={routes.customer.orderDetail(order.id)}>Finish UPI Payment</Link>
           </Button>
         ) : canReorder && order.kitchenSlug ? (
-          <ReorderButton kitchenSlug={order.kitchenSlug} items={order.items} />
+          <ReorderButton orderId={order.id} kitchenSlug={order.kitchenSlug} items={order.items} />
         ) : undefined
       }
     />

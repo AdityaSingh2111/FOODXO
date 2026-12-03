@@ -231,3 +231,8 @@ export * from "./failed-outbox.repo";
 export * from "./support-queries.repo";
 export * from "./support.repo";
 export * from "./webhooks.repo";
+export * from "./reviews.repo";
+export * from "./favorites-cart.repo";
+export * from "./promos.repo";
+export * from "./referrals.repo";
+export * from "./growth-nudges.repo";

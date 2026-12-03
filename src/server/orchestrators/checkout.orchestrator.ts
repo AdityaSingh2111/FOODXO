@@ -9,7 +9,7 @@ import { calculateOrderPricing } from "@/lib/domain/pricing.engine";
 import { AppError } from "@/lib/errors/app-error";
 import { computeHaversineKm } from "@/lib/location/location-cookie";
 import { isBeforeCutoff } from "@/lib/utils/time";
-import { idempotencyKeySchema, uuidSchema } from "@/lib/validation";
+import { idempotencyKeySchema, promoCodeStringSchema, uuidSchema } from "@/lib/validation";
 import { authorize } from "@/server/auth/authorize";
 import {
   getScheduleWithItems,
@@ -25,6 +25,10 @@ import {
 import { assertKitchenNotOnVacationDate } from "@/server/domains/kitchens/vacations.service";
 import { tryDispatchNotification } from "@/server/domains/notifications/notification-bus.service";
 import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
+import {
+  applyCheckoutPromoAndClearDraft,
+  precheckCheckoutPromoIfPresent,
+} from "@/server/orchestrators/checkout-promo-helper";
 import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
 import type { OrderPricingBreakdown } from "@/lib/domain/pricing.engine";
@@ -44,6 +48,7 @@ export const placeManualUpiOrderSchema = z.object({
     )
     .min(1, "Order must include at least one scheduled item."),
   idempotencyKey: idempotencyKeySchema,
+  promoCode: promoCodeStringSchema.optional(),
 });
 
 export type PlaceManualUpiOrderInput = z.infer<typeof placeManualUpiOrderSchema>;
@@ -187,12 +192,27 @@ async function executePlaceManualUpiOrder(
     );
   }
 
-  const created = await reserveAndCreateOrder(db, {
+  await precheckCheckoutPromoIfPresent({
+    db,
+    promoCode: parsed.promoCode,
+    subtotalPaise: pricing.data.subtotalPaise,
+    addressId: parsed.addressId,
+  });
+
+  const rawCreated = await reserveAndCreateOrder(db, {
     kitchenId: parsed.kitchenId,
     scheduleId: parsed.scheduleId,
     addressId: parsed.addressId,
     items: parsed.items,
     idempotencyKey: parsed.idempotencyKey,
+  });
+
+  const { orderResult: created, pricingPreview } = await applyCheckoutPromoAndClearDraft({
+    created: rawCreated,
+    basePricing: pricing.data,
+    actorUserId,
+    promoCode: parsed.promoCode,
+    address,
   });
 
   if (!created.idempotent_replay) {
@@ -215,6 +235,6 @@ async function executePlaceManualUpiOrder(
 
   return {
     ...created,
-    pricingPreview: pricing.data,
+    pricingPreview,
   };
 }

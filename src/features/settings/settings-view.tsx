@@ -17,6 +17,7 @@ import type { SettingsSnapshotView } from "@/lib/domain/notifications.types";
 
 export interface SettingsViewProps {
   readonly snapshot: SettingsSnapshotView;
+  readonly referralSlot?: React.ReactNode | undefined;
 }
 
 interface PreferenceRowDescriptor {
@@ -60,8 +61,8 @@ const PREFERENCE_ROWS: readonly PreferenceRowDescriptor[] = [
   },
 ];
 
-/** Renders `/settings` with a single `<h1>`, Push opt-in, channel preferences, dining/MFA links, and DPDP tools. */
-export function SettingsView({ snapshot }: SettingsViewProps) {
+/** Renders `/settings` with a single `<h1>`, Push opt-in, channel preferences, referrals, MFA, and DPDP tools. */
+export function SettingsView({ snapshot, referralSlot }: SettingsViewProps) {
   const [prefs, setPrefs] = useState(snapshot.preferences);
   const [isSaving, setIsSaving] = useState(false);
   const pureVegEnabled = useVegMode(false);
@@ -234,6 +235,7 @@ export function SettingsView({ snapshot }: SettingsViewProps) {
         </CardContent>
       </Card>
 
+      {referralSlot}
       <DpdpPrivacyCard deletionRequestedAt={snapshot.deletionRequestedAt} />
     </div>
   );

@@ -92,6 +92,12 @@ export function CheckoutSummaryCard({
               <MoneyDisplay amountPaise={totalTaxPaise} size="sm" />
             </div>
           ) : null}
+          {breakdown.discountPaise > 0 ? (
+            <div className="text-success flex items-center justify-between font-medium">
+              <span>Promo savings</span>
+              <span>-{formatInrFromPaise(breakdown.discountPaise)}</span>
+            </div>
+          ) : null}
 
           <div className="border-border-subtle flex items-center justify-between border-t pt-3">
             <span className="text-text-primary font-semibold">Grand total</span>

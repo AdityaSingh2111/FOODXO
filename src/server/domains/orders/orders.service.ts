@@ -29,6 +29,7 @@ import {
   syncOrderDeliveryTransition,
   verifyDeliveryPinForDeliveredTransition,
 } from "@/server/domains/orders/delivery-pin.service";
+import { runOrderLifecycleGrowthEffects } from "@/server/domains/orders/order-growth-effects";
 import { notifyOrderTransition } from "@/server/domains/orders/order-notifications";
 import { assertOrderTransitionEligible } from "@/server/domains/orders/order-transition-policy";
 
@@ -166,12 +167,15 @@ export async function transitionOrderStatus(
     });
   }
 
-  await notifyOrderTransition({
-    order,
-    fromStatus: transitioned.from_status,
-    toStatus: parsed.toStatus,
-    actorUserId: actor.userId,
-  });
+  await Promise.all([
+    notifyOrderTransition({
+      order,
+      fromStatus: transitioned.from_status,
+      toStatus: parsed.toStatus,
+      actorUserId: actor.userId,
+    }),
+    runOrderLifecycleGrowthEffects({ orderId: order.id, toStatus: parsed.toStatus }),
+  ]);
 
   return transitioned;
 }
@@ -186,26 +190,21 @@ export async function cancelCustomerOrder(
   const actor = await authorize({ client: db });
   const validatedOrderId = uuidSchema.parse(orderId);
   const validatedReason = cancellationReasonSchema.parse(reason);
-
   const order = await getOrderByIdWithItems(db, validatedOrderId);
   if (!order) {
     throw new AppError("NOT_FOUND", "Order not found.");
   }
-
   if (order.customer_id !== actor.userId) {
     throw new AppError("FORBIDDEN", "Only the customer who placed this order may cancel it.");
   }
-
   if (order.status !== "awaiting_payment") {
     const [effectiveConfig, schedule] = await Promise.all([
       getEffectiveRuntimeConfig(db),
       getScheduleWithItems(db, order.schedule_id),
     ]);
-
     const deliveryWindowStart = schedule
       ? new Date(schedule.delivery_window_start)
       : new Date(order.created_at);
-
     const decision = evaluateCustomerCancellation({
       orderStatus: order.status,
       cancelBeforeAccept: effectiveConfig.customerCancelBeforeAccept,
@@ -213,7 +212,6 @@ export async function cancelCustomerOrder(
       now: new Date(),
       deliveryWindowStart,
     });
-
     if (!decision.ok) {
       throw new AppError(decision.error.code, decision.error.message, decision.error.details);
     }
@@ -225,12 +223,15 @@ export async function cancelCustomerOrder(
     reason: validatedReason,
   });
 
-  await notifyOrderTransition({
-    order,
-    fromStatus: cancelled.from_status,
-    toStatus: "cancelled",
-    actorUserId: actor.userId,
-  });
+  await Promise.all([
+    notifyOrderTransition({
+      order,
+      fromStatus: cancelled.from_status,
+      toStatus: "cancelled",
+      actorUserId: actor.userId,
+    }),
+    runOrderLifecycleGrowthEffects({ orderId: order.id, toStatus: "cancelled" }),
+  ]);
 
   return cancelled;
 }

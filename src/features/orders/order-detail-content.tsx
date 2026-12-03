@@ -64,16 +64,14 @@ export interface OrderDetailContentProps {
   readonly deliveryWindowStart: string;
   readonly canReorder: boolean;
   readonly deliveryHandoverPin?: string | null | undefined;
+  readonly reviewSlot?: React.ReactNode | undefined;
   readonly paymentAvailability?: {
     readonly razorpayAvailable: boolean;
     readonly manualUpiAvailable: boolean;
   };
 }
 
-/**
- * Renders `/orders/[id]` with an ultra-compact mobile summary strip, hoisting `ManualUpiPanel`
- * above collapsed item/address disclosures during `awaiting_payment` and `OrderProgressStepper` once paid.
- */
+/** Renders `/orders/[id]` with hoisted payment panel when awaiting payment and timeline once paid. */
 export function OrderDetailContent(props: OrderDetailContentProps) {
   const { orderStatus, kitchen, payment, upiInstructions, canReorder } = props;
   const statusMeta = ORDER_STATUS_META[orderStatus];
@@ -138,6 +136,7 @@ export function OrderDetailContent(props: OrderDetailContentProps) {
           ) : null}
           {canReorder && kitchen?.slug ? (
             <ReorderButton
+              orderId={props.orderId}
               kitchenSlug={kitchen.slug}
               items={props.orderItems.map((item) => ({
                 menuItemId: item.menuItemId ?? item.id,
@@ -227,6 +226,7 @@ export function OrderDetailContent(props: OrderDetailContentProps) {
                 <DeliveryPinBanner pin={props.deliveryHandoverPin} />
               ) : null}
               {progressCard}
+              {props.reviewSlot}
 
               <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
                 {breakdownCard}

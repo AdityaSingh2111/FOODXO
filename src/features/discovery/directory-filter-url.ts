@@ -11,6 +11,7 @@ export interface DirectoryFilterState {
   readonly diet?: string | null | undefined;
   readonly slot: string | null;
   readonly tiffin: boolean;
+  readonly saved?: boolean | undefined;
   readonly sort: string | null;
 }
 
@@ -23,6 +24,7 @@ export const EMPTY_DIRECTORY_FILTER_STATE: DirectoryFilterState = {
   diet: null,
   slot: null,
   tiffin: false,
+  saved: false,
   sort: null,
 };
 
@@ -74,6 +76,7 @@ export function buildDirectoryUrl(
   if (params.veg || params.diet === "pure_veg") qs.set("veg", "1");
   if (params.slot) qs.set("slot", params.slot);
   if (params.tiffin) qs.set("tiffin", "1");
+  if (params.saved) qs.set("saved", "1");
   if (params.sort && params.sort !== "recommended") {
     if (params.sort !== "nearest" || (!hasLocality && hasCoords)) {
       qs.set("sort", params.sort);
@@ -107,7 +110,11 @@ export function countActiveDirectoryFilters(
   state: DirectoryFilterState,
   effectiveVeg: boolean = state.veg || state.diet === "pure_veg"
 ): number {
-  return countSheetDirectoryFilters(state, effectiveVeg) + (state.verified ? 1 : 0);
+  return (
+    countSheetDirectoryFilters(state, effectiveVeg) +
+    (state.verified ? 1 : 0) +
+    (state.saved ? 1 : 0)
+  );
 }
 
 function isPromiseLike(value: unknown): value is PromiseLike<unknown> {

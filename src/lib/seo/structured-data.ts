@@ -14,6 +14,8 @@ export interface KitchenJsonLdInput {
   readonly fssaiLicenseNumber?: string | undefined;
   readonly imageUrl?: string | undefined;
   readonly servesCuisine?: readonly string[] | undefined;
+  readonly avgRating?: number | undefined;
+  readonly reviewCount?: number | undefined;
 }
 
 export interface MealJsonLdInput {
@@ -77,6 +79,20 @@ export function buildKitchenJsonLd(input: KitchenJsonLdInput): Record<string, un
             "@type": "PropertyValue",
             propertyID: "FSSAI",
             value: input.fssaiLicenseNumber,
+          },
+        }
+      : {}),
+    ...(typeof input.reviewCount === "number" &&
+    input.reviewCount > 0 &&
+    typeof input.avgRating === "number" &&
+    input.avgRating > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: Number(input.avgRating.toFixed(2)),
+            reviewCount: input.reviewCount,
+            bestRating: 5,
+            worstRating: 1,
           },
         }
       : {}),
