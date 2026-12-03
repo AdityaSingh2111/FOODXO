@@ -90,3 +90,48 @@ export const cancelSubscriptionAdminSchema = z.object({
 });
 
 export type CancelSubscriptionAdminInput = z.infer<typeof cancelSubscriptionAdminSchema>;
+
+const DATE_ISO_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Admin AAL2 payload executing a Razorpay or Manual UPI refund across orders/subscriptions. */
+export const adminExecuteRefundSchema = z.object({
+  refundId: uuidSchema.optional(),
+  targetType: z.enum(["order", "subscription"]),
+  targetId: uuidSchema,
+  amountPaise: positivePaiseSchema.optional(),
+  reasonCode: z.enum(MANUAL_REFUND_REASON_CODES).optional(),
+  reasonNote: z.string().trim().min(5).max(500).optional(),
+  externalRefundReference: z.string().trim().min(1).max(120).optional(),
+  adminNotes: z.string().trim().min(3).max(500).optional(),
+  idempotencyKey: z.string().trim().min(8).max(128).optional(),
+});
+
+export type AdminExecuteRefundInput = z.infer<typeof adminExecuteRefundSchema>;
+
+/** Admin AAL2 payload creating an approved kitchen settlement payout batch over a period. */
+export const createKitchenPayoutBatchSchema = z
+  .object({
+    kitchenId: uuidSchema,
+    periodStart: z.string().trim().regex(DATE_ISO_REGEX, "Period start must be YYYY-MM-DD."),
+    periodEnd: z.string().trim().regex(DATE_ISO_REGEX, "Period end must be YYYY-MM-DD."),
+    notes: z.string().trim().max(300).optional(),
+  })
+  .refine((val) => val.periodStart <= val.periodEnd, {
+    message: "Period start date cannot exceed period end date.",
+    path: ["periodEnd"],
+  });
+
+export type CreateKitchenPayoutBatchInput = z.infer<typeof createKitchenPayoutBatchSchema>;
+
+/** Admin AAL2 payload marking a settlement payout batch paid with a NEFT/IMPS/UPI UTR reference. */
+export const markKitchenPayoutPaidSchema = z.object({
+  payoutId: uuidSchema,
+  bankReference: z
+    .string()
+    .trim()
+    .min(4, "Bank UTR / NEFT reference must be at least 4 characters.")
+    .max(64, "Bank UTR reference cannot exceed 64 characters."),
+  notes: z.string().trim().max(300).optional(),
+});
+
+export type MarkKitchenPayoutPaidInput = z.infer<typeof markKitchenPayoutPaidSchema>;

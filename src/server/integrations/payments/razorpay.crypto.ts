@@ -84,4 +84,3 @@ export function deriveDeterministicWebhookEventId(
     .slice(0, 40);
   return `rzp-det-${digest}`;
 }
-

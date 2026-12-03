@@ -7,6 +7,7 @@ import {
   ChefHat,
   ClipboardList,
   CreditCard,
+  IndianRupee,
   LayoutDashboard,
   LogOut,
   MapPin,
@@ -43,6 +44,7 @@ export type PortalIconKey =
   | "localities"
   | "broadcasts"
   | "refunds"
+  | "payouts"
   | "config"
   | "chef";
 
@@ -84,6 +86,7 @@ const PORTAL_ICONS: Record<PortalIconKey, React.ReactNode> = {
   localities: <MapPinned className="size-4" />,
   broadcasts: <Megaphone className="size-4" />,
   refunds: <RotateCcw className="size-4" />,
+  payouts: <IndianRupee className="size-4" />,
   config: <Settings className="size-4" />,
   chef: <ChefHat className="size-4" />,
 };

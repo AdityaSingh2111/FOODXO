@@ -231,3 +231,15 @@
     animation: accordionSlideUp 180ms var(--ease-standard) both;
   }
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body {
+    background-color: #ffffff !important;
+    color: #111827 !important;
+  }
+}

@@ -25,6 +25,7 @@ export interface AdminCancellableSubscriptionRow {
   readonly planName: string;
   readonly mealSlot: string;
   readonly serviceDays: string;
+  readonly paymentMethod?: string | undefined;
 }
 
 const cancelSubscriptionRpcSchema = z.object({
@@ -48,7 +49,7 @@ export async function listAdminCancellableSubscriptionsRepo(
   let query = client
     .from("tiffin_subscriptions")
     .select(
-      "id, subscription_number, status, total_paise, total_credits, remaining_credits, start_date, valid_until, customer_id, kitchen_id, kitchens(display_name), tiffin_plans(name, meal_slot, service_days)"
+      "id, subscription_number, status, total_paise, total_credits, remaining_credits, start_date, valid_until, payment_method, customer_id, kitchen_id, kitchens(display_name), tiffin_plans(name, meal_slot, service_days)"
     )
     .in("status", [...CANCELLABLE_STATUSES])
     .order("created_at", { ascending: false })
@@ -130,6 +131,7 @@ export async function listAdminCancellableSubscriptionsRepo(
       planName: row.tiffin_plans?.name ?? "Tiffin plan",
       mealSlot,
       serviceDays: row.tiffin_plans?.service_days ?? "everyday",
+      paymentMethod: row.payment_method,
     };
   });
 }

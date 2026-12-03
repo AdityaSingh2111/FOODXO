@@ -116,14 +116,14 @@ export async function notifyRazorpayPaymentConfirmed(
   }
 }
 
-/** Dispatches non-blocking Customer alert when a Razorpay refund webhook reports settled. */
+/** Dispatches non-blocking Customer alert when a Razorpay refund is initiated or settled. */
 export async function notifyRazorpayRefundProcessed(
   result: ApplyRazorpayRefundProcessedResult,
   serviceClient?: TypedSupabaseClient
 ): Promise<void> {
   if (
     !result.applied ||
-    result.status !== "processed" ||
+    !result.status ||
     !result.customerId ||
     !result.targetId ||
     !result.refundId
@@ -140,15 +140,22 @@ export async function notifyRazorpayRefundProcessed(
         ? routes.customer.subscriptionDetail(result.targetId)
         : routes.customer.orderDetail(result.targetId);
 
+    const isProcessed = result.status === "processed";
     await tryDispatchNotification(
       {
         userId: result.customerId,
         category: "payment",
-        title: `Refund processed — ${amountLabel}`,
-        body: `${amountLabel} has been settled back to your original payment method.`,
+        title: isProcessed
+          ? `Refund processed — ${amountLabel}`
+          : `Refund initiated — ${amountLabel}`,
+        body: isProcessed
+          ? `${amountLabel} has been settled back to your original payment method.`
+          : `${amountLabel} refund has been submitted to Razorpay and will credit shortly.`,
         actionUrl,
-        dedupeKey: `rzp-refund:cust:${result.refundId}`,
+        dedupeKey: `rzp-refund:${result.status}:cust:${result.refundId}`,
         metadata: { refund_id: result.refundId, amount_paise: result.amountPaise ?? 0 },
+        sendEmail: isProcessed,
+        emailTemplateKey: "customer_refund_processed",
       },
       { serviceClient: svc }
     );
@@ -156,4 +163,3 @@ export async function notifyRazorpayRefundProcessed(
     // Non-blocking.
   }
 }
-

@@ -115,4 +115,3 @@ export async function listStalePendingRazorpayPayments(
   if (error) throw mapPostgresError(error, "Unable to list pending Razorpay payments.");
   return data ?? [];
 }
-

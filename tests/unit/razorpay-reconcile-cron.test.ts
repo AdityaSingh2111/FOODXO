@@ -43,7 +43,8 @@ vi.mock("@/server/data/repositories/kitchens.repo", () => ({
   getKitchenOwnerProfileId: getKitchenOwnerMock,
 }));
 vi.mock("@/server/integrations/payments/razorpay.adapter", () => ({
-  isRazorpayConfigured: () => Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
+  isRazorpayConfigured: () =>
+    Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
   fetchRazorpayOrderPayments: fetchOrderPaymentsMock,
 }));
 
@@ -78,7 +79,13 @@ function createMockClients(ownerId = "cust-1") {
                     lte: () => ({
                       order: () => ({
                         limit: async () => ({
-                          data: [{ id: "pay-db-1", razorpay_order_id: "order_Missed1", amount_paise: 42000 }],
+                          data: [
+                            {
+                              id: "pay-db-1",
+                              razorpay_order_id: "order_Missed1",
+                              amount_paise: 42000,
+                            },
+                          ],
                           error: null,
                         }),
                       }),
@@ -145,7 +152,14 @@ describe("Razorpay 15-Min Reconciliation Cron & /api/payments/razorpay/verify", 
     const db = createMockClients();
     createServiceRoleClientMock.mockReturnValue(db);
     fetchOrderPaymentsMock.mockResolvedValueOnce([
-      { id: "pay_Recovered1", status: "captured", amount: 42000, currency: "INR", fee: 950, tax: 171 },
+      {
+        id: "pay_Recovered1",
+        status: "captured",
+        amount: 42000,
+        currency: "INR",
+        fee: 950,
+        tax: 171,
+      },
     ]);
 
     const okRes = await reconcileCronPost(
@@ -164,7 +178,12 @@ describe("Razorpay 15-Min Reconciliation Cron & /api/payments/razorpay/verify", 
     const db = createMockClients("cust-1");
     createServerSupabaseClientMock.mockResolvedValue(db);
     createServiceRoleClientMock.mockReturnValue(db);
-    authorizeMock.mockResolvedValue({ userId: "cust-1", fullName: "Asha", roles: ["customer"], aal: "aal1" });
+    authorizeMock.mockResolvedValue({
+      userId: "cust-1",
+      fullName: "Asha",
+      roles: ["customer"],
+      aal: "aal1",
+    });
 
     const crossOrigin = await verifyPaymentPost(
       new Request("https://app.test/api/payments/razorpay/verify", {
@@ -192,7 +211,14 @@ describe("Razorpay 15-Min Reconciliation Cron & /api/payments/razorpay/verify", 
       .update("order_Missed1|pay_Verified1", "utf8")
       .digest("hex");
     fetchOrderPaymentsMock.mockResolvedValueOnce([
-      { id: "pay_Verified1", status: "captured", amount: 42000, currency: "INR", fee: 800, tax: 144 },
+      {
+        id: "pay_Verified1",
+        status: "captured",
+        amount: 42000,
+        currency: "INR",
+        fee: 800,
+        tax: 144,
+      },
     ]);
 
     const validRes = await verifyPaymentPost(
@@ -212,4 +238,3 @@ describe("Razorpay 15-Min Reconciliation Cron & /api/payments/razorpay/verify", 
     expect(dispatchNotificationMock).toHaveBeenCalledTimes(2);
   });
 });
-

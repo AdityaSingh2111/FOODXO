@@ -1,22 +1,24 @@
 // src/features/admin/manual-refund-queue.tsx
-// Strict 4-state Admin manual refund review queue (requested -> approved / rejected -> processed).
+// Strict 4-state & Stage-2 Razorpay automated Admin refund review queue.
 "use client";
 
 import { RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { ConfirmDialog, EmptyState, Textarea, toast } from "@/components/ui";
+import { EmptyState, toast } from "@/components/ui";
 import { ManualRefundCard } from "@/features/admin/manual-refund-card";
+import { ManualRefundConfirmDialog } from "@/features/admin/manual-refund-confirm-dialog";
 import { ManualRefundProcessModal } from "@/features/admin/manual-refund-modal";
-import { formatInrFromPaise } from "@/lib/utils/money";
 import { adminRejectManualRefundSchema } from "@/lib/validation";
 import {
   approveManualRefundAction,
+  executeRazorpayRefundAction,
   rejectManualRefundAction,
 } from "@/server/actions/refunds.actions";
 
 import type { PendingManualRefundItemView } from "@/features/admin/manual-refund-card";
+import type { RefundReviewAction } from "@/features/admin/manual-refund-confirm-dialog";
 
 export type { PendingManualRefundItemView };
 
@@ -24,33 +26,27 @@ export interface ManualRefundQueueProps {
   readonly initialRefunds: readonly PendingManualRefundItemView[];
 }
 
-/**
- * Displays pending manual refunds in `requested` / `approved` states with atomic
- * `Approve`, `Reject`, and `Mark Processed` manual controls.
- */
+/** Displays pending & failed refunds across Manual UPI and Automated Razorpay rails. */
 export function ManualRefundQueue({ initialRefunds }: ManualRefundQueueProps) {
   const router = useRouter();
   const [refunds, setRefunds] = useState<readonly PendingManualRefundItemView[]>(initialRefunds);
   const [reviewTarget, setReviewTarget] = useState<{
     item: PendingManualRefundItemView;
-    action: "approve" | "reject";
+    action: RefundReviewAction;
   } | null>(null);
   const [reviewNote, setReviewNote] = useState("");
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [processTarget, setProcessTarget] = useState<PendingManualRefundItemView | null>(null);
 
-  function openReview(item: PendingManualRefundItemView, action: "approve" | "reject") {
+  function openReview(item: PendingManualRefundItemView, action: RefundReviewAction) {
     setReviewTarget({ item, action });
     setReviewNote("");
     setReviewError(null);
   }
 
   async function handleConfirmReview() {
-    if (!reviewTarget) {
-      return;
-    }
-
+    if (!reviewTarget) return;
     const { item, action } = reviewTarget;
 
     if (action === "reject") {
@@ -62,7 +58,6 @@ export function ManualRefundQueue({ initialRefunds }: ManualRefundQueueProps) {
         setReviewError(parsed.error.issues[0]?.message ?? "Rejection notes require 5+ characters.");
         return;
       }
-
       setReviewError(null);
       setIsSubmitting(true);
       try {
@@ -84,6 +79,51 @@ export function ManualRefundQueue({ initialRefunds }: ManualRefundQueueProps) {
       return;
     }
 
+    if (action === "razorpay") {
+      setReviewError(null);
+      setIsSubmitting(true);
+      try {
+        const res = await executeRazorpayRefundAction({
+          refundId: item.id,
+          targetType: item.targetType ?? "order",
+          targetId: item.orderId,
+          adminNotes: reviewNote.trim() || undefined,
+        });
+        if (!res.ok) {
+          setReviewError(res.error.message);
+          toast.error(res.error.message);
+          return;
+        }
+        if (res.data.status === "processed") {
+          setRefunds((prev) => prev.filter((entry) => entry.id !== item.id));
+        } else {
+          setRefunds((prev) =>
+            prev.map((entry) =>
+              entry.id === item.id
+                ? {
+                    ...entry,
+                    status: res.data.status,
+                    providerRefundId: res.data.providerRefundId,
+                    providerRefundStatus: res.data.providerRefundStatus,
+                    failureReason: null,
+                  }
+                : entry
+            )
+          );
+        }
+        toast.success(
+          `Razorpay refund ${res.data.providerRefundId ?? ""} ${res.data.status} for ${item.orderNumber}.`
+        );
+        setReviewTarget(null);
+        router.refresh();
+      } catch {
+        setReviewError("Unable to execute Razorpay refund right now.");
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
     setReviewError(null);
     setIsSubmitting(true);
     try {
@@ -94,7 +134,6 @@ export function ManualRefundQueue({ initialRefunds }: ManualRefundQueueProps) {
         toast.error(result.error.message);
         return;
       }
-
       setRefunds((prev) =>
         prev.map((entry) => (entry.id === item.id ? { ...entry, status: "approved" } : entry))
       );
@@ -112,11 +151,11 @@ export function ManualRefundQueue({ initialRefunds }: ManualRefundQueueProps) {
     <div className="space-y-3 sm:space-y-5">
       <div>
         <h1 className="font-display text-text-primary text-xl font-bold tracking-tight sm:text-3xl">
-          Manual refund queue
+          Refund &amp; cancellation queue
         </h1>
         <p className="text-text-secondary hidden text-sm sm:block">
-          Four-state manual workflow only (requested → approved → processed or requested →
-          rejected).
+          Execute automated Razorpay gateway refunds (aal2 MFA) or approve and settle Manual UPI
+          disbursements across single orders and daily tiffins.
         </p>
       </div>
 
@@ -124,12 +163,11 @@ export function ManualRefundQueue({ initialRefunds }: ManualRefundQueueProps) {
         <h2 id="admin-refund-queue-heading" className="sr-only">
           Pending refund requests and approved disbursements
         </h2>
-
         {refunds.length === 0 ? (
           <EmptyState
             icon={<RotateCcw className="size-5" />}
-            title="No pending manual refunds"
-            description="All refund requests have been processed or resolved."
+            title="No pending refunds"
+            description="All refund requests across Razorpay and Manual UPI have been resolved."
           />
         ) : (
           <div className="space-y-4">
@@ -137,67 +175,32 @@ export function ManualRefundQueue({ initialRefunds }: ManualRefundQueueProps) {
               <ManualRefundCard
                 key={refund.id}
                 refund={refund}
+                isGatewayBusy={isSubmitting && reviewTarget?.item.id === refund.id}
                 onApprove={() => openReview(refund, "approve")}
                 onReject={() => openReview(refund, "reject")}
                 onProcess={() => setProcessTarget(refund)}
+                onIssueRazorpay={() => openReview(refund, "razorpay")}
               />
             ))}
           </div>
         )}
       </section>
 
-      <ConfirmDialog
-        open={reviewTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setReviewTarget(null);
-            setReviewError(null);
-          }
+      <ManualRefundConfirmDialog
+        target={reviewTarget}
+        reviewNote={reviewNote}
+        reviewError={reviewError}
+        isSubmitting={isSubmitting}
+        onReviewNoteChange={(val) => {
+          setReviewNote(val);
+          if (reviewError) setReviewError(null);
         }}
-        title={
-          reviewTarget?.action === "approve"
-            ? `Approve refund for ${reviewTarget.item.orderNumber}?`
-            : `Reject refund for ${reviewTarget?.item.orderNumber ?? ""}?`
-        }
-        description={
-          reviewTarget
-            ? reviewTarget.action === "approve"
-              ? `Approve ${formatInrFromPaise(reviewTarget.item.amountPaise)} for subsequent manual bank disbursement.`
-              : `Reject this refund request and restore refundable balance capacity.`
-            : undefined
-        }
-        confirmLabel={reviewTarget?.action === "approve" ? "Approve Refund" : "Reject Refund"}
-        tone={reviewTarget?.action === "reject" ? "destructive" : "default"}
-        isLoading={isSubmitting}
-        onConfirm={() => {
-          void handleConfirmReview();
+        onClose={() => {
+          setReviewTarget(null);
+          setReviewError(null);
         }}
-      >
-        <div className="space-y-2">
-          <label
-            htmlFor="admin-refund-note"
-            className="text-text-primary block text-sm font-medium"
-          >
-            {reviewTarget?.action === "reject"
-              ? "Rejection notes (required, min 5 characters)"
-              : "Admin notes (optional)"}
-          </label>
-          <Textarea
-            id="admin-refund-note"
-            value={reviewNote}
-            onChange={(e) => {
-              setReviewNote(e.target.value);
-              if (reviewError) setReviewError(null);
-            }}
-            error={Boolean(reviewError)}
-          />
-          {reviewError ? (
-            <p role="alert" className="text-error text-xs font-medium">
-              {reviewError}
-            </p>
-          ) : null}
-        </div>
-      </ConfirmDialog>
+        onConfirm={() => void handleConfirmReview()}
+      />
 
       {processTarget ? (
         <ManualRefundProcessModal

@@ -194,3 +194,34 @@ export async function getKitchenOwnerProfileId(
   if (!data) return null;
   return { ownerProfileId: data.owner_profile_id, displayName: data.display_name };
 }
+
+/**
+ * Fetches strictly public kitchen billing metadata (`display_name`, `fssai_number`, `locality_id`)
+ * for tax invoice rendering without exposing private chef contact details.
+ */
+export async function getKitchenPublicInvoiceProfile(
+  client: TypedSupabaseClient,
+  kitchenId: string
+): Promise<{
+  readonly id: string;
+  readonly displayName: string;
+  readonly fssaiNumber: string | null;
+  readonly localityId: string;
+} | null> {
+  const { data, error } = await client
+    .from("kitchens")
+    .select("id, display_name, fssai_number, locality_id")
+    .eq("id", kitchenId)
+    .maybeSingle();
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to load kitchen billing details.");
+  }
+  if (!data) return null;
+  return {
+    id: data.id,
+    displayName: data.display_name,
+    fssaiNumber: data.fssai_number,
+    localityId: data.locality_id,
+  };
+}

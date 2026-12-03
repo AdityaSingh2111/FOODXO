@@ -129,7 +129,7 @@ export function SubscriptionRefundCalculator({
       }
 
       toast.success(
-        `Cancelled ${res.data.subscription_number}. Refund ${formatInrFromPaise(res.data.refund_paise)} recorded.`
+        `Cancelled ${res.data.subscription_number}. Refund ${formatInrFromPaise(res.data.refund_paise)}${res.data.gatewayRefund?.providerRefundId ? ` (Razorpay ${res.data.gatewayRefund.providerRefundId})` : ""} recorded.`
       );
       const remainingList = subscriptions.filter((item) => item.id !== activeSub.id);
       setSubscriptions(remainingList);

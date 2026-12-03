@@ -44,7 +44,11 @@ export function isRazorpayConfigured(): boolean {
   return Boolean(env.RAZORPAY_KEY_ID?.trim() && env.RAZORPAY_KEY_SECRET?.trim());
 }
 
-function getRazorpayCredentials(): { readonly keyId: string; readonly keySecret: string } {
+export { createRazorpayRefund } from "./razorpay-refund.adapter";
+export type { CreateRazorpayRefundInput, RazorpayRefundDto } from "./razorpay-refund.adapter";
+
+/** Reads and validates required Razorpay Key ID & Secret from server environment. */
+export function getRazorpayCredentials(): { readonly keyId: string; readonly keySecret: string } {
   const env = getServerEnv();
   const keyId = env.RAZORPAY_KEY_ID?.trim();
   const keySecret = env.RAZORPAY_KEY_SECRET?.trim();
@@ -156,4 +160,3 @@ export async function fetchRazorpayOrderPayments(
 
   return parsed.data.items;
 }
-

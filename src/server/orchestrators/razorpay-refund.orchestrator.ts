@@ -1,0 +1,71 @@
+// src/server/orchestrators/razorpay-refund.orchestrator.ts
+// Cross-domain orchestrator coordinating AAL2 subscription cancellation with automated Razorpay refunds.
+import "server-only";
+
+import { authorize } from "@/server/auth/authorize";
+import { getRefundTargetContext } from "@/server/data/repositories";
+import { createServerSupabaseClient } from "@/server/data/supabase/server";
+import { createServiceRoleClient } from "@/server/data/supabase/service";
+import { cancelSubscriptionWithRefund } from "@/server/domains/operations/admin-ops.service";
+import { executeAdminRefund } from "@/server/domains/payments/razorpay-refund.service";
+
+import type { CancelSubscriptionAdminRpcResult } from "@/server/data/repositories";
+import type { TypedSupabaseClient } from "@/server/data/supabase/types";
+
+export interface CancelSubscriptionWithGatewayResult extends CancelSubscriptionAdminRpcResult {
+  readonly gatewayRefund?: {
+    readonly refundId: string;
+    readonly providerRefundId: string | null;
+    readonly status: string;
+  };
+}
+
+/**
+ * Cancels a tiffin subscription via `admin-ops.service` and, when a verified Razorpay payment exists,
+ * initiates an automated Razorpay API refund (preserving queued fallback on transient errors).
+ */
+export async function cancelSubscriptionWithAutoRefund(
+  input: unknown,
+  client?: TypedSupabaseClient,
+  serviceClient?: TypedSupabaseClient
+): Promise<CancelSubscriptionWithGatewayResult> {
+  const db = client ?? (await createServerSupabaseClient());
+  await authorize({ requiredRole: "admin", requireAdminAal2: true, client: db });
+
+  const cancelled = await cancelSubscriptionWithRefund(input, db);
+  if (cancelled.refund_paise <= 0) {
+    return cancelled;
+  }
+
+  const svc = serviceClient ?? createServiceRoleClient();
+  const ctx = await getRefundTargetContext(svc, {
+    targetType: "subscription",
+    targetId: cancelled.subscription_id,
+  });
+  if (!ctx || ctx.payment.payment_method !== "razorpay" || !ctx.payment.razorpay_payment_id) {
+    return cancelled;
+  }
+
+  const gatewayOutcome = await executeAdminRefund(
+    {
+      targetType: "subscription",
+      targetId: cancelled.subscription_id,
+      amountPaise: cancelled.refund_paise,
+      reasonCode: "customer_cancelled",
+      reasonNote: `Pro-rata subscription cancellation (${cancelled.subscription_number})`,
+      adminNotes: cancelled.admin_note,
+      idempotencyKey: `sub-cancel-rzp-${cancelled.subscription_id}`,
+    },
+    db,
+    svc
+  );
+
+  return {
+    ...cancelled,
+    gatewayRefund: {
+      refundId: gatewayOutcome.refundId,
+      providerRefundId: gatewayOutcome.providerRefundId,
+      status: gatewayOutcome.providerRefundStatus ?? gatewayOutcome.status,
+    },
+  };
+}

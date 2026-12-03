@@ -120,7 +120,7 @@ export function OrderDetailContent(props: OrderDetailContentProps) {
     <div>
       <div
         className={
-          canReorder && kitchen?.slug
+          (canReorder && kitchen?.slug) || Boolean(props.invoiceNumber)
             ? "mb-3 flex flex-wrap items-center justify-end gap-2 lg:mb-5 lg:justify-between"
             : "hidden lg:mb-5 lg:flex lg:items-center lg:justify-between"
         }
@@ -128,16 +128,23 @@ export function OrderDetailContent(props: OrderDetailContentProps) {
         <Button asChild variant="ghost" size="md" className="hidden px-2 lg:inline-flex">
           <Link href={routes.customer.orders}>← Your orders</Link>
         </Button>
-        {canReorder && kitchen?.slug ? (
-          <ReorderButton
-            kitchenSlug={kitchen.slug}
-            items={props.orderItems.map((item) => ({
-              menuItemId: item.menuItemId ?? item.id,
-              name: item.name,
-              quantity: item.quantity,
-            }))}
-          />
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {props.invoiceNumber ? (
+            <Button asChild variant="outline" size="md" className="min-h-[44px]">
+              <Link href={routes.customer.orderInvoice(props.orderId)}>View Tax Invoice</Link>
+            </Button>
+          ) : null}
+          {canReorder && kitchen?.slug ? (
+            <ReorderButton
+              kitchenSlug={kitchen.slug}
+              items={props.orderItems.map((item) => ({
+                menuItemId: item.menuItemId ?? item.id,
+                name: item.name,
+                quantity: item.quantity,
+              }))}
+            />
+          ) : null}
+        </div>
       </div>
 
       <div className="space-y-3 sm:space-y-5">

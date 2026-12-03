@@ -68,4 +68,3 @@ export function FailedWebhooksCard({ count, events }: FailedWebhooksCardProps) {
     </Card>
   );
 }
-

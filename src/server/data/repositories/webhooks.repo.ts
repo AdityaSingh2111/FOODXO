@@ -137,4 +137,3 @@ export async function listFailedWebhookEvents(
   if (error) throw mapPostgresError(error, "Unable to load failed webhook events.");
   return data ?? [];
 }
-

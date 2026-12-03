@@ -3,6 +3,7 @@
 import {
   CalendarCheck2,
   CreditCard,
+  Landmark,
   MapPin,
   MapPinned,
   RotateCcw,
@@ -186,6 +187,12 @@ export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
             <Link href={routes.admin.refunds}>
               <RotateCcw aria-hidden="true" className="size-4" />
               <span>Manual Refunds ({summary.pendingRefunds})</span>
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="md">
+            <Link href={routes.admin.payouts}>
+              <Landmark aria-hidden="true" className="size-4" />
+              <span>Chef Payouts</span>
             </Link>
           </Button>
           <Button asChild variant="outline" size="md">

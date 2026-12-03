@@ -100,4 +100,5 @@ export interface AdminCancellableSubscriptionView {
   readonly planName: string;
   readonly mealSlot: string;
   readonly serviceDays: string;
+  readonly paymentMethod?: string | undefined;
 }

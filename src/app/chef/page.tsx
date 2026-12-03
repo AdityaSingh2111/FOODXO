@@ -1,8 +1,17 @@
 // src/app/chef/page.tsx
 // Non-indexed Chef portal overview page with live order-acceptance toggle and operational counts.
-import { ChefHat } from "lucide-react";
+import { ChefHat, IndianRupee } from "lucide-react";
+import Link from "next/link";
 
-import { EmptyState } from "@/components/ui";
+import {
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+} from "@/components/ui";
 import { routes } from "@/config/routes";
 import { ChefKycUploader } from "@/features/chef/chef-kyc-uploader";
 import { ChefVerificationSummaryCard } from "@/features/chef/chef-verification-summary-card";
@@ -74,6 +83,28 @@ export default async function ChefOverviewPage() {
             activeSchedulesCount={schedules.length}
             pendingPlacedOrdersCount={placedCount}
           />
+        </section>
+
+        <section aria-labelledby="chef-earnings-card-heading">
+          <Card>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <CardTitle id="chef-earnings-card-heading" className="text-base">
+                  Earnings &amp; Payouts
+                </CardTitle>
+                <CardDescription>
+                  Review unsettled meal earnings, commission deductions, and bank UTR settlements.
+                </CardDescription>
+              </div>
+              <Button asChild variant="outline" size="lg" className="min-h-[48px]">
+                <Link href={routes.chef.payouts}>
+                  <IndianRupee aria-hidden="true" className="size-4" />
+                  <span>View Earnings &amp; Payouts</span>
+                </Link>
+              </Button>
+            </CardHeader>
+            <CardContent className="sr-only">Payout ledger navigation</CardContent>
+          </Card>
         </section>
 
         {kitchen.status === "approved" ? (

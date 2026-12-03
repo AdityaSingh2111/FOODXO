@@ -192,7 +192,13 @@ describe("Razorpay Webhooks (Raw Body, Signature & Idempotency)", () => {
       created_at: 17000001,
       payload: {
         payment: {
-          entity: { id: "pay_Rzp1", order_id: "order_Rzp1", amount: 42000, currency: "INR", fee: 990 },
+          entity: {
+            id: "pay_Rzp1",
+            order_id: "order_Rzp1",
+            amount: 42000,
+            currency: "INR",
+            fee: 990,
+          },
         },
       },
     });

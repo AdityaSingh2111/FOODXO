@@ -24,4 +24,3 @@ export async function POST(request: Request): Promise<NextResponse> {
     headers: { "Cache-Control": "no-store" },
   });
 }
-
