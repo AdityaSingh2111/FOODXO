@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { calculateOrderPricing } from "@/lib/domain/pricing.engine";
 import { AppError } from "@/lib/errors/app-error";
+import { computeHaversineKm } from "@/lib/location/location-cookie";
 import { isBeforeCutoff } from "@/lib/utils/time";
 import { idempotencyKeySchema, uuidSchema } from "@/lib/validation";
 import { authorize } from "@/server/auth/authorize";
@@ -17,7 +18,10 @@ import {
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { listCurrentUserAddresses } from "@/server/domains/identity/identity.service";
-import { listActiveKitchensByLocality } from "@/server/domains/kitchens/kitchens.service";
+import {
+  getApprovedKitchenById,
+  listActiveKitchensByLocality,
+} from "@/server/domains/kitchens/kitchens.service";
 import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
 
 import type { OrderPricingBreakdown } from "@/lib/domain/pricing.engine";
@@ -81,12 +85,33 @@ async function executePlaceManualUpiOrder(
     throw new AppError("FORBIDDEN", "Delivery address was not found for this account.");
   }
 
-  const activeKitchens = await listActiveKitchensByLocality(address.locality_id, db);
-  const kitchen = activeKitchens.find((candidate) => candidate.id === parsed.kitchenId);
+  const hasAddressCoords = address.latitude != null && address.longitude != null;
+  let kitchen;
+  if (hasAddressCoords && address.latitude !== null && address.longitude !== null) {
+    const candidate = await getApprovedKitchenById(parsed.kitchenId, db).catch(() => null);
+    if (candidate && candidate.status === "approved" && candidate.is_accepting_orders) {
+      if (candidate.latitude != null && candidate.longitude != null) {
+        const distanceKm = computeHaversineKm(
+          address.latitude,
+          address.longitude,
+          candidate.latitude,
+          candidate.longitude
+        );
+        if (distanceKm <= Number(candidate.delivery_radius_km)) {
+          kitchen = candidate;
+        }
+      } else if (candidate.locality_id === address.locality_id) {
+        kitchen = candidate;
+      }
+    }
+  } else {
+    const activeKitchens = await listActiveKitchensByLocality(address.locality_id, db);
+    kitchen = activeKitchens.find((candidate) => candidate.id === parsed.kitchenId);
+  }
   if (!kitchen) {
     throw new AppError(
       "VALIDATION_ERROR",
-      "Selected kitchen is inactive, not accepting orders, or does not serve this address locality."
+      "Selected kitchen is inactive, not accepting orders, or outside delivery range for this address."
     );
   }
 

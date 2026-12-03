@@ -48,6 +48,7 @@ export interface CreateR2PresignedPutUrlParams {
   readonly objectKey: string;
   readonly contentType: string;
   readonly fileSizeBytes: number;
+  readonly cacheControl?: string | undefined;
   readonly expiresInSeconds?: number | undefined;
   readonly allowedMimeTypes?: readonly string[] | undefined;
   readonly maxSizeBytes?: number | undefined;
@@ -63,5 +64,6 @@ export interface R2PresignedPutUrlResult {
   readonly signedHeaders: {
     readonly "content-type": string;
     readonly "content-length": string;
+    readonly "cache-control"?: string | undefined;
   };
 }

@@ -1,6 +1,7 @@
 // tests/unit/chef-verification.test.ts
 // Unit tests for staged chef verification updates, AAL2 admin approval/rejection, and cover upload gating.
 
+import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -201,12 +202,18 @@ describe("Staged Chef Verification & Cover Photo Approval Enforcement", () => {
       updateChefKitchenCoverImage("https://evil.test/a.jpg", {} as never)
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
 
-    const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0x00, 0x02, 0xff, 0xd9]);
+    const jpegBytes = new Uint8Array(
+      await sharp({
+        create: { width: 64, height: 64, channels: 3, background: { r: 220, g: 130, b: 60 } },
+      })
+        .jpeg({ quality: 82 })
+        .toBuffer()
+    );
     const uploaded = await uploadChefKitchenCoverBytes(jpegBytes, {} as never);
     expect(uploaded.ok).toBe(true);
     if (uploaded.ok) {
       expect(uploaded.pendingApproval).toBe(true);
-      expect(uploaded.objectKey).toMatch(new RegExp(`^kyc/${USER_ID}/kitchen_photo/.+\\.jpg$`));
+      expect(uploaded.objectKey).toMatch(new RegExp(`^kyc/${USER_ID}/kitchen_photo/.+\\.webp$`));
       expect(submitMock).toHaveBeenCalledWith(
         { kitchenPhotoKey: uploaded.objectKey, publishKitchenPhoto: true },
         expect.anything()

@@ -37,12 +37,14 @@ export interface SignR2PutParams {
   readonly safeKey: string;
   readonly normalizedContentType: string;
   readonly fileSizeBytes: number;
+  readonly cacheControl?: string | undefined;
   readonly expiresInSeconds: number;
   readonly now: Date;
 }
 
 /**
- * Generates an AWS4-HMAC-SHA256 presigned `PUT` URL bound to `host`, `content-type`, and `content-length`.
+ * Generates an AWS4-HMAC-SHA256 presigned `PUT` URL bound to `host`, `content-type`, `content-length`,
+ * and optional `cache-control`.
  */
 export function signR2PresignedPutUrl(params: SignR2PutParams): string {
   const region = "auto";
@@ -50,7 +52,10 @@ export function signR2PresignedPutUrl(params: SignR2PutParams): string {
   const host = `${params.accountId}.r2.cloudflarestorage.com`;
   const { amzDate, dateStamp } = formatAmzDate(params.now);
   const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
-  const signedHeaders = "content-length;content-type;host";
+  const cleanCacheControl = params.cacheControl?.trim();
+  const signedHeaders = cleanCacheControl
+    ? "cache-control;content-length;content-type;host"
+    : "content-length;content-type;host";
 
   const encodedPath = [
     encodeRfc3986(params.bucketName),
@@ -71,11 +76,13 @@ export function signR2PresignedPutUrl(params: SignR2PutParams): string {
     .map(([key, value]) => `${encodeRfc3986(key)}=${encodeRfc3986(value)}`)
     .join("&");
 
-  const canonicalHeaders = [
+  const headerLines = [
+    ...(cleanCacheControl ? [`cache-control:${cleanCacheControl}`] : []),
     `content-length:${String(params.fileSizeBytes)}`,
     `content-type:${params.normalizedContentType}`,
     `host:${host}`,
-  ].join("\n");
+  ];
+  const canonicalHeaders = headerLines.join("\n");
 
   const canonicalRequest = [
     "PUT",

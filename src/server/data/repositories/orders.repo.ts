@@ -25,7 +25,7 @@ export interface ReserveAndCreateOrderInput {
 const reserveAndCreateOrderSchema = z.object({
   order_id: z.string(),
   order_number: z.string(),
-  invoice_number: z.string(),
+  invoice_number: z.string().nullable(),
   status: z.string(),
   payment_id: z.string(),
   payment_status: z.string(),

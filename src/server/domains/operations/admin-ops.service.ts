@@ -25,6 +25,7 @@ import {
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 
 import { buildDemandRadarReport, mapChefApplicationToQueueItem } from "./admin-ops.mappers";
+import { recordKycDocumentAccessAudit } from "./kyc-audit";
 
 import type {
   AdminOpsCommandSummary,
@@ -76,14 +77,25 @@ export async function getAdminOpsCommandSummary(
 
 /** Lists chef KYC onboarding applications with presigned R2 preview links when configured. */
 export async function listPartnerKycQueue(
-  client?: TypedSupabaseClient
+  client?: TypedSupabaseClient,
+  auditClient?: TypedSupabaseClient
 ): Promise<PartnerKycQueueResponse> {
   const db = client ?? (await createServerSupabaseClient());
-  await authorize({ requiredRole: "admin", client: db });
+  const actor = await authorize({ requiredRole: "admin", client: db });
 
   const storageConfigured = isR2StorageConfigured();
   const rows = await listAdminChefApplications(db);
   const applications = rows.map((row) => mapChefApplicationToQueueItem(row, storageConfigured));
+
+  await recordKycDocumentAccessAudit({
+    actorId: actor?.userId ?? null,
+    entityType: "chef_applications",
+    targets: applications.map((application) => ({
+      entityId: application.id,
+      slots: application.documents.filter((doc) => doc.previewUrl !== null).map((doc) => doc.slot),
+    })),
+    auditClient,
+  });
 
   return { storageConfigured, applications };
 }

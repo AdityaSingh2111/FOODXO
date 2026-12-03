@@ -1,31 +1,23 @@
 // src/server/adapters/storage/kitchen-cover-storage.ts
-// Server-only helper for sanitizing, uploading, and promoting verified kitchen cover images
-// into public R2 storage under kitchens/<kitchenId>/cover/<uuid>.<ext>.
+// Server-only helper for sanitizing via sharp (WebP), stripping EXIF/GPS, and promoting cover images
+// into public R2 storage under kitchens/<kitchenId>/cover/<uuid>.webp with immutable CDN caching.
 import "server-only";
 
 import { randomUUID } from "node:crypto";
 
 import { kitchenCoverUrlSchema, uuidSchema } from "@/lib/validation";
 
-import { stripImageMetadata, verifyKycMagicBytes } from "./kyc-upload-security";
+import { PUBLIC_IMMUTABLE_CACHE_CONTROL, sanitizeAndOptimizeImage } from "./image-sanitizer";
 import { isR2StorageConfigured, tryCreateR2PresignedGetUrl } from "./r2-read.adapter";
 import {
-  assertAllowedUploadSpec,
   assertSafeObjectKey,
   buildPublicR2ObjectUrl,
   createR2PresignedPutUrl,
   DEFAULT_R2_PRESIGN_EXPIRES_SECONDS,
-  DISH_PHOTO_ALLOWED_MIME_TYPES,
   MAX_DISH_PHOTO_BYTES,
 } from "./r2.adapter";
 
-import type { DishPhotoMimeType } from "./r2.adapter";
-
-const COVER_EXTENSION_BY_MIME: Readonly<Record<DishPhotoMimeType, string>> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-};
+const COVER_MAX_EDGE_PX = 1200;
 
 export type KitchenCoverUploadFailureReason =
   "INVALID_FILE" | "NOT_CONFIGURED" | "PUBLIC_URL_MISSING" | "STORAGE_UNREACHABLE";
@@ -43,20 +35,10 @@ function logCoverStorageEvent(
   }
 }
 
-/** Generates a public immutable object key for a kitchen workspace cover image. */
-export function buildKitchenCoverObjectKey(
-  kitchenId: string,
-  contentType: DishPhotoMimeType
-): string {
+/** Generates a public immutable object key for a WebP kitchen workspace cover image. */
+export function buildKitchenCoverObjectKey(kitchenId: string): string {
   const validKitchenId = uuidSchema.parse(kitchenId);
-  const { normalizedContentType } = assertAllowedUploadSpec({
-    contentType,
-    fileSizeBytes: 1,
-    allowedMimeTypes: DISH_PHOTO_ALLOWED_MIME_TYPES,
-    maxSizeBytes: MAX_DISH_PHOTO_BYTES,
-  });
-  const ext = COVER_EXTENSION_BY_MIME[normalizedContentType as DishPhotoMimeType];
-  return assertSafeObjectKey(`kitchens/${validKitchenId}/cover/${randomUUID()}.${ext}`);
+  return assertSafeObjectKey(`kitchens/${validKitchenId}/cover/${randomUUID()}.webp`);
 }
 
 /** Returns a validated public HTTPS URL only when public R2 CDN base URL is configured. */
@@ -75,8 +57,8 @@ export function resolveValidatedPublicCoverUrl(
 }
 
 /**
- * Verifies magic bytes, strips all EXIF/XMP/GPS metadata, checks public HTTPS CDN availability,
- * and uploads sanitized image bytes server-to-R2 into `kitchens/<kitchenId>/cover/<uuid>.<ext>`.
+ * Validates image binary & dimensions via `sharp`, strips ALL EXIF/XMP/GPS metadata, converts
+ * to WebP (`<= 1200px`), and uploads server-to-R2 into `kitchens/<kitchenId>/cover/<uuid>.webp`.
  */
 export async function uploadSanitizedKitchenCoverToR2(input: {
   readonly kitchenId: string;
@@ -86,12 +68,10 @@ export async function uploadSanitizedKitchenCoverToR2(input: {
     return { ok: false, reasonCode: "INVALID_FILE" };
   }
 
-  const verifiedMime = verifyKycMagicBytes(input.bytes);
-  if (
-    verifiedMime !== "image/jpeg" &&
-    verifiedMime !== "image/png" &&
-    verifiedMime !== "image/webp"
-  ) {
+  let optimized: Awaited<ReturnType<typeof sanitizeAndOptimizeImage>>;
+  try {
+    optimized = await sanitizeAndOptimizeImage(input.bytes, { maxEdge: COVER_MAX_EDGE_PX });
+  } catch {
     return { ok: false, reasonCode: "INVALID_FILE" };
   }
 
@@ -100,8 +80,7 @@ export async function uploadSanitizedKitchenCoverToR2(input: {
     return { ok: false, reasonCode: "NOT_CONFIGURED" };
   }
 
-  const sanitizedBytes = stripImageMetadata(input.bytes, verifiedMime);
-  const objectKey = buildKitchenCoverObjectKey(input.kitchenId, verifiedMime);
+  const objectKey = buildKitchenCoverObjectKey(input.kitchenId);
   const publicUrl = resolveValidatedPublicCoverUrl(objectKey);
   if (!publicUrl) {
     logCoverStorageEvent("kitchen_cover_upload_skipped", { reasonCode: "PUBLIC_URL_MISSING" });
@@ -110,27 +89,28 @@ export async function uploadSanitizedKitchenCoverToR2(input: {
 
   let uploadUrl: string;
   try {
-    const presigned = createR2PresignedPutUrl({
+    uploadUrl = createR2PresignedPutUrl({
       objectKey,
-      contentType: verifiedMime,
-      fileSizeBytes: sanitizedBytes.byteLength,
-      allowedMimeTypes: DISH_PHOTO_ALLOWED_MIME_TYPES,
+      contentType: optimized.contentType,
+      fileSizeBytes: optimized.buffer.byteLength,
+      cacheControl: PUBLIC_IMMUTABLE_CACHE_CONTROL,
+      allowedMimeTypes: ["image/webp"],
       maxSizeBytes: MAX_DISH_PHOTO_BYTES,
       expiresInSeconds: DEFAULT_R2_PRESIGN_EXPIRES_SECONDS,
-    });
-    uploadUrl = presigned.uploadUrl;
+    }).uploadUrl;
   } catch {
     logCoverStorageEvent("kitchen_cover_upload_failed", { reasonCode: "NOT_CONFIGURED" });
     return { ok: false, reasonCode: "NOT_CONFIGURED" };
   }
 
   try {
-    const bodyCopy = new Uint8Array(sanitizedBytes);
+    const bodyCopy = new Uint8Array(optimized.buffer);
     const putRes = await fetch(uploadUrl, {
       method: "PUT",
       headers: {
-        "Content-Type": verifiedMime,
+        "Content-Type": optimized.contentType,
         "Content-Length": String(bodyCopy.byteLength),
+        "Cache-Control": PUBLIC_IMMUTABLE_CACHE_CONTROL,
       },
       body: bodyCopy,
     });
@@ -149,8 +129,8 @@ export async function uploadSanitizedKitchenCoverToR2(input: {
 }
 
 /**
- * Safely copies an approved applicant's private `kyc/` kitchen photo into public `kitchens/<id>/cover/`
- * while re-running `stripImageMetadata()`. Wrapped in a non-blocking try/catch: never throws.
+ * Safely copies an approved applicant's private `kyc/` kitchen photo into public
+ * `kitchens/<id>/cover/` while running `sanitizeAndOptimizeImage()`. Never throws.
  */
 export async function promotePrivateKycPhotoToPublicCover(input: {
   readonly sourceKey: string;
@@ -158,16 +138,11 @@ export async function promotePrivateKycPhotoToPublicCover(input: {
 }): Promise<string | null> {
   try {
     const safeSourceKey = assertSafeObjectKey(input.sourceKey);
-    if (!safeSourceKey.startsWith("kyc/")) {
-      return null;
-    }
-    if (!isR2StorageConfigured()) {
+    if (!safeSourceKey.startsWith("kyc/") || !isR2StorageConfigured()) {
       return null;
     }
     const signedGetUrl = tryCreateR2PresignedGetUrl(safeSourceKey, 120);
-    if (!signedGetUrl) {
-      return null;
-    }
+    if (!signedGetUrl) return null;
 
     const fetchRes = await fetch(signedGetUrl, { cache: "no-store" });
     if (!fetchRes.ok) {

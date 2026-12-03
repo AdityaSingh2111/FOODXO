@@ -6,17 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  Input,
-  toast,
-} from "@/components/ui";
+import { Button, Card, CardContent, CardFooter, toast } from "@/components/ui";
 import { routes } from "@/config/routes";
 import {
   AuthCardFrame,
@@ -25,25 +15,16 @@ import {
 } from "@/features/auth/auth-card-header";
 import { mapAuthErrorMessage } from "@/features/auth/auth-errors";
 import { extractAuthFieldErrors, signupFormSchema } from "@/features/auth/auth-schemas";
-import { PasswordInput } from "@/features/auth/password-input";
+import { SignupConfirmationView, SignupFormInputs } from "@/features/auth/signup-fields";
 import { PolicyConsentLinks } from "@/features/policies/policy-consent-links";
 import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 
+import type { SignupFieldErrors, SignupFieldName } from "@/features/auth/signup-fields";
+
 export interface SignupFormProps {
   /** Candidate relative destination URL propagated through PKCE / OAuth callbacks. */
   nextPath?: string | undefined;
-}
-
-type SignupFieldErrors = Partial<Record<"fullName" | "email" | "password", string | undefined>>;
-
-function FieldError({ id, message }: { id: string; message?: string | undefined }) {
-  if (!message) return null;
-  return (
-    <p id={id} role="alert" className="text-error text-xs font-medium">
-      {message}
-    </p>
-  );
 }
 
 /**
@@ -70,7 +51,7 @@ export function SignupForm({ nextPath }: SignupFormProps) {
       ? `${routes.auth.login}?next=${encodeURIComponent(safeNext)}`
       : routes.auth.login;
 
-  function validateFieldOnBlur(field: "fullName" | "email" | "password", value: string) {
+  function validateFieldOnBlur(field: SignupFieldName, value: string) {
     if (!value && !fieldErrors[field]) {
       return;
     }
@@ -79,6 +60,16 @@ export function SignupForm({ nextPath }: SignupFormProps) {
       ...prev,
       [field]: check.success ? undefined : check.error.issues[0]?.message,
     }));
+  }
+
+  function handleFieldChange(field: SignupFieldName, value: string) {
+    if (field === "fullName") setFullName(value);
+    if (field === "email") setEmail(value);
+    if (field === "password") setPassword(value);
+    if (formError) setFormError(null);
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -90,13 +81,9 @@ export function SignupForm({ nextPath }: SignupFormProps) {
     if (!parsed.success) {
       const nextErrors = extractAuthFieldErrors(parsed.error, ["fullName", "email", "password"]);
       setFieldErrors(nextErrors);
-      if (nextErrors.fullName) {
-        fullNameRef.current?.focus();
-      } else if (nextErrors.email) {
-        emailRef.current?.focus();
-      } else if (nextErrors.password) {
-        passwordRef.current?.focus();
-      }
+      if (nextErrors.fullName) fullNameRef.current?.focus();
+      else if (nextErrors.email) emailRef.current?.focus();
+      else if (nextErrors.password) passwordRef.current?.focus();
       return;
     }
 
@@ -137,28 +124,7 @@ export function SignupForm({ nextPath }: SignupFormProps) {
   }
 
   if (confirmationEmail) {
-    return (
-      <AuthCardFrame>
-        <Card className="overflow-hidden shadow-md">
-          <CardHeader>
-            <CardTitle className="text-xl sm:text-2xl">Check your email</CardTitle>
-            <CardDescription>
-              We sent a verification link to{" "}
-              <span className="text-text-primary font-medium">{confirmationEmail}</span>.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="text-text-secondary space-y-4 text-sm">
-            <p>
-              Open the verification link in your inbox (or spam folder) to activate your account and
-              sign in automatically.
-            </p>
-            <Button asChild size="lg" className="w-full">
-              <Link href={loginHref}>Return to sign in</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </AuthCardFrame>
-    );
+    return <SignupConfirmationView confirmationEmail={confirmationEmail} loginHref={loginHref} />;
   }
 
   return (
@@ -170,99 +136,17 @@ export function SignupForm({ nextPath }: SignupFormProps) {
           <CardContent className="space-y-4 pt-4">
             <AuthFormErrorAlert message={formError} />
 
-            <div className="space-y-1.5">
-              <label htmlFor="signup-name" className="text-text-primary block text-sm font-medium">
-                Full name
-              </label>
-              <Input
-                ref={fullNameRef}
-                id="signup-name"
-                name="fullName"
-                type="text"
-                autoComplete="name"
-                autoCapitalize="words"
-                value={fullName}
-                onChange={(event) => {
-                  setFullName(event.target.value);
-                  if (formError) setFormError(null);
-                  if (fieldErrors.fullName) {
-                    setFieldErrors((prev) => ({ ...prev, fullName: undefined }));
-                  }
-                }}
-                onBlur={() => validateFieldOnBlur("fullName", fullName)}
-                error={Boolean(fieldErrors.fullName)}
-                aria-describedby={fieldErrors.fullName ? "signup-name-error" : undefined}
-                placeholder="Asha Kulkarni"
-              />
-              <FieldError id="signup-name-error" message={fieldErrors.fullName} />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="signup-email" className="text-text-primary block text-sm font-medium">
-                Email address
-              </label>
-              <Input
-                ref={emailRef}
-                id="signup-email"
-                name="email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                  if (formError) setFormError(null);
-                  if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
-                }}
-                onBlur={() => validateFieldOnBlur("email", email)}
-                error={Boolean(fieldErrors.email)}
-                aria-describedby={fieldErrors.email ? "signup-email-error" : undefined}
-                placeholder="you@example.com"
-              />
-              <FieldError id="signup-email-error" message={fieldErrors.email} />
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="signup-password"
-                className="text-text-primary block text-sm font-medium"
-              >
-                Password
-              </label>
-              <PasswordInput
-                ref={passwordRef}
-                id="signup-password"
-                name="password"
-                autoComplete="new-password"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                value={password}
-                onChange={(event) => {
-                  setPassword(event.target.value);
-                  if (formError) setFormError(null);
-                  if (fieldErrors.password) {
-                    setFieldErrors((prev) => ({ ...prev, password: undefined }));
-                  }
-                }}
-                onBlur={() => validateFieldOnBlur("password", password)}
-                error={Boolean(fieldErrors.password)}
-                aria-describedby={
-                  fieldErrors.password ? "signup-password-error" : "signup-password-hint"
-                }
-                placeholder="At least 8 characters"
-              />
-              {fieldErrors.password ? (
-                <FieldError id="signup-password-error" message={fieldErrors.password} />
-              ) : (
-                <p id="signup-password-hint" className="text-text-tertiary text-xs">
-                  Minimum 8 characters.
-                </p>
-              )}
-            </div>
+            <SignupFormInputs
+              fullName={fullName}
+              email={email}
+              password={password}
+              fieldErrors={fieldErrors}
+              fullNameRef={fullNameRef}
+              emailRef={emailRef}
+              passwordRef={passwordRef}
+              onChangeField={handleFieldChange}
+              onBlurField={validateFieldOnBlur}
+            />
 
             <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full">
               {isSubmitting ? "Creating account..." : "Create account"}

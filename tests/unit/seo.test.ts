@@ -3,6 +3,37 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
+vi.mock("@/server/domains/kitchens/kitchens.service", () => ({
+  getActiveKitchenBySlug: vi.fn().mockResolvedValue({
+    id: "k-1",
+    slug: "spice-hearth",
+    display_name: "Spice Hearth",
+    description: "Slow-simmered homestyle thalis.",
+    locality_id: "loc-1",
+    is_pure_veg: true,
+    cover_image_url: "https://media.foodxo.in/kitchens/k-1/cover/cover.jpg",
+  }),
+}));
+vi.mock("@/server/domains/catalog/catalog.service", () => ({
+  listPublishedKitchenSchedulesWithItems: vi.fn().mockResolvedValue([
+    {
+      menu_schedule_items: [
+        {
+          menu_items: { is_active: true, photo_url: "https://media.foodxo.in/kyc/u1/bad.jpg" },
+        },
+      ],
+    },
+  ]),
+}));
+vi.mock("@/server/domains/localities/localities.service", () => ({
+  listActiveLocalities: vi.fn().mockResolvedValue([{ id: "loc-1", name: "Indiranagar" }]),
+}));
+
+import { metadata as adminLayoutMetadata } from "@/app/admin/layout";
+import { metadata as authLayoutMetadata } from "@/app/auth/layout";
+import { metadata as chefLayoutMetadata } from "@/app/chef/layout";
+import { generateMetadata as generateKitchenMetadata } from "@/app/kitchens/[slug]/page";
 import robots from "@/app/robots";
 import { brandConfig } from "@/config/brand";
 import { buildPageMetadata } from "@/lib/seo/metadata";
@@ -74,6 +105,10 @@ describe("Central SEO metadata and robots", () => {
 });
 
 describe("JSON-LD structured data & XSS safety", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("builds FoodEstablishment, MenuItem with INR price from paise, and BreadcrumbList", () => {
     const kitchen = buildKitchenJsonLd({
       name: "Annapurna Home Kitchen",
@@ -137,37 +172,10 @@ describe("JSON-LD structured data & XSS safety", () => {
   it("sets canonical, OG/Twitter images (blocking /kyc/ paths), and layout noindex on portals", async () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "");
-    vi.resetModules();
 
-    vi.doMock("server-only", () => ({}));
-    vi.doMock("@/server/domains/kitchens/kitchens.service", () => ({
-      getActiveKitchenBySlug: vi.fn().mockResolvedValue({
-        id: "k-1",
-        slug: "spice-hearth",
-        display_name: "Spice Hearth",
-        description: "Slow-simmered homestyle thalis.",
-        locality_id: "loc-1",
-        is_pure_veg: true,
-        cover_image_url: "https://media.foodxo.in/kitchens/k-1/cover/cover.jpg",
-      }),
-    }));
-    vi.doMock("@/server/domains/catalog/catalog.service", () => ({
-      listPublishedKitchenSchedulesWithItems: vi.fn().mockResolvedValue([
-        {
-          menu_schedule_items: [
-            {
-              menu_items: { is_active: true, photo_url: "https://media.foodxo.in/kyc/u1/bad.jpg" },
-            },
-          ],
-        },
-      ]),
-    }));
-    vi.doMock("@/server/domains/localities/localities.service", () => ({
-      listActiveLocalities: vi.fn().mockResolvedValue([{ id: "loc-1", name: "Indiranagar" }]),
-    }));
-
-    const { generateMetadata } = await import("@/app/kitchens/[slug]/page");
-    const meta = await generateMetadata({ params: Promise.resolve({ slug: "spice-hearth" }) });
+    const meta = await generateKitchenMetadata({
+      params: Promise.resolve({ slug: "spice-hearth" }),
+    });
     expect(meta.alternates?.canonical).toBe("https://foodxo.in/kitchens/spice-hearth");
     expect(meta.description).toContain("Pure Veg");
     expect(meta.description).toContain("Indiranagar");
@@ -175,11 +183,8 @@ describe("JSON-LD structured data & XSS safety", () => {
       expect.objectContaining({ url: "https://media.foodxo.in/kitchens/k-1/cover/cover.jpg" }),
     ]);
 
-    const authLayout = await import("@/app/auth/layout");
-    const chefLayout = await import("@/app/chef/layout");
-    const adminLayout = await import("@/app/admin/layout");
-    expect(authLayout.metadata.robots).toEqual({ index: false, follow: false });
-    expect(chefLayout.metadata.robots).toEqual({ index: false, follow: false });
-    expect(adminLayout.metadata.robots).toEqual({ index: false, follow: false });
+    expect(authLayoutMetadata.robots).toEqual({ index: false, follow: false });
+    expect(chefLayoutMetadata.robots).toEqual({ index: false, follow: false });
+    expect(adminLayoutMetadata.robots).toEqual({ index: false, follow: false });
   });
 });

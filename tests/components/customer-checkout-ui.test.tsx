@@ -73,7 +73,7 @@ describe("Prompt 08 CheckoutFlow UI", () => {
         data: {
           order_id: ORDER_UUID,
           order_number: "ORD-2026-0101",
-          invoice_number: "INV-2026-0101",
+          invoice_number: null,
           status: "awaiting_payment",
           payment_id: PAYMENT_UUID,
           payment_status: "initiated",

@@ -72,8 +72,10 @@ export const routes = {
   },
   api: {
     health: "/api/health",
-    cronExpiry: "/api/cron/expiry",
+    cronExpiry: "/api/cron/expire-orders",
     chefCoverUpload: "/api/chef/cover-upload",
+    chefDishPhotoUpload: "/api/chef/dish-photo-upload",
+    partnerKycUpload: "/api/partner/kyc-upload",
     locationReverse: "/api/location/reverse",
     locationSearch: "/api/location/search",
     paymentWebhook: (provider: string): string => `/api/webhooks/payments/${safeSegment(provider)}`,

@@ -6,8 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
-const { requestUploadMock, submitUpdateMock, upsertSubMock } = vi.hoisted(() => ({
-  requestUploadMock: vi.fn(),
+const { submitUpdateMock, upsertSubMock } = vi.hoisted(() => ({
   submitUpdateMock: vi.fn(),
   upsertSubMock: vi.fn(),
 }));
@@ -21,9 +20,6 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
-}));
-vi.mock("@/server/actions/partner.actions", () => ({
-  requestPartnerKycUploadUrlAction: requestUploadMock,
 }));
 vi.mock("@/server/actions/chef-profile.actions", () => ({
   submitChefVerificationUpdateAction: submitUpdateMock,
@@ -150,16 +146,6 @@ describe("Home Kitchen Workspace Photo, VerifiedChefBadge & Controls", () => {
   });
 
   it("consolidates /chef verification entry and stages workspace photos via submitChefVerificationUpdateAction", async () => {
-    requestUploadMock.mockResolvedValue({
-      ok: true,
-      data: {
-        configured: true,
-        storageUnavailable: false,
-        uploadUrl: "https://r2.test/kyc/u1/kitchen_photo/photo.jpg?sig=1",
-        objectKey: "kyc/u1/kitchen_photo/photo.jpg",
-        expiresInSeconds: 120,
-      },
-    });
     submitUpdateMock.mockResolvedValue({
       ok: true,
       data: {
@@ -181,7 +167,15 @@ describe("Home Kitchen Workspace Photo, VerifiedChefBadge & Controls", () => {
         updatedAt: "2026-12-02T00:00:00.000Z",
       },
     });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ ok: true, objectKey: "kyc/u1/kitchen_photo/photo.jpg" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+    );
 
     const { container } = render(
       <main className="space-y-4">

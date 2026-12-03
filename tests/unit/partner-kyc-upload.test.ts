@@ -1,6 +1,7 @@
 // tests/unit/partner-kyc-upload.test.ts
-// Unit tests for mobile KYC MIME normalization, magic-byte & EXIF stripping, R2 presign, and server relay.
+// Unit tests for mobile KYC MIME normalization, magic-byte & EXIF stripping, and server relay uploads.
 
+import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -19,7 +20,17 @@ const VALID_USER = {
   aal: "aal1" as const,
 };
 
-describe("Partner KYC MIME normalization, magic bytes & EXIF stripping", () => {
+async function createSampleJpegWithExif(): Promise<Uint8Array> {
+  const buf = await sharp({
+    create: { width: 64, height: 64, channels: 3, background: { r: 210, g: 90, b: 40 } },
+  })
+    .jpeg({ quality: 82 })
+    .withExif({ IFD0: { Make: "TestPhoneCam", Model: "GPS-1" } })
+    .toBuffer();
+  return new Uint8Array(buf);
+}
+
+describe("Partner KYC MIME normalization, magic bytes & server relay", () => {
   beforeEach(() => {
     vi.unstubAllEnvs();
     vi.resetModules();
@@ -58,8 +69,7 @@ describe("Partner KYC MIME normalization, magic bytes & EXIF stripping", () => {
     expect(verifyKycMagicBytes(new TextEncoder().encode("<html>bad</html>"))).toBeNull();
   });
 
-  it("strips JPEG APP1 EXIF/GPS and PNG eXIf/tEXt chunks while keeping image payload intact", () => {
-    // SOI + APP1 (length 6: "Exif") + SOS + payload
+  it("strips JPEG APP1 EXIF/GPS and PNG eXIf/tEXt chunks at byte level", () => {
     const jpegWithExif = new Uint8Array([
       0xff, 0xd8, 0xff, 0xe1, 0x00, 0x06, 0x45, 0x78, 0x69, 0x66, 0xff, 0xda, 0x00, 0x04, 0x11,
       0x22, 0xff, 0xd9,
@@ -69,7 +79,6 @@ describe("Partner KYC MIME normalization, magic bytes & EXIF stripping", () => {
       0xff, 0xd8, 0xff, 0xda, 0x00, 0x04, 0x11, 0x22, 0xff, 0xd9,
     ]);
 
-    // PNG signature + tEXt chunk (len 4) + IEND chunk (len 0)
     const pngWithText = new Uint8Array([
       0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x04, 0x74, 0x45, 0x58,
       0x74, 0x47, 0x50, 0x53, 0x31, 0, 0, 0, 0, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0,
@@ -80,7 +89,7 @@ describe("Partner KYC MIME normalization, magic bytes & EXIF stripping", () => {
     expect(new TextDecoder().decode(strippedPng.subarray(12, 16))).toBe("IEND");
   });
 
-  it("returns storageUnavailable: true without leaking secrets when R2 is unconfigured or invalid", async () => {
+  it("returns storageUnavailable without leaking secrets when R2 is unconfigured or invalid", async () => {
     vi.stubEnv("R2_ACCOUNT_ID", "");
     vi.stubEnv("CLOUDFLARE_R2_ACCOUNT_ID", "");
     const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
@@ -91,21 +100,20 @@ describe("Partner KYC MIME normalization, magic bytes & EXIF stripping", () => {
       createServerSupabaseClient: vi.fn().mockResolvedValue({}),
     }));
 
-    const { isPartnerKycStorageConfigured, requestPartnerKycUploadUrl } =
+    const { isPartnerKycStorageConfigured } =
       await import("@/server/domains/kitchens/partner-onboarding.service");
+    const { uploadPartnerKycDocumentViaServer } =
+      await import("@/server/domains/kitchens/partner-kyc-upload.service");
 
     expect(isPartnerKycStorageConfigured()).toBe(false);
-    const res = await requestPartnerKycUploadUrl({
+    const jpegBytes = await createSampleJpegWithExif();
+    const res = await uploadPartnerKycDocumentViaServer({
       documentType: "fssai_certificate",
-      contentType: "image/jpeg",
-      fileSizeBytes: 120_000,
+      bytes: jpegBytes,
     });
     expect(res).toEqual({
-      configured: false,
+      ok: false,
       storageUnavailable: true,
-      uploadUrl: null,
-      objectKey: null,
-      expiresInSeconds: 0,
       reasonCode: "NOT_CONFIGURED",
     });
 
@@ -113,17 +121,20 @@ describe("Partner KYC MIME normalization, magic bytes & EXIF stripping", () => {
     vi.stubEnv("R2_ACCESS_KEY_ID", "super-secret-access-key");
     vi.stubEnv("R2_SECRET_ACCESS_KEY", "super-secret-token-value");
     vi.stubEnv("R2_BUCKET_NAME", "INVALID_BUCKET");
-    const invalidRes = await requestPartnerKycUploadUrl({
+    const invalidRes = await uploadPartnerKycDocumentViaServer({
       documentType: "identity_proof",
-      contentType: "image/png",
-      fileSizeBytes: 85_000,
+      bytes: jpegBytes,
     });
-    expect(invalidRes.storageUnavailable).toBe(true);
+    expect(invalidRes.ok).toBe(false);
+    if (!invalidRes.ok) {
+      expect(invalidRes.storageUnavailable).toBe(true);
+      expect(["NOT_CONFIGURED", "INVALID_CONFIG"]).toContain(invalidRes.reasonCode);
+    }
     const logged = stderrSpy.mock.calls.map((c) => String(c[0])).join("\n");
     expect(logged).not.toContain("super-secret-access-key");
   });
 
-  it("uploads sanitized bytes via server relay when R2 is reachable and falls back cleanly on 403", async () => {
+  it("strips EXIF, converts to WebP via sharp, uploads via relay, and falls back on 403", async () => {
     vi.stubEnv("R2_ACCOUNT_ID", "abc12345def67890");
     vi.stubEnv("R2_ACCESS_KEY_ID", "valid-access-key");
     vi.stubEnv("R2_SECRET_ACCESS_KEY", "valid-secret-key-0123456789");
@@ -135,9 +146,13 @@ describe("Partner KYC MIME normalization, magic bytes & EXIF stripping", () => {
     vi.doMock("@/server/data/supabase/server", () => ({
       createServerSupabaseClient: vi.fn().mockResolvedValue({}),
     }));
+    let uploadedPayload: Uint8Array | null = null;
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockImplementationOnce(async (_url: string | URL | Request, init?: RequestInit) => {
+        uploadedPayload = init?.body as Uint8Array;
+        return new Response(null, { status: 200 });
+      })
       .mockResolvedValueOnce(new Response(null, { status: 403 }));
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(process.stderr, "write").mockImplementation(() => true);
@@ -145,7 +160,7 @@ describe("Partner KYC MIME normalization, magic bytes & EXIF stripping", () => {
     const { uploadPartnerKycDocumentViaServer } =
       await import("@/server/domains/kitchens/partner-kyc-upload.service");
 
-    const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0x00, 0x02, 0xff, 0xd9]);
+    const jpegBytes = await createSampleJpegWithExif();
     const okRes = await uploadPartnerKycDocumentViaServer({
       documentType: "kitchen_photo",
       bytes: jpegBytes,
@@ -153,9 +168,13 @@ describe("Partner KYC MIME normalization, magic bytes & EXIF stripping", () => {
     expect(okRes.ok).toBe(true);
     if (okRes.ok) {
       expect(okRes.objectKey).toMatch(
-        /^kyc\/55555555-5555-4555-8555-555555555555\/kitchen_photo\/.+\.jpg$/
+        /^kyc\/55555555-5555-4555-8555-555555555555\/kitchen_photo\/.+\.webp$/
       );
     }
+    expect(uploadedPayload).not.toBeNull();
+    const meta = await sharp(uploadedPayload!).metadata();
+    expect(meta.format).toBe("webp");
+    expect(meta.exif).toBeUndefined();
 
     const r2BlockedRes = await uploadPartnerKycDocumentViaServer({
       documentType: "kitchen_photo",

@@ -1,6 +1,7 @@
 // tests/unit/kitchen-cover-photo.test.ts
 // Unit tests for kitchen cover photo sanitization, promotion on approval, public HTTPS guardrails, and discovery priority.
 
+import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -66,12 +67,16 @@ describe("Kitchen Cover Photo Promotion & Discovery Priority", () => {
     );
   });
 
-  it("strips JPEG EXIF metadata and promotes kyc kitchen photo into kitchens/<id>/cover/", async () => {
+  it("strips JPEG EXIF metadata via sharp and promotes kyc kitchen photo into kitchens/<id>/cover/ WebP", async () => {
     stubValidR2Env(true);
-    const jpegWithExif = new Uint8Array([
-      0xff, 0xd8, 0xff, 0xe1, 0x00, 0x06, 0x45, 0x78, 0x69, 0x66, 0xff, 0xda, 0x00, 0x04, 0x11,
-      0x22, 0xff, 0xd9,
-    ]);
+    const jpegWithExif = new Uint8Array(
+      await sharp({
+        create: { width: 120, height: 90, channels: 3, background: { r: 210, g: 120, b: 40 } },
+      })
+        .jpeg({ quality: 82 })
+        .withExif({ IFD0: { Make: "PhoneCam", Model: "GPS-Cover" } })
+        .toBuffer()
+    );
     let uploadedBody: Uint8Array | null = null;
     const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       const urlStr = String(url);
@@ -94,11 +99,12 @@ describe("Kitchen Cover Photo Promotion & Discovery Priority", () => {
     });
 
     expect(publicUrl).toMatch(
-      new RegExp(`^https://cdn\\.foodxo\\.test/kitchens/${KITCHEN_ID}/cover/[0-9a-f-]+\\.jpg$`)
+      new RegExp(`^https://cdn\\.foodxo\\.test/kitchens/${KITCHEN_ID}/cover/[0-9a-f-]+\\.webp$`)
     );
-    expect(Array.from(uploadedBody ?? [])).toEqual([
-      0xff, 0xd8, 0xff, 0xda, 0x00, 0x04, 0x11, 0x22, 0xff, 0xd9,
-    ]);
+    expect(uploadedBody).not.toBeNull();
+    const outMeta = await sharp(uploadedBody!).metadata();
+    expect(outMeta.format).toBe("webp");
+    expect(outMeta.exif).toBeUndefined();
   });
 
   it("promotes kitchen photo on approval when opted in and never blocks approval if storage fails", async () => {

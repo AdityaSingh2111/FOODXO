@@ -36,7 +36,6 @@ vi.mock("@/server/actions/subscriptions.actions", () => ({
 }));
 vi.mock("@/server/actions/partner.actions", () => ({
   submitChefApplicationAction: vi.fn(),
-  requestPartnerKycUploadUrlAction: vi.fn(),
   markSubscriptionMealDeliveredAction: markDeliveredMock,
 }));
 

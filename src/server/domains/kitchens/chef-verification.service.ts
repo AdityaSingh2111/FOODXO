@@ -28,6 +28,7 @@ import {
   upsertPendingChefVerificationRequest,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
+import { recordKycDocumentAccessAudit } from "@/server/domains/operations/kyc-audit";
 
 import {
   mapAdminVerificationQueueItem,
@@ -137,21 +138,39 @@ export async function submitChefVerificationUpdate(
 }
 
 /** Lists pending chef verification requests with signed private R2 preview URLs for `aal2` admins. */
-export async function listAdminVerificationRequests(client?: TypedSupabaseClient): Promise<{
+export async function listAdminVerificationRequests(
+  client?: TypedSupabaseClient,
+  auditClient?: TypedSupabaseClient
+): Promise<{
   readonly storageConfigured: boolean;
   readonly requests: readonly AdminVerificationRequestItem[];
 }> {
   const db = client ?? (await createServerSupabaseClient());
-  await authorize({ requiredRole: "admin", requireAdminAal2: true, client: db });
+  const actor = await authorize({ requiredRole: "admin", requireAdminAal2: true, client: db });
 
   const storageConfigured = isR2StorageConfigured();
   const rows = await listPendingAdminVerificationRequests(db);
   const signUrl = (key: string | null) =>
     storageConfigured && key ? tryCreateR2PresignedGetUrl(key, 180) : null;
 
+  const requests = rows.map((row) => mapAdminVerificationQueueItem(row, signUrl));
+
+  await recordKycDocumentAccessAudit({
+    actorId: actor?.userId ?? null,
+    entityType: "chef_verification_requests",
+    targets: requests.map((item) => {
+      const slots: string[] = [];
+      if (item.previews.kycDocUrl) slots.push("identity_proof");
+      if (item.previews.fssaiDocUrl) slots.push("fssai_certificate");
+      if (item.previews.kitchenPhotoUrl) slots.push("kitchen_photo");
+      return { entityId: item.id, slots };
+    }),
+    auditClient,
+  });
+
   return {
     storageConfigured,
-    requests: rows.map((row) => mapAdminVerificationQueueItem(row, signUrl)),
+    requests,
   };
 }
 

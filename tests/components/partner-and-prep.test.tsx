@@ -10,7 +10,6 @@ const m = vi.hoisted(() => ({
   push: vi.fn(),
   refresh: vi.fn(),
   submitApp: vi.fn(),
-  requestUpload: vi.fn(),
   markDelivered: vi.fn(),
 }));
 
@@ -39,7 +38,6 @@ vi.mock("@/features/location/dynamic-pin-map", () => ({
 }));
 vi.mock("@/server/actions/partner.actions", () => ({
   submitChefApplicationAction: m.submitApp,
-  requestPartnerKycUploadUrlAction: m.requestUpload,
   markSubscriptionMealDeliveredAction: m.markDelivered,
 }));
 

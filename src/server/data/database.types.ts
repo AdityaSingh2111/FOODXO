@@ -2331,7 +2331,10 @@ export type Database = {
         };
         Returns: Json;
       };
-      rpc_submit_manual_upi_utr: { Args: { p_payment_id: string; p_utr: string }; Returns: Json };
+      rpc_submit_manual_upi_utr: {
+        Args: { p_idempotency_key?: string; p_payment_id: string; p_utr: string };
+        Returns: Json;
+      };
       rpc_transition_order_status: {
         Args: {
           p_order_id: string;

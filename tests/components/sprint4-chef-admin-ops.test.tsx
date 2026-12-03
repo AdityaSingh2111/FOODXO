@@ -30,10 +30,6 @@ vi.mock("@/server/actions/catalog.actions", () => ({
 vi.mock("@/server/actions/partner.actions", () => ({
   markSubscriptionMealDeliveredAction: vi.fn(),
 }));
-vi.mock("@/server/actions/storage.actions", () => ({
-  requestDishPhotoUploadUrlAction: vi.fn(),
-  requestChefDocumentUploadUrlAction: vi.fn(),
-}));
 vi.mock("@/server/actions/admin-config.actions", () => ({ updateRuntimeConfigAction: vi.fn() }));
 
 import { NavigationShell } from "@/components/ui/navigation-shell";

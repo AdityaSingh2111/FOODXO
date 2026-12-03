@@ -1,5 +1,5 @@
 // src/features/chef/chef-kyc-uploader.tsx
-// Chef compliance document uploader using presigned private R2 URLs via storage.actions.
+// Chef compliance document uploader routing through /api/partner/kyc-upload and persisting KYC keys.
 "use client";
 
 import { CheckCircle2, FileUp } from "lucide-react";
@@ -20,7 +20,9 @@ import {
   SelectValue,
   toast,
 } from "@/components/ui";
-import { requestChefDocumentUploadUrlAction } from "@/server/actions/storage.actions";
+import { uploadKycDocumentFile } from "@/features/partner/kyc-file-upload-client";
+import { normalizeKycContentType } from "@/lib/validation";
+import { submitChefVerificationUpdateAction } from "@/server/actions/chef-profile.actions";
 
 export interface ChefKycUploaderProps {
   /** Chef kitchen display name surfaced in context copy. */
@@ -42,17 +44,17 @@ const KYC_DOC_OPTIONS: ReadonlyArray<{ readonly value: ChefKycDocOption; readonl
     { value: "kitchen_photo", label: "Kitchen Hygiene Photo" },
   ];
 
-const ALLOWED_KYC_MIME_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "application/pdf",
-]);
 const MAX_KYC_BYTES = 10 * 1024 * 1024;
 
+function toVerificationPatch(documentType: ChefKycDocOption, objectKey: string) {
+  if (documentType === "fssai_certificate") return { fssaiDocKey: objectKey };
+  if (documentType === "identity_proof") return { kycDocKey: objectKey };
+  return { kitchenPhotoKey: objectKey };
+}
+
 /**
- * Allows chefs to upload FSSAI, identity proof, or kitchen hygiene documents directly into
- * private R2 storage via short-lived (`120s`) presigned `PUT` URLs.
+ * Allows chefs to upload FSSAI, identity proof, or kitchen hygiene documents through the server
+ * relay (`kyc/<userId>/<slot>/...`) and persists keys into `chef_verification_requests`.
  */
 export function ChefKycUploader({ kitchenName }: ChefKycUploaderProps) {
   const inputId = useId();
@@ -73,8 +75,8 @@ export function ChefKycUploader({ kitchenName }: ChefKycUploaderProps) {
 
     setErrorMessage(null);
 
-    const normalizedType = file.type.trim().toLowerCase();
-    if (!ALLOWED_KYC_MIME_TYPES.has(normalizedType)) {
+    const contentType = normalizeKycContentType(file.type, file.name);
+    if (!contentType) {
       const msg = "Unsupported format. Upload JPEG, PNG, WebP, or PDF documents only.";
       setErrorMessage(msg);
       toast.error(msg);
@@ -90,30 +92,25 @@ export function ChefKycUploader({ kitchenName }: ChefKycUploaderProps) {
 
     setIsUploading(true);
     try {
-      const presign = await requestChefDocumentUploadUrlAction({
-        documentType,
-        contentType: normalizedType,
-        fileSizeBytes: file.size,
-      });
-
-      if (!presign.ok) {
-        setErrorMessage(presign.error.message);
-        toast.error(presign.error.message);
+      const outcome = await uploadKycDocumentFile(documentType, file, contentType);
+      if (outcome.kind === "unavailable") {
+        const msg = "Online document upload is temporarily unavailable. Please try again shortly.";
+        setErrorMessage(msg);
+        toast.error(msg);
+        return;
+      }
+      if (outcome.kind !== "ok") {
+        setErrorMessage(outcome.message);
+        toast.error(outcome.message);
         return;
       }
 
-      const uploadResponse = await fetch(presign.data.uploadUrl, {
-        method: "PUT",
-        headers: {
-          "Content-Type": normalizedType,
-        },
-        body: file,
-      });
-
-      if (!uploadResponse.ok) {
-        const msg = "Document upload failed during object storage transfer.";
-        setErrorMessage(msg);
-        toast.error(msg);
+      const saved = await submitChefVerificationUpdateAction(
+        toVerificationPatch(documentType, outcome.objectKey)
+      );
+      if (!saved.ok) {
+        setErrorMessage(saved.error.message);
+        toast.error(saved.error.message);
         return;
       }
 
@@ -121,7 +118,7 @@ export function ChefKycUploader({ kitchenName }: ChefKycUploaderProps) {
         {
           documentType,
           fileName: file.name,
-          objectKey: presign.data.objectKey,
+          objectKey: outcome.objectKey,
         },
         ...prev,
       ]);

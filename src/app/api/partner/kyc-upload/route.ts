@@ -1,25 +1,25 @@
 // src/app/api/partner/kyc-upload/route.ts
-// Authenticated same-origin KYC upload relay enforcing magic bytes, EXIF stripping, and R2 fallback.
+// Authenticated Node.js KYC upload relay enforcing Content-Length 413 guard, sharp EXIF/WebP, and R2 PUT.
 import { NextResponse } from "next/server";
 
-import { AppError } from "@/lib/errors/app-error";
+import { MAX_SERVER_KYC_PDF_BYTES } from "@/server/adapters/storage/image-sanitizer";
+import {
+  readMultipartUploadBytes,
+  uploadRouteErrorResponse,
+} from "@/server/adapters/storage/upload-route-helpers";
 import { uploadPartnerKycDocumentViaServer } from "@/server/domains/kitchens/partner-kyc-upload.service";
 
-/** Uploads a chef onboarding KYC document via server-side validation and R2 PUT relay. */
+export const runtime = "nodejs";
+
+/** Uploads a chef onboarding or verification KYC document via server-side sanitization and R2 PUT. */
 export async function POST(request: Request): Promise<NextResponse> {
   try {
-    const formData = await request.formData();
+    const { bytes, formData } = await readMultipartUploadBytes(
+      request,
+      "file",
+      MAX_SERVER_KYC_PDF_BYTES
+    );
     const documentType = formData.get("documentType");
-    const fileEntry = formData.get("file");
-
-    if (!(fileEntry instanceof Blob)) {
-      return NextResponse.json(
-        { ok: false, error: "Select a valid document file to upload." },
-        { status: 400 }
-      );
-    }
-
-    const bytes = new Uint8Array(await fileEntry.arrayBuffer());
     const result = await uploadPartnerKycDocumentViaServer({ documentType, bytes });
 
     if (!result.ok) {
@@ -31,20 +31,6 @@ export async function POST(request: Request): Promise<NextResponse> {
 
     return NextResponse.json({ ok: true, objectKey: result.objectKey }, { status: 200 });
   } catch (err: unknown) {
-    if (err instanceof AppError) {
-      const status =
-        err.code === "UNAUTHORIZED"
-          ? 401
-          : err.code === "FORBIDDEN"
-            ? 403
-            : err.code === "VALIDATION_ERROR"
-              ? 400
-              : 500;
-      return NextResponse.json({ ok: false, error: err.message }, { status });
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unable to process uploaded document." },
-      { status: 400 }
-    );
+    return uploadRouteErrorResponse(err, "Unable to process uploaded document.");
   }
 }

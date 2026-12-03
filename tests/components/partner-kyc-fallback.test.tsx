@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 // tests/components/partner-kyc-fallback.test.tsx
-// Component & vitest-axe tests for PartnerKycStep CORS server-relay, PUT retry, and storageUnavailable fallback.
+// Component & vitest-axe tests for PartnerKycStep server-relay uploads, Retry UX, and storageUnavailable fallback.
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
-const { submitAppMock, requestUploadMock } = vi.hoisted(() => ({
+const { submitAppMock } = vi.hoisted(() => ({
   submitAppMock: vi.fn(),
-  requestUploadMock: vi.fn(),
 }));
 
 vi.mock("next/link", () => ({
@@ -26,7 +25,6 @@ vi.mock("@/features/location/dynamic-pin-map", () => ({
 }));
 vi.mock("@/server/actions/partner.actions", () => ({
   submitChefApplicationAction: submitAppMock,
-  requestPartnerKycUploadUrlAction: requestUploadMock,
 }));
 
 import { ChefOnboardingWizard } from "@/features/partner/chef-onboarding-wizard";
@@ -41,19 +39,9 @@ const LOCALITIES = [
   },
 ] as const;
 
-describe("Prompt 26-A PartnerKycStep CORS Relay, Retry & Storage Fallback", () => {
+describe("Prompt 26-A & 31-A PartnerKycStep Server Relay, Retry & Storage Fallback", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    requestUploadMock.mockResolvedValue({
-      ok: true,
-      data: {
-        configured: true,
-        storageUnavailable: false,
-        uploadUrl: "https://acct.r2.test/kyc/u1/kitchen.jpg?sig=1",
-        objectKey: "kyc/u1/kitchen_photo/doc-1.jpg",
-        expiresInSeconds: 120,
-      },
-    });
   });
 
   afterEach(() => {
@@ -61,20 +49,17 @@ describe("Prompt 26-A PartnerKycStep CORS Relay, Retry & Storage Fallback", () =
     cleanup();
   });
 
-  it("recovers automatically via /api/partner/kyc-upload relay when browser direct PUT hits CORS", async () => {
+  it("uploads directly through /api/partner/kyc-upload server relay with zero browser R2 PUT calls", async () => {
     const createUrlSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:kitchen-ok");
     const revokeUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     const onUpdateKey = vi.fn();
 
-    const fetchMock = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ ok: true, objectKey: "kyc/u1/kitchen_photo/relayed.jpg" }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        })
-      );
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true, objectKey: "kyc/u1/kitchen_photo/relayed.webp" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     const { container, rerender } = render(
@@ -86,20 +71,22 @@ describe("Prompt 26-A PartnerKycStep CORS Relay, Retry & Storage Fallback", () =
     fireEvent.change(input, { target: { files: [mobileJpg] } });
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenNthCalledWith(
-        2,
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledWith(
         "/api/partner/kyc-upload",
         expect.objectContaining({ method: "POST" })
       );
+      const sentInit = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
+      expect(sentInit?.body).toBeInstanceOf(FormData);
       expect(onUpdateKey).toHaveBeenCalledWith(
         "kitchenPhotoKey",
-        "kyc/u1/kitchen_photo/relayed.jpg"
+        "kyc/u1/kitchen_photo/relayed.webp"
       );
     });
 
     rerender(
       <PartnerKycStep
-        kycDocKeys={{ kitchenPhotoKey: "kyc/u1/kitchen_photo/relayed.jpg" }}
+        kycDocKeys={{ kitchenPhotoKey: "kyc/u1/kitchen_photo/relayed.webp" }}
         storageAvailable
         onUpdateKey={onUpdateKey}
       />
@@ -110,16 +97,29 @@ describe("Prompt 26-A PartnerKycStep CORS Relay, Retry & Storage Fallback", () =
     revokeUrlSpy.mockRestore();
   });
 
-  it("shows Retry upload when client is offline, and falls back smoothly when server relay reports storageUnavailable", async () => {
+  it("blocks oversized PDFs (> 4 MB) client-side before sending FormData", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const onUpdateKey = vi.fn();
+
+    render(<PartnerKycStep kycDocKeys={{}} storageAvailable onUpdateKey={onUpdateKey} />);
+    const input = document.getElementById("kyc-upload-fssai_certificate") as HTMLInputElement;
+    const oversizedPdf = new File(["%PDF-large"], "fssai.pdf", { type: "application/pdf" });
+    Object.defineProperty(oversizedPdf, "size", { value: 4 * 1024 * 1024 + 512 });
+    fireEvent.change(input, { target: { files: [oversizedPdf] } });
+
+    expect(await screen.findByText(/PDF documents must be 4 MB or smaller/i)).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows Retry upload when offline, and falls back smoothly when server relay reports storageUnavailable", async () => {
     const createUrlSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:kitchen-local");
     const revokeUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     const onUpdateKey = vi.fn();
 
     const fetchMock = vi
       .fn()
-      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockRejectedValueOnce(new TypeError("Offline"))
-      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ ok: false, storageUnavailable: true }), {
           status: 503,

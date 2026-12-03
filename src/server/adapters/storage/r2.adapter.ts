@@ -165,6 +165,7 @@ export function createR2PresignedPutUrl(
     throw new AppError("VALIDATION_ERROR", "Configured R2 bucket name format is invalid.");
   }
 
+  const cleanCacheControl = params.cacheControl?.trim();
   return {
     uploadUrl: signR2PresignedPutUrl({
       accountId: credentials.accountId,
@@ -174,6 +175,7 @@ export function createR2PresignedPutUrl(
       safeKey,
       normalizedContentType,
       fileSizeBytes,
+      ...(cleanCacheControl ? { cacheControl: cleanCacheControl } : {}),
       expiresInSeconds,
       now: params.now ?? new Date(),
     }),
@@ -183,6 +185,7 @@ export function createR2PresignedPutUrl(
     signedHeaders: {
       "content-type": normalizedContentType,
       "content-length": String(fileSizeBytes),
+      ...(cleanCacheControl ? { "cache-control": cleanCacheControl } : {}),
     },
   };
 }

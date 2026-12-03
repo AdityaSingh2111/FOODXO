@@ -7,9 +7,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
-const { dishUploadMock, kycUploadMock } = vi.hoisted(() => ({
-  dishUploadMock: vi.fn(),
-  kycUploadMock: vi.fn(),
+const { submitChefVerificationUpdateMock } = vi.hoisted(() => ({
+  submitChefVerificationUpdateMock: vi.fn(),
 }));
 
 vi.mock("next/link", () => ({
@@ -20,9 +19,8 @@ vi.mock("next/link", () => ({
   ),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("@/server/actions/storage.actions", () => ({
-  requestDishPhotoUploadUrlAction: dishUploadMock,
-  requestChefDocumentUploadUrlAction: kycUploadMock,
+vi.mock("@/server/actions/chef-profile.actions", () => ({
+  submitChefVerificationUpdateAction: submitChefVerificationUpdateMock,
 }));
 
 import { brandConfig } from "@/config/brand";
@@ -137,30 +135,24 @@ function pickFile(container: HTMLElement, name: string, type: string, size: numb
   return file;
 }
 
-async function expectR2Upload(
-  actionMock: ReturnType<typeof vi.fn>,
-  actionArgs: Record<string, unknown>,
-  url: string,
-  contentType: string,
-  body: File
-) {
-  await waitFor(() => expect(actionMock).toHaveBeenCalledWith(actionArgs));
-  await waitFor(() =>
-    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
-      url,
-      expect.objectContaining({ method: "PUT", headers: { "Content-Type": contentType }, body })
-    )
-  );
-}
-
-describe("Chef R2 Presigned Dish Photo & KYC Document Uploaders", () => {
+describe("Chef Server-Relay Dish Photo & KYC Document Uploaders", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("validates dish photo MIME/size before upload, uploads via R2 PUT, and passes axe", async () => {
+  it("validates dish photo MIME/size before upload, posts via /api/chef/dish-photo-upload, and passes axe", async () => {
+    const publicUrl = "https://cdn.example.test/kitchens/k1/dishes/d1.webp";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({ ok: true, objectKey: "kitchens/k1/dishes/d1.webp", publicUrl }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
     const onUploadedMock = vi.fn();
     const { container } = render(
       <main>
@@ -175,23 +167,17 @@ describe("Chef R2 Presigned Dish Photo & KYC Document Uploaders", () => {
     ).toBeInTheDocument();
     pickFile(container, "huge.jpg", "image/jpeg", 5 * 1024 * 1024 + 10);
     expect(await screen.findByText(/5 MB or smaller/i)).toBeInTheDocument();
-    expect(dishUploadMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
 
-    const uploadUrl = "https://acct.r2.test/bucket/kitchens/k1/dishes/d1.jpg?sig=abc";
-    const publicUrl = "https://cdn.example.test/kitchens/k1/dishes/d1.jpg";
-    dishUploadMock.mockResolvedValue({
-      ok: true,
-      data: { uploadUrl, objectKey: "kitchens/k1/dishes/d1.jpg", publicUrl, expiresInSeconds: 120 },
+    pickFile(container, "biryani.jpg", "image/jpeg", 240_000, "img");
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/chef/dish-photo-upload",
+        expect.objectContaining({ method: "POST" })
+      );
+      const sentInit = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
+      expect(sentInit?.body).toBeInstanceOf(FormData);
     });
-
-    const validImg = pickFile(container, "biryani.jpg", "image/jpeg", 240_000, "img");
-    await expectR2Upload(
-      dishUploadMock,
-      { contentType: "image/jpeg", fileSizeBytes: 240_000 },
-      uploadUrl,
-      "image/jpeg",
-      validImg
-    );
     expect(onUploadedMock).toHaveBeenCalledWith(publicUrl);
     expect(await screen.findByRole("img", { name: "Uploaded dish preview" })).toHaveAttribute(
       "src",
@@ -200,7 +186,17 @@ describe("Chef R2 Presigned Dish Photo & KYC Document Uploaders", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("validates chef KYC documents, uploads PDF via R2 PUT, shows confirmation, and passes axe", async () => {
+  it("posts chef KYC documents to /api/partner/kyc-upload, persists key via Server Action, and passes axe", async () => {
+    const objectKey = "kyc/user-1/fssai_certificate/doc1.pdf";
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, objectKey }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    submitChefVerificationUpdateMock.mockResolvedValue({ ok: true, data: { id: "req-1" } });
+
     const { container } = render(
       <main>
         <h1>Chef Portal</h1>
@@ -215,24 +211,20 @@ describe("Chef R2 Presigned Dish Photo & KYC Document Uploaders", () => {
     expect(await screen.findByText(/Unsupported format/i)).toBeInTheDocument();
     pickFile(container, "huge.pdf", "application/pdf", 10 * 1024 * 1024 + 5);
     expect(await screen.findByText(/10 MB or smaller/i)).toBeInTheDocument();
-    expect(kycUploadMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
 
-    const uploadUrl = "https://acct.r2.test/bucket/kyc/k1/fssai_certificate/doc1.pdf?sig=xyz";
-    kycUploadMock.mockResolvedValue({
-      ok: true,
-      data: { uploadUrl, objectKey: "kyc/k1/fssai_certificate/doc1.pdf", expiresInSeconds: 120 },
+    pickFile(container, "fssai-license.pdf", "application/pdf", 512_000, "%PDF");
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/partner/kyc-upload",
+        expect.objectContaining({ method: "POST" })
+      );
+      const sentInit = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
+      expect(sentInit?.body).toBeInstanceOf(FormData);
+      expect(submitChefVerificationUpdateMock).toHaveBeenCalledWith({ fssaiDocKey: objectKey });
     });
-
-    const validPdf = pickFile(container, "fssai-license.pdf", "application/pdf", 512_000, "%PDF");
-    await expectR2Upload(
-      kycUploadMock,
-      { documentType: "fssai_certificate", contentType: "application/pdf", fileSizeBytes: 512_000 },
-      uploadUrl,
-      "application/pdf",
-      validPdf
-    );
     expect(await screen.findByText("fssai-license.pdf")).toBeInTheDocument();
-    expect(screen.getByText("kyc/k1/fssai_certificate/doc1.pdf")).toBeInTheDocument();
+    expect(screen.getByText(objectKey)).toBeInTheDocument();
     expect(screen.getByText("Uploaded")).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });

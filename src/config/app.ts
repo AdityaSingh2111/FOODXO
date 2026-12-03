@@ -18,7 +18,7 @@ export const appConfig = {
   timezone: "Asia/Kolkata",
   defaultPageSize: 20,
   flags: {
-    enableSubscriptions: false,
+    enableSubscriptions: true,
     enableDeliveryRole: false,
     enableDarkModeToggle: false,
     enableAutomatedGateway: false,

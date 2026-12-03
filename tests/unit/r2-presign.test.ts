@@ -4,7 +4,7 @@
 
 import { createHash, createHmac } from "node:crypto";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
@@ -212,115 +212,7 @@ describe("Cloudflare R2 SigV4 Presigner", () => {
   });
 });
 
-describe("Chef Storage Upload Server Actions & /api/health", () => {
-  const kitchenId = "44444444-4444-4444-8444-444444444444";
-
-  beforeEach(() => {
-    vi.stubEnv("R2_ACCOUNT_ID", TEST_CREDENTIALS.accountId);
-    vi.stubEnv("R2_ACCESS_KEY_ID", TEST_CREDENTIALS.accessKeyId);
-    vi.stubEnv("R2_SECRET_ACCESS_KEY", TEST_CREDENTIALS.secretAccessKey);
-    vi.stubEnv("R2_BUCKET_NAME", TEST_CREDENTIALS.bucketName);
-    vi.stubEnv("R2_PUBLIC_BASE_URL", TEST_CREDENTIALS.publicBaseUrl);
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.resetModules();
-    vi.clearAllMocks();
-  });
-
-  it("issues 120s presigned dish photo URLs with publicUrl for active chef kitchens and keeps KYC uploads private", async () => {
-    const authorizeMock = vi.fn().mockResolvedValue({
-      userId: "55555555-5555-4555-8555-555555555555",
-      fullName: "Chef Test",
-      phoneE164: "+919876543210",
-      roles: ["chef"],
-      aal: "aal1",
-    });
-    const getKitchenMock = vi.fn().mockResolvedValue({
-      id: kitchenId,
-      status: "approved",
-    });
-
-    vi.doMock("@/server/auth/authorize", () => ({
-      authorize: authorizeMock,
-    }));
-    vi.doMock("@/server/domains/kitchens/kitchens.service", () => ({
-      getChefOwnKitchen: getKitchenMock,
-    }));
-
-    const { requestChefDocumentUploadUrlAction, requestDishPhotoUploadUrlAction } =
-      await import("@/server/actions/storage.actions");
-
-    const dishResult = await requestDishPhotoUploadUrlAction({
-      contentType: "image/jpeg",
-      fileSizeBytes: 120_000,
-    });
-
-    expect(dishResult.ok).toBe(true);
-    if (!dishResult.ok) expect.unreachable("Expected dish upload URL to succeed");
-    expect(dishResult.data.expiresInSeconds).toBe(120);
-    expect(dishResult.data.objectKey).toMatch(
-      /^kitchens\/44444444-4444-4444-8444-444444444444\/dishes\/[0-9a-f-]{36}\.jpg$/
-    );
-    expect(dishResult.data.publicUrl).toBe(
-      `${TEST_CREDENTIALS.publicBaseUrl}/${dishResult.data.objectKey}`
-    );
-    expect(new URL(dishResult.data.uploadUrl).searchParams.get("X-Amz-Algorithm")).toBe(
-      "AWS4-HMAC-SHA256"
-    );
-
-    const kycResult = await requestChefDocumentUploadUrlAction({
-      documentType: "fssai_certificate",
-      contentType: "application/pdf",
-      fileSizeBytes: 512_000,
-    });
-
-    expect(kycResult.ok).toBe(true);
-    if (!kycResult.ok) expect.unreachable("Expected KYC upload URL to succeed");
-    expect(kycResult.data.expiresInSeconds).toBe(120);
-    expect(kycResult.data.objectKey).toMatch(
-      /^kyc\/44444444-4444-4444-8444-444444444444\/fssai_certificate\/[0-9a-f-]{36}\.pdf$/
-    );
-    expect("publicUrl" in kycResult.data).toBe(false);
-  });
-
-  it("blocks suspended kitchens, unauthorized roles, and invalid MIME payloads in Server Actions", async () => {
-    vi.doMock("@/server/auth/authorize", () => ({
-      authorize: vi.fn().mockResolvedValue({
-        userId: "55555555-5555-4555-8555-555555555555",
-        fullName: "Chef Test",
-        phoneE164: null,
-        roles: ["chef"],
-        aal: "aal1",
-      }),
-    }));
-    vi.doMock("@/server/domains/kitchens/kitchens.service", () => ({
-      getChefOwnKitchen: vi.fn().mockResolvedValue({
-        id: kitchenId,
-        status: "suspended",
-      }),
-    }));
-
-    const { requestDishPhotoUploadUrlAction } = await import("@/server/actions/storage.actions");
-
-    const badMime = await requestDishPhotoUploadUrlAction({
-      contentType: "image/svg+xml",
-      fileSizeBytes: 1000,
-    });
-    expect(badMime.ok).toBe(false);
-    if (badMime.ok) expect.unreachable("Should fail validation");
-    expect(badMime.error.code).toBe("VALIDATION_ERROR");
-
-    const suspendedRes = await requestDishPhotoUploadUrlAction({
-      contentType: "image/png",
-      fileSizeBytes: 1000,
-    });
-    expect(suspendedRes.ok).toBe(false);
-    if (suspendedRes.ok) expect.unreachable("Should fail for suspended kitchen");
-    expect(suspendedRes.error.code).toBe("FORBIDDEN");
-  });
-
+describe("Health Liveness Endpoint", () => {
   it("serves sanitized liveness payload from GET /api/health with no-store caching", async () => {
     const { GET } = await import("@/app/api/health/route");
     const response = await GET();

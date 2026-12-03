@@ -1,5 +1,5 @@
 // src/server/domains/kitchens/partner-kyc-upload.service.ts
-// Server-side KYC upload handler enforcing auth, magic-byte validation, EXIF stripping, and R2 PUT.
+// Server-side KYC upload handler enforcing auth, sharp WebP/EXIF stripping or strict PDF validation, and R2 PUT.
 import "server-only";
 
 import { z } from "zod";
@@ -7,9 +7,11 @@ import { z } from "zod";
 import { AppError } from "@/lib/errors/app-error";
 import { PARTNER_KYC_SLOTS } from "@/lib/validation";
 import {
-  stripImageMetadata,
-  verifyKycMagicBytes,
-} from "@/server/adapters/storage/kyc-upload-security";
+  MAX_SERVER_KYC_PDF_BYTES,
+  sanitizeAndOptimizeImage,
+  validateSanitizedPdf,
+} from "@/server/adapters/storage/image-sanitizer";
+import { verifyKycMagicBytes } from "@/server/adapters/storage/kyc-upload-security";
 import { isR2StorageConfigured } from "@/server/adapters/storage/r2-read.adapter";
 import {
   DEFAULT_R2_PRESIGN_EXPIRES_SECONDS,
@@ -53,8 +55,8 @@ function logServerUploadUnavailable(
 }
 
 /**
- * Authenticates caller, validates magic bytes, strips image EXIF/GPS metadata, and uploads
- * the KYC document server-to-R2 (bypassing browser CORS), returning typed fallback if R2 fails.
+ * Authenticates caller, validates magic bytes & dimensions, strips EXIF/GPS (or validates PDF),
+ * optimizes images to `<= 1600px` WebP, and stores in private R2 `kyc/<userId>/<slot>/`.
  */
 export async function uploadPartnerKycDocumentViaServer(
   input: { readonly documentType: unknown; readonly bytes: Uint8Array },
@@ -78,36 +80,45 @@ export async function uploadPartnerKycDocumentViaServer(
     throw new AppError("VALIDATION_ERROR", "Upload JPEG, PNG, WebP, or PDF documents only.");
   }
 
+  let storedBytes: Uint8Array;
+  let storedMime: "image/webp" | "application/pdf";
+  if (verifiedMime === "application/pdf") {
+    storedBytes = validateSanitizedPdf(input.bytes, MAX_SERVER_KYC_PDF_BYTES);
+    storedMime = "application/pdf";
+  } else {
+    const optimized = await sanitizeAndOptimizeImage(input.bytes, { maxEdge: 1600 });
+    storedBytes = optimized.buffer;
+    storedMime = optimized.contentType;
+  }
+
   if (!isR2StorageConfigured()) {
     logServerUploadUnavailable("NOT_CONFIGURED", slot);
     return { ok: false, storageUnavailable: true, reasonCode: "NOT_CONFIGURED" };
   }
 
-  const sanitizedBytes = stripImageMetadata(input.bytes, verifiedMime);
-  const objectKey = buildChefDocumentObjectKey(actor.userId, slot, verifiedMime);
+  const objectKey = buildChefDocumentObjectKey(actor.userId, slot, storedMime);
 
   let uploadUrl: string;
   try {
-    const presigned = createR2PresignedPutUrl({
+    uploadUrl = createR2PresignedPutUrl({
       objectKey,
-      contentType: verifiedMime,
-      fileSizeBytes: sanitizedBytes.byteLength,
+      contentType: storedMime,
+      fileSizeBytes: storedBytes.byteLength,
       allowedMimeTypes: KYC_DOCUMENT_ALLOWED_MIME_TYPES,
       maxSizeBytes: MAX_KYC_DOCUMENT_BYTES,
       expiresInSeconds: DEFAULT_R2_PRESIGN_EXPIRES_SECONDS,
-    });
-    uploadUrl = presigned.uploadUrl;
+    }).uploadUrl;
   } catch {
     logServerUploadUnavailable("INVALID_CONFIG", slot);
     return { ok: false, storageUnavailable: true, reasonCode: "INVALID_CONFIG" };
   }
 
   try {
-    const bodyCopy = new Uint8Array(sanitizedBytes);
+    const bodyCopy = new Uint8Array(storedBytes);
     const putRes = await fetch(uploadUrl, {
       method: "PUT",
       headers: {
-        "Content-Type": verifiedMime,
+        "Content-Type": storedMime,
         "Content-Length": String(bodyCopy.byteLength),
       },
       body: bodyCopy,

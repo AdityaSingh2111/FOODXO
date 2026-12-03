@@ -6,8 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
-const { requestUploadMock, submitUpdateMock } = vi.hoisted(() => ({
-  requestUploadMock: vi.fn(),
+const { submitUpdateMock } = vi.hoisted(() => ({
   submitUpdateMock: vi.fn(),
 }));
 
@@ -20,9 +19,6 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
-}));
-vi.mock("@/server/actions/partner.actions", () => ({
-  requestPartnerKycUploadUrlAction: requestUploadMock,
 }));
 vi.mock("@/server/actions/chef-profile.actions", () => ({
   submitChefVerificationUpdateAction: submitUpdateMock,
@@ -116,29 +112,16 @@ describe("Unified /chef/profile Editor & Doc Upload Panel", () => {
     expect(screen.getByRole("button", { name: "Update Pending Request" })).toBeInTheDocument();
   });
 
-  it("shows rejected adminNotes banner, pre-fills pending draft, and handles CORS relay + storageUnavailable fallback", async () => {
+  it("shows rejected adminNotes banner, pre-fills pending draft, and handles server relay + storageUnavailable fallback", async () => {
     const createUrlSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:id-preview");
     const revokeUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
 
-    requestUploadMock.mockResolvedValue({
-      ok: true,
-      data: {
-        configured: true,
-        storageUnavailable: false,
-        uploadUrl: "https://r2.test/kyc/u1/identity_proof/id.jpg?sig=1",
-        objectKey: "kyc/u1/identity_proof/id.jpg",
-        expiresInSeconds: 120,
-      },
-    });
-    const fetchMock = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError("CORS"))
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ ok: true, objectKey: "kyc/u1/identity_proof/relayed.jpg" }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        })
-      );
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true, objectKey: "kyc/u1/identity_proof/relayed.webp" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     const rejectedState: ChefVerificationStateResponse = {
@@ -191,7 +174,7 @@ describe("Unified /chef/profile Editor & Doc Upload Panel", () => {
       target: { files: [new File(["jpg"], "pan.jpg", { type: "image/jpeg" })] },
     });
     await waitFor(() =>
-      expect(fetchMock).toHaveBeenNthCalledWith(2, "/api/partner/kyc-upload", expect.anything())
+      expect(fetchMock).toHaveBeenCalledWith("/api/partner/kyc-upload", expect.anything())
     );
     expect(screen.getByText("Pending approval")).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();

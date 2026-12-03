@@ -225,3 +225,23 @@ GRANT EXECUTE ON FUNCTION public.release_idempotency_key(TEXT, UUID) TO authenti
 GRANT EXECUTE ON FUNCTION public.rpc_submit_manual_upi_utr(UUID, TEXT, TEXT) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.create_tiffin_subscription(uuid, uuid, date, text) TO authenticated, service_role;
 
+-- =============================================================================
+-- 5. Kitchen Public Cover Image Column & HTTPS Guard (merged from duplicate 00013)
+-- =============================================================================
+ALTER TABLE public.kitchens
+  ADD COLUMN IF NOT EXISTS cover_image_url TEXT;
+
+ALTER TABLE public.kitchens
+  DROP CONSTRAINT IF EXISTS chk_kitchens_cover_image_url;
+
+ALTER TABLE public.kitchens
+  ADD CONSTRAINT chk_kitchens_cover_image_url
+  CHECK (
+    cover_image_url IS NULL
+    OR (
+      cover_image_url ~* '^https://'
+      AND position('/kyc/' in lower(cover_image_url)) = 0
+      AND char_length(btrim(cover_image_url)) <= 500
+    )
+  );
+

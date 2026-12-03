@@ -1,0 +1,165 @@
+// src/features/auth/signup-fields.tsx
+// Presentational field controls and confirmation card extracted from SignupForm.
+"use client";
+
+import Link from "next/link";
+
+import {
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
+} from "@/components/ui";
+import { AuthCardFrame } from "@/features/auth/auth-card-header";
+import { PasswordInput } from "@/features/auth/password-input";
+
+import type { RefObject } from "react";
+
+export type SignupFieldName = "fullName" | "email" | "password";
+export type SignupFieldErrors = Partial<Record<SignupFieldName, string | undefined>>;
+
+export function SignupFieldError({ id, message }: { id: string; message?: string | undefined }) {
+  if (!message) return null;
+  return (
+    <p id={id} role="alert" className="text-error text-xs font-medium">
+      {message}
+    </p>
+  );
+}
+
+/** Confirmation view shown after email verification signup succeeds without immediate session. */
+export function SignupConfirmationView({
+  confirmationEmail,
+  loginHref,
+}: {
+  readonly confirmationEmail: string;
+  readonly loginHref: string;
+}) {
+  return (
+    <AuthCardFrame>
+      <Card className="overflow-hidden shadow-md">
+        <CardHeader>
+          <CardTitle className="text-xl sm:text-2xl">Check your email</CardTitle>
+          <CardDescription>
+            We sent a verification link to{" "}
+            <span className="text-text-primary font-medium">{confirmationEmail}</span>.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="text-text-secondary space-y-4 text-sm">
+          <p>
+            Open the verification link in your inbox (or spam folder) to activate your account and
+            sign in automatically.
+          </p>
+          <Button asChild size="lg" className="w-full">
+            <Link href={loginHref}>Return to sign in</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    </AuthCardFrame>
+  );
+}
+
+export interface SignupFormInputsProps {
+  readonly fullName: string;
+  readonly email: string;
+  readonly password: string;
+  readonly fieldErrors: SignupFieldErrors;
+  readonly fullNameRef: RefObject<HTMLInputElement | null>;
+  readonly emailRef: RefObject<HTMLInputElement | null>;
+  readonly passwordRef: RefObject<HTMLInputElement | null>;
+  readonly onChangeField: (field: SignupFieldName, value: string) => void;
+  readonly onBlurField: (field: SignupFieldName, value: string) => void;
+}
+
+/** Controlled inputs for full name, email address, and password on the signup card. */
+export function SignupFormInputs({
+  fullName,
+  email,
+  password,
+  fieldErrors,
+  fullNameRef,
+  emailRef,
+  passwordRef,
+  onChangeField,
+  onBlurField,
+}: SignupFormInputsProps) {
+  return (
+    <>
+      <div className="space-y-1.5">
+        <label htmlFor="signup-name" className="text-text-primary block text-sm font-medium">
+          Full name
+        </label>
+        <Input
+          ref={fullNameRef}
+          id="signup-name"
+          name="fullName"
+          type="text"
+          autoComplete="name"
+          autoCapitalize="words"
+          value={fullName}
+          onChange={(event) => onChangeField("fullName", event.target.value)}
+          onBlur={() => onBlurField("fullName", fullName)}
+          error={Boolean(fieldErrors.fullName)}
+          aria-describedby={fieldErrors.fullName ? "signup-name-error" : undefined}
+          placeholder="Asha Kulkarni"
+        />
+        <SignupFieldError id="signup-name-error" message={fieldErrors.fullName} />
+      </div>
+
+      <div className="space-y-1.5">
+        <label htmlFor="signup-email" className="text-text-primary block text-sm font-medium">
+          Email address
+        </label>
+        <Input
+          ref={emailRef}
+          id="signup-email"
+          name="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          value={email}
+          onChange={(event) => onChangeField("email", event.target.value)}
+          onBlur={() => onBlurField("email", email)}
+          error={Boolean(fieldErrors.email)}
+          aria-describedby={fieldErrors.email ? "signup-email-error" : undefined}
+          placeholder="you@example.com"
+        />
+        <SignupFieldError id="signup-email-error" message={fieldErrors.email} />
+      </div>
+
+      <div className="space-y-1.5">
+        <label htmlFor="signup-password" className="text-text-primary block text-sm font-medium">
+          Password
+        </label>
+        <PasswordInput
+          ref={passwordRef}
+          id="signup-password"
+          name="password"
+          autoComplete="new-password"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          value={password}
+          onChange={(event) => onChangeField("password", event.target.value)}
+          onBlur={() => onBlurField("password", password)}
+          error={Boolean(fieldErrors.password)}
+          aria-describedby={fieldErrors.password ? "signup-password-error" : "signup-password-hint"}
+          placeholder="At least 8 characters"
+        />
+        {fieldErrors.password ? (
+          <SignupFieldError id="signup-password-error" message={fieldErrors.password} />
+        ) : (
+          <p id="signup-password-hint" className="text-text-tertiary text-xs">
+            Minimum 8 characters.
+          </p>
+        )}
+      </div>
+    </>
+  );
+}

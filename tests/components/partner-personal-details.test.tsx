@@ -6,9 +6,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
-const { submitAppMock, requestUploadMock } = vi.hoisted(() => ({
+const { submitAppMock } = vi.hoisted(() => ({
   submitAppMock: vi.fn(),
-  requestUploadMock: vi.fn(),
 }));
 
 vi.mock("next/link", () => ({
@@ -26,7 +25,6 @@ vi.mock("@/features/location/dynamic-pin-map", () => ({
 }));
 vi.mock("@/server/actions/partner.actions", () => ({
   submitChefApplicationAction: submitAppMock,
-  requestPartnerKycUploadUrlAction: requestUploadMock,
 }));
 
 import { brandConfig } from "@/config/brand";

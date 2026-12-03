@@ -1,5 +1,5 @@
 // src/features/chef/dish-photo-uploader.tsx
-// Accessible client uploader requesting 120s R2 presigned URLs for chef dish photos (max 5 MB).
+// Accessible client uploader resizing dish photos and routing via /api/chef/dish-photo-upload relay.
 "use client";
 
 import { ImagePlus, Trash2, UtensilsCrossed } from "lucide-react";
@@ -7,7 +7,8 @@ import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Button, toast } from "@/components/ui";
-import { requestDishPhotoUploadUrlAction } from "@/server/actions/storage.actions";
+import { routes } from "@/config/routes";
+import { downscaleImageFileForUpload } from "@/lib/media/client-image-resize";
 
 export interface DishPhotoUploaderProps {
   /** Existing dish photo URL when editing a menu item. */
@@ -22,8 +23,8 @@ const ALLOWED_DISH_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp
 const MAX_DISH_IMAGE_BYTES = 5 * 1024 * 1024;
 
 /**
- * Validates dish photos (JPEG/PNG/WebP up to 5 MB), requests a scoped R2 presigned PUT URL,
- * uploads directly to object storage, and displays an accessible aspect-[4/3] preview.
+ * Downscales dish photos client-side (<= 900px, < 1.5 MB) and uploads through the authenticated
+ * `/api/chef/dish-photo-upload` relay (EXIF/GPS stripped & WebP optimized on server).
  */
 export function DishPhotoUploader({
   initialUrl,
@@ -74,43 +75,50 @@ export function DishPhotoUploader({
 
     setIsUploading(true);
     try {
-      const presignResult = await requestDishPhotoUploadUrlAction({
-        contentType: normalizedType,
-        fileSizeBytes: file.size,
+      const preparedFile = await downscaleImageFileForUpload(file, {
+        maxEdge: 900,
+        maxTargetBytes: 1_500_000,
       });
 
-      if (!presignResult.ok) {
-        setUploadError(presignResult.error.message);
-        toast.error(presignResult.error.message);
-        return;
-      }
+      const formData = new FormData();
+      formData.set("file", preparedFile);
 
-      const uploadResponse = await fetch(presignResult.data.uploadUrl, {
-        method: "PUT",
-        headers: {
-          "Content-Type": normalizedType,
-        },
-        body: file,
+      const uploadResponse = await fetch(routes.api.chefDishPhotoUpload, {
+        method: "POST",
+        body: formData,
       });
 
-      if (!uploadResponse.ok) {
-        const msg = "Direct image upload failed. Please try again.";
+      if (uploadResponse.status === 413) {
+        const msg = "Dish photograph exceeds the server upload limit (4 MB). Use a smaller image.";
         setUploadError(msg);
         toast.error(msg);
         return;
       }
 
-      if (presignResult.data.publicUrl) {
+      const body = (await uploadResponse.json().catch(() => null)) as {
+        readonly ok?: boolean;
+        readonly publicUrl?: string | null;
+        readonly error?: string;
+      } | null;
+
+      if (!uploadResponse.ok || !body?.ok) {
+        const msg = body?.error ?? "Unable to upload dish photograph right now.";
+        setUploadError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      if (body.publicUrl) {
         if (objectPreviewUrl) {
           URL.revokeObjectURL(objectPreviewUrl);
           setObjectPreviewUrl(null);
         }
-        setPreviewUrl(presignResult.data.publicUrl);
-        onUploaded(presignResult.data.publicUrl);
+        setPreviewUrl(body.publicUrl);
+        onUploaded(body.publicUrl);
         setStatusMessage("Dish photograph uploaded.");
         toast.success("Dish photograph uploaded.");
       } else {
-        const localBlobUrl = URL.createObjectURL(file);
+        const localBlobUrl = URL.createObjectURL(preparedFile);
         if (objectPreviewUrl) {
           URL.revokeObjectURL(objectPreviewUrl);
         }

@@ -5,9 +5,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
-const { submitAppMock, requestUploadMock, cancelOrderMock } = vi.hoisted(() => ({
+const { submitAppMock, cancelOrderMock } = vi.hoisted(() => ({
   submitAppMock: vi.fn(),
-  requestUploadMock: vi.fn(),
   cancelOrderMock: vi.fn(),
 }));
 
@@ -41,7 +40,6 @@ vi.mock("@/features/location/dynamic-pin-map", () => ({
 
 vi.mock("@/server/actions/partner.actions", () => ({
   submitChefApplicationAction: submitAppMock,
-  requestPartnerKycUploadUrlAction: requestUploadMock,
 }));
 vi.mock("@/server/actions/orders.actions", () => ({ cancelCustomerOrderAction: cancelOrderMock }));
 vi.mock("@/server/actions/refunds.actions", () => ({ requestManualRefundAction: vi.fn() }));
@@ -122,10 +120,15 @@ describe("Prompt 24-D Sprint 4 Partner Onboarding & Customer Order UX", () => {
   it("renders local KYC image thumbnail preview and revokes object URLs on replace/unmount", async () => {
     const createUrlSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:kyc-preview-1");
     const revokeUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
-    requestUploadMock.mockResolvedValue({
-      ok: true,
-      data: { configured: false, uploadUrl: "", objectKey: "" },
-    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ ok: false, storageUnavailable: true }), {
+          status: 503,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+    );
 
     const { container, unmount } = render(<PartnerKycStep kycDocKeys={{}} onUpdateKey={vi.fn()} />);
     const input = document.getElementById("kyc-upload-fssai_certificate") as HTMLInputElement;
