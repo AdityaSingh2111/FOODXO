@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui";
 import { brandConfig, getCanonicalSiteUrl } from "@/config/brand";
 import { appleStartupImages } from "@/config/pwa-splash-images";
 import { AppLaunchSplash } from "@/features/pwa/app-launch-splash";
+import { ChunkErrorRecovery } from "@/features/pwa/chunk-error-recovery";
 import { PwaInstallBanner } from "@/features/pwa/pwa-install-banner";
 import { PwaRegister } from "@/features/pwa/pwa-register";
 
@@ -116,6 +117,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
         <AppLaunchSplash />
         <PwaInstallBanner />
         <PwaRegister />
+        <ChunkErrorRecovery />
         <Toaster />
       </body>
     </html>

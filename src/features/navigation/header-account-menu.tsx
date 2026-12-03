@@ -12,6 +12,7 @@ import {
   LogOut,
   MapPin,
   Receipt,
+  Settings,
   ShieldCheck,
   User,
 } from "lucide-react";
@@ -153,50 +154,27 @@ export function HeaderAccountMenu({
           ) : null}
 
           <nav aria-label="Account links" className="flex flex-col gap-1">
-            <Link
-              href={routes.customer.orders}
-              onClick={() => setOpen(false)}
-              className="text-text-primary hover:bg-surface-muted focus-visible:outline-focus-ring flex min-h-[var(--btn-height-md)] items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              <Receipt aria-hidden="true" className="text-text-secondary size-4" />
-              <span>Your orders</span>
-            </Link>
-
-            <Link
-              href={routes.customer.subscriptions}
-              onClick={() => setOpen(false)}
-              className="text-text-primary hover:bg-surface-muted focus-visible:outline-focus-ring flex min-h-[var(--btn-height-md)] items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              <CalendarDays aria-hidden="true" className="text-text-secondary size-4" />
-              <span>My Tiffins</span>
-            </Link>
-
-            <Link
-              href={routes.customer.addresses}
-              onClick={() => setOpen(false)}
-              className="text-text-primary hover:bg-surface-muted focus-visible:outline-focus-ring flex min-h-[var(--btn-height-md)] items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              <MapPin aria-hidden="true" className="text-text-secondary size-4" />
-              <span>Saved addresses</span>
-            </Link>
-
-            <Link
-              href={routes.customer.notifications}
-              onClick={() => setOpen(false)}
-              className="text-text-primary hover:bg-surface-muted focus-visible:outline-focus-ring flex min-h-[var(--btn-height-md)] items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              <Bell aria-hidden="true" className="text-text-secondary size-4" />
-              <span>Notifications</span>
-            </Link>
-
-            <Link
-              href={routes.public.support}
-              onClick={() => setOpen(false)}
-              className="text-text-primary hover:bg-surface-muted focus-visible:outline-focus-ring flex min-h-[var(--btn-height-md)] items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              <LifeBuoy aria-hidden="true" className="text-text-secondary size-4" />
-              <span>Help &amp; Support</span>
-            </Link>
+            {[
+              { href: routes.customer.orders, label: "Your orders", icon: Receipt },
+              { href: routes.customer.subscriptions, label: "My Tiffins", icon: CalendarDays },
+              { href: routes.customer.addresses, label: "Saved addresses", icon: MapPin },
+              { href: routes.customer.notifications, label: "Notifications", icon: Bell },
+              { href: routes.customer.settings, label: "Settings", icon: Settings },
+              { href: routes.public.support, label: "Help & Support", icon: LifeBuoy },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setOpen(false)}
+                  className="text-text-primary hover:bg-surface-muted focus-visible:outline-focus-ring flex min-h-[var(--btn-height-md)] items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  <Icon aria-hidden="true" className="text-text-secondary size-4" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
 
             {isChef ? (
               <Link

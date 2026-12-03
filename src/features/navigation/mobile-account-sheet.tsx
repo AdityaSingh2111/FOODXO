@@ -12,6 +12,7 @@ import {
   LogOut,
   MapPin,
   Receipt,
+  Settings,
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
@@ -54,6 +55,7 @@ const SIGNED_IN_LINKS = [
   { label: "My Tiffins", href: routes.customer.subscriptions, icon: CalendarDays },
   { label: "Notifications", href: routes.customer.notifications, icon: Bell },
   { label: "Saved addresses", href: routes.customer.addresses, icon: MapPin },
+  { label: "Settings", href: routes.customer.settings, icon: Settings },
   { label: "Help & Support", href: routes.public.support, icon: LifeBuoy },
 ] as const;
 

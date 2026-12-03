@@ -15,6 +15,16 @@ const optionalEmailSchema = z.preprocess(
   z.email().optional()
 );
 
+const optionalVapidSubjectSchema = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z
+    .string()
+    .refine((v) => v.startsWith("mailto:") || v.startsWith("https://"), {
+      message: "VAPID_SUBJECT must start with mailto: or https://.",
+    })
+    .optional()
+);
+
 const optionalUrlSchema = z.preprocess(
   (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
   z.url().optional()
@@ -44,6 +54,9 @@ export const serverEnvSchema = z.object({
   UPSTASH_REDIS_REST_TOKEN: optionalSecretSchema,
   TURNSTILE_SECRET_KEY: optionalSecretSchema,
   CRON_SECRET: optionalSecretSchema,
+  VAPID_PUBLIC_KEY: optionalSecretSchema,
+  VAPID_PRIVATE_KEY: optionalSecretSchema,
+  VAPID_SUBJECT: optionalVapidSubjectSchema,
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -84,6 +97,9 @@ export function getServerEnv(): ServerEnv {
     UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
     TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY,
     CRON_SECRET: process.env.CRON_SECRET,
+    VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
+    VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
+    VAPID_SUBJECT: process.env.VAPID_SUBJECT,
   });
 }
 

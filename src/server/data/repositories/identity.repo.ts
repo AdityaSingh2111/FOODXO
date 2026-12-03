@@ -186,3 +186,26 @@ export async function deleteAddress(
 
   return data.id;
 }
+
+/** Updates caller's DPDP self-serve account deletion timestamp and optional reason. */
+export async function updateProfileDeletionRequest(
+  client: TypedSupabaseClient,
+  userId: string,
+  input: { readonly deletionRequestedAt: string | null; readonly deletionReason: string | null }
+): Promise<Tables<"profiles">> {
+  const { data, error } = await client
+    .from("profiles")
+    .update({
+      deletion_requested_at: input.deletionRequestedAt,
+      deletion_reason: input.deletionReason,
+    })
+    .eq("id", userId)
+    .select("*")
+    .single();
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to update account deletion request.");
+  }
+
+  return data;
+}

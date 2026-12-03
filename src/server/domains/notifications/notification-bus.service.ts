@@ -20,7 +20,7 @@ import {
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
-import { scheduleOutboxFlush } from "@/server/domains/notifications/after-flush";
+import { scheduleAfterTask, scheduleOutboxFlush } from "@/server/domains/notifications/after-flush";
 
 import type {
   DispatchNotificationInput,
@@ -103,19 +103,41 @@ export async function dispatchNotification(
   const normalizedDedupe = input.dedupeKey.trim().slice(0, 160) || null;
   const allowInApp = prefs ? prefs.in_app_enabled : true;
   const allowEmail = prefs ? prefs.email_enabled : true;
+  const allowPush = prefs ? prefs.push_enabled : false;
+  const safeTitle = input.title.trim().slice(0, 160);
+  const safeBody = input.body.trim().slice(0, 600);
 
   let inAppWritten = false;
   if (allowInApp) {
     const inserted = await upsertInAppNotification(db, {
       userId: input.userId,
       category: input.category,
-      title: input.title.trim().slice(0, 160),
-      body: input.body.trim().slice(0, 600),
+      title: safeTitle,
+      body: safeBody,
       actionUrl: safeActionUrl,
       dedupeKey: normalizedDedupe,
       metadata: input.metadata ?? {},
     });
     inAppWritten = inserted !== null;
+  }
+
+  if (allowPush) {
+    scheduleAfterTask(async () => {
+      const { deliverWebPushForNotification } =
+        await import("@/server/domains/notifications/push-dispatch.service");
+      await deliverWebPushForNotification(
+        {
+          userId: input.userId,
+          category: input.category,
+          title: safeTitle,
+          body: safeBody,
+          actionUrl: safeActionUrl,
+          tag: normalizedDedupe ?? undefined,
+          bypassPreferenceGate: true,
+        },
+        { serviceClient: db }
+      );
+    });
   }
 
   let emailQueued = false;

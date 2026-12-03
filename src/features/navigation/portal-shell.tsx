@@ -11,6 +11,7 @@ import {
   LogOut,
   MapPin,
   MapPinned,
+  Megaphone,
   RotateCcw,
   Settings,
   ShieldCheck,
@@ -40,6 +41,7 @@ export type PortalIconKey =
   | "partners"
   | "demand"
   | "localities"
+  | "broadcasts"
   | "refunds"
   | "config"
   | "chef";
@@ -80,6 +82,7 @@ const PORTAL_ICONS: Record<PortalIconKey, React.ReactNode> = {
   partners: <Users className="size-4" />,
   demand: <MapPin className="size-4" />,
   localities: <MapPinned className="size-4" />,
+  broadcasts: <Megaphone className="size-4" />,
   refunds: <RotateCcw className="size-4" />,
   config: <Settings className="size-4" />,
   chef: <ChefHat className="size-4" />,

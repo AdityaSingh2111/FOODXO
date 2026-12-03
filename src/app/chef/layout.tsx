@@ -35,6 +35,7 @@ const CHEF_NAV_ITEMS: readonly PortalNavDescriptor[] = [
     iconKey: "schedules",
   },
   { id: "chef-orders", label: "Orders", href: routes.chef.orders, iconKey: "orders" },
+  { id: "chef-settings", label: "Settings", href: routes.customer.settings, iconKey: "config" },
 ];
 
 /**

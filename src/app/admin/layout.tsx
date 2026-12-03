@@ -36,6 +36,12 @@ const ADMIN_NAV_ITEMS: readonly PortalNavDescriptor[] = [
     href: routes.admin.localities,
     iconKey: "localities",
   },
+  {
+    id: "admin-broadcasts",
+    label: "Broadcasts",
+    href: routes.admin.broadcasts,
+    iconKey: "broadcasts",
+  },
   { id: "admin-config", label: "Config", href: routes.admin.config, iconKey: "config" },
 ];
 

@@ -1,9 +1,9 @@
 // public/sw.js
-// Auth-safe Service Worker caching only immutable static assets and serving /offline fallback.
-// Strictly bypasses all mutations and authenticated/transactional routes (/api, /auth, /admin, /chef, /checkout, /orders).
+// Auth-safe Service Worker handling static cache v2, network-only user routes, and VAPID push alerts.
 
-const CACHE_NAME = "marketplace-static-v1";
+const CACHE_NAME = "marketplace-static-v2";
 const OFFLINE_URL = "/offline";
+const DEFAULT_NOTIFICATION_PATH = "/notifications";
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
   "/assets/brand/icon.svg",
@@ -27,6 +27,9 @@ const BYPASSED_EXACT_AND_PREFIXES = [
   "/addresses",
   "/account",
   "/profile",
+  "/settings",
+  "/notifications",
+  "/support",
 ];
 
 function isBypassedPath(pathname) {
@@ -51,6 +54,55 @@ function isStaticAssetPath(pathname) {
     pathname === "/apple-touch-icon.png" ||
     pathname === "/favicon.ico"
   );
+}
+
+function sanitizeSafeActionPath(rawPath) {
+  if (typeof rawPath !== "string") return DEFAULT_NOTIFICATION_PATH;
+  const trimmed = rawPath.trim();
+  if (trimmed === "/") return "/";
+  if (/^\/(?!\/|\\)/.test(trimmed) && trimmed.length <= 250) {
+    return trimmed;
+  }
+  return DEFAULT_NOTIFICATION_PATH;
+}
+
+function parsePushPayload(event) {
+  const fallback = {
+    title: "New notification",
+    body: "Tap to view your latest update.",
+    actionUrl: DEFAULT_NOTIFICATION_PATH,
+    tag: undefined,
+    urgent: false,
+  };
+  if (!event || !event.data) return fallback;
+
+  try {
+    const parsed = event.data.json();
+    if (!parsed || typeof parsed !== "object") return fallback;
+    return {
+      title:
+        typeof parsed.title === "string" && parsed.title.trim()
+          ? parsed.title.trim()
+          : fallback.title,
+      body: typeof parsed.body === "string" ? parsed.body.trim() : fallback.body,
+      actionUrl: sanitizeSafeActionPath(parsed.actionUrl),
+      tag: typeof parsed.tag === "string" && parsed.tag.trim() ? parsed.tag.trim() : undefined,
+      urgent: parsed.urgent === true,
+    };
+  } catch {
+    try {
+      const rawText = event.data.text();
+      return {
+        ...fallback,
+        body:
+          typeof rawText === "string" && rawText.trim()
+            ? rawText.trim().slice(0, 300)
+            : fallback.body,
+      };
+    } catch {
+      return fallback;
+    }
+  }
 }
 
 self.addEventListener("install", (event) => {
@@ -79,19 +131,11 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-
-  if (request.method !== "GET") {
-    return;
-  }
+  if (request.method !== "GET") return;
 
   const requestUrl = new URL(request.url);
-  if (requestUrl.origin !== self.location.origin) {
-    return;
-  }
-
-  if (isBypassedPath(requestUrl.pathname)) {
-    return;
-  }
+  if (requestUrl.origin !== self.location.origin) return;
+  if (isBypassedPath(requestUrl.pathname)) return;
 
   if (isStaticAssetPath(requestUrl.pathname)) {
     event.respondWith(
@@ -120,4 +164,44 @@ self.addEventListener("fetch", (event) => {
       })
     );
   }
+});
+
+self.addEventListener("push", (event) => {
+  const data = parsePushPayload(event);
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      vibrate: data.urgent ? [200, 100, 200] : [120, 60, 120],
+      tag: data.tag,
+      renotify: Boolean(data.urgent && data.tag),
+      data: { actionUrl: data.actionUrl },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const safePath = sanitizeSafeActionPath(event.notification?.data?.actionUrl);
+  const targetUrl = new URL(safePath, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if (client.url.startsWith(self.location.origin) && "focus" in client) {
+          if ("navigate" in client && client.url !== targetUrl) {
+            return client
+              .navigate(targetUrl)
+              .then((navigated) => (navigated ? navigated.focus() : client.focus()));
+          }
+          return client.focus();
+        }
+      }
+      if ("openWindow" in self.clients) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
 });

@@ -74,3 +74,41 @@ export function parseNotificationCategory(value: string): NotificationCategory {
   }
   return "system";
 }
+
+export const BROADCAST_SEGMENTS = [
+  "all_opted_in",
+  "locality_customers",
+  "active_subscribers",
+  "all_chefs",
+  "single_user",
+] as const;
+
+export type BroadcastAudienceSegment = (typeof BROADCAST_SEGMENTS)[number];
+
+export interface BroadcastCampaignView {
+  readonly id: string;
+  readonly title: string;
+  readonly body: string;
+  readonly actionUrl: string | null;
+  readonly audienceSegment: BroadcastAudienceSegment | string;
+  readonly audienceLocalityName: string | null;
+  readonly status: string;
+  readonly targetCount: number;
+  readonly sentCount: number;
+  readonly sentAt: string | null;
+  readonly createdAt: string;
+}
+
+export interface SettingsSnapshotView {
+  readonly userId: string;
+  readonly email: string | null;
+  readonly fullName: string | null;
+  readonly isChef: boolean;
+  readonly isAal2: boolean;
+  readonly mfaEnrolled: boolean;
+  readonly vapidPublicKey: string | null;
+  readonly activePushDevices: number;
+  readonly deletionRequestedAt: string | null;
+  readonly deletionReason: string | null;
+  readonly preferences: NotificationPreferenceView;
+}

@@ -2,30 +2,8 @@
 // Authoritative barrel export for all typed server-only data repositories.
 import "server-only";
 
-export {
-  createMenuScheduleWithItems,
-  getPublishedSchedulesByKitchen,
-  getScheduleWithItems,
-  listKitchenMenuItems,
-  listPublishedSchedulesWithItemsByKitchen,
-  upsertMenuItem,
-} from "./catalog.repo";
-export type {
-  CreateMenuScheduleInput,
-  CreateScheduleItemInput,
-  CreatedScheduleWithItems,
-  ScheduleItemWithMenuItem,
-  ScheduleWithItems,
-  UpsertMenuItemInput,
-} from "./catalog.repo";
-export {
-  batchLoadKitchenDiscoveryEnrichments,
-  listUpcomingPublishedScheduleCutoffs,
-} from "./catalog-discovery.repo";
-export type {
-  KitchenDiscoveryEnrichment,
-  PublicKitchenScheduleCutoffRow,
-} from "./catalog-discovery.repo";
+export * from "./catalog.repo";
+export * from "./catalog-discovery.repo";
 
 export {
   claimIdempotencyKeyRpc,
@@ -35,19 +13,9 @@ export {
 } from "./idempotency.repo";
 export type { ClaimIdempotencyResult, WithServerIdempotencyOptions } from "./idempotency.repo";
 
-export {
-  createAddress,
-  deleteAddress,
-  getProfileById,
-  listAddresses,
-  updateAddress,
-  updateOwnProfile,
-} from "./identity.repo";
-export type {
-  CreateAddressInput,
-  UpdateAddressInput,
-  UpdateOwnProfileInput,
-} from "./identity.repo";
+export * from "./identity.repo";
+export * from "./dpdp.repo";
+export * from "./broadcasts.repo";
 
 export {
   getApprovedKitchenById,
@@ -94,6 +62,7 @@ export {
   upsertInAppNotification,
 } from "./notifications.repo";
 export type { EnqueueEmailOutboxInput, UpsertNotificationInput } from "./notifications.repo";
+export * from "./push-subscriptions.repo";
 
 export {
   claimOutboxNotifications,
