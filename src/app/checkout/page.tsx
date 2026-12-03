@@ -16,6 +16,7 @@ import { listCurrentUserAddresses } from "@/server/domains/identity/identity.ser
 import { getApprovedKitchenById } from "@/server/domains/kitchens/kitchens.service";
 import { listActiveLocalities } from "@/server/domains/localities/localities.service";
 import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
+import { getPaymentGatewayAvailability } from "@/server/domains/payments/razorpay-checkout.service";
 
 import type { CheckoutLineItemView } from "@/features/checkout/checkout-flow";
 import type { DietaryType } from "@/lib/validation/catalog.schema";
@@ -178,10 +179,11 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
     );
   }
 
-  const [addressesRaw, localitiesRaw, effectiveConfig] = await Promise.all([
+  const [addressesRaw, localitiesRaw, effectiveConfig, gateway] = await Promise.all([
     listCurrentUserAddresses(),
     listActiveLocalities(),
     getEffectiveRuntimeConfig(),
+    getPaymentGatewayAvailability(),
   ]);
 
   return (
@@ -229,6 +231,10 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
           freeDeliveryThresholdPaise: effectiveConfig.freeDeliveryThresholdPaise,
           foodTaxBps: effectiveConfig.foodTaxBps,
           deliveryTaxBps: effectiveConfig.deliveryTaxBps,
+        }}
+        paymentAvailability={{
+          razorpayAvailable: gateway.razorpayAvailable,
+          manualUpiAvailable: gateway.manualUpiAvailable,
         }}
       />
     </AuthenticatedMarketplaceShell>

@@ -4,11 +4,16 @@
 
 import { MoneyDisplay } from "@/components/patterns";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
+import { CheckoutMethodSelector } from "@/features/checkout/checkout-method-selector";
+import { RazorpayCheckoutButton } from "@/features/checkout/razorpay-checkout-button";
 import { PolicyConsentLinks } from "@/features/policies/policy-consent-links";
 import { formatInrFromPaise } from "@/lib/utils/money";
 import { useIsBelowLgViewport } from "@/lib/utils/viewport";
 
+import type { SelectedCheckoutRail } from "@/features/checkout/checkout-method-selector";
 import type { OrderPricingBreakdown } from "@/lib/domain/pricing.engine";
+import type { AppResult } from "@/lib/errors/app-error";
+import type { RazorpayLaunchPayload } from "@/lib/payments/razorpay-script";
 
 export interface CheckoutSummaryCardProps {
   readonly breakdown: OrderPricingBreakdown;
@@ -17,6 +22,13 @@ export interface CheckoutSummaryCardProps {
   readonly canSubmit: boolean;
   readonly isSubmitting: boolean;
   readonly onSubmit: () => void;
+  readonly razorpayAvailable?: boolean | undefined;
+  readonly manualUpiAvailable?: boolean | undefined;
+  readonly selectedRail?: SelectedCheckoutRail | undefined;
+  readonly onSelectRail?: ((rail: SelectedCheckoutRail) => void) | undefined;
+  readonly onRazorpayOrder?: (() => Promise<AppResult<RazorpayLaunchPayload>>) | undefined;
+  readonly onClearCart?: (() => void) | undefined;
+  readonly onGatewayError?: ((msg: string) => void) | undefined;
 }
 
 /**
@@ -29,10 +41,19 @@ export function CheckoutSummaryCard({
   canSubmit,
   isSubmitting,
   onSubmit,
+  razorpayAvailable = false,
+  manualUpiAvailable = true,
+  selectedRail = "manual_upi",
+  onSelectRail,
+  onRazorpayOrder,
+  onClearCart,
+  onGatewayError,
 }: CheckoutSummaryCardProps) {
   const isBelowLg = useIsBelowLgViewport();
   const totalTaxPaise = breakdown.foodTaxPaise + breakdown.deliveryTaxPaise;
   const belowMinOrder = breakdown.subtotalPaise < minOrderPaise;
+  const usingRazorpay =
+    selectedRail === "razorpay" && razorpayAvailable && Boolean(onRazorpayOrder);
 
   return (
     <>
@@ -40,7 +61,9 @@ export function CheckoutSummaryCard({
         <CardHeader>
           <CardTitle className="text-base">Price breakdown</CardTitle>
           <CardDescription>
-            Pay securely via UPI · Confirmed shortly after transfer.
+            {usingRazorpay
+              ? "Instant UPI Intent & Card confirmation via Razorpay."
+              : "Pay securely via UPI · Confirmed shortly after transfer."}
           </CardDescription>
         </CardHeader>
 
@@ -81,18 +104,37 @@ export function CheckoutSummaryCard({
             </p>
           ) : null}
 
+          {razorpayAvailable && manualUpiAvailable && onSelectRail ? (
+            <CheckoutMethodSelector
+              value={selectedRail}
+              onChange={onSelectRail}
+              disabled={isSubmitting}
+            />
+          ) : null}
+
           {!isBelowLg ? (
-            <Button
-              type="button"
-              size="lg"
-              isLoading={isSubmitting}
-              loadingText="Reserving order..."
-              disabled={!canSubmit || belowMinOrder}
-              onClick={onSubmit}
-              className="hidden w-full lg:inline-flex"
-            >
-              Proceed to UPI payment
-            </Button>
+            usingRazorpay && onRazorpayOrder ? (
+              <RazorpayCheckoutButton
+                amountPaise={breakdown.grandTotalPaise}
+                onCreateGatewayOrder={onRazorpayOrder}
+                disabled={!canSubmit || belowMinOrder}
+                redirectOnDismiss
+                onBeforeModalOpen={() => onClearCart?.()}
+                onError={onGatewayError}
+              />
+            ) : (
+              <Button
+                type="button"
+                size="lg"
+                isLoading={isSubmitting}
+                loadingText="Reserving order..."
+                disabled={!canSubmit || belowMinOrder}
+                onClick={onSubmit}
+                className="hidden w-full lg:inline-flex"
+              >
+                Proceed to UPI payment
+              </Button>
+            )
           ) : null}
 
           <PolicyConsentLinks prefixText="Order cut-offs & refunds follow our" />
@@ -110,20 +152,35 @@ export function CheckoutSummaryCard({
             <p className="text-text-secondary truncate text-[11px]">
               {belowMinOrder
                 ? `Add ${formatInrFromPaise(minOrderPaise - breakdown.subtotalPaise)} more to order`
-                : "Total incl. delivery"}
+                : usingRazorpay
+                  ? "Instant UPI / Card"
+                  : "Total incl. delivery"}
             </p>
           </div>
-          <Button
-            type="button"
-            size="lg"
-            isLoading={isSubmitting}
-            loadingText="Placing order..."
-            disabled={!canSubmit || belowMinOrder}
-            onClick={onSubmit}
-            className="shrink-0"
-          >
-            Place Order &amp; Pay
-          </Button>
+          {usingRazorpay && onRazorpayOrder ? (
+            <div className="w-[56%] max-w-[230px] shrink-0">
+              <RazorpayCheckoutButton
+                amountPaise={breakdown.grandTotalPaise}
+                onCreateGatewayOrder={onRazorpayOrder}
+                disabled={!canSubmit || belowMinOrder}
+                redirectOnDismiss
+                onBeforeModalOpen={() => onClearCart?.()}
+                onError={onGatewayError}
+              />
+            </div>
+          ) : (
+            <Button
+              type="button"
+              size="lg"
+              isLoading={isSubmitting}
+              loadingText="Placing order..."
+              disabled={!canSubmit || belowMinOrder}
+              onClick={onSubmit}
+              className="shrink-0"
+            >
+              Place Order &amp; Pay
+            </Button>
+          )}
         </div>
       ) : null}
     </>

@@ -10,6 +10,7 @@ import { SUBSCRIPTION_STATUS_META } from "@/features/subscriptions/types";
 import { AppError } from "@/lib/errors/app-error";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { requireAuthenticatedUser } from "@/server/auth/session";
+import { getPaymentGatewayAvailability } from "@/server/domains/payments/razorpay-checkout.service";
 import { getCustomerSubscriptionDetail } from "@/server/domains/subscriptions/subscriptions.service";
 
 import type {
@@ -50,8 +51,12 @@ export default async function SubscriptionDetailPage({
   await requireAuthenticatedUser(routes.customer.subscriptionDetail(id));
 
   let detail: Awaited<ReturnType<typeof getCustomerSubscriptionDetail>>;
+  let gateway: Awaited<ReturnType<typeof getPaymentGatewayAvailability>>;
   try {
-    detail = await getCustomerSubscriptionDetail(id);
+    [detail, gateway] = await Promise.all([
+      getCustomerSubscriptionDetail(id),
+      getPaymentGatewayAvailability(),
+    ]);
   } catch (err) {
     if (err instanceof AppError && (err.code === "NOT_FOUND" || err.code === "VALIDATION_ERROR")) {
       notFound();
@@ -112,6 +117,10 @@ export default async function SubscriptionDetailPage({
         weeklyMenu={weeklyMenu}
         upiInstructions={upiInstructions}
         serverNowIso={new Date().toISOString()}
+        paymentAvailability={{
+          razorpayAvailable: gateway.razorpayAvailable,
+          manualUpiAvailable: gateway.manualUpiAvailable,
+        }}
         mealDays={subscription.mealDays.map((day) => ({
           id: day.id,
           serviceDate: day.service_date,

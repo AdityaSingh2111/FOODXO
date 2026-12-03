@@ -27,18 +27,24 @@ export default async function AdminRefundsQueuePage() {
   return (
     <div className="space-y-8">
       <ManualRefundQueue
-        initialRefunds={pending.map((entry) => ({
-          id: entry.id,
-          orderId: entry.order_id,
-          orderNumber: entry.orders?.order_number ?? entry.order_id.slice(0, 8),
-          paymentId: entry.payment_id,
-          paymentUtr: entry.payments?.submitted_utr ?? null,
-          amountPaise: entry.amount_paise,
-          status: entry.status,
-          reasonCode: entry.reason_code,
-          reasonNote: entry.reason_note,
-          createdAt: entry.created_at,
-        }))}
+        initialRefunds={pending.flatMap((entry) =>
+          entry.order_id
+            ? [
+                {
+                  id: entry.id,
+                  orderId: entry.order_id,
+                  orderNumber: entry.orders?.order_number ?? entry.order_id.slice(0, 8),
+                  paymentId: entry.payment_id,
+                  paymentUtr: entry.payments?.submitted_utr ?? null,
+                  amountPaise: entry.amount_paise,
+                  status: entry.status,
+                  reasonCode: entry.reason_code,
+                  reasonNote: entry.reason_note,
+                  createdAt: entry.created_at,
+                },
+              ]
+            : []
+        )}
       />
 
       <SubscriptionRefundCalculator initialSubscriptions={subscriptions} />

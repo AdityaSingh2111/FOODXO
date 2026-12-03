@@ -9,24 +9,28 @@ import { CutoffCountdownBanner } from "@/components/patterns";
 import { toast } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { CheckoutAddressSection } from "@/features/checkout/checkout-address-section";
+import {
+  applyCartItemDelta,
+  clearCheckoutCartStorage,
+  computeCheckoutPricingPreview,
+  runManualUpiOrderRequest,
+  runRazorpayOrderRequest,
+} from "@/features/checkout/checkout-helpers";
 import { CheckoutEmptyBagCard, CheckoutItemsCard } from "@/features/checkout/checkout-items-card";
 import { CheckoutSummaryCard } from "@/features/checkout/checkout-summary-card";
 import { AddressFormModal } from "@/features/identity/address-form-modal";
-import { adjustSessionCartItemQuantity, readSessionCartSnapshot } from "@/lib/cart/session-cart";
-import { calculateOrderPricing } from "@/lib/domain/pricing.engine";
 import { createIdempotencyKey } from "@/lib/utils/idempotency";
 import { formatIstServiceDate, formatIstTimeRange } from "@/lib/utils/ist-format";
-import { placeOrderAction } from "@/server/actions/checkout.actions";
 
+import type { SelectedCheckoutRail } from "@/features/checkout/checkout-method-selector";
 import type { CheckoutFlowProps } from "@/features/checkout/checkout-types";
 import type { AddressView } from "@/features/identity/address-form-modal";
+import type { AppResult } from "@/lib/errors/app-error";
+import type { RazorpayLaunchPayload } from "@/lib/payments/razorpay-script";
 
 export type { CheckoutFlowProps, CheckoutLineItemView } from "@/features/checkout/checkout-types";
 
-/**
- * Displays delivery selection, transparent `calculateOrderPricing()` breakdown, and places
- * Stage-1 manual UPI orders via `placeOrderAction` using a per-attempt idempotency key.
- */
+/** Displays delivery address, pricing preview, and Razorpay + Manual UPI checkout flows. */
 export function CheckoutFlow({
   kitchen,
   schedule,
@@ -34,6 +38,7 @@ export function CheckoutFlow({
   initialAddresses,
   localities,
   pricingConfig,
+  paymentAvailability = { razorpayAvailable: false, manualUpiAvailable: true },
 }: CheckoutFlowProps) {
   const router = useRouter();
   const [addresses, setAddresses] = useState<readonly AddressView[]>(initialAddresses);
@@ -45,41 +50,24 @@ export function CheckoutFlow({
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isPlacing, setIsPlacing] = useState(false);
+  const [selectedRail, setSelectedRail] = useState<SelectedCheckoutRail>(
+    paymentAvailability.razorpayAvailable ? "razorpay" : "manual_upi"
+  );
   const idempotencyKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     idempotencyKeyRef.current ??= createIdempotencyKey();
   }, []);
 
-  const pricingResult =
-    cartItems.length > 0
-      ? calculateOrderPricing({
-          items: cartItems.map((item) => ({
-            unitPricePaise: item.unitPricePaise,
-            packagingFeePaise: item.packagingFeePaise,
-            quantity: item.quantity,
-          })),
-          deliveryFeePaise: pricingConfig.deliveryFeePaise,
-          freeDeliveryThresholdPaise: pricingConfig.freeDeliveryThresholdPaise,
-          commissionBps: kitchen.commissionBps,
-          foodTaxBps: pricingConfig.foodTaxBps,
-          deliveryTaxBps: pricingConfig.deliveryTaxBps,
-        })
-      : null;
+  const pricingResult = computeCheckoutPricingPreview(
+    cartItems,
+    pricingConfig,
+    kitchen.commissionBps
+  );
 
   function handleAdjustQuantity(menuScheduleItemId: string, delta: number) {
     if (isPlacing) return;
-    setCartItems((prev) =>
-      prev.flatMap((item) => {
-        if (item.menuScheduleItemId !== menuScheduleItemId) return [item];
-        const maxQty = item.maxAllowed ?? Math.max(10, item.quantity);
-        const nextQty = Math.min(maxQty, Math.max(0, item.quantity + delta));
-        return nextQty > 0 ? [{ ...item, quantity: nextQty }] : [];
-      })
-    );
-    if (readSessionCartSnapshot().scheduleId === schedule.id) {
-      adjustSessionCartItemQuantity(menuScheduleItemId, delta);
-    }
+    setCartItems((prev) => applyCartItemDelta(prev, schedule.id, menuScheduleItemId, delta));
     idempotencyKeyRef.current = createIdempotencyKey();
     setSubmitError(null);
   }
@@ -98,50 +86,44 @@ export function CheckoutFlow({
     router.refresh();
   }
 
-  async function handlePlaceOrder() {
+  async function handleRazorpayOrderRequest(): Promise<AppResult<RazorpayLaunchPayload>> {
     setSubmitError(null);
-    if (cartItems.length === 0) {
-      setSubmitError("Add at least one dish before placing your order.");
-      return;
-    }
-    if (!selectedAddressId) {
-      setSubmitError("Select or add a delivery address before placing your order.");
-      return;
-    }
-
-    const idempotencyKey = (idempotencyKeyRef.current ??= createIdempotencyKey());
-
     setIsPlacing(true);
     try {
-      const result = await placeOrderAction({
-        addressId: selectedAddressId,
+      const idempotencyKey = (idempotencyKeyRef.current ??= createIdempotencyKey());
+      const res = await runRazorpayOrderRequest({
+        cartItems,
+        selectedAddressId,
         kitchenId: kitchen.id,
         scheduleId: schedule.id,
-        items: cartItems.map((item) => ({
-          menuScheduleItemId: item.menuScheduleItemId,
-          quantity: item.quantity,
-        })),
         idempotencyKey,
       });
+      if (!res.ok) setSubmitError(res.error.message);
+      return res;
+    } finally {
+      setIsPlacing(false);
+    }
+  }
 
-      if (!result.ok) {
-        setSubmitError(result.error.message);
-        toast.error(result.error.message);
+  async function handlePlaceOrder() {
+    setSubmitError(null);
+    setIsPlacing(true);
+    try {
+      const idempotencyKey = (idempotencyKeyRef.current ??= createIdempotencyKey());
+      const outcome = await runManualUpiOrderRequest({
+        cartItems,
+        selectedAddressId,
+        kitchenId: kitchen.id,
+        scheduleId: schedule.id,
+        idempotencyKey,
+      });
+      if (!outcome.ok) {
+        setSubmitError(outcome.message);
+        toast.error(outcome.message);
         return;
       }
-
-      try {
-        window.sessionStorage.removeItem(`homefood.cart.${schedule.id}`);
-      } catch {
-        // Ignore sessionStorage restrictions.
-      }
-
       toast.success("Order created! Complete UPI payment to place your order.");
-      router.push(routes.customer.orderDetail(result.data.order_id));
-    } catch {
-      const fallback = "Unable to place order right now. Please try again.";
-      setSubmitError(fallback);
-      toast.error(fallback);
+      router.push(routes.customer.orderDetail(outcome.orderId));
     } finally {
       setIsPlacing(false);
     }
@@ -230,6 +212,13 @@ export function CheckoutFlow({
             canSubmit={addresses.length > 0 && !localityMismatch && cartItems.length > 0}
             isSubmitting={isPlacing}
             onSubmit={() => void handlePlaceOrder()}
+            razorpayAvailable={paymentAvailability.razorpayAvailable}
+            manualUpiAvailable={paymentAvailability.manualUpiAvailable}
+            selectedRail={selectedRail}
+            onSelectRail={setSelectedRail}
+            onRazorpayOrder={() => handleRazorpayOrderRequest()}
+            onClearCart={() => clearCheckoutCartStorage(schedule.id)}
+            onGatewayError={setSubmitError}
           />
         </section>
       </div>

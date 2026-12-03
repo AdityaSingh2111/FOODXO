@@ -41,4 +41,8 @@ export interface CheckoutFlowProps {
     readonly foodTaxBps: number;
     readonly deliveryTaxBps: number;
   };
+  readonly paymentAvailability?: {
+    readonly razorpayAvailable: boolean;
+    readonly manualUpiAvailable: boolean;
+  };
 }

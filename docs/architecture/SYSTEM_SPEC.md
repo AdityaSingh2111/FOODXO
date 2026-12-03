@@ -112,9 +112,9 @@ engagement → operations
 
 ### Payment Architecture Separation (Three Distinct Concepts)
 
-1. **`ManualUpiPaymentMethod` (Stage 1):** Stage-1 manual workflow covering merchant UPI QR & instruction display, customer 12-digit UTR submission, and independent administrator verification against merchant bank/UPI records. It is NOT forced into an automated gateway-provider abstraction.
-2. **`PaymentProvider` (Future — Stage 2):** Dormant automated payment-gateway adapter abstraction in `src/server/integrations/payments/` for providers such as Razorpay or Cashfree (gateway order creation, webhook signature verification, settlement reconciliation). Not implemented in Stage 1.
-3. **Shared Payment Domain (`src/server/domains/payments/`):** Authoritative payment records, server-computed amounts (integer paise), state transitions, auditability, refund controls, and order associations shared across Stage-1 manual UPI and future automated gateway methods.
+1. **`ManualUpiPaymentMethod` (Stage 1 & Fallback Circuit Breaker):** Stage-1 manual workflow covering merchant UPI QR & instruction display, customer 12-digit UTR submission, and independent `aal2` administrator verification against merchant bank/UPI records. Preserved live as an operational circuit breaker behind `payments.manualUpiFallbackEnabled`.
+2. **`PaymentProvider` — Razorpay (Stage 2 Active):** Zero-dependency `fetch()` + `node:crypto` Razorpay Standard Checkout integration in `src/server/integrations/payments/` supporting gateway order creation (server-authoritative INR paise), constant-time checkout & raw-body webhook HMAC-SHA256 verification, 15-minute payment reconciliation, and `aal2`-gated automated refund reconciliation for both single orders and tiffin subscriptions.
+3. **Shared Payment Domain (`src/server/domains/payments/`):** Authoritative payment records, server-computed amounts (integer paise), state transitions, webhook logs, auditability, refund controls, and unified order/subscription associations.
 
 ---
 
@@ -269,9 +269,9 @@ initiated ──▶ submitted ──▶ under_review ──▶ verified  (atomic
   - Whether a `rejected` payment permits customer UTR resubmission on the same order (and max attempts), or requires a new order/re-initiation.
   - Operational handling of late customer payments arriving after order expiry and unverifiable transactions.
 
-### D.3 Manual Refund State Machine (Approved)
+### D.3 Refund State Machine (Manual & AAL2-Gated Stage-2 Razorpay)
 
-Strictly manual four-state FSM — **no automated refund workers, no automated provider refund retries, no external refund API automation**:
+Four-state FSM — **`requested -> approved -> processed` / `requested -> rejected`**, allowing explicit `aal2` admin-initiated Razorpay refunds and signed webhook (`refund.processed` / `refund.failed`) reconciliation with zero unsupervised background refund creation:
 
 ```text
 requested ──▶ approved ──▶ processed
@@ -301,19 +301,19 @@ The ledger uses a two-table append-only double-entry structure: `ledger_journals
 
 ### 9 Established Accounts
 
-| #   | Account                       | Role                                                                                                                | Stage-1 Status                      |
-| --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| 1   | `PG_CLEARING`                 | Automated payment gateway receivable/clearing                                                                       | **Dormant** (Stage 2 gateways only) |
-| 2   | `PLATFORM_BANK`               | Platform bank account (**proposed target for verified Stage-1 direct manual UPI receipts**, subject to CA approval) | **Active (Proposed)**               |
-| 3   | `KITCHEN_PAYABLE`             | Liability owed to kitchens                                                                                          | Active                              |
-| 4   | `CUSTOMER_REFUND_PAYABLE`     | Liability for approved customer refunds awaiting manual processing                                                  | Active                              |
-| 5   | `TAX_PAYABLE`                 | GST / statutory tax liabilities (`PENDING BUSINESS APPROVAL` / CA review)                                           | `PENDING BUSINESS APPROVAL`         |
-| 6   | `PLATFORM_COMMISSION_REVENUE` | Platform commission revenue                                                                                         | `PENDING BUSINESS APPROVAL`         |
-| 7   | `DELIVERY_FEE_REVENUE`        | Delivery fee revenue                                                                                                | `PENDING BUSINESS APPROVAL`         |
-| 8   | `GATEWAY_FEE_EXPENSE`         | Automated payment gateway fee expense                                                                               | **Dormant** (Stage 2 gateways only) |
-| 9   | `PLATFORM_ABSORPTION_EXPENSE` | Platform-absorbed promotional/fee shortfalls                                                                        | `PENDING BUSINESS APPROVAL`         |
+| #   | Account                       | Role                                                                              | Stage-1 Status                |
+| --- | ----------------------------- | --------------------------------------------------------------------------------- | ----------------------------- |
+| 1   | `PG_CLEARING`                 | Automated payment gateway receivable/clearing                                     | **Active (Stage-2 Razorpay)** |
+| 2   | `PLATFORM_BANK`               | Platform bank account (Stage-1 direct manual UPI receipts & settled bank payouts) | **Active**                    |
+| 3   | `KITCHEN_PAYABLE`             | Liability owed to kitchens                                                        | Active                        |
+| 4   | `CUSTOMER_REFUND_PAYABLE`     | Liability for approved customer refunds awaiting processing                       | Active                        |
+| 5   | `TAX_PAYABLE`                 | GST / statutory tax liabilities (`PENDING BUSINESS APPROVAL` / CA review)         | `PENDING BUSINESS APPROVAL`   |
+| 6   | `PLATFORM_COMMISSION_REVENUE` | Platform commission revenue                                                       | `PENDING BUSINESS APPROVAL`   |
+| 7   | `DELIVERY_FEE_REVENUE`        | Delivery fee revenue                                                              | `PENDING BUSINESS APPROVAL`   |
+| 8   | `GATEWAY_FEE_EXPENSE`         | Automated payment gateway fee expense (Stage-2 Razorpay fees + GST)               | **Active (Stage-2 Razorpay)** |
+| 9   | `PLATFORM_ABSORPTION_EXPENSE` | Platform-absorbed promotional/fee shortfalls                                      | `PENDING BUSINESS APPROVAL`   |
 
-- **Strict Stage-1 separation:** Direct manual UPI receipts MUST NOT post to `PG_CLEARING`. `PG_CLEARING`, `GATEWAY_FEE_EXPENSE`, and automated gateway settlement flows remain dormant until Stage-2 `PaymentProvider` integration.
+- **Rail-by-Rail Ledger Separation:** Direct Manual UPI receipts MUST post exclusively to `PLATFORM_BANK` (never `PG_CLEARING` or `GATEWAY_FEE_EXPENSE`). Automated Razorpay receipts post to `PG_CLEARING` (and `GATEWAY_FEE_EXPENSE` where gateway fee breakdowns apply) across both Single Orders and Tiffin Subscriptions.
 - **Unresolved accounting & tax rules (`REQUIRES TECHNICAL VALIDATION` & `PENDING BUSINESS APPROVAL` — CA Review):** Exact journal posting matrices at payment verification vs. order delivery vs. payout vs. refund, GST rates/applicability (including GST on commission and TCS/Section 9(5) obligations), kitchen settlement formulas, and financial-year invoice issuance timing (`invoice_counters`).
 
 ---
@@ -333,7 +333,7 @@ Central configuration service: `src/server/domains/operations/config.service.ts`
 | Order cutoffs             | `orders.default_cutoff_ist`                                      | `HH:MM` IST string (`Asia/Kolkata`)                      | `server-only`                                                        | Admin (`aal2`)       |
 | Commission settings       | `commission.default_bps`                                         | Basis points int (`PENDING BUSINESS APPROVAL`)           | `sensitive`                                                          | Admin (`aal2`)       |
 | Notification settings     | `notifications.telegram.ops_chat_id`, `notifications.email.from` | String / chat ID                                         | `sensitive` / `server-only`                                          | Admin (`aal2`)       |
-| Feature flags             | `features.manual_upi_enabled`, `features.stage2_pg_enabled`      | Boolean map (`stage2_pg_enabled = false`)                | `server-only`                                                        | Admin (`aal2`)       |
+| Feature flags             | `payments.razorpayEnabled`, `payments.manualUpiFallbackEnabled`  | Public booleans governing active payment rails           | `public` (gating active rails + circuit breaker)                     | Admin (`aal2`)       |
 | Operational thresholds    | `ops.max_utr_resubmissions`, `ops.low_stock_threshold`           | Positive int (`PENDING BUSINESS APPROVAL`)               | `server-only`                                                        | Admin (`aal2`)       |
 
 ---

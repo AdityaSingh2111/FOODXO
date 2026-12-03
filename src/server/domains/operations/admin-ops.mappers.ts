@@ -18,9 +18,21 @@ import type {
   DemandWaitlistRow,
 } from "@/server/data/repositories";
 
+export interface FailedWebhookSummaryView {
+  readonly id: string;
+  readonly provider: string;
+  readonly eventType: string;
+  readonly externalEventId: string | null;
+  readonly errorMessage: string | null;
+  readonly attemptCount: number;
+  readonly createdAt: string;
+}
+
 export interface AdminOpsCommandSummary extends AdminDailyOpsSummaryRow {
   readonly todayIst: string;
   readonly pendingPaymentsTotal: number;
+  readonly failedWebhookCount?: number | undefined;
+  readonly failedWebhooks?: readonly FailedWebhookSummaryView[] | undefined;
   readonly hasActionNeeded: boolean;
 }
 

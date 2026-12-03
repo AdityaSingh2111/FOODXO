@@ -121,6 +121,8 @@ export async function listPendingManualUpiPayments(
   const { data, error } = await client
     .from("payments")
     .select("*")
+    .eq("payment_method", "manual_upi")
+    .not("order_id", "is", null)
     .in("status", ["submitted", "under_review"])
     .order("utr_submitted_at", { ascending: true })
     .limit(limit);
@@ -150,6 +152,8 @@ export async function listPendingManualUpiPaymentsWithOrders(
   const { data, error } = await client
     .from("payments")
     .select("*, orders(order_number, status, grand_total_paise)")
+    .eq("payment_method", "manual_upi")
+    .not("order_id", "is", null)
     .in("status", ["submitted", "under_review"])
     .order("utr_submitted_at", { ascending: true })
     .limit(limit);

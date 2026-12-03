@@ -12,6 +12,7 @@ import {
   toggleCustomerMealSkip,
   verifySubscriptionPaymentAsAdmin,
 } from "@/server/domains/subscriptions/subscriptions.service";
+import { initiateRazorpaySubscriptionCheckout } from "@/server/orchestrators/razorpay-checkout.orchestrator";
 
 import type { AppResult } from "@/lib/errors/app-error";
 import type {
@@ -20,6 +21,7 @@ import type {
   ToggleMealSkipRpcResult,
   VerifySubscriptionPaymentRpcResult,
 } from "@/server/data/repositories";
+import type { RazorpayLaunchPayload } from "@/server/domains/payments/razorpay-checkout.service";
 
 /** Creates a tiffin subscription and redirects payment via upfront manual UPI QR. */
 export async function createSubscriptionAction(
@@ -71,5 +73,17 @@ export async function verifySubscriptionPaymentAction(
     revalidatePath(routes.customer.subscriptions);
     revalidatePath(routes.customer.subscriptionDetail(result.subscription_id));
     return result;
+  });
+}
+
+/** Initiates or resumes an authoritative Razorpay order for a tiffin subscription. */
+export async function initiateRazorpaySubscriptionCheckoutAction(
+  input: unknown
+): Promise<AppResult<RazorpayLaunchPayload>> {
+  return runServerAction(async () => {
+    const launch = await initiateRazorpaySubscriptionCheckout(input);
+    revalidatePath(routes.customer.subscriptions);
+    revalidatePath(routes.customer.subscriptionDetail(launch.targetId));
+    return launch;
   });
 }

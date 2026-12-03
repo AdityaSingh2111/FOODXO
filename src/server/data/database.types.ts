@@ -605,6 +605,7 @@ export type Database = {
           id: string;
           kitchen_id: string;
           net_payout_paise: number;
+          notes: string | null;
           paid_at: string | null;
           paid_by: string | null;
           period_end: string;
@@ -622,6 +623,7 @@ export type Database = {
           id?: string;
           kitchen_id: string;
           net_payout_paise: number;
+          notes?: string | null;
           paid_at?: string | null;
           paid_by?: string | null;
           period_end: string;
@@ -638,6 +640,7 @@ export type Database = {
           id?: string;
           kitchen_id?: string;
           net_payout_paise?: number;
+          notes?: string | null;
           paid_at?: string | null;
           paid_by?: string | null;
           period_end?: string;
@@ -659,6 +662,46 @@ export type Database = {
             columns: ["paid_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      kitchen_payout_subscriptions: {
+        Row: {
+          created_at: string;
+          id: string;
+          kitchen_net_paise: number;
+          payout_id: string;
+          subscription_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          kitchen_net_paise: number;
+          payout_id: string;
+          subscription_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          kitchen_net_paise?: number;
+          payout_id?: string;
+          subscription_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "kitchen_payout_subscriptions_payout_id_fkey";
+            columns: ["payout_id"];
+            isOneToOne: false;
+            referencedRelation: "kitchen_payouts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "kitchen_payout_subscriptions_subscription_id_fkey";
+            columns: ["subscription_id"];
+            isOneToOne: true;
+            referencedRelation: "tiffin_subscriptions";
             referencedColumns: ["id"];
           },
         ];
@@ -771,6 +814,7 @@ export type Database = {
           journal_id: string;
           kitchen_id: string | null;
           order_id: string | null;
+          subscription_id: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -782,6 +826,7 @@ export type Database = {
           journal_id: string;
           kitchen_id?: string | null;
           order_id?: string | null;
+          subscription_id?: string | null;
         };
         Update: {
           account_code?: Database["public"]["Enums"]["ledger_account_code"];
@@ -792,6 +837,7 @@ export type Database = {
           journal_id?: string;
           kitchen_id?: string | null;
           order_id?: string | null;
+          subscription_id?: string | null;
         };
         Relationships: [
           {
@@ -813,6 +859,13 @@ export type Database = {
             columns: ["order_id"];
             isOneToOne: false;
             referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ledger_entries_subscription_id_fkey";
+            columns: ["subscription_id"];
+            isOneToOne: false;
+            referencedRelation: "tiffin_subscriptions";
             referencedColumns: ["id"];
           },
         ];
@@ -1392,12 +1445,19 @@ export type Database = {
           amount_paise: number;
           created_at: string;
           expires_at: string | null;
+          failure_reason: string | null;
+          gateway_fee_paise: number;
+          gateway_tax_paise: number;
           id: string;
           method_type: Database["public"]["Enums"]["payment_method_type"];
-          order_id: string;
+          order_id: string | null;
+          payment_method: string;
           provider_reference: string | null;
+          razorpay_order_id: string | null;
+          razorpay_payment_id: string | null;
           status: Database["public"]["Enums"]["manual_upi_status"];
           submitted_utr: string | null;
+          subscription_id: string | null;
           updated_at: string;
           utr_submitted_at: string | null;
           verification_claimed_at: string | null;
@@ -1411,12 +1471,19 @@ export type Database = {
           amount_paise: number;
           created_at?: string;
           expires_at?: string | null;
+          failure_reason?: string | null;
+          gateway_fee_paise?: number;
+          gateway_tax_paise?: number;
           id?: string;
           method_type: Database["public"]["Enums"]["payment_method_type"];
-          order_id: string;
+          order_id?: string | null;
+          payment_method?: string;
           provider_reference?: string | null;
+          razorpay_order_id?: string | null;
+          razorpay_payment_id?: string | null;
           status?: Database["public"]["Enums"]["manual_upi_status"];
           submitted_utr?: string | null;
+          subscription_id?: string | null;
           updated_at?: string;
           utr_submitted_at?: string | null;
           verification_claimed_at?: string | null;
@@ -1429,12 +1496,19 @@ export type Database = {
           amount_paise?: number;
           created_at?: string;
           expires_at?: string | null;
+          failure_reason?: string | null;
+          gateway_fee_paise?: number;
+          gateway_tax_paise?: number;
           id?: string;
           method_type?: Database["public"]["Enums"]["payment_method_type"];
-          order_id?: string;
+          order_id?: string | null;
+          payment_method?: string;
           provider_reference?: string | null;
+          razorpay_order_id?: string | null;
+          razorpay_payment_id?: string | null;
           status?: Database["public"]["Enums"]["manual_upi_status"];
           submitted_utr?: string | null;
+          subscription_id?: string | null;
           updated_at?: string;
           utr_submitted_at?: string | null;
           verification_claimed_at?: string | null;
@@ -1449,6 +1523,13 @@ export type Database = {
             columns: ["order_id"];
             isOneToOne: false;
             referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payments_subscription_id_fkey";
+            columns: ["subscription_id"];
+            isOneToOne: false;
+            referencedRelation: "tiffin_subscriptions";
             referencedColumns: ["id"];
           },
           {
@@ -1509,16 +1590,20 @@ export type Database = {
           approved_by: string | null;
           created_at: string;
           external_refund_reference: string | null;
+          failure_reason: string | null;
           id: string;
           idempotency_key: string;
-          order_id: string;
+          order_id: string | null;
           payment_id: string;
           processed_at: string | null;
           processed_by: string | null;
+          provider_refund_id: string | null;
+          provider_refund_status: string | null;
           reason_code: string;
           reason_note: string;
           requested_by: string;
           status: Database["public"]["Enums"]["manual_refund_status"];
+          subscription_id: string | null;
           updated_at: string;
         };
         ComputedFields: never;
@@ -1529,16 +1614,20 @@ export type Database = {
           approved_by?: string | null;
           created_at?: string;
           external_refund_reference?: string | null;
+          failure_reason?: string | null;
           id?: string;
           idempotency_key: string;
-          order_id: string;
+          order_id?: string | null;
           payment_id: string;
           processed_at?: string | null;
           processed_by?: string | null;
+          provider_refund_id?: string | null;
+          provider_refund_status?: string | null;
           reason_code: string;
           reason_note: string;
           requested_by: string;
           status?: Database["public"]["Enums"]["manual_refund_status"];
+          subscription_id?: string | null;
           updated_at?: string;
         };
         Update: {
@@ -1548,16 +1637,20 @@ export type Database = {
           approved_by?: string | null;
           created_at?: string;
           external_refund_reference?: string | null;
+          failure_reason?: string | null;
           id?: string;
           idempotency_key?: string;
-          order_id?: string;
+          order_id?: string | null;
           payment_id?: string;
           processed_at?: string | null;
           processed_by?: string | null;
+          provider_refund_id?: string | null;
+          provider_refund_status?: string | null;
           reason_code?: string;
           reason_note?: string;
           requested_by?: string;
           status?: Database["public"]["Enums"]["manual_refund_status"];
+          subscription_id?: string | null;
           updated_at?: string;
         };
         Relationships: [
@@ -1810,8 +1903,11 @@ export type Database = {
           id: string;
           kitchen_id: string;
           max_skips: number;
+          payment_method: string;
           payment_submitted_at: string | null;
           plan_id: string;
+          razorpay_order_id: string | null;
+          razorpay_payment_id: string | null;
           remaining_credits: number;
           skips_used: number;
           start_date: string;
@@ -1833,8 +1929,11 @@ export type Database = {
           id?: string;
           kitchen_id: string;
           max_skips?: number;
+          payment_method?: string;
           payment_submitted_at?: string | null;
           plan_id: string;
+          razorpay_order_id?: string | null;
+          razorpay_payment_id?: string | null;
           remaining_credits: number;
           skips_used?: number;
           start_date: string;
@@ -1855,8 +1954,11 @@ export type Database = {
           id?: string;
           kitchen_id?: string;
           max_skips?: number;
+          payment_method?: string;
           payment_submitted_at?: string | null;
           plan_id?: string;
+          razorpay_order_id?: string | null;
+          razorpay_payment_id?: string | null;
           remaining_credits?: number;
           skips_used?: number;
           start_date?: string;
@@ -1954,32 +2056,47 @@ export type Database = {
       };
       webhook_events: {
         Row: {
+          attempt_count: number;
           created_at: string;
+          error_message: string | null;
           event_id: string;
           event_type: string;
+          external_event_id: string | null;
           id: string;
           payload: NonNullable<Json>;
           processed_at: string | null;
           provider: string;
+          status: string;
+          updated_at: string;
         };
         ComputedFields: never;
         Insert: {
+          attempt_count?: number;
           created_at?: string;
+          error_message?: string | null;
           event_id: string;
           event_type: string;
+          external_event_id?: string | null;
           id?: string;
           payload: NonNullable<Json>;
           processed_at?: string | null;
           provider: string;
+          status?: string;
+          updated_at?: string;
         };
         Update: {
+          attempt_count?: number;
           created_at?: string;
+          error_message?: string | null;
           event_id?: string;
           event_type?: string;
+          external_event_id?: string | null;
           id?: string;
           payload?: NonNullable<Json>;
           processed_at?: string | null;
           provider?: string;
+          status?: string;
+          updated_at?: string;
         };
         Relationships: [];
       };
@@ -2268,6 +2385,27 @@ export type Database = {
             };
             Returns: string;
           };
+      apply_razorpay_payment_verified: {
+        Args: {
+          p_amount_paise: number;
+          p_currency: string;
+          p_event_id?: string;
+          p_gateway_fee_paise?: number;
+          p_gateway_tax_paise?: number;
+          p_razorpay_order_id: string;
+          p_razorpay_payment_id: string;
+        };
+        Returns: Json;
+      };
+      apply_razorpay_refund_processed: {
+        Args: {
+          p_amount_paise: number;
+          p_razorpay_payment_id: string;
+          p_razorpay_refund_id: string;
+          p_status: string;
+        };
+        Returns: Json;
+      };
       cancel_tiffin_subscription_admin: {
         Args: {
           p_note: string;

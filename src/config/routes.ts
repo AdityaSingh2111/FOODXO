@@ -76,6 +76,7 @@ export const routes = {
   api: {
     health: "/api/health",
     cronExpiry: "/api/cron/expire-orders",
+    cronReconcilePayments: "/api/cron/reconcile-payments",
     notificationsUnread: "/api/notifications/unread",
     pushSubscription: "/api/notifications/push-subscription",
     accountExport: "/api/account/export",
@@ -84,6 +85,8 @@ export const routes = {
     partnerKycUpload: "/api/partner/kyc-upload",
     locationReverse: "/api/location/reverse",
     locationSearch: "/api/location/search",
+    razorpayVerify: "/api/payments/razorpay/verify",
+    razorpayWebhook: "/api/webhooks/razorpay",
     paymentWebhook: (provider: string): string => `/api/webhooks/payments/${safeSegment(provider)}`,
   },
 } as const;

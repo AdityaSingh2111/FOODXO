@@ -15,6 +15,7 @@ import Link from "next/link";
 
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader } from "@/components/ui";
 import { routes } from "@/config/routes";
+import { FailedWebhooksCard } from "@/features/admin/failed-webhooks-card";
 import { cn } from "@/lib/utils/cn";
 import { formatIstServiceDate } from "@/lib/utils/ist-format";
 
@@ -201,6 +202,11 @@ export function AdminOpsOverview({ summary }: AdminOpsOverviewProps) {
           </Button>
         </div>
       </section>
+
+      <FailedWebhooksCard
+        count={summary.failedWebhookCount ?? 0}
+        events={summary.failedWebhooks ?? []}
+      />
     </div>
   );
 }

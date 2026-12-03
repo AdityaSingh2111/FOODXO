@@ -20,6 +20,7 @@ export interface AdminDailyOpsSummaryRow {
   readonly pendingVerificationRequests: number;
   readonly pendingRefunds: number;
   readonly totalDemandPings: number;
+  readonly failedWebhookCount?: number | undefined;
 }
 
 export interface AdminChefApplicationJoinedRow extends Tables<"chef_onboarding_applications"> {
@@ -45,6 +46,7 @@ export async function getAdminDailyOpsSummary(
     pendingVerificationsRes,
     pendingRefundsRes,
     demandPingsRes,
+    failedWebhooksRes,
   ] = await Promise.all([
     client
       .from("tiffin_subscriptions")
@@ -81,6 +83,10 @@ export async function getAdminDailyOpsSummary(
       .select("id", { count: "exact", head: true })
       .in("status", ["requested", "approved"]),
     client.from("location_demand_waitlist").select("id", { count: "exact", head: true }),
+    client
+      .from("webhook_events")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "failed"),
   ]);
 
   for (const res of [
@@ -93,6 +99,7 @@ export async function getAdminDailyOpsSummary(
     pendingVerificationsRes,
     pendingRefundsRes,
     demandPingsRes,
+    failedWebhooksRes,
   ]) {
     if (res.error) throw mapPostgresError(res.error, "Unable to load admin operations summary.");
   }
@@ -118,6 +125,7 @@ export async function getAdminDailyOpsSummary(
     pendingVerificationRequests: pendingVerificationsRes.count ?? 0,
     pendingRefunds: pendingRefundsRes.count ?? 0,
     totalDemandPings: demandPingsRes.count ?? 0,
+    failedWebhookCount: failedWebhooksRes.count ?? 0,
   };
 }
 

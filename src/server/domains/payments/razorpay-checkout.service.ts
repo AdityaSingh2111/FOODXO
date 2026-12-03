@@ -1,0 +1,225 @@
+// src/server/domains/payments/razorpay-checkout.service.ts
+// Gateway availability resolver and server-authoritative Razorpay order initiation.
+import "server-only";
+
+import { z } from "zod";
+
+import { appConfig } from "@/config/app";
+import { getClientEnv } from "@/config/env.client";
+import { AppError } from "@/lib/errors/app-error";
+import { authorize } from "@/server/auth/authorize";
+import {
+  attachRazorpayOrderToOrderPayment,
+  getOrderByIdWithItems,
+  getPaymentByOrderId,
+  getSubscriptionDetailById,
+  switchOrderPaymentToManualUpiRepo,
+  upsertRazorpayPaymentForSubscription,
+} from "@/server/data/repositories";
+import { createServerSupabaseClient } from "@/server/data/supabase/server";
+import { createServiceRoleClient } from "@/server/data/supabase/service";
+import { getPaymentRuntimeFlags } from "@/server/domains/operations/operations.service";
+import {
+  createRazorpayOrder,
+  isRazorpayConfigured,
+} from "@/server/integrations/payments/razorpay.adapter";
+
+import type { TypedSupabaseClient } from "@/server/data/supabase/types";
+
+export interface PaymentGatewayAvailability {
+  readonly razorpayAvailable: boolean;
+  readonly manualUpiAvailable: boolean;
+  readonly keyId: string | null;
+}
+
+export interface RazorpayLaunchPayload {
+  readonly paymentId: string;
+  readonly targetType: "order" | "subscription";
+  readonly targetId: string;
+  readonly referenceNumber: string;
+  readonly razorpayOrderId: string;
+  readonly amountPaise: number;
+  readonly currency: "INR";
+  readonly keyId: string;
+  readonly prefill: {
+    readonly name: string;
+    readonly email?: string | undefined;
+  };
+}
+
+/** Resolves active Stage-2 Razorpay & Stage-1 Manual UPI availability from env + runtime_configs. */
+export async function getPaymentGatewayAvailability(
+  client?: TypedSupabaseClient
+): Promise<PaymentGatewayAvailability> {
+  const keyId = getClientEnv().NEXT_PUBLIC_RAZORPAY_KEY_ID?.trim() || null;
+  const flags = await getPaymentRuntimeFlags(client);
+  const razorpayAvailable = Boolean(
+    appConfig.flags.enableAutomatedGateway &&
+    isRazorpayConfigured() &&
+    keyId &&
+    flags.razorpayEnabled
+  );
+
+  return {
+    razorpayAvailable,
+    manualUpiAvailable: flags.manualUpiFallbackEnabled || !razorpayAvailable,
+    keyId: razorpayAvailable ? keyId : null,
+  };
+}
+
+/** Creates or reuses an authoritative Razorpay order for an existing awaiting-payment single order. */
+export async function createGatewayOrderForExistingOrder(
+  orderId: string,
+  client?: TypedSupabaseClient,
+  serviceClient?: TypedSupabaseClient
+): Promise<RazorpayLaunchPayload> {
+  const db = client ?? (await createServerSupabaseClient());
+  const actor = await authorize({ client: db });
+  const svc = serviceClient ?? createServiceRoleClient();
+  const availability = await getPaymentGatewayAvailability(db);
+
+  if (!availability.razorpayAvailable || !availability.keyId) {
+    throw new AppError(
+      "CONFLICT",
+      "Automated UPI/Card payments are temporarily paused. Use Manual UPI fallback."
+    );
+  }
+
+  const order = await getOrderByIdWithItems(db, z.string().uuid().parse(orderId));
+  if (!order || order.customer_id !== actor.userId) {
+    throw new AppError("NOT_FOUND", "Order not found for your account.");
+  }
+  if (order.status !== "awaiting_payment") {
+    throw new AppError("INVALID_STATE_TRANSITION", "This order is no longer awaiting payment.");
+  }
+
+  const existingPayment = await getPaymentByOrderId(db, order.id);
+  if (!existingPayment) {
+    throw new AppError("NOT_FOUND", "Payment record not found for order.");
+  }
+  if (existingPayment.status === "verified" || existingPayment.status === "submitted") {
+    throw new AppError("CONFLICT", "Payment is already verified or pending UTR review.");
+  }
+
+  const razorpayOrderId =
+    existingPayment.razorpay_order_id ??
+    (
+      await createRazorpayOrder({
+        amountPaise: order.grand_total_paise,
+        receipt: order.order_number,
+        notes: { target_type: "order", target_id: order.id, reference: order.order_number },
+      })
+    ).id;
+
+  const updated = await attachRazorpayOrderToOrderPayment(svc, {
+    paymentId: existingPayment.id,
+    razorpayOrderId,
+  });
+
+  const userRes = await db.auth.getUser().catch(() => null);
+  return {
+    paymentId: updated.id,
+    targetType: "order",
+    targetId: order.id,
+    referenceNumber: order.order_number,
+    razorpayOrderId,
+    amountPaise: order.grand_total_paise,
+    currency: "INR",
+    keyId: availability.keyId,
+    prefill: {
+      name: actor.fullName ?? "Customer",
+      ...(userRes?.data.user?.email ? { email: userRes.data.user.email } : {}),
+    },
+  };
+}
+
+/** Switches an unverified `initiated` / `rejected` order payment back to Manual UPI QR/UTR mode. */
+export async function switchOrderToManualUpi(
+  orderId: string,
+  client?: TypedSupabaseClient,
+  serviceClient?: TypedSupabaseClient
+): Promise<void> {
+  const db = client ?? (await createServerSupabaseClient());
+  const actor = await authorize({ client: db });
+  const svc = serviceClient ?? createServiceRoleClient();
+  const availability = await getPaymentGatewayAvailability(db);
+
+  if (!availability.manualUpiAvailable) {
+    throw new AppError("CONFLICT", "Manual UPI fallback is currently disabled.");
+  }
+
+  const order = await getOrderByIdWithItems(db, z.string().uuid().parse(orderId));
+  if (!order || order.customer_id !== actor.userId || order.status !== "awaiting_payment") {
+    throw new AppError("INVALID_STATE_TRANSITION", "Order is not eligible for Manual UPI switch.");
+  }
+
+  const payment = await getPaymentByOrderId(db, order.id);
+  if (!payment || (payment.status !== "initiated" && payment.status !== "rejected")) {
+    throw new AppError("CONFLICT", "Payment cannot switch to Manual UPI in its current state.");
+  }
+
+  await switchOrderPaymentToManualUpiRepo(svc, payment.id);
+}
+
+/** Creates or reuses an authoritative Razorpay order for an awaiting-payment tiffin subscription. */
+export async function createGatewayOrderForSubscription(
+  subscriptionId: string,
+  client?: TypedSupabaseClient,
+  serviceClient?: TypedSupabaseClient
+): Promise<RazorpayLaunchPayload> {
+  const db = client ?? (await createServerSupabaseClient());
+  const actor = await authorize({ client: db });
+  const svc = serviceClient ?? createServiceRoleClient();
+  const availability = await getPaymentGatewayAvailability(db);
+
+  if (!availability.razorpayAvailable || !availability.keyId) {
+    throw new AppError(
+      "CONFLICT",
+      "Automated UPI/Card payments are temporarily paused. Use Manual UPI fallback."
+    );
+  }
+
+  const sub = await getSubscriptionDetailById(db, z.string().uuid().parse(subscriptionId));
+  if (!sub || sub.customer_id !== actor.userId) {
+    throw new AppError("NOT_FOUND", "Subscription not found for your account.");
+  }
+  if (sub.status !== "awaiting_payment") {
+    throw new AppError("INVALID_STATE_TRANSITION", "Subscription is not awaiting payment.");
+  }
+
+  const razorpayOrderId =
+    sub.razorpay_order_id ??
+    (
+      await createRazorpayOrder({
+        amountPaise: sub.total_paise,
+        receipt: sub.subscription_number,
+        notes: {
+          target_type: "subscription",
+          target_id: sub.id,
+          reference: sub.subscription_number,
+        },
+      })
+    ).id;
+
+  const payment = await upsertRazorpayPaymentForSubscription(svc, {
+    subscriptionId: sub.id,
+    amountPaise: sub.total_paise,
+    razorpayOrderId,
+  });
+
+  const userRes = await db.auth.getUser().catch(() => null);
+  return {
+    paymentId: payment.id,
+    targetType: "subscription",
+    targetId: sub.id,
+    referenceNumber: sub.subscription_number,
+    razorpayOrderId,
+    amountPaise: sub.total_paise,
+    currency: "INR",
+    keyId: availability.keyId,
+    prefill: {
+      name: actor.fullName ?? "Customer",
+      ...(userRes?.data.user?.email ? { email: userRes.data.user.email } : {}),
+    },
+  };
+}

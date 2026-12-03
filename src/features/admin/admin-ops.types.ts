@@ -2,6 +2,16 @@
 // Client-safe TypeScript interfaces for Admin Live Ops overview, KYC queue, and Demand Radar views.
 import type { ChefApplicationStatus } from "@/lib/validation";
 
+export interface FailedWebhookEventView {
+  readonly id: string;
+  readonly provider: string;
+  readonly eventType: string;
+  readonly externalEventId: string | null;
+  readonly errorMessage: string | null;
+  readonly attemptCount: number;
+  readonly createdAt: string;
+}
+
 export interface AdminOpsOverviewView {
   readonly todayIst: string;
   readonly activeSubscriptions: number;
@@ -16,6 +26,8 @@ export interface AdminOpsOverviewView {
   readonly pendingVerificationRequests?: number | undefined;
   readonly pendingRefunds: number;
   readonly totalDemandPings: number;
+  readonly failedWebhookCount?: number | undefined;
+  readonly failedWebhooks?: readonly FailedWebhookEventView[] | undefined;
   readonly hasActionNeeded: boolean;
 }
 

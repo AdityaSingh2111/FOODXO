@@ -66,6 +66,8 @@ function buildContentSecurityPolicy(isProduction: boolean): string {
     "https://*.r2.cloudflarestorage.com",
     "https://tile.openstreetmap.org",
     "https://*.tile.openstreetmap.org",
+    "https://checkout.razorpay.com",
+    "https://cdn.razorpay.com",
   ]);
   const connectSources = new Set<string>([
     "'self'",
@@ -75,6 +77,8 @@ function buildContentSecurityPolicy(isProduction: boolean): string {
     "https://*.r2.dev",
     "https://*.ingest.sentry.io",
     "https://challenges.cloudflare.com",
+    "https://api.razorpay.com",
+    "https://lumberjack.razorpay.com",
   ]);
 
   if (supabaseOrigin) {
@@ -107,11 +111,11 @@ function buildContentSecurityPolicy(isProduction: boolean): string {
     "frame-ancestors 'none'",
     "object-src 'none'",
     isProduction
-      ? "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com"
-      : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
+      ? "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://checkout.razorpay.com"
+      : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://checkout.razorpay.com",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
-    "frame-src 'self' https://challenges.cloudflare.com",
+    "frame-src 'self' https://challenges.cloudflare.com https://checkout.razorpay.com",
     `img-src ${Array.from(imgSources).join(" ")}`,
     `connect-src ${Array.from(connectSources).join(" ")}`,
   ];

@@ -232,7 +232,7 @@ Services, repositories, and engines must have a 2–3 line file header:
 
 ## H. Refund Policy and Implementation Rules
 
-**Manual four-state refund workflow only. No automation.**
+**Four-state refund workflow covering Manual UPI and `aal2`-gated Automated Razorpay refunds.**
 
 Approved refund states (strict FSM):
 
@@ -243,12 +243,12 @@ requested → rejected
 
 Rules:
 
-- **No automated refund workers.** No automated provider refund retries. No external refund API automation.
-- Refund records must reference the original order and original payment.
+- **No unapproved refund triggers:** Automated refund API calls (Razorpay Refunds API) and refund state transitions may execute ONLY from explicit `aal2`-verified admin actions or signed gateway webhooks (`refund.processed`, `refund.failed`) reconciling approved refunds.
+- Refund records must reference the original order (or tiffin subscription) and original payment.
 - Required fields: amount (paise), reason, status, admin who actioned it, timestamps, notes.
-- Permissions enforced: only authorised admins may approve, process, or reject refunds.
-- Duplicate refunds prevented: check for existing approved/processed refund before creating a new one.
-- Cumulative over-refunding prevented: sum of approved refunds for an order must never exceed the verified payment amount.
+- Permissions enforced: only authorised admins (`aal2`) may approve, process, initiate gateway refunds, or reject refunds.
+- Duplicate refunds prevented: check for existing approved/processed refund before creating a new one; webhook updates are idempotent by `provider_refund_id`.
+- Cumulative over-refunding prevented: sum of approved refunds for an order or subscription must never exceed the verified payment amount.
 - Full audit trail: every status transition recorded with actor, timestamp, and notes.
 
 ---
@@ -257,9 +257,9 @@ Rules:
 
 Three distinct and separate payment concepts exist in this codebase:
 
-### 1. ManualUpiPaymentMethod (Stage 1)
+### 1. ManualUpiPaymentMethod (Stage 1 & Circuit Breaker)
 
-The Stage-1 payment workflow:
+The Stage-1 manual workflow remains active as an operational fallback/circuit breaker controlled by `runtime_configs` (`payments.manualUpiFallbackEnabled`, `payments.razorpayEnabled`):
 
 1. Customer initiates checkout → system creates `initiated` payment record.
 2. Customer views merchant UPI QR and payment instructions (from centralised `runtime_configs`).
@@ -267,19 +267,23 @@ The Stage-1 payment workflow:
 4. Customer submits 12-digit UTR → system records it (`submitted` state).
 5. Authorised admin (with `aal2` MFA) independently verifies against bank/UPI records.
 6. Admin confirms (`verified`) or rejects (`rejected`) atomically — preventing concurrent duplicate confirmation.
-7. ONLY authorised verification triggers order state transition to paid/placed.
+7. ONLY authorised verification triggers order/subscription activation and ledger posting.
 
 **UTR submission is NOT payment confirmation. Never auto-verify.**
 
-### 2. PaymentProvider (Future — Stage 2)
+### 2. PaymentProvider — Razorpay Standard Checkout (Stage 2 Active)
 
-Automated payment gateway abstraction for Razorpay, Cashfree, etc.
-Not implemented in Stage 1. Keep the abstraction dormant but documented.
+Authorised automated payment gateway integration (`src/server/integrations/payments/`) for Single Meals and Daily Tiffin Subscriptions:
+
+1. Server computes exact integer paise totals (`orders.grand_total_paise` / `tiffin_subscriptions.total_paise`) before creating a Razorpay order via Basic Auth HTTPS (`fetch()`). Never trust client amounts.
+2. Standard Checkout (`checkout.js`) loads lazily on payment screens only (`NEXT_PUBLIC_RAZORPAY_KEY_ID` + `RAZORPAY_KEY_ID`/`RAZORPAY_KEY_SECRET`).
+3. Completion requires **server-side HMAC-SHA256 verification** (`timingSafeEqual`) via `/api/payments/razorpay/verify`, authoritative `/api/webhooks/razorpay` raw-body HMAC verification, or the 15-minute `/api/cron/reconcile-payments` worker.
+4. `apply_razorpay_payment_verified` atomically verifies currency (`INR`), exact paise amount equality, idempotently marks `payments` verified, advances the order (`awaiting_payment -> placed` + gap-free FY `invoice_number` + inventory commit) or activates the subscription schedule, and posts balanced `PG_CLEARING` / `GATEWAY_FEE_EXPENSE` ledger entries.
 
 ### 3. Shared Payment Domain (`src/server/domains/payments/`)
 
-Authoritative payment records, server-computed amounts, state machine, auditability, and order associations.
-Shared by both manual UPI and future automated gateway methods.
+Authoritative payment records, server-computed amounts, state machine, webhook reconciliation, auditability, and order/subscription associations.
+Shared by both Manual UPI and Stage-2 Razorpay automated gateway flows.
 
 ---
 
@@ -291,7 +295,7 @@ Shared by both manual UPI and future automated gateway methods.
 
 ---
 
-_Last updated: 2026-11-27 (Prompt 01 — Foundation)_
+_Last updated: 2026-12-03 (Prompt 31-D1 — Stage-2 Razorpay Gateway & Unified Ledger Governance)_
 _Architecture owner: Engineering Lead_
 _This file must be updated whenever architectural decisions change._
 

@@ -10,12 +10,17 @@ import {
   submitCustomerManualUpiUtr,
   verifyManualUpiPaymentAsAdmin,
 } from "@/server/domains/payments/payments.service";
+import {
+  createGatewayOrderForExistingOrder,
+  switchOrderToManualUpi,
+} from "@/server/domains/payments/razorpay-checkout.service";
 
 import type { AppResult } from "@/lib/errors/app-error";
 import type {
   SubmitManualUpiUtrResult,
   VerifyManualUpiPaymentResult,
 } from "@/server/data/repositories";
+import type { RazorpayLaunchPayload } from "@/server/domains/payments/razorpay-checkout.service";
 
 /**
  * Submits a customer 12-digit UPI UTR reference (never auto-confirms payment).
@@ -44,5 +49,24 @@ export async function verifyManualUpiPaymentAction(
     revalidatePath(routes.customer.orderDetail(result.order_id));
     revalidatePath(routes.chef.orders);
     return result;
+  });
+}
+
+/** Creates or reuses an authoritative Razorpay order for an awaiting-payment order. */
+export async function createRazorpayOrderForExistingOrderAction(
+  orderId: string
+): Promise<AppResult<RazorpayLaunchPayload>> {
+  return runServerAction(async () => {
+    const launch = await createGatewayOrderForExistingOrder(orderId);
+    revalidatePath(routes.customer.orderDetail(orderId));
+    return launch;
+  });
+}
+
+/** Switches an awaiting-payment order back to Manual UPI fallback cleanly. */
+export async function switchOrderToManualUpiAction(orderId: string): Promise<AppResult<void>> {
+  return runServerAction(async () => {
+    await switchOrderToManualUpi(orderId);
+    revalidatePath(routes.customer.orderDetail(orderId));
   });
 }

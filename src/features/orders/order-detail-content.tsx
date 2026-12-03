@@ -10,13 +10,13 @@ import {
 } from "@/components/patterns";
 import { Button, Card, CardContent, CardHeader, CardTitle, StatusIndicator } from "@/components/ui";
 import { routes } from "@/config/routes";
-import { ManualUpiPanel } from "@/features/orders/manual-upi-panel";
 import { OrderActionsPanel } from "@/features/orders/order-actions-panel";
 import {
   DeliverySnapshotCard,
   OrderBreakdownCard,
   OrderRefundsCard,
 } from "@/features/orders/order-detail-sections";
+import { OrderPaymentSection } from "@/features/orders/order-payment-section";
 import { OrderProgressStepper } from "@/features/orders/order-progress-stepper";
 import { ReorderButton } from "@/features/orders/reorder-button";
 import { formatIstDateTime } from "@/lib/utils/ist-format";
@@ -62,6 +62,10 @@ export interface OrderDetailContentProps {
   readonly cancelCutoffMinutes: number;
   readonly deliveryWindowStart: string;
   readonly canReorder: boolean;
+  readonly paymentAvailability?: {
+    readonly razorpayAvailable: boolean;
+    readonly manualUpiAvailable: boolean;
+  };
 }
 
 /**
@@ -179,17 +183,14 @@ export function OrderDetailContent(props: OrderDetailContentProps) {
           {isAwaitingPayment ? (
             <>
               {payment ? (
-                <ManualUpiPanel
+                <OrderPaymentSection
                   orderId={props.orderId}
-                  paymentId={payment.id}
                   orderNumber={props.orderNumber}
                   orderStatus={orderStatus}
-                  paymentStatus={payment.status}
-                  amountPaise={payment.amountPaise}
-                  submittedUtr={payment.submittedUtr}
-                  verificationNote={payment.verificationNote}
-                  merchantVpa={upiInstructions.merchantVpa}
-                  merchantPayeeName={upiInstructions.merchantPayeeName}
+                  payment={payment}
+                  upiInstructions={upiInstructions}
+                  razorpayAvailable={props.paymentAvailability?.razorpayAvailable ?? false}
+                  manualUpiAvailable={props.paymentAvailability?.manualUpiAvailable ?? true}
                 />
               ) : null}
 

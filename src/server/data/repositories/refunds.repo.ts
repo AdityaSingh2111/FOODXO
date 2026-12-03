@@ -160,6 +160,7 @@ export async function listPendingManualRefundsWithOrders(
   const { data, error } = await client
     .from("refunds")
     .select("*, orders(order_number, status), payments(submitted_utr, amount_paise)")
+    .not("order_id", "is", null)
     .in("status", ["requested", "approved"])
     .order("created_at", { ascending: true })
     .limit(limit);

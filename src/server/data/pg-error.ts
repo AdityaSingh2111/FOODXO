@@ -67,6 +67,20 @@ function mapDomainMessage(code: string, combinedText: string): AppError | null {
     );
   }
 
+  if (/amount_mismatch|refund_amount_mismatch/i.test(combinedText)) {
+    return new AppError(
+      "PRICE_CHANGED",
+      "Payment amount_mismatch: gateway amount does not match expected INR paise total."
+    );
+  }
+
+  if (/invalid payment currency/i.test(combinedText)) {
+    return new AppError(
+      "VALIDATION_ERROR",
+      "Payment currency_mismatch: only INR payments are accepted."
+    );
+  }
+
   if (
     /invalid_state_transition|invalid .*transition|cannot .* from status|not awaiting_payment|must be in requested|must be in approved|cannot be actioned from status|cannot be edited or resubmitted|submitted or approved application cannot be edited/i.test(
       combinedText

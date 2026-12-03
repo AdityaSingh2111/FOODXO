@@ -146,3 +146,33 @@ export async function getPublicManualUpiInstructions(
     ]),
   };
 }
+
+function readPublicBooleanConfig(
+  rows: readonly Tables<"runtime_configs">[],
+  key: string,
+  fallback: boolean
+): boolean {
+  const match = rows.find((row) => row.key === key);
+  return typeof match?.value === "boolean" ? match.value : fallback;
+}
+
+/**
+ * Reads centralised payment circuit-breaker booleans (`payments.razorpayEnabled`,
+ * `payments.manualUpiFallbackEnabled`) from public `runtime_configs`.
+ */
+export async function getPaymentRuntimeFlags(client?: TypedSupabaseClient): Promise<{
+  readonly razorpayEnabled: boolean;
+  readonly manualUpiFallbackEnabled: boolean;
+}> {
+  const db = client ?? (await createServerSupabaseClient());
+  const rows = await getPublicRuntimeConfigs(db);
+
+  return {
+    razorpayEnabled: readPublicBooleanConfig(rows, "payments.razorpayEnabled", true),
+    manualUpiFallbackEnabled: readPublicBooleanConfig(
+      rows,
+      "payments.manualUpiFallbackEnabled",
+      true
+    ),
+  };
+}

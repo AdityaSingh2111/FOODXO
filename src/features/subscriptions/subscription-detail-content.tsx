@@ -6,7 +6,7 @@ import { ResponsiveDetailsDisclosure } from "@/components/patterns";
 import { Badge, Button, Card } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { MealCalendarList } from "@/features/subscriptions/meal-calendar-list";
-import { SubscriptionUpiPanel } from "@/features/subscriptions/subscription-upi-panel";
+import { SubscriptionPaymentSection } from "@/features/subscriptions/subscription-payment-section";
 import {
   SUBSCRIPTION_STATUS_META,
   WEEKDAY_MENU_ITEMS,
@@ -50,6 +50,10 @@ export interface SubscriptionDetailContentProps {
     readonly merchantPayeeName: string | null;
   };
   readonly serverNowIso: string;
+  readonly paymentAvailability?: {
+    readonly razorpayAvailable: boolean;
+    readonly manualUpiAvailable: boolean;
+  };
 }
 
 /**
@@ -67,7 +71,7 @@ export function SubscriptionDetailContent(props: SubscriptionDetailContentProps)
     : WEEKDAY_MENU_ITEMS.filter((item) => item.key !== "sun");
 
   const upiPanel = (
-    <SubscriptionUpiPanel
+    <SubscriptionPaymentSection
       subscriptionId={props.subscriptionId}
       subscriptionNumber={props.subscriptionNumber}
       status={props.status}
@@ -76,6 +80,8 @@ export function SubscriptionDetailContent(props: SubscriptionDetailContentProps)
       merchantPayeeName={props.upiInstructions.merchantPayeeName}
       submittedUtr={props.upiUtr}
       adminNote={props.adminNote}
+      razorpayAvailable={props.paymentAvailability?.razorpayAvailable ?? false}
+      manualUpiAvailable={props.paymentAvailability?.manualUpiAvailable ?? true}
     />
   );
 

@@ -57,6 +57,9 @@ export const serverEnvSchema = z.object({
   VAPID_PUBLIC_KEY: optionalSecretSchema,
   VAPID_PRIVATE_KEY: optionalSecretSchema,
   VAPID_SUBJECT: optionalVapidSubjectSchema,
+  RAZORPAY_KEY_ID: optionalSecretSchema,
+  RAZORPAY_KEY_SECRET: optionalSecretSchema,
+  RAZORPAY_WEBHOOK_SECRET: optionalSecretSchema,
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -100,6 +103,9 @@ export function getServerEnv(): ServerEnv {
     VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
     VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
     VAPID_SUBJECT: process.env.VAPID_SUBJECT,
+    RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID,
+    RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET,
+    RAZORPAY_WEBHOOK_SECRET: process.env.RAZORPAY_WEBHOOK_SECRET,
   });
 }
 

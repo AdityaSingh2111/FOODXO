@@ -21,7 +21,7 @@ export const appConfig = {
     enableSubscriptions: true,
     enableDeliveryRole: false,
     enableDarkModeToggle: false,
-    enableAutomatedGateway: false,
+    enableAutomatedGateway: true,
   },
 } as const;
 

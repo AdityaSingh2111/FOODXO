@@ -26,15 +26,21 @@ export default async function AdminPaymentsQueuePage() {
 
   return (
     <AdminPaymentsTabs
-      initialPayments={pending.map((entry) => ({
-        id: entry.id,
-        orderId: entry.order_id,
-        orderNumber: entry.orders?.order_number ?? entry.order_id.slice(0, 8),
-        amountPaise: entry.amount_paise,
-        status: entry.status,
-        submittedUtr: entry.submitted_utr,
-        utrSubmittedAt: entry.utr_submitted_at,
-      }))}
+      initialPayments={pending.flatMap((entry) =>
+        entry.order_id
+          ? [
+              {
+                id: entry.id,
+                orderId: entry.order_id,
+                orderNumber: entry.orders?.order_number ?? entry.order_id.slice(0, 8),
+                amountPaise: entry.amount_paise,
+                status: entry.status,
+                submittedUtr: entry.submitted_utr,
+                utrSubmittedAt: entry.utr_submitted_at,
+              },
+            ]
+          : []
+      )}
       initialSubscriptions={pendingSubscriptions}
     />
   );

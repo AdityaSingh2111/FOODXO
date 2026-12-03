@@ -19,6 +19,7 @@ import {
   listAdminCancellableSubscriptionsRepo,
   listAdminChefApplications,
   listAdminLocationDemandWaitlist,
+  listFailedWebhookEvents,
   reviewChefApplicationRpc,
   updateKitchenCoverImageUrl,
 } from "@/server/data/repositories";
@@ -64,18 +65,33 @@ export async function getAdminOpsCommandSummary(
   await authorize({ requiredRole: "admin", client: db });
 
   const todayIst = getTodayIstDate();
-  const counts = await getAdminDailyOpsSummary(db, todayIst);
+  const [counts, failedRows] = await Promise.all([
+    getAdminDailyOpsSummary(db, todayIst),
+    listFailedWebhookEvents(db, 5).catch(() => []),
+  ]);
+  const failedWebhookCount = counts.failedWebhookCount ?? failedRows.length;
   const pendingPaymentsTotal = counts.pendingOrderUtrs + counts.pendingSubscriptionUtrs;
 
   return {
     ...counts,
     todayIst,
     pendingPaymentsTotal,
+    failedWebhookCount,
+    failedWebhooks: failedRows.map((row) => ({
+      id: row.id,
+      provider: row.provider,
+      eventType: row.event_type,
+      externalEventId: row.external_event_id,
+      errorMessage: row.error_message,
+      attemptCount: row.attempt_count,
+      createdAt: row.created_at,
+    })),
     hasActionNeeded:
       pendingPaymentsTotal > 0 ||
       counts.pendingPartnerApplications > 0 ||
       counts.pendingVerificationRequests > 0 ||
-      counts.totalDemandPings > 0,
+      counts.totalDemandPings > 0 ||
+      failedWebhookCount > 0,
   };
 }
 

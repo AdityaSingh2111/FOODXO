@@ -20,6 +20,7 @@ import {
   listAuthorizedOrderHistory,
 } from "@/server/domains/orders/orders.service";
 import { getAuthorizedOrderPayment } from "@/server/domains/payments/payments.service";
+import { getPaymentGatewayAvailability } from "@/server/domains/payments/razorpay-checkout.service";
 import { listAuthorizedOrderRefunds } from "@/server/domains/payments/refunds.service";
 
 import type { Metadata } from "next";
@@ -59,7 +60,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
     notFound();
   }
 
-  const [history, payment, refunds, kitchen, schedule, effectiveConfig, upiInstructions] =
+  const [history, payment, refunds, kitchen, schedule, effectiveConfig, upiInstructions, gateway] =
     await Promise.all([
       listAuthorizedOrderHistory(order.id),
       getAuthorizedOrderPayment(order.id),
@@ -68,6 +69,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
       getOrderScheduleSummary(order.schedule_id).catch(() => null),
       getEffectiveRuntimeConfig(),
       getPublicManualUpiInstructions(),
+      getPaymentGatewayAvailability(),
     ]);
 
   const reservedRefundPaise = refunds
@@ -151,6 +153,10 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
         cancelCutoffMinutes={effectiveConfig.customerCancelCutoffMinutes}
         deliveryWindowStart={schedule?.delivery_window_start ?? order.created_at}
         canReorder={canReorder}
+        paymentAvailability={{
+          razorpayAvailable: gateway.razorpayAvailable,
+          manualUpiAvailable: gateway.manualUpiAvailable,
+        }}
       />
     </AuthenticatedMarketplaceShell>
   );
