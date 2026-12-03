@@ -38,6 +38,8 @@ export type { MobileChromeMode, MobileHeaderConfig };
 export interface MarketplaceShellProps {
   /** Whether the visitor holds an authenticated Supabase SSR session. */
   isAuthenticated: boolean;
+  /** Optional signed-in auth/profile UUID powering real-time Bell subscriptions. */
+  userId?: string | null | undefined;
   /** Optional signed-in full name rendered in the account menu. */
   userName?: string | null | undefined;
   /** Optional signed-in email rendered in the account menu. */
@@ -76,6 +78,7 @@ export interface MarketplaceShellProps {
  */
 export function MarketplaceShell({
   isAuthenticated,
+  userId,
   userName,
   userEmail,
   roles = [],
@@ -135,6 +138,8 @@ export function MarketplaceShell({
         initialLocationLabel={initialLocationLabel}
         initialSearchQuery={initialSearchQuery}
         isAuthenticated={isAuthenticated}
+        userId={userId}
+        showNotifications={chromeMode !== "transactional"}
         userName={userName}
         userEmail={userEmail}
         roles={roles}
@@ -147,6 +152,7 @@ export function MarketplaceShell({
           mode={chromeMode}
           config={compactHeaderConfig}
           isAuthenticated={isAuthenticated}
+          userId={userId}
           userName={userName}
           userEmail={userEmail}
           roles={roles}

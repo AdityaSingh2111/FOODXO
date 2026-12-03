@@ -3,6 +3,7 @@
 "use client";
 
 import {
+  Bell,
   CalendarDays,
   ChefHat,
   ChevronRight,
@@ -51,6 +52,7 @@ export interface MobileAccountSheetProps {
 const SIGNED_IN_LINKS = [
   { label: "Your orders", href: routes.customer.orders, icon: Receipt },
   { label: "My Tiffins", href: routes.customer.subscriptions, icon: CalendarDays },
+  { label: "Notifications", href: routes.customer.notifications, icon: Bell },
   { label: "Saved addresses", href: routes.customer.addresses, icon: MapPin },
   { label: "Help & Support", href: routes.public.support, icon: LifeBuoy },
 ] as const;

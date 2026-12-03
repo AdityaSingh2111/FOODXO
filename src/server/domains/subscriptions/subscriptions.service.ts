@@ -26,6 +26,11 @@ import {
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { getPublicManualUpiInstructions } from "@/server/domains/operations/operations.service";
+import {
+  notifySubscriptionMealSkipToggled,
+  notifySubscriptionPaymentDecision,
+  notifySubscriptionUtrSubmitted,
+} from "@/server/domains/subscriptions/subscription-notifications";
 import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
 import type { WeeklyMenu } from "@/lib/validation";
@@ -179,17 +184,16 @@ export async function submitCustomerSubscriptionUtr(
     "Too many UTR submissions. Please wait a few minutes before retrying."
   );
   const parsed = submitSubscriptionUtrSchema.parse(input);
-
-  if (parsed.idempotencyKey) {
-    return withServerIdempotency(
-      parsed.idempotencyKey,
-      actor.userId,
-      () => submitSubscriptionUtrRpc(db, parsed),
-      { client: db, operation: "subscriptions.submit_utr" }
-    );
-  }
-
-  return submitSubscriptionUtrRpc(db, parsed);
+  const result = parsed.idempotencyKey
+    ? await withServerIdempotency(
+        parsed.idempotencyKey,
+        actor.userId,
+        () => submitSubscriptionUtrRpc(db, parsed),
+        { client: db, operation: "subscriptions.submit_utr" }
+      )
+    : await submitSubscriptionUtrRpc(db, parsed);
+  await notifySubscriptionUtrSubmitted(actor.userId, result);
+  return result;
 }
 
 /** Toggles a scheduled or skipped meal day before IST cut-off with Mon-Sat rollover. */
@@ -200,7 +204,9 @@ export async function toggleCustomerMealSkip(
   const db = client ?? (await createServerSupabaseClient());
   await authorize({ client: db });
   const parsed = toggleMealSkipSchema.parse(input);
-  return toggleSubscriptionMealSkipRpc(db, parsed.mealDayId);
+  const result = await toggleSubscriptionMealSkipRpc(db, parsed.mealDayId);
+  await notifySubscriptionMealSkipToggled(result);
+  return result;
 }
 
 /** Lists pending `payment_submitted` tiffin subscriptions for `aal2` admin verification. */
@@ -220,5 +226,7 @@ export async function verifySubscriptionPaymentAsAdmin(
   const db = client ?? (await createServerSupabaseClient());
   await authorize({ requiredRole: "admin", client: db });
   const parsed = verifySubscriptionPaymentSchema.parse(input);
-  return verifySubscriptionPaymentRpc(db, parsed);
+  const result = await verifySubscriptionPaymentRpc(db, parsed);
+  await notifySubscriptionPaymentDecision(result, parsed.approve, parsed.note);
+  return result;
 }

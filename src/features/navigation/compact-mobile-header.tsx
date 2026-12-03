@@ -11,6 +11,7 @@ import { PendingActionLink } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { MobileAccountTrigger } from "@/features/navigation/mobile-account-trigger";
+import { NotificationBell } from "@/features/notifications/notification-bell";
 import { useIsBelowLgViewport } from "@/lib/utils/viewport";
 
 import type { MarketplaceAccountRole } from "@/features/navigation/header-account-menu";
@@ -67,6 +68,7 @@ export interface CompactMobileHeaderProps {
   readonly mode: Exclude<MobileChromeMode, "discovery">;
   readonly config: MobileHeaderConfig;
   readonly isAuthenticated: boolean;
+  readonly userId?: string | null | undefined;
   readonly userName?: string | null | undefined;
   readonly userEmail?: string | null | undefined;
   readonly roles?: readonly MarketplaceAccountRole[] | undefined;
@@ -80,6 +82,7 @@ export function CompactMobileHeader({
   mode,
   config,
   isAuthenticated,
+  userId,
   userName,
   userEmail,
   roles = [],
@@ -87,6 +90,7 @@ export function CompactMobileHeader({
   const [accountOpen, setAccountOpen] = useState(false);
   const isBelowLg = useIsBelowLgViewport();
   const showAccount = config.showAccount ?? mode !== "transactional";
+  const showBell = isAuthenticated && Boolean(userId) && mode !== "transactional";
   const showEditorialMark = !config.backHref && mode === "editorial";
 
   return (
@@ -128,9 +132,10 @@ export function CompactMobileHeader({
           </p>
         </div>
 
-        {config.rightSlot || showAccount ? (
+        {config.rightSlot || showAccount || showBell ? (
           <div className="flex shrink-0 items-center gap-1.5">
             {config.rightSlot}
+            {showBell && userId ? <NotificationBell userId={userId} /> : null}
             {showAccount ? (
               <MobileAccountTrigger
                 open={accountOpen}

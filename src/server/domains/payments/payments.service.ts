@@ -15,6 +15,10 @@ import {
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { getAuthorizedOrderDetail } from "@/server/domains/orders/orders.service";
+import {
+  notifyManualUpiVerified,
+  notifyManualUtrSubmitted,
+} from "@/server/domains/payments/payment-notifications";
 import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
 import type { Tables } from "@/server/data/database.types";
@@ -53,11 +57,13 @@ export async function submitCustomerManualUpiUtr(
       );
     }
 
-    return submitManualUpiUtr(db, {
+    const submitted = await submitManualUpiUtr(db, {
       paymentId: parsed.paymentId,
       utr: parsed.utr,
       ...(parsed.idempotencyKey ? { idempotencyKey: parsed.idempotencyKey } : {}),
     });
+    await notifyManualUtrSubmitted(actor.userId, submitted);
+    return submitted;
   };
 
   if (parsed.idempotencyKey) {
@@ -103,11 +109,13 @@ export async function verifyManualUpiPaymentAsAdmin(
   await authorize({ requiredRole: "admin", client: db });
 
   const parsed = adminVerifyManualUpiSchema.parse(input);
-  return verifyManualUpiPayment(db, {
+  const result = await verifyManualUpiPayment(db, {
     paymentId: parsed.paymentId,
     decision: parsed.decision,
     note: parsed.verificationNote,
   });
+  await notifyManualUpiVerified(result, parsed.verificationNote);
+  return result;
 }
 
 /**

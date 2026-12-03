@@ -36,6 +36,7 @@ export const routes = {
     account: "/account",
     addresses: "/addresses",
     checkout: "/checkout",
+    notifications: "/notifications",
     orders: "/orders",
     orderDetail: (orderId: string): string => `/orders/${safeSegment(orderId)}`,
     orderPayment: (orderId: string): string => `/orders/${safeSegment(orderId)}/payment`,
@@ -73,6 +74,7 @@ export const routes = {
   api: {
     health: "/api/health",
     cronExpiry: "/api/cron/expire-orders",
+    notificationsUnread: "/api/notifications/unread",
     chefCoverUpload: "/api/chef/cover-upload",
     chefDishPhotoUpload: "/api/chef/dish-photo-upload",
     partnerKycUpload: "/api/partner/kyc-upload",

@@ -53,6 +53,7 @@ export {
   getApprovedKitchenById,
   getKitchenByOwnerId,
   getKitchenBySlug,
+  getKitchenOwnerProfileId,
   listActiveKitchensByLocality,
   listApprovedKitchens,
   listChefDocuments,
@@ -81,6 +82,18 @@ export {
   listNearbyActiveKitchens,
 } from "./location.repo";
 export type { InsertLocationWaitlistInput, NearbyActiveKitchenRow } from "./location.repo";
+
+export {
+  countUserUnreadNotifications,
+  enqueueEmailOutboxJob,
+  getNotificationPreferencesByUserId,
+  listActiveAdminUserIds,
+  listUserNotifications,
+  markAllNotificationsReadRpc,
+  markNotificationReadRpc,
+  upsertInAppNotification,
+} from "./notifications.repo";
+export type { EnqueueEmailOutboxInput, UpsertNotificationInput } from "./notifications.repo";
 
 export {
   claimOutboxNotifications,
@@ -154,6 +167,7 @@ export type {
 
 export {
   createTiffinSubscriptionRpc,
+  getMealDayNotificationContext,
   getSubscriptionDetailById,
   listActiveTiffinPlansByKitchen,
   listPendingSubscriptionPayments,
@@ -196,6 +210,7 @@ export type {
 
 export {
   getAdminChefApplicationKycMeta,
+  getAdminChefApplicationSummaryById,
   getAdminDailyOpsSummary,
   listAdminChefApplications,
   listAdminLocationDemandWaitlist,

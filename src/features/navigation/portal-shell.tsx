@@ -25,6 +25,7 @@ import { BrandLogo } from "@/components/brand/brand-logo";
 import { OfflineGuardBanner } from "@/components/patterns";
 import { NavigationShell, SubmitButton } from "@/components/ui";
 import { brandConfig } from "@/config/brand";
+import { NotificationBell } from "@/features/notifications/notification-bell";
 import { signOutAction } from "@/server/actions/auth.actions";
 
 import type { NavigationItem } from "@/components/ui";
@@ -51,6 +52,8 @@ export interface PortalNavDescriptor {
 }
 
 export interface PortalShellProps {
+  /** Authenticated operator's auth/profile UUID powering live NotificationBell alerts. */
+  readonly userId?: string | undefined;
   /** Portal banner title shown in desktop sidebar and tablet mobile header. */
   readonly portalTitle: string;
   /** Concise single-word role label shown on narrow mobile viewports (`< sm`). */
@@ -94,6 +97,7 @@ function isPortalRouteActive(pathname: string, href: string, homeHref: string): 
  * and a 1024px+ desktop sidebar, mounting `OfflineGuardBanner` and `signOutAction`.
  */
 export function PortalShell({
+  userId,
   portalTitle,
   mobileRoleLabel,
   showAal2Badge = false,
@@ -129,6 +133,7 @@ export function PortalShell({
       </Link>
 
       <div className="flex shrink-0 items-center gap-1.5">
+        {userId ? <NotificationBell userId={userId} keepAliveInBackground /> : null}
         {showAal2Badge ? (
           <span
             aria-label="AAL2 MFA Verified"

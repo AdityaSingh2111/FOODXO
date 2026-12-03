@@ -2,8 +2,6 @@
 // Domain workflows for chef private PII vault reads, staged verification updates, and AAL2 admin review.
 import "server-only";
 
-import { revalidatePath } from "next/cache";
-
 import { routes } from "@/config/routes";
 import { AppError } from "@/lib/errors/app-error";
 import {
@@ -15,7 +13,6 @@ import {
   isR2StorageConfigured,
   tryCreateR2PresignedGetUrl,
 } from "@/server/adapters/storage/r2-read.adapter";
-import { assertSafeObjectKey } from "@/server/adapters/storage/r2.adapter";
 import { authorize } from "@/server/auth/authorize";
 import {
   getChefPrivateProfileByUserId,
@@ -28,8 +25,13 @@ import {
   upsertPendingChefVerificationRequest,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
+import {
+  notifyVerificationRequestReviewed,
+  notifyVerificationRequestSubmitted,
+} from "@/server/domains/kitchens/partner-notifications";
 import { recordKycDocumentAccessAudit } from "@/server/domains/operations/kyc-audit";
 
+import { assertOwnedKycKeys, safeRevalidate } from "./chef-verification.helpers";
 import {
   mapAdminVerificationQueueItem,
   mapPrivateProfileRow,
@@ -50,27 +52,6 @@ export type {
   ChefVerificationRequestView,
   ChefVerificationStateResponse,
 } from "./chef-verification.mappers";
-
-function assertOwnedKycKeys(userId: string, keys: readonly (string | undefined)[]): void {
-  const expectedPrefix = `kyc/${userId}/`;
-  for (const rawKey of keys) {
-    if (!rawKey) continue;
-    const safeKey = assertSafeObjectKey(rawKey);
-    if (!safeKey.startsWith(expectedPrefix)) {
-      throw new AppError("FORBIDDEN", "Uploaded document key does not belong to your account.");
-    }
-  }
-}
-
-function safeRevalidate(paths: readonly string[]): void {
-  for (const path of paths) {
-    try {
-      revalidatePath(path);
-    } catch {
-      // No-op when invoked in unit tests outside a Next.js request context.
-    }
-  }
-}
 
 /** Loads the authenticated chef's private PII profile, kitchen verification status, and active/rejected requests. */
 export async function getChefPrivateProfileAndPendingRequest(
@@ -133,6 +114,16 @@ export async function submitChefVerificationUpdate(
     fssaiDocKey: parsed.fssaiDocKey,
     kitchenPhotoKey: parsed.kitchenPhotoKey,
     publishKitchenPhoto: parsed.publishKitchenPhoto,
+  });
+  await notifyVerificationRequestSubmitted({
+    requestId: saved.id,
+    userId: actor.userId,
+    kitchenDisplayName: kitchen.display_name,
+  });
+  await notifyVerificationRequestSubmitted({
+    requestId: saved.id,
+    userId: actor.userId,
+    kitchenDisplayName: kitchen.display_name,
   });
   return mapVerificationRequestRow(saved);
 }
@@ -219,7 +210,12 @@ export async function reviewChefVerificationRequest(
     ...(coverImageUrl ? { coverImageUrl } : {}),
     ...(parsed.adminNotes ? { adminNotes: parsed.adminNotes } : {}),
   });
-
+  await notifyVerificationRequestReviewed({
+    requestId: parsed.requestId,
+    userId: reqRow.user_id,
+    decision: parsed.decision,
+    adminNotes: parsed.adminNotes,
+  });
   safeRevalidate(
     parsed.decision === "approved"
       ? [

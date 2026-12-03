@@ -1,14 +1,19 @@
 // src/server/adapters/notifications/dispatcher.ts
-// Claims due notification_outbox rows with SKIP LOCKED and routes delivery via Resend/Telegram.
+// Claims due notification_outbox rows with SKIP LOCKED and routes email, private in_app, and admin_ops Telegram.
 import "server-only";
 
 import { getServerEnv } from "@/config/env.server";
+import {
+  parseNotificationCategory,
+  sanitizeInternalActionUrl,
+} from "@/lib/domain/notifications.types";
 import { uuidSchema } from "@/lib/validation";
 import {
   claimOutboxNotifications,
   markOutboxNotificationFailed,
   markOutboxNotificationRetry,
   markOutboxNotificationSent,
+  upsertInAppNotification,
 } from "@/server/data/repositories";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
 
@@ -34,10 +39,9 @@ export interface DispatchOutboxOptions {
 const MAX_OUTBOX_ATTEMPTS = 5;
 
 function asRecord(payload: NonNullable<Json>): Record<string, unknown> {
-  if (typeof payload === "object" && !Array.isArray(payload)) {
-    return payload as Record<string, unknown>;
-  }
-  return {};
+  return typeof payload === "object" && !Array.isArray(payload)
+    ? (payload as Record<string, unknown>)
+    : {};
 }
 
 function readString(data: Record<string, unknown>, key: string): string | null {
@@ -71,29 +75,71 @@ async function resolveEmailAddress(
   return { email: userResult.user.email };
 }
 
-function resolveTelegramChatId(recipient: string): string | null {
+/**
+ * Resolves Telegram destination strictly for platform `admin_ops` alerts.
+ * Cross-chef shared group chats (`TELEGRAM_CHEF_GROUP_CHAT_ID`) are disabled to prevent PII/order leaks.
+ */
+function resolveAdminTelegramChatId(recipient: string): string | null {
+  if (recipient.trim() !== "admin_ops") return null;
   const env = getServerEnv();
-  const trimmed = recipient.trim();
+  return env.TELEGRAM_ADMIN_CHAT_ID?.trim() || null;
+}
 
-  if (trimmed === "admin_ops") {
-    return env.TELEGRAM_ADMIN_CHAT_ID?.trim() || null;
+function inferCategoryFromTemplate(templateKey: string): string {
+  if (templateKey.includes("refund")) return "refund";
+  if (templateKey.includes("subscription")) return "subscription";
+  if (templateKey.includes("partner") || templateKey.includes("verification")) return "partner";
+  if (templateKey.includes("upi") || templateKey.includes("payment")) return "payment";
+  if (templateKey.includes("order")) return "order";
+  if (templateKey.includes("admin")) return "admin";
+  return "system";
+}
+
+async function materializeInAppOutboxRow(
+  db: TypedSupabaseClient,
+  row: Tables<"notification_outbox">
+): Promise<NotificationDeliveryResult> {
+  const userId = row.recipient.trim();
+  if (!uuidSchema.safeParse(userId).success) {
+    return {
+      delivered: false,
+      permanent: true,
+      error: "Invalid in_app notification recipient UUID.",
+    };
   }
 
-  if (trimmed === "chef_ops" || uuidSchema.safeParse(trimmed).success) {
-    return env.TELEGRAM_CHEF_GROUP_CHAT_ID?.trim() || env.TELEGRAM_ADMIN_CHAT_ID?.trim() || null;
-  }
+  const data = asRecord(row.payload);
+  const fallback = buildEmailContent(row.template_key, row.payload);
+  const title = readString(data, "title") ?? fallback.subject.slice(0, 160);
+  const body = readString(data, "body") ?? row.template_key.replaceAll("_", " ");
+  const category = parseNotificationCategory(
+    readString(data, "category") ?? inferCategoryFromTemplate(row.template_key)
+  );
+  const actionUrl = sanitizeInternalActionUrl(
+    readString(data, "action_url") ?? readString(data, "actionUrl")
+  );
 
-  if (/^-?\d+$/.test(trimmed)) {
-    return trimmed;
-  }
+  await upsertInAppNotification(db, {
+    userId,
+    category,
+    title: title.slice(0, 160),
+    body: body.slice(0, 600),
+    actionUrl,
+    dedupeKey: row.idempotency_key.slice(0, 160),
+    metadata: data,
+  });
 
-  return null;
+  return { delivered: true, providerId: "in_app" };
 }
 
 async function deliverSingleNotification(
   db: TypedSupabaseClient,
   row: Tables<"notification_outbox">
 ): Promise<NotificationDeliveryResult> {
+  if (row.channel === "in_app") {
+    return materializeInAppOutboxRow(db, row);
+  }
+
   if (row.channel === "email") {
     const resolved = await resolveEmailAddress(db, row);
     if (!resolved.email) {
@@ -114,12 +160,20 @@ async function deliverSingleNotification(
   }
 
   if (row.channel === "telegram") {
-    const chatId = resolveTelegramChatId(row.recipient);
+    if (row.recipient.trim() !== "admin_ops") {
+      return {
+        delivered: false,
+        permanent: true,
+        error: "Cross-chef Telegram routing is disabled; private alerts use in_app and email.",
+      };
+    }
+
+    const chatId = resolveAdminTelegramChatId(row.recipient);
     if (!chatId) {
       return {
         delivered: false,
         permanent: false,
-        error: "Telegram chat target is not configured.",
+        error: "Admin Telegram chat target is not configured.",
       };
     }
 
@@ -136,19 +190,14 @@ async function deliverSingleNotification(
   };
 }
 
-/**
- * Computes exponential backoff delay (`2^attempts * 60` seconds) for transient delivery retries.
- */
+/** Computes exponential backoff (`2^attempts * 60` seconds) for transient delivery retries. */
 export function computeOutboxRetryAt(attempts: number, nowMs = Date.now()): Date {
   const safeAttempts = Math.max(1, attempts);
   const backoffSeconds = Math.pow(2, safeAttempts) * 60;
   return new Date(nowMs + backoffSeconds * 1000);
 }
 
-/**
- * Claims due `notification_outbox` entries via `rpc_claim_outbox_notifications`,
- * routes each entry through Resend or Telegram, and records `sent`, `retry`, or `failed`.
- */
+/** Claims due `notification_outbox` entries via `SKIP LOCKED` and dispatches active channels. */
 export async function dispatchPendingNotifications(
   batchLimit = 25,
   options?: DispatchOutboxOptions

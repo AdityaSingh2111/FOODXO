@@ -22,6 +22,7 @@ import {
   getApprovedKitchenById,
   listActiveKitchensByLocality,
 } from "@/server/domains/kitchens/kitchens.service";
+import { tryDispatchNotification } from "@/server/domains/notifications/notification-bus.service";
 import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
 import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
@@ -70,14 +71,15 @@ export async function placeManualUpiOrder(
   return withServerIdempotency(
     parsed.idempotencyKey,
     actor.userId,
-    async () => executePlaceManualUpiOrder(db, parsed),
+    async () => executePlaceManualUpiOrder(db, parsed, actor.userId),
     { client: db, operation: "checkout.place_order" }
   );
 }
 
 async function executePlaceManualUpiOrder(
   db: TypedSupabaseClient,
-  parsed: PlaceManualUpiOrderInput
+  parsed: PlaceManualUpiOrderInput,
+  actorUserId: string
 ): Promise<PlaceManualUpiOrderResult> {
   const [effectiveConfig, addresses, schedule] = await Promise.all([
     getEffectiveRuntimeConfig(db),
@@ -187,6 +189,24 @@ async function executePlaceManualUpiOrder(
     items: parsed.items,
     idempotencyKey: parsed.idempotencyKey,
   });
+
+  if (!created.idempotent_replay) {
+    await tryDispatchNotification({
+      userId: actorUserId,
+      category: "order",
+      title: `Order placed — ${created.order_number}`,
+      body: `Your order ${created.order_number} from ${kitchen.display_name} is reserved. Complete UPI payment before expiry.`,
+      actionUrl: `/orders/${created.order_id}/payment`,
+      dedupeKey: `order:${created.order_id}:placed`,
+      metadata: {
+        order_id: created.order_id,
+        order_number: created.order_number,
+        amount_paise: created.grand_total_paise,
+      },
+      sendEmail: true,
+      emailTemplateKey: "order_placed",
+    });
+  }
 
   return {
     ...created,

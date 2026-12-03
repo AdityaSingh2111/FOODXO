@@ -201,3 +201,32 @@ export async function toggleSubscriptionMealSkipRpc(
   if (error) throw mapPostgresError(error, "Unable to update scheduled meal.");
   return toggleMealSkipRpcSchema.parse(data);
 }
+
+/** Resolves lightweight subscription notification context by `mealDayId`, or `null`. */
+export async function getMealDayNotificationContext(
+  client: TypedSupabaseClient,
+  mealDayId: string
+): Promise<{
+  readonly subscriptionId: string;
+  readonly subscriptionNumber: string;
+  readonly serviceDate: string;
+  readonly customerId: string;
+  readonly kitchenId: string;
+} | null> {
+  const { data, error } = await client
+    .from("subscription_meal_days")
+    .select(
+      "service_date, subscription_id, tiffin_subscriptions(subscription_number, customer_id, kitchen_id)"
+    )
+    .eq("id", mealDayId)
+    .maybeSingle();
+
+  if (error || !data || !data.tiffin_subscriptions) return null;
+  return {
+    subscriptionId: data.subscription_id,
+    subscriptionNumber: data.tiffin_subscriptions.subscription_number,
+    serviceDate: data.service_date,
+    customerId: data.tiffin_subscriptions.customer_id,
+    kitchenId: data.tiffin_subscriptions.kitchen_id,
+  };
+}

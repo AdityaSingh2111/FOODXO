@@ -44,9 +44,11 @@ const ADMIN_NAV_ITEMS: readonly PortalNavDescriptor[] = [
  */
 export default async function AdminPortalLayout({ children }: { children: React.ReactNode }) {
   let outcome: "ok" | "unauthorized" | "mfa_required" | "forbidden" = "ok";
+  let actorUserId: string | undefined;
 
   try {
-    await authorize({ requiredRole: "admin", requireAdminAal2: true });
+    const actor = await authorize({ requiredRole: "admin", requireAdminAal2: true });
+    actorUserId = actor?.userId;
   } catch (error: unknown) {
     if (error instanceof AppError) {
       if (error.code === "UNAUTHORIZED") {
@@ -97,6 +99,7 @@ export default async function AdminPortalLayout({ children }: { children: React.
 
   return (
     <PortalShell
+      userId={actorUserId}
       portalTitle="Operations Admin"
       mobileRoleLabel="Admin"
       showAal2Badge

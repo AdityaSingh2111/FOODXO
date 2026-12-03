@@ -13,11 +13,9 @@ import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { GlobalCartDrawer } from "@/features/cart/global-cart-drawer";
 import { LocationPickerSheet } from "@/features/location/location-picker-sheet";
-import { HeaderAccountMenu } from "@/features/navigation/header-account-menu";
-import { HeaderCartButton } from "@/features/navigation/header-cart-button";
 import { HeaderDesktopNav } from "@/features/navigation/header-desktop-nav";
+import { HeaderRightControls } from "@/features/navigation/header-right-controls";
 import { HeaderSearchBar } from "@/features/navigation/header-search-bar";
-import { MobileAccountTrigger } from "@/features/navigation/mobile-account-trigger";
 import { VegModeToggle } from "@/features/navigation/veg-mode-toggle";
 import { useSessionCartSummary } from "@/lib/cart/session-cart";
 import { useDeviceLocation } from "@/lib/location/device-location";
@@ -46,6 +44,10 @@ export interface MarketplaceHeaderProps {
   readonly onLocalityChange?: ((localitySlug: string) => void) | undefined;
   /** Whether the visitor holds an authenticated SSR session. */
   readonly isAuthenticated: boolean;
+  /** Signed-in profile UUID powering real-time NotificationBell when authenticated. */
+  readonly userId?: string | null | undefined;
+  /** Enables header notification bell (disabled on transactional checkout/order routes). */
+  readonly showNotifications?: boolean | undefined;
   /** Signed-in full name displayed inside the role-aware account menu. */
   readonly userName?: string | null | undefined;
   /** Signed-in email displayed inside the role-aware account menu. */
@@ -73,6 +75,8 @@ export function MarketplaceHeader({
   initialSearchQuery,
   onLocalityChange,
   isAuthenticated,
+  userId,
+  showNotifications = true,
   userName,
   userEmail,
   roles = [],
@@ -182,34 +186,21 @@ export function MarketplaceHeader({
                 <ChevronDown aria-hidden="true" className="text-text-tertiary size-4 shrink-0" />
               </button>
 
-              <div className="flex shrink-0 items-center justify-end gap-2 lg:order-6">
-                <MobileAccountTrigger
-                  open={accountOpen}
-                  onOpenChange={setAccountOpen}
-                  isAuthenticated={isAuthenticated}
-                  userName={userName}
-                  userEmail={userEmail}
-                  roles={roles}
-                  collapsed={shouldCollapseRow1}
-                />
-
-                <HeaderCartButton
-                  count={effectiveCartCount}
-                  bumpKey={cartBumpKey}
-                  open={cartOpen}
-                  collapsed={shouldCollapseRow1}
-                  onClick={() => setCartOpen(true)}
-                />
-
-                <div className="hidden lg:block">
-                  <HeaderAccountMenu
-                    isAuthenticated={isAuthenticated}
-                    userName={userName}
-                    userEmail={userEmail}
-                    roles={roles}
-                  />
-                </div>
-              </div>
+              <HeaderRightControls
+                isAuthenticated={isAuthenticated}
+                userId={userId}
+                userName={userName}
+                userEmail={userEmail}
+                roles={roles}
+                showNotifications={showNotifications}
+                accountOpen={accountOpen}
+                onAccountOpenChange={setAccountOpen}
+                cartOpen={cartOpen}
+                onOpenCart={() => setCartOpen(true)}
+                cartCount={effectiveCartCount}
+                cartBumpKey={cartBumpKey}
+                collapsed={shouldCollapseRow1}
+              />
             </div>
           </div>
 

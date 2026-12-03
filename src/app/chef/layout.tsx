@@ -42,9 +42,11 @@ const CHEF_NAV_ITEMS: readonly PortalNavDescriptor[] = [
  */
 export default async function ChefPortalLayout({ children }: { children: React.ReactNode }) {
   let outcome: "ok" | "unauthorized" | "forbidden" = "ok";
+  let actorUserId: string | undefined;
 
   try {
-    await authorize({ requiredRole: "chef" });
+    const actor = await authorize({ requiredRole: "chef" });
+    actorUserId = actor?.userId;
   } catch (error: unknown) {
     if (error instanceof AppError && error.code === "UNAUTHORIZED") {
       outcome = "unauthorized";
@@ -85,6 +87,7 @@ export default async function ChefPortalLayout({ children }: { children: React.R
 
   return (
     <PortalShell
+      userId={actorUserId}
       portalTitle="Chef Portal"
       mobileRoleLabel="Chef"
       homeHref={routes.chef.dashboard}

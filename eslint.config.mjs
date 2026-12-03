@@ -26,6 +26,7 @@ const ALL_DOMAINS = [
   "domain-settlements",
   "domain-subscriptions",
   "domain-engagement",
+  "domain-notifications",
 ];
 
 const SERVER_ONLY_LAYERS = [
@@ -102,6 +103,7 @@ const config = [
         { type: "domain-settlements", pattern: "src/server/domains/settlements/**" },
         { type: "domain-subscriptions", pattern: "src/server/domains/subscriptions/**" },
         { type: "domain-engagement", pattern: "src/server/domains/engagement/**" },
+        { type: "domain-notifications", pattern: "src/server/domains/notifications/**" },
         { type: "server-adapters", pattern: "src/server/adapters/**" },
         { type: "server-orchestrators", pattern: "src/server/orchestrators/**" },
         { type: "server-integrations", pattern: "src/server/integrations/**" },
@@ -458,6 +460,34 @@ const config = [
               },
               message:
                 "subscriptions domain may only depend on kitchens, identity, localities, and operations.",
+            },
+            {
+              from: { element: { type: "domain-notifications" } },
+              disallow: {
+                to: {
+                  element: {
+                    types: [
+                      "domain-operations",
+                      "domain-localities",
+                      "domain-location",
+                      "domain-identity",
+                      "domain-kitchens",
+                      "domain-catalog",
+                      "domain-orders",
+                      "domain-payments",
+                      "domain-settlements",
+                      "domain-subscriptions",
+                      "domain-engagement",
+                      "server-orchestrators",
+                      "server-actions",
+                      "features",
+                      "app",
+                    ],
+                  },
+                },
+              },
+              message:
+                "notifications domain is bottom-tier and may only depend on server-data, server-adapters, server-auth, config, and lib.",
             },
           ],
         },

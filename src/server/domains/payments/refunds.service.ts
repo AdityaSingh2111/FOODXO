@@ -23,6 +23,7 @@ import {
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { getAuthorizedOrderDetail } from "@/server/domains/orders/orders.service";
+import { notifyRefundTransition } from "@/server/domains/payments/payment-notifications";
 
 import type { Tables } from "@/server/data/database.types";
 import type {
@@ -83,7 +84,7 @@ export async function requestCustomerManualRefund(
     throw new AppError(capacity.error.code, capacity.error.message, capacity.error.details);
   }
 
-  return manageManualRefund(db, {
+  const result = await manageManualRefund(db, {
     action: "request",
     orderId: parsed.orderId,
     amountPaise: parsed.amountPaise,
@@ -91,6 +92,15 @@ export async function requestCustomerManualRefund(
     reasonNote: parsed.reasonNote,
     idempotencyKey: parsed.idempotencyKey,
   });
+  if (!result.idempotent_replay) {
+    await notifyRefundTransition({
+      action: "requested",
+      result,
+      customerId: order.customer_id,
+      orderNumber: order.order_number,
+    });
+  }
+  return result;
 }
 
 /**
@@ -129,11 +139,13 @@ export async function approveManualRefundAsAdmin(
   const validatedId = uuidSchema.parse(refundId);
   const validatedNote = approveNoteSchema.parse(note);
 
-  return manageManualRefund(db, {
+  const result = await manageManualRefund(db, {
     action: "approve",
     refundId: validatedId,
     ...(validatedNote ? { adminNotes: validatedNote } : {}),
   });
+  await notifyRefundTransition({ action: "approved", result });
+  return result;
 }
 
 /**
@@ -147,12 +159,14 @@ export async function processManualRefundAsAdmin(
   await authorize({ requiredRole: "admin", client: db });
 
   const parsed = adminProcessManualRefundSchema.parse(input);
-  return manageManualRefund(db, {
+  const result = await manageManualRefund(db, {
     action: "process",
     refundId: parsed.refundId,
     externalRefundReference: parsed.externalRefundReference,
     adminNotes: parsed.adminNotes,
   });
+  await notifyRefundTransition({ action: "processed", result });
+  return result;
 }
 
 /**
@@ -166,11 +180,17 @@ export async function rejectManualRefundAsAdmin(
   await authorize({ requiredRole: "admin", client: db });
 
   const parsed = adminRejectManualRefundSchema.parse(input);
-  return manageManualRefund(db, {
+  const result = await manageManualRefund(db, {
     action: "reject",
     refundId: parsed.refundId,
     adminNotes: parsed.adminNotes,
   });
+  await notifyRefundTransition({
+    action: "rejected",
+    result,
+    reasonNote: parsed.adminNotes,
+  });
+  return result;
 }
 
 /**

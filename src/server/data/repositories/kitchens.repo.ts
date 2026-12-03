@@ -173,3 +173,24 @@ export async function getApprovedKitchenById(
 
   return data;
 }
+
+/**
+ * Fetches `owner_profile_id` for a kitchen UUID using caller/service client, or `null` when absent.
+ */
+export async function getKitchenOwnerProfileId(
+  client: TypedSupabaseClient,
+  kitchenId: string
+): Promise<{ readonly ownerProfileId: string; readonly displayName: string } | null> {
+  const { data, error } = await client
+    .from("kitchens")
+    .select("owner_profile_id, display_name")
+    .eq("id", kitchenId)
+    .maybeSingle();
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to resolve kitchen owner.");
+  }
+
+  if (!data) return null;
+  return { ownerProfileId: data.owner_profile_id, displayName: data.display_name };
+}

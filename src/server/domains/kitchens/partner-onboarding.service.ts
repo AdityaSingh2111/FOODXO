@@ -17,6 +17,7 @@ import {
   upsertAndSubmitChefApplicationRpc,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
+import { notifyChefApplicationSubmitted } from "@/server/domains/kitchens/partner-notifications";
 
 import type {
   ChefApplicationStatus,
@@ -134,11 +135,11 @@ export async function submitCurrentUserChefApplication(
   client?: TypedSupabaseClient
 ): Promise<UpsertChefApplicationRpcResult> {
   const db = client ?? (await createServerSupabaseClient());
-  await authorize({ client: db });
+  const actor = await authorize({ client: db });
   const parsed = chefApplicationSchema.parse(input);
   const { fssaiCertKey, govIdKey, kitchenPhotoKey, publishKitchenPhoto } = parsed.kycDocKeys;
 
-  return upsertAndSubmitChefApplicationRpc(db, {
+  const result = await upsertAndSubmitChefApplicationRpc(db, {
     kitchenName: parsed.kitchenName,
     localityId: parsed.localityId,
     addressLine: parsed.addressLine,
@@ -161,4 +162,14 @@ export async function submitCurrentUserChefApplication(
     },
     submit: parsed.submit,
   });
+
+  if (parsed.submit) {
+    await notifyChefApplicationSubmitted({
+      applicationId: result.application_id,
+      applicantUserId: actor.userId,
+      kitchenName: parsed.kitchenName,
+    });
+  }
+
+  return result;
 }

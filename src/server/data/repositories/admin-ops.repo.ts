@@ -173,6 +173,25 @@ export async function listAdminChefApplications(
     }));
 }
 
+/** Fetches raw `kyc_doc_keys`, applicant `user_id`, and `kitchen_name` for a single application, or null. */
+export async function getAdminChefApplicationSummaryById(
+  client: TypedSupabaseClient,
+  applicationId: string
+): Promise<{
+  readonly user_id: string;
+  readonly kitchen_name: string;
+  readonly kyc_doc_keys: Tables<"chef_onboarding_applications">["kyc_doc_keys"];
+} | null> {
+  const { data, error } = await client
+    .from("chef_onboarding_applications")
+    .select("user_id, kitchen_name, kyc_doc_keys")
+    .eq("id", applicationId)
+    .maybeSingle();
+
+  if (error) throw mapPostgresError(error, "Unable to load chef application details.");
+  return data ?? null;
+}
+
 /** Fetches raw `kyc_doc_keys` metadata for a single chef application by ID, or null. */
 export async function getAdminChefApplicationKycMeta(
   client: TypedSupabaseClient,

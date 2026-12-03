@@ -1983,6 +1983,163 @@ export type Database = {
         };
         Relationships: [];
       };
+      broadcast_campaigns: {
+        Row: {
+          action_url: string | null;
+          audience_locality_id: string | null;
+          audience_segment: string;
+          body: string;
+          created_at: string;
+          created_by: string;
+          id: string;
+          sent_at: string | null;
+          sent_count: number;
+          status: string;
+          target_count: number;
+          title: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          action_url?: string | null;
+          audience_locality_id?: string | null;
+          audience_segment: string;
+          body: string;
+          created_at?: string;
+          created_by: string;
+          id?: string;
+          sent_at?: string | null;
+          sent_count?: number;
+          status?: string;
+          target_count?: number;
+          title: string;
+        };
+        Update: {
+          action_url?: string | null;
+          audience_locality_id?: string | null;
+          audience_segment?: string;
+          body?: string;
+          created_at?: string;
+          created_by?: string;
+          id?: string;
+          sent_at?: string | null;
+          sent_count?: number;
+          status?: string;
+          target_count?: number;
+          title?: string;
+        };
+        Relationships: [];
+      };
+      notification_preferences: {
+        Row: {
+          email_enabled: boolean;
+          in_app_enabled: boolean;
+          marketing_opt_in: boolean;
+          order_updates: boolean;
+          push_enabled: boolean;
+          subscription_updates: boolean;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          email_enabled?: boolean;
+          in_app_enabled?: boolean;
+          marketing_opt_in?: boolean;
+          order_updates?: boolean;
+          push_enabled?: boolean;
+          subscription_updates?: boolean;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          email_enabled?: boolean;
+          in_app_enabled?: boolean;
+          marketing_opt_in?: boolean;
+          order_updates?: boolean;
+          push_enabled?: boolean;
+          subscription_updates?: boolean;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      notifications: {
+        Row: {
+          action_url: string | null;
+          body: string;
+          category: string;
+          created_at: string;
+          dedupe_key: string | null;
+          id: string;
+          metadata: Json;
+          read_at: string | null;
+          title: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          action_url?: string | null;
+          body: string;
+          category: string;
+          created_at?: string;
+          dedupe_key?: string | null;
+          id?: string;
+          metadata?: Json;
+          read_at?: string | null;
+          title: string;
+          user_id: string;
+        };
+        Update: {
+          action_url?: string | null;
+          body?: string;
+          category?: string;
+          created_at?: string;
+          dedupe_key?: string | null;
+          id?: string;
+          metadata?: Json;
+          read_at?: string | null;
+          title?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      push_subscriptions: {
+        Row: {
+          auth: string;
+          created_at: string;
+          endpoint: string;
+          id: string;
+          is_active: boolean;
+          last_seen_at: string;
+          p256dh: string;
+          user_agent: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          auth: string;
+          created_at?: string;
+          endpoint: string;
+          id?: string;
+          is_active?: boolean;
+          last_seen_at?: string;
+          p256dh: string;
+          user_agent?: string | null;
+          user_id: string;
+        };
+        Update: {
+          auth?: string;
+          created_at?: string;
+          endpoint?: string;
+          id?: string;
+          is_active?: boolean;
+          last_seen_at?: string;
+          p256dh?: string;
+          user_agent?: string | null;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       geography_columns: {
@@ -2772,6 +2929,25 @@ export type Database = {
       verify_subscription_payment: {
         Args: { p_approve: boolean; p_note?: string; p_subscription_id: string };
         Returns: Json;
+      };
+      mark_all_notifications_read: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
+      };
+      mark_notification_read: {
+        Args: { p_notification_id: string };
+        Returns: {
+          action_url: string | null;
+          body: string;
+          category: string;
+          created_at: string;
+          dedupe_key: string | null;
+          id: string;
+          metadata: Json;
+          read_at: string | null;
+          title: string;
+          user_id: string;
+        };
       };
     };
     Enums: {

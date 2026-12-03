@@ -24,6 +24,10 @@ import {
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 
+import {
+  notifyAdminSubscriptionCancelled,
+  notifyPartnerApplicationDecision,
+} from "./admin-ops-notifications";
 import { buildDemandRadarReport, mapChefApplicationToQueueItem } from "./admin-ops.mappers";
 import { recordKycDocumentAccessAudit } from "./kyc-audit";
 
@@ -138,6 +142,12 @@ export async function reviewPartnerApplication(
     }
   }
 
+  await notifyPartnerApplicationDecision({
+    applicationId: parsed.applicationId,
+    decision: parsed.decision,
+    note: parsed.note,
+  });
+
   return reviewResult;
 }
 
@@ -185,10 +195,13 @@ export async function cancelSubscriptionWithRefund(
     singleMealRatePaise: parsed.singleMealRatePaise ?? target.defaultSingleMealRatePaise,
   });
 
-  return cancelTiffinSubscriptionAdminRpc(db, {
+  const result = await cancelTiffinSubscriptionAdminRpc(db, {
     subscriptionId: target.id,
     refundPaise: calculation.refundablePaise,
     reason: parsed.mode,
     note: parsed.note,
   });
+
+  await notifyAdminSubscriptionCancelled(result);
+  return result;
 }
