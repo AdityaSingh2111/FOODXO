@@ -104,18 +104,31 @@ function buildContentSecurityPolicy(isProduction: boolean): string {
     connectSources.add("ws://localhost:54321");
   }
 
+  const scriptSources = new Set<string>([
+    "'self'",
+    "'unsafe-inline'",
+    ...(!isProduction ? ["'unsafe-eval'"] : []),
+    "https://challenges.cloudflare.com",
+    "https://checkout.razorpay.com",
+    "https://cdn.razorpay.com",
+  ]);
+  const frameSources = new Set<string>([
+    "'self'",
+    "https://challenges.cloudflare.com",
+    "https://checkout.razorpay.com",
+    "https://api.razorpay.com",
+  ]);
+
   const directives = [
     "default-src 'self'",
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
     "object-src 'none'",
-    isProduction
-      ? "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://checkout.razorpay.com"
-      : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://checkout.razorpay.com",
+    `script-src ${Array.from(scriptSources).join(" ")}`,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
-    "frame-src 'self' https://challenges.cloudflare.com https://checkout.razorpay.com",
+    `frame-src ${Array.from(frameSources).join(" ")}`,
     `img-src ${Array.from(imgSources).join(" ")}`,
     `connect-src ${Array.from(connectSources).join(" ")}`,
   ];
