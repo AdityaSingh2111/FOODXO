@@ -34,10 +34,23 @@ function makeServerSupabaseMock(options: {
   readonly profileFullName?: string | null;
   readonly roles?: readonly string[];
 }) {
+  const getUser = vi.fn().mockResolvedValue({
+    data: { user: options.user },
+    error: options.user ? null : { message: "No session" },
+  });
   return {
     auth: {
-      getUser: vi.fn().mockResolvedValue({
-        data: { user: options.user },
+      getUser,
+      getClaims: vi.fn().mockResolvedValue({
+        data: {
+          claims: options.user
+            ? {
+                sub: options.user.id,
+                email: options.user.email ?? undefined,
+                user_metadata: options.user.user_metadata ?? {},
+              }
+            : null,
+        },
         error: options.user ? null : { message: "No session" },
       }),
       exchangeCodeForSession: vi.fn().mockResolvedValue({ error: null }),
@@ -67,9 +80,7 @@ function makeServerSupabaseMock(options: {
             eq: () => ({
               maybeSingle: async () => ({
                 data:
-                  options.profileFullName !== undefined && options.profileFullName !== null
-                    ? { full_name: options.profileFullName }
-                    : null,
+                  options.profileFullName != null ? { full_name: options.profileFullName } : null,
                 error: null,
               }),
             }),
@@ -77,6 +88,32 @@ function makeServerSupabaseMock(options: {
         };
       }
       throw new Error(`Unexpected table query: ${table}`);
+    }),
+  };
+}
+
+function makeServiceRoleMock(
+  profile: { readonly id: string; readonly full_name: string },
+  updateMock: ReturnType<typeof vi.fn>
+) {
+  return {
+    from: vi.fn((table: string) => {
+      if (table === "profiles") {
+        return {
+          select: () => ({
+            eq: () => ({ maybeSingle: async () => ({ data: profile, error: null }) }),
+          }),
+          update: updateMock,
+        };
+      }
+      if (table === "user_roles") {
+        return {
+          select: () => ({
+            eq: () => ({ is: async () => ({ data: [{ role: "customer" }], error: null }) }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table: ${table}`);
     }),
   };
 }
@@ -95,18 +132,17 @@ describe("getOptionalNavigationSession & OAuth profile name resolution", () => {
     expect(await getOptionalNavigationSession()).toBeNull();
   });
 
-  it("prefers live profiles.full_name over auth user_metadata", async () => {
-    createServerClientMock.mockResolvedValue(
-      makeServerSupabaseMock({
-        user: {
-          id: "user-1",
-          email: "aarav@example.com",
-          user_metadata: { full_name: "Stale Metadata Name" },
-        },
-        profileFullName: "  Aarav Sharma  ",
-        roles: ["customer", "chef"],
-      })
-    );
+  it("prefers live profiles.full_name over auth user_metadata and skips getUser", async () => {
+    const supabaseMock = makeServerSupabaseMock({
+      user: {
+        id: "user-1",
+        email: "aarav@example.com",
+        user_metadata: { full_name: "Stale Metadata Name" },
+      },
+      profileFullName: "  Aarav Sharma  ",
+      roles: ["customer", "chef"],
+    });
+    createServerClientMock.mockResolvedValue(supabaseMock);
 
     const session = await getOptionalNavigationSession();
     expect(session).toEqual({
@@ -115,61 +151,48 @@ describe("getOptionalNavigationSession & OAuth profile name resolution", () => {
       fullName: "Aarav Sharma",
       roles: ["customer", "chef"],
     });
+    expect(supabaseMock.auth.getClaims).toHaveBeenCalledTimes(1);
+    expect(supabaseMock.auth.getUser).not.toHaveBeenCalled();
   });
 
-  it("falls back to user_metadata.name or given_name/family_name when profiles.full_name is empty", async () => {
-    createServerClientMock.mockResolvedValueOnce(
-      makeServerSupabaseMock({
-        user: {
-          id: "user-2",
-          email: "meera@example.com",
-          user_metadata: { full_name: "   ", name: "Meera Nair" },
-        },
+  it("falls back to metadata name or given/family name, or null when empty", async () => {
+    for (const testCase of [
+      {
+        id: "user-2",
+        email: "meera@example.com",
+        meta: { full_name: "   ", name: "Meera Nair" },
         profileFullName: "",
-        roles: ["customer"],
-      })
-    );
-    expect(await getOptionalNavigationSession()).toEqual({
-      userId: "user-2",
-      email: "meera@example.com",
-      fullName: "Meera Nair",
-      roles: ["customer"],
-    });
-
-    createServerClientMock.mockResolvedValueOnce(
-      makeServerSupabaseMock({
-        user: {
-          id: "user-3",
-          email: "kabir@example.com",
-          user_metadata: { given_name: "Kabir", family_name: "Verma" },
-        },
+        expected: "Meera Nair",
+      },
+      {
+        id: "user-3",
+        email: "kabir@example.com",
+        meta: { given_name: "Kabir", family_name: "Verma" },
         profileFullName: null,
-        roles: ["customer"],
-      })
-    );
-    expect(await getOptionalNavigationSession()).toEqual({
-      userId: "user-3",
-      email: "kabir@example.com",
-      fullName: "Kabir Verma",
-      roles: ["customer"],
-    });
-  });
-
-  it("returns fullName: null when neither profile nor metadata provides a name", async () => {
-    createServerClientMock.mockResolvedValue(
-      makeServerSupabaseMock({
-        user: { id: "user-4", email: "nameless@example.com", user_metadata: {} },
+        expected: "Kabir Verma",
+      },
+      {
+        id: "user-4",
+        email: "nameless@example.com",
+        meta: {},
         profileFullName: "   ",
+        expected: null,
+      },
+    ]) {
+      createServerClientMock.mockResolvedValueOnce(
+        makeServerSupabaseMock({
+          user: { id: testCase.id, email: testCase.email, user_metadata: testCase.meta },
+          profileFullName: testCase.profileFullName,
+          roles: ["customer"],
+        })
+      );
+      expect(await getOptionalNavigationSession()).toEqual({
+        userId: testCase.id,
+        email: testCase.email,
+        fullName: testCase.expected,
         roles: ["customer"],
-      })
-    );
-
-    expect(await getOptionalNavigationSession()).toEqual({
-      userId: "user-4",
-      email: "nameless@example.com",
-      fullName: null,
-      roles: ["customer"],
-    });
+      });
+    }
   });
 
   it("backfills empty OAuth profiles.full_name during PKCE exchange without overwriting existing names", async () => {
@@ -187,33 +210,9 @@ describe("getOptionalNavigationSession & OAuth profile name resolution", () => {
       })
     );
 
-    createServiceRoleClientMock.mockReturnValue({
-      from: vi.fn((table: string) => {
-        if (table === "profiles") {
-          return {
-            select: () => ({
-              eq: () => ({
-                maybeSingle: async () => ({
-                  data: { id: "oauth-user-1", full_name: "" },
-                  error: null,
-                }),
-              }),
-            }),
-            update: updateMock,
-          };
-        }
-        if (table === "user_roles") {
-          return {
-            select: () => ({
-              eq: () => ({
-                is: async () => ({ data: [{ role: "customer" }], error: null }),
-              }),
-            }),
-          };
-        }
-        throw new Error(`Unexpected table: ${table}`);
-      }),
-    });
+    createServiceRoleClientMock.mockReturnValue(
+      makeServiceRoleMock({ id: "oauth-user-1", full_name: "" }, updateMock)
+    );
 
     const outcome = await exchangePkceCodeAndCheckAal("pkce-code");
     expect(outcome).toEqual({ ok: true, requiresMfa: false });
@@ -231,33 +230,9 @@ describe("getOptionalNavigationSession & OAuth profile name resolution", () => {
         },
       })
     );
-    createServiceRoleClientMock.mockReturnValue({
-      from: vi.fn((table: string) => {
-        if (table === "profiles") {
-          return {
-            select: () => ({
-              eq: () => ({
-                maybeSingle: async () => ({
-                  data: { id: "oauth-user-2", full_name: "Custom Profile Name" },
-                  error: null,
-                }),
-              }),
-            }),
-            update: updateMock,
-          };
-        }
-        if (table === "user_roles") {
-          return {
-            select: () => ({
-              eq: () => ({
-                is: async () => ({ data: [{ role: "customer" }], error: null }),
-              }),
-            }),
-          };
-        }
-        throw new Error(`Unexpected table: ${table}`);
-      }),
-    });
+    createServiceRoleClientMock.mockReturnValue(
+      makeServiceRoleMock({ id: "oauth-user-2", full_name: "Custom Profile Name" }, updateMock)
+    );
 
     const outcome2 = await exchangePkceCodeAndCheckAal("pkce-code-2");
     expect(outcome2).toEqual({ ok: true, requiresMfa: false });

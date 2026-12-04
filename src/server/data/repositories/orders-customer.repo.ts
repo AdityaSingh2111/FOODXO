@@ -10,7 +10,10 @@ import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
 export { ACTIVE_CUSTOMER_ORDER_STATUSES };
 
-export type CustomerOrderSummaryRow = Tables<"orders"> & {
+export type CustomerOrderSummaryRow = Pick<
+  Tables<"orders">,
+  "id" | "order_number" | "kitchen_id" | "status" | "grand_total_paise" | "created_at"
+> & {
   readonly kitchens: { readonly display_name: string; readonly slug: string } | null;
   readonly order_items: readonly {
     readonly menu_item_id: string;
@@ -18,6 +21,9 @@ export type CustomerOrderSummaryRow = Tables<"orders"> & {
     readonly quantity: number;
   }[];
 };
+
+const CUSTOMER_ORDER_SUMMARY_SELECT =
+  "id, order_number, kitchen_id, status, grand_total_paise, created_at, kitchens(display_name, slug), order_items(menu_item_id, item_name_snapshot, quantity)";
 
 export interface CustomerActiveOrderSummaryRow {
   readonly id: string;
@@ -38,9 +44,7 @@ export async function listCustomerOrderSummaries(
 ): Promise<CustomerOrderSummaryRow[]> {
   const { data, error } = await client
     .from("orders")
-    .select(
-      "*, kitchens(display_name, slug), order_items(menu_item_id, item_name_snapshot, quantity)"
-    )
+    .select(CUSTOMER_ORDER_SUMMARY_SELECT)
     .eq("customer_id", customerId)
     .order("created_at", { ascending: false })
     .limit(limit);

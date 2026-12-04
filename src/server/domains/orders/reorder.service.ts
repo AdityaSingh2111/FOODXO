@@ -2,6 +2,8 @@
 // 1-tap reorder stock, active schedule, and chef vacation verifier plus homepage latest-order lookup.
 import "server-only";
 
+import { cache } from "react";
+
 import { routes } from "@/config/routes";
 import { AppError } from "@/lib/errors/app-error";
 import { isBeforeCutoff } from "@/lib/utils/time";
@@ -133,39 +135,61 @@ export async function buildVerifiedReorderCart(
   );
 }
 
+async function readReorderBannerWithClient(
+  client: TypedSupabaseClient,
+  userId: string
+): Promise<LatestReorderBannerOrder | null> {
+  const orders = await listCustomerOrderSummaries(client, userId, 12);
+  const eligible = orders.find(
+    (o) =>
+      (o.status === "delivered" || o.status === "completed") &&
+      Boolean(o.kitchens?.slug) &&
+      o.order_items.length > 0
+  );
+  if (!eligible || !eligible.kitchens?.slug) return null;
+
+  return {
+    orderId: eligible.id,
+    orderNumber: eligible.order_number,
+    kitchenId: eligible.kitchen_id,
+    kitchenSlug: eligible.kitchens.slug,
+    kitchenName: eligible.kitchens.display_name,
+    deliveredAt: eligible.created_at,
+    itemSummary: eligible.order_items
+      .map((i) => `${i.item_name_snapshot} ×${String(i.quantity)}`)
+      .join(", "),
+    items: eligible.order_items.map((i) => ({
+      menuItemId: i.menu_item_id,
+      name: i.item_name_snapshot,
+      quantity: i.quantity,
+    })),
+  };
+}
+
+const loadOptionalLatestReorderBanner = cache(
+  async (): Promise<LatestReorderBannerOrder | null> => {
+    try {
+      const session = await getOptionalSessionUser();
+      if (!session) return null;
+      const db = await createServerSupabaseClient();
+      return await readReorderBannerWithClient(db, session.userId);
+    } catch {
+      return null;
+    }
+  }
+);
+
 /** Loads the signed-in customer's most recent delivered/completed order for homepage 1-tap reorder. */
 export async function getLatestReorderBannerForOptionalUser(
   client?: TypedSupabaseClient
 ): Promise<LatestReorderBannerOrder | null> {
+  if (!client) {
+    return loadOptionalLatestReorderBanner();
+  }
   try {
     const session = await getOptionalSessionUser();
     if (!session) return null;
-    const db = client ?? (await createServerSupabaseClient());
-    const orders = await listCustomerOrderSummaries(db, session.userId, 12);
-    const eligible = orders.find(
-      (o) =>
-        (o.status === "delivered" || o.status === "completed") &&
-        Boolean(o.kitchens?.slug) &&
-        o.order_items.length > 0
-    );
-    if (!eligible || !eligible.kitchens?.slug) return null;
-
-    return {
-      orderId: eligible.id,
-      orderNumber: eligible.order_number,
-      kitchenId: eligible.kitchen_id,
-      kitchenSlug: eligible.kitchens.slug,
-      kitchenName: eligible.kitchens.display_name,
-      deliveredAt: eligible.created_at,
-      itemSummary: eligible.order_items
-        .map((i) => `${i.item_name_snapshot} ×${String(i.quantity)}`)
-        .join(", "),
-      items: eligible.order_items.map((i) => ({
-        menuItemId: i.menu_item_id,
-        name: i.item_name_snapshot,
-        quantity: i.quantity,
-      })),
-    };
+    return await readReorderBannerWithClient(client, session.userId);
   } catch {
     return null;
   }

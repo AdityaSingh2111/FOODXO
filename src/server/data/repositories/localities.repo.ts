@@ -4,11 +4,16 @@ import "server-only";
 
 import { AppError } from "@/lib/errors/app-error";
 import { mapPostgresError } from "@/server/data/pg-error";
-import { insertAuditLog } from "@/server/data/repositories/operations.repo";
-import { createServiceRoleClient } from "@/server/data/supabase/service";
+import {
+  serializeLocalityAuditSnapshot,
+  writeLocalityAuditLog,
+} from "@/server/data/repositories/localities.helpers";
 
-import type { Json, Tables } from "@/server/data/database.types";
+import type { Tables } from "@/server/data/database.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
+
+const LOCALITY_COLUMNS =
+  "id, slug, name, city, state_name, pincodes, is_active, created_at, updated_at";
 
 export interface CreateLocalityRepoInput {
   readonly slug: string;
@@ -42,39 +47,6 @@ export interface SetLocalityActiveRepoInput {
   readonly auditClient?: TypedSupabaseClient | undefined;
 }
 
-function serializeLocalityAuditSnapshot(row: Tables<"localities">): Json {
-  return {
-    slug: row.slug,
-    name: row.name,
-    city: row.city,
-    stateName: row.state_name,
-    pincodes: [...row.pincodes],
-    isActive: row.is_active,
-  };
-}
-
-async function writeLocalityAuditLog(
-  actorId: string,
-  action: "locality.created" | "locality.updated" | "locality.toggled_active",
-  entityId: string,
-  metadata: NonNullable<Json>,
-  explicitAuditClient?: TypedSupabaseClient
-): Promise<void> {
-  try {
-    const auditDb = explicitAuditClient ?? createServiceRoleClient();
-    await insertAuditLog(auditDb, {
-      actorId,
-      actorRole: "admin",
-      action,
-      entityType: "localities",
-      entityId,
-      metadata,
-    });
-  } catch {
-    // Audit helper skips gracefully when service-role credentials are unavailable in unit mocks.
-  }
-}
-
 /**
  * Lists all currently active service localities sorted alphabetically by display name.
  */
@@ -83,7 +55,7 @@ export async function listActiveLocalities(
 ): Promise<Tables<"localities">[]> {
   const { data, error } = await client
     .from("localities")
-    .select("*")
+    .select(LOCALITY_COLUMNS)
     .eq("is_active", true)
     .order("name", { ascending: true });
 

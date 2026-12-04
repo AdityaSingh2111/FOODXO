@@ -10,6 +10,7 @@ import {
   getCallerCartDraft,
   saveCallerCartDraft,
 } from "@/server/domains/orders/cart-drafts.service";
+import { createServerTimer } from "@/server/observability/server-timing";
 import { assertSameOriginRequest } from "@/server/security/origin-guard";
 import { buildRateLimitHeaders, checkRateLimit } from "@/server/security/rate-limit";
 
@@ -47,11 +48,14 @@ function errorResponse(error: unknown, fallback: string): NextResponse {
 
 /** Returns the caller's persisted cart draft (or `{ draft: null }`) with zero caching. */
 export async function GET(): Promise<NextResponse> {
+  const timer = createServerTimer();
   try {
-    const draft = await getCallerCartDraft();
-    return NextResponse.json({ draft }, { status: 200, headers: { "Cache-Control": "no-store" } });
+    const draft = await timer.measure("db", () => getCallerCartDraft());
+    return timer.apply(
+      NextResponse.json({ draft }, { status: 200, headers: { "Cache-Control": "no-store" } })
+    );
   } catch (error: unknown) {
-    return errorResponse(error, "Unable to read cart draft.");
+    return timer.apply(errorResponse(error, "Unable to read cart draft."));
   }
 }
 

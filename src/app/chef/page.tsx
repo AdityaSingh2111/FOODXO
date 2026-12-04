@@ -17,11 +17,7 @@ import { ChefKycUploader } from "@/features/chef/chef-kyc-uploader";
 import { ChefVerificationSummaryCard } from "@/features/chef/chef-verification-summary-card";
 import { KitchenStatusCard } from "@/features/chef/kitchen-status-card";
 import { buildPageMetadata } from "@/lib/seo/metadata";
-import { logSafeSsrWarning } from "@/server/auth/safe-ssr-load";
-import { listPublishedKitchenSchedules } from "@/server/domains/catalog/catalog.service";
-import { getChefPrivateProfileAndPendingRequest } from "@/server/domains/kitchens/chef-verification.service";
-import { getChefOwnKitchen } from "@/server/domains/kitchens/kitchens.service";
-import { listChefKitchenOrders } from "@/server/domains/orders/orders.service";
+import { getChefOverviewSnapshot } from "@/server/orchestrators/chef-overview.orchestrator";
 
 import type { Metadata } from "next";
 
@@ -36,14 +32,14 @@ export const metadata: Metadata = buildPageMetadata({
  * Chef workspace home (`/chef`).
  */
 export default async function ChefOverviewPage() {
-  let kitchen: Awaited<ReturnType<typeof getChefOwnKitchen>> | null = null;
+  let overview: Awaited<ReturnType<typeof getChefOverviewSnapshot>> = null;
   try {
-    kitchen = await getChefOwnKitchen();
+    overview = await getChefOverviewSnapshot();
   } catch {
-    kitchen = null;
+    overview = null;
   }
 
-  if (!kitchen) {
+  if (!overview) {
     return (
       <EmptyState
         icon={<ChefHat className="size-5" />}
@@ -53,22 +49,14 @@ export default async function ChefOverviewPage() {
     );
   }
 
-  const [schedules, orders, verificationState] = await Promise.all([
-    listPublishedKitchenSchedules(kitchen.id).catch((err) => {
-      logSafeSsrWarning("chef.overview.schedules", err);
-      return [];
-    }),
-    listChefKitchenOrders().catch((err) => {
-      logSafeSsrWarning("chef.overview.orders", err);
-      return [];
-    }),
-    getChefPrivateProfileAndPendingRequest().catch(() => null),
-  ]);
-
-  const placedCount = orders.filter((order) => order.status === "placed").length;
-  const profile = verificationState?.privateProfile ?? null;
-  const isMissingDocs =
-    !profile || !profile.kycDocKey || !profile.fssaiDocKey || !kitchen.cover_image_url;
+  const {
+    kitchen,
+    activeSchedulesCount,
+    placedOrdersCount,
+    isMissingDocs,
+    hasPendingRequest,
+    hasRejectedRequest,
+  } = overview;
 
   return (
     <div className="space-y-0 lg:space-y-6">
@@ -87,8 +75,8 @@ export default async function ChefOverviewPage() {
             approvalStatus={kitchen.status}
             fssaiNumber={kitchen.fssai_number}
             initialAcceptingOrders={kitchen.is_accepting_orders}
-            activeSchedulesCount={schedules.length}
-            pendingPlacedOrdersCount={placedCount}
+            activeSchedulesCount={activeSchedulesCount}
+            pendingPlacedOrdersCount={placedOrdersCount}
           />
         </section>
 
@@ -123,10 +111,8 @@ export default async function ChefOverviewPage() {
               kitchenName={kitchen.display_name}
               isVerifiedChef={Boolean(kitchen.is_verified_chef)}
               coverImageUrl={kitchen.cover_image_url}
-              hasPendingRequest={Boolean(verificationState?.pendingRequest)}
-              hasRejectedRequest={Boolean(
-                verificationState?.latestRejectedRequest && !verificationState.pendingRequest
-              )}
+              hasPendingRequest={hasPendingRequest}
+              hasRejectedRequest={hasRejectedRequest}
               isMissingDocs={isMissingDocs}
             />
           </section>

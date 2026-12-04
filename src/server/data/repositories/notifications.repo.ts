@@ -7,6 +7,11 @@ import { mapPostgresError } from "@/server/data/pg-error";
 import type { Json, Tables } from "@/server/data/database.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
+export type NotificationSummaryRow = Pick<
+  Tables<"notifications">,
+  "id" | "category" | "title" | "body" | "action_url" | "read_at" | "created_at"
+>;
+
 export interface UpsertNotificationInput {
   readonly userId: string;
   readonly category: string;
@@ -109,11 +114,11 @@ export async function listUserNotifications(
   client: TypedSupabaseClient,
   userId: string,
   options?: { readonly limit?: number | undefined; readonly unreadOnly?: boolean | undefined }
-): Promise<Tables<"notifications">[]> {
+): Promise<NotificationSummaryRow[]> {
   const limit = Math.max(1, Math.min(options?.limit ?? 30, 100));
   let query = client
     .from("notifications")
-    .select("*")
+    .select("id, category, title, body, action_url, read_at, created_at")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(limit);

@@ -2,18 +2,14 @@
 // Frosted-glass sticky header with borderless location trigger, mobile scroll-collapsing Row 1, search, Veg toggle, and cart drawer.
 "use client";
 
-import { ChevronDown, MapPin } from "lucide-react";
-import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { BrandLogo } from "@/components/brand/brand-logo";
-import { LinkPendingSpinner } from "@/components/ui";
-import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
-import { GlobalCartDrawer } from "@/features/cart/global-cart-drawer";
 import { LocationPickerSheet } from "@/features/location/location-picker-sheet";
 import { HeaderDesktopNav } from "@/features/navigation/header-desktop-nav";
+import { HeaderLogoAndLocation } from "@/features/navigation/header-logo-location";
 import { HeaderRightControls } from "@/features/navigation/header-right-controls";
 import { HeaderSearchBar } from "@/features/navigation/header-search-bar";
 import { VegModeToggle } from "@/features/navigation/veg-mode-toggle";
@@ -25,6 +21,11 @@ import { useScrollDirection } from "@/lib/utils/use-scroll-direction";
 import { useIsBelowLgViewport } from "@/lib/utils/viewport";
 
 import type { MarketplaceAccountRole } from "@/features/navigation/header-account-menu";
+
+const GlobalCartDrawer = dynamic(
+  () => import("@/features/cart/global-cart-drawer").then((mod) => mod.GlobalCartDrawer),
+  { ssr: false, loading: () => null }
+);
 
 export interface HeaderLocalityOption {
   readonly id: string;
@@ -63,32 +64,36 @@ export interface MarketplaceHeaderProps {
   readonly initialVegMode?: boolean | undefined;
   /** Hides the mobile 2-row header (< lg) while preserving the sticky 64px desktop bar. */
   readonly desktopOnly?: boolean | undefined;
+  /** Optional streamed Suspense slot replacing blocking session props for auth controls. */
+  readonly headerAuthSlot?: React.ReactNode | undefined;
 }
 
 /**
  * Sticky frosted-glass top navigation header collapsing Row 1 (Logo + Location + Cart) on downward
  * mobile scroll while keeping Search + Veg Mode pinned and desktop 1-row links always visible.
  */
-export function MarketplaceHeader({
-  localities = [],
-  activeLocalitySlug,
-  initialLocationLabel,
-  initialSearchQuery,
-  onLocalityChange,
-  isAuthenticated,
-  userId,
-  showNotifications = true,
-  userName,
-  userEmail,
-  roles = [],
-  cartCount,
-  cartHref,
-  initialVegMode = false,
-  desktopOnly = false,
-}: MarketplaceHeaderProps) {
+export function MarketplaceHeader(props: MarketplaceHeaderProps) {
+  const {
+    localities = [],
+    activeLocalitySlug,
+    initialLocationLabel,
+    initialSearchQuery,
+    onLocalityChange,
+    isAuthenticated,
+    userId,
+    showNotifications = true,
+    userName,
+    userEmail,
+    roles = [],
+    cartCount,
+    cartHref,
+    initialVegMode = false,
+    desktopOnly = false,
+    headerAuthSlot,
+  } = props;
   const pathname = usePathname() ?? routes.public.home;
   const router = useRouter();
-  useOAuthCartDraftSync(isAuthenticated);
+  useOAuthCartDraftSync(!headerAuthSlot && isAuthenticated);
   const sessionCart = useSessionCartSummary();
   const deviceLocation = useDeviceLocation();
   const { isHeaderCollapsed } = useScrollDirection();
@@ -97,6 +102,7 @@ export function MarketplaceHeader({
   const [selectedLocality, setSelectedLocality] = useState(activeLocalitySlug ?? "all");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [hasOpenedCart, setHasOpenedCart] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
 
   const effectiveLocality = activeLocalitySlug ?? selectedLocality;
@@ -110,26 +116,20 @@ export function MarketplaceHeader({
 
   if (effectiveCartCount !== prevCartCount) {
     setPrevCartCount(effectiveCartCount);
-    if (effectiveCartCount > prevCartCount) {
-      setCartBumpKey((prev) => prev + 1);
-    }
+    if (effectiveCartCount > prevCartCount) setCartBumpKey((prev) => prev + 1);
   }
-
   const shouldCollapseRow1 =
     isBelowLg && isHeaderCollapsed && !pickerOpen && !cartOpen && !accountOpen;
-
-  if (desktopOnly && isBelowLg) {
-    return null;
-  }
+  if (desktopOnly && isBelowLg) return null;
 
   function handleLocalitySelection(nextSlug: string) {
     setSelectedLocality(nextSlug);
     onLocalityChange?.(nextSlug);
-    const destination =
+    const dest =
       nextSlug === "all"
         ? routes.public.kitchens
         : `${routes.public.kitchens}?locality=${encodeURIComponent(nextSlug)}`;
-    router.push(destination);
+    router.push(dest);
   }
 
   return (
@@ -163,30 +163,12 @@ export function MarketplaceHeader({
             )}
           >
             <div className="flex min-h-0 items-center justify-between gap-2 overflow-hidden lg:contents">
-              <Link
-                href={routes.public.home}
-                aria-label={brandConfig.name}
-                tabIndex={shouldCollapseRow1 ? -1 : undefined}
-                className="text-text-primary focus-visible:outline-focus-ring hidden min-h-[var(--control-hit-size)] shrink-0 items-center gap-1.5 rounded-[var(--radius-md)] pr-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 lg:order-1 lg:inline-flex"
-              >
-                <BrandLogo variant="full" size="sm" decorative />
-                <LinkPendingSpinner />
-              </Link>
-
-              <button
-                type="button"
-                onClick={() => setPickerOpen(true)}
-                tabIndex={shouldCollapseRow1 ? -1 : undefined}
-                aria-haspopup="dialog"
-                aria-expanded={pickerOpen}
-                aria-label={`Select delivery location (${locationPillLabel})`}
-                data-testid="header-location-pill"
-                className="text-text-primary hover:bg-surface-muted/75 focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] min-w-0 flex-1 items-center justify-start gap-1.5 rounded-[var(--radius-lg)] px-1.5 text-sm font-semibold transition-[background-color,transform] duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98] motion-reduce:transform-none motion-reduce:transition-none motion-reduce:active:scale-100 sm:px-2 lg:order-2 lg:w-auto lg:max-w-36 lg:flex-none xl:max-w-44"
-              >
-                <MapPin aria-hidden="true" className="text-primary size-4 shrink-0" />
-                <span className="truncate">{locationPillLabel}</span>
-                <ChevronDown aria-hidden="true" className="text-text-tertiary size-4 shrink-0" />
-              </button>
+              <HeaderLogoAndLocation
+                locationPillLabel={locationPillLabel}
+                pickerOpen={pickerOpen}
+                collapsed={shouldCollapseRow1}
+                onOpenPicker={() => setPickerOpen(true)}
+              />
 
               <HeaderRightControls
                 isAuthenticated={isAuthenticated}
@@ -198,10 +180,14 @@ export function MarketplaceHeader({
                 accountOpen={accountOpen}
                 onAccountOpenChange={setAccountOpen}
                 cartOpen={cartOpen}
-                onOpenCart={() => setCartOpen(true)}
+                onOpenCart={() => {
+                  setHasOpenedCart(true);
+                  setCartOpen(true);
+                }}
                 cartCount={effectiveCartCount}
                 cartBumpKey={cartBumpKey}
                 collapsed={shouldCollapseRow1}
+                headerAuthSlot={headerAuthSlot}
               />
             </div>
           </div>
@@ -229,12 +215,14 @@ export function MarketplaceHeader({
           onLocalityChange={handleLocalitySelection}
         />
 
-        <GlobalCartDrawer
-          open={cartOpen}
-          onOpenChange={setCartOpen}
-          fallbackCount={cartCount}
-          fallbackCheckoutHref={cartHref}
-        />
+        {cartOpen || hasOpenedCart ? (
+          <GlobalCartDrawer
+            open={cartOpen}
+            onOpenChange={setCartOpen}
+            fallbackCount={cartCount}
+            fallbackCheckoutHref={cartHref}
+          />
+        ) : null}
       </header>
     </>
   );

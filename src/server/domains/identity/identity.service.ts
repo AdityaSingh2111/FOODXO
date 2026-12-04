@@ -21,6 +21,7 @@ import {
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 
 import type { Tables } from "@/server/data/database.types";
+import type { AddressRow } from "@/server/data/repositories";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
 function withNormalizedPhone(raw: unknown, key: string): unknown {
@@ -76,7 +77,7 @@ export async function updateCurrentUserProfile(
  */
 export async function listCurrentUserAddresses(
   client?: TypedSupabaseClient
-): Promise<Tables<"addresses">[]> {
+): Promise<AddressRow[]> {
   const db = client ?? (await createServerSupabaseClient());
   const actor = await authorize({ client: db });
 

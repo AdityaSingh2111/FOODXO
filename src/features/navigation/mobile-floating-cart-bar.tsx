@@ -3,16 +3,21 @@
 "use client";
 
 import { ShoppingBag } from "lucide-react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui";
 import { routes } from "@/config/routes";
-import { GlobalCartDrawer } from "@/features/cart/global-cart-drawer";
 import { isDiscoveryCartRoute } from "@/features/navigation/mobile-bottom-nav";
 import { useIsBelowLgViewport, useSessionCartSummary } from "@/lib/cart/session-cart";
 import { useRegisterFloatingDock } from "@/lib/ui/floating-dock-store";
 import { formatInrFromPaise } from "@/lib/utils/money";
+
+const GlobalCartDrawer = dynamic(
+  () => import("@/features/cart/global-cart-drawer").then((mod) => mod.GlobalCartDrawer),
+  { ssr: false, loading: () => null }
+);
 
 export interface MobileFloatingCartBarProps {
   /** True only on discovery routes (`/`, `/kitchens`) when no higher-priority dock is active. */
@@ -30,6 +35,7 @@ export function MobileFloatingCartBar({ enabled, docked = false }: MobileFloatin
   const sessionCart = useSessionCartSummary();
   const isBelowLg = useIsBelowLgViewport();
   const [cartOpen, setCartOpen] = useState(false);
+  const [hasOpenedCart, setHasOpenedCart] = useState(false);
 
   const isBarVisible = enabled && isDiscoveryCartRoute(pathname) && sessionCart.itemCount > 0;
   useRegisterFloatingDock(isBarVisible && isBelowLg);
@@ -67,7 +73,10 @@ export function MobileFloatingCartBar({ enabled, docked = false }: MobileFloatin
               type="button"
               variant="secondary"
               size="md"
-              onClick={() => setCartOpen(true)}
+              onClick={() => {
+                setHasOpenedCart(true);
+                setCartOpen(true);
+              }}
               className="bg-bg text-primary hover:bg-surface shrink-0 gap-1.5 font-semibold"
             >
               <ShoppingBag aria-hidden="true" className="size-4" />
@@ -77,7 +86,9 @@ export function MobileFloatingCartBar({ enabled, docked = false }: MobileFloatin
         </aside>
       ) : null}
 
-      <GlobalCartDrawer open={cartOpen} onOpenChange={setCartOpen} />
+      {cartOpen || hasOpenedCart ? (
+        <GlobalCartDrawer open={cartOpen} onOpenChange={setCartOpen} />
+      ) : null}
     </>
   );
 }

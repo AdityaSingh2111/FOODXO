@@ -68,6 +68,12 @@ export interface MarketplaceShellProps {
   mobileHeader?: MobileHeaderConfig | false | undefined;
   /** Reserves bottom main clearance on transactional routes with a route-owned sticky CTA bar. */
   hasStickyActionBar?: boolean | undefined;
+  /** Optional streamed Suspense auth cluster for MarketplaceHeader. */
+  headerAuthSlot?: React.ReactNode | undefined;
+  /** Optional streamed Suspense auth cluster for CompactMobileHeader. */
+  mobileAuthSlot?: React.ReactNode | undefined;
+  /** Optional streamed Suspense ActiveOrderPill for floating dock. */
+  activeOrderSlot?: React.ReactNode | undefined;
   /** Main scrollable page content. */
   children: React.ReactNode;
 }
@@ -93,6 +99,9 @@ export function MarketplaceShell({
   chromeMode = "discovery",
   mobileHeader,
   hasStickyActionBar = false,
+  headerAuthSlot,
+  mobileAuthSlot,
+  activeOrderSlot,
   children,
 }: MarketplaceShellProps) {
   const pathname = usePathname() ?? routes.public.home;
@@ -145,6 +154,7 @@ export function MarketplaceShell({
         roles={roles}
         initialVegMode={initialVegMode}
         desktopOnly={!isDiscoveryMode}
+        headerAuthSlot={headerAuthSlot}
       />
 
       {chromeMode !== "discovery" && compactHeaderConfig ? (
@@ -156,6 +166,7 @@ export function MarketplaceShell({
           userName={userName}
           userEmail={userEmail}
           roles={roles}
+          authSlot={mobileAuthSlot}
         />
       ) : null}
 
@@ -184,12 +195,16 @@ export function MarketplaceShell({
             <div className="pointer-events-auto">{floatingSlot}</div>
           ) : (
             <>
-              <ActiveOrderPill
-                order={activeOrder}
-                docked
-                enabled={allowActiveOrderPill}
-                suppressOnMobile={isMobileCartBarVisible}
-              />
+              {activeOrderSlot !== undefined ? (
+                activeOrderSlot
+              ) : (
+                <ActiveOrderPill
+                  order={activeOrder}
+                  docked
+                  enabled={allowActiveOrderPill}
+                  suppressOnMobile={isMobileCartBarVisible}
+                />
+              )}
               <MobileFloatingCartBar enabled={showFloatingCartBar} docked />
             </>
           )}

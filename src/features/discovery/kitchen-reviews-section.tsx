@@ -6,6 +6,7 @@ import { MessageSquareReply, ShieldCheck, Star } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import { Badge, Button, Card, Textarea } from "@/components/ui";
+import { useOptionalDiscoveryPersonalization } from "@/features/discovery/discovery-personalization-context";
 import { formatIstDateTime } from "@/lib/utils/ist-format";
 import { replyKitchenReviewAction } from "@/server/actions/reviews-favorites.actions";
 
@@ -27,6 +28,8 @@ export function KitchenReviewsSection({
   reviews: initialReviews,
   canChefReply = false,
 }: KitchenReviewsSectionProps) {
+  const personalization = useOptionalDiscoveryPersonalization();
+  const effectiveCanChefReply = canChefReply || Boolean(personalization?.canChefReply);
   const [reviews, setReviews] = useState(initialReviews);
   const [replyOpenId, setReplyOpenId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState("");
@@ -151,7 +154,7 @@ export function KitchenReviewsSection({
                     <p className="text-text-secondary mb-0.5 font-semibold">Home Chef Reply</p>
                     <p className="text-text-primary">{review.chefReply}</p>
                   </div>
-                ) : canChefReply ? (
+                ) : effectiveCanChefReply ? (
                   replyOpenId === review.id ? (
                     <div className="space-y-2 pt-1">
                       <Textarea

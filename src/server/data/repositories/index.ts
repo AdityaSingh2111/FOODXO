@@ -32,6 +32,7 @@ export {
   updateKitchenCoverImageUrl,
   updateKitchenOperationalStatus,
 } from "./kitchens.repo";
+export type { PublicKitchenRow } from "./kitchens.repo";
 
 export {
   createLocality,
@@ -65,7 +66,11 @@ export {
   markNotificationReadRpc,
   upsertInAppNotification,
 } from "./notifications.repo";
-export type { EnqueueEmailOutboxInput, UpsertNotificationInput } from "./notifications.repo";
+export type {
+  EnqueueEmailOutboxInput,
+  NotificationSummaryRow,
+  UpsertNotificationInput,
+} from "./notifications.repo";
 export * from "./push-subscriptions.repo";
 
 export {
@@ -219,6 +224,7 @@ export type {
   UpsertPendingChefVerificationInput,
 } from "./chef-verification.repo";
 
+export * from "./chef-overview.repo";
 export * from "./payouts-queries.repo";
 export * from "./payouts.repo";
 export * from "./razorpay-rpc.repo";

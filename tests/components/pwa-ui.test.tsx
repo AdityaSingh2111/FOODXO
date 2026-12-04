@@ -9,7 +9,12 @@ import { axe } from "vitest-axe";
 const { pathnameMock } = vi.hoisted(() => ({ pathnameMock: vi.fn(() => "/") }));
 
 vi.mock("next/link", () => ({
-  default: ({ children, href, ...props }: React.ComponentProps<"a"> & { href: string }) => (
+  default: ({
+    children,
+    href,
+    prefetch: _prefetch,
+    ...props
+  }: React.ComponentProps<"a"> & { href: string; prefetch?: boolean | undefined }) => (
     <a href={href} {...props}>
       {children}
     </a>
@@ -146,7 +151,9 @@ describe("PWA Install Banner, Guide Sheet & Footer Trigger Accessibility", () =>
       window.dispatchEvent(createBeforeInstallPromptEvent("dismissed"));
       openInstallGuide();
     });
-    expect(screen.getByRole("button", { name: `Install ${brandConfig.name} Now` })).toBeVisible();
+    expect(
+      await screen.findByRole("button", { name: `Install ${brandConfig.name} Now` })
+    ).toBeVisible();
     expect(await axe(nativeRender.baseElement)).toHaveNoViolations();
     nativeRender.unmount();
 

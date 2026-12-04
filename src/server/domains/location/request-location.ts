@@ -3,6 +3,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
+import { cache } from "react";
 
 import { readSingleQueryParam } from "@/lib/auth/safe-redirect";
 import {
@@ -25,6 +26,16 @@ export interface ResolvedDiscoveryLocation {
   readonly postalCode: string | null;
 }
 
+const readRequestDeviceLocationCookie = cache(async () => {
+  try {
+    const cookieStore = await cookies();
+    const rawCookie = cookieStore.get(DEVICE_LOCATION_COOKIE_NAME)?.value;
+    return parseDeviceLocationCookie(rawCookie);
+  } catch {
+    return null;
+  }
+});
+
 /**
  * Resolves active coordinates for SSR discovery pages (`/` and `/kitchens`).
  * Query params (`?lat=&lng=`) take precedence, `?locality=` or `?browse=all` disables cookie
@@ -43,15 +54,7 @@ export async function resolveDiscoveryLocation(
     readSingleQueryParam(searchParams?.lng)
   );
   const localityParam = readSingleQueryParam(searchParams?.locality)?.trim();
-
-  let cookieLocation = null;
-  try {
-    const cookieStore = await cookies();
-    const rawCookie = cookieStore.get(DEVICE_LOCATION_COOKIE_NAME)?.value;
-    cookieLocation = parseDeviceLocationCookie(rawCookie);
-  } catch {
-    cookieLocation = null;
-  }
+  const cookieLocation = await readRequestDeviceLocationCookie();
 
   if (urlCoords) {
     const cookieMatchesUrl =

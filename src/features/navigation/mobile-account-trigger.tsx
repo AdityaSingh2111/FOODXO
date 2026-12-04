@@ -3,12 +3,18 @@
 "use client";
 
 import { User } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useState } from "react";
 
 import { formatAccountInitials } from "@/features/navigation/account-identity";
-import { MobileAccountSheet } from "@/features/navigation/mobile-account-sheet";
 import { cn } from "@/lib/utils/cn";
 
 import type { MarketplaceAccountRole } from "@/features/navigation/header-account-menu";
+
+const MobileAccountSheet = dynamic(
+  () => import("@/features/navigation/mobile-account-sheet").then((mod) => mod.MobileAccountSheet),
+  { ssr: false, loading: () => null }
+);
 
 export interface MobileAccountTriggerProps {
   readonly open: boolean;
@@ -32,13 +38,20 @@ export function MobileAccountTrigger({
   roles = [],
   collapsed = false,
 }: MobileAccountTriggerProps) {
+  const [hasOpened, setHasOpened] = useState(open);
+  if (open && !hasOpened) {
+    setHasOpened(true);
+  }
   const initials = isAuthenticated ? formatAccountInitials(userName, userEmail) : null;
 
   return (
     <>
       <button
         type="button"
-        onClick={() => onOpenChange(true)}
+        onClick={() => {
+          setHasOpened(true);
+          onOpenChange(true);
+        }}
         tabIndex={collapsed ? -1 : undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -54,14 +67,16 @@ export function MobileAccountTrigger({
         {initials ? <span>{initials}</span> : <User aria-hidden="true" className="size-4" />}
       </button>
 
-      <MobileAccountSheet
-        open={open}
-        onOpenChange={onOpenChange}
-        isAuthenticated={isAuthenticated}
-        userName={userName}
-        userEmail={userEmail}
-        roles={roles}
-      />
+      {open || hasOpened ? (
+        <MobileAccountSheet
+          open={open}
+          onOpenChange={onOpenChange}
+          isAuthenticated={isAuthenticated}
+          userName={userName}
+          userEmail={userEmail}
+          roles={roles}
+        />
+      ) : null}
     </>
   );
 }

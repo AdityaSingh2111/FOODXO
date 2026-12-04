@@ -3,11 +3,16 @@
 "use client";
 
 import { Bell } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState } from "react";
 
-import { NotificationSheet } from "@/features/notifications/notification-sheet";
 import { useRealtimeNotifications } from "@/features/notifications/use-realtime-notifications";
 import { cn } from "@/lib/utils/cn";
+
+const NotificationSheet = dynamic(
+  () => import("@/features/notifications/notification-sheet").then((mod) => mod.NotificationSheet),
+  { ssr: false, loading: () => null }
+);
 
 export interface NotificationBellProps {
   /** Authenticated user's profile/auth UUID powering Realtime filtering & inbox fetch. */
@@ -30,6 +35,7 @@ export function NotificationBell({
   className,
 }: NotificationBellProps) {
   const [open, setOpen] = useState(false);
+  const [hasOpened, setHasOpened] = useState(false);
   const { notifications, unreadCount, isLoading, isMutating, markRead, markAllRead } =
     useRealtimeNotifications({
       userId,
@@ -45,7 +51,10 @@ export function NotificationBell({
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setHasOpened(true);
+          setOpen(true);
+        }}
         tabIndex={collapsed ? -1 : undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -72,16 +81,18 @@ export function NotificationBell({
         {unreadCount > 0 ? `${String(unreadCount)} unread notifications` : ""}
       </span>
 
-      <NotificationSheet
-        open={open}
-        onOpenChange={setOpen}
-        notifications={notifications}
-        unreadCount={unreadCount}
-        isLoading={isLoading}
-        isMutating={isMutating}
-        onMarkRead={(id) => void markRead(id)}
-        onMarkAllRead={() => void markAllRead()}
-      />
+      {open || hasOpened ? (
+        <NotificationSheet
+          open={open}
+          onOpenChange={setOpen}
+          notifications={notifications}
+          unreadCount={unreadCount}
+          isLoading={isLoading}
+          isMutating={isMutating}
+          onMarkRead={(id) => void markRead(id)}
+          onMarkAllRead={() => void markAllRead()}
+        />
+      ) : null}
     </>
   );
 }

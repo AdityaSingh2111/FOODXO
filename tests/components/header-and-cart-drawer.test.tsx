@@ -105,7 +105,7 @@ describe("GlobalCartDrawer, HeaderSearchBar, and Sliding VegModeToggle", () => {
     const { baseElement } = render(<GlobalCartDrawer open onOpenChange={vi.fn()} />);
 
     expect(
-      screen.getByText(
+      await screen.findByText(
         /Your tiffin box is empty — pick fresh homestyle meals or a daily tiffin plan/i
       )
     ).toBeVisible();
@@ -120,7 +120,7 @@ describe("GlobalCartDrawer, HeaderSearchBar, and Sliding VegModeToggle", () => {
     seedPopulatedCart(2);
     const { baseElement, rerender } = render(<GlobalCartDrawer open onOpenChange={vi.fn()} />);
 
-    expect(screen.getByText("Tiffin Ghar Kitchen")).toBeVisible();
+    expect(await screen.findByText("Tiffin Ghar Kitchen")).toBeVisible();
     expect(screen.getByText("Lunch · Mon, 30 Nov")).toBeVisible();
     expect(screen.getByText("Rajma Chawal Bowl")).toBeVisible();
     expect(screen.getAllByText("₹280")).toHaveLength(2);

@@ -123,7 +123,11 @@ export function BrandFooter({ compact = false, hasBottomNav = true, className }:
                         {item.label}
                       </PendingActionLink>
                     ) : (
-                      <Link href={item.href} className={FOOTER_LINK_CLASS}>
+                      <Link
+                        href={item.href}
+                        {...(item.href === routes.chef.dashboard ? { prefetch: false } : {})}
+                        className={FOOTER_LINK_CLASS}
+                      >
                         {item.label}
                       </Link>
                     )}

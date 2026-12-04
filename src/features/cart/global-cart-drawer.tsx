@@ -2,6 +2,8 @@
 // Global interactive cart drawer rendering Vaul BottomSheet on mobile (< md) and Dialog on desktop.
 "use client";
 
+import dynamic from "next/dynamic";
+
 import {
   BottomSheet,
   BottomSheetContent,
@@ -15,8 +17,12 @@ import {
   DialogTitle,
 } from "@/components/ui";
 import { routes } from "@/config/routes";
-import { CartDrawerBody } from "@/features/cart/cart-drawer-body";
 import { useIsBelowMdViewport, useSessionCartSummary } from "@/lib/cart/session-cart";
+
+const CartDrawerBody = dynamic(
+  () => import("@/features/cart/cart-drawer-body").then((mod) => mod.CartDrawerBody),
+  { ssr: false, loading: () => null }
+);
 
 export interface GlobalCartDrawerProps {
   /** Controlled open state. */

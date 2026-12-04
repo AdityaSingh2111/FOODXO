@@ -1,0 +1,56 @@
+// src/features/navigation/async-shell-chrome.tsx
+// Non-blocking async Server Components streaming optional session identity and active order pills.
+import {
+  ActiveOrderPillDockBridge,
+  CompactMobileAuthCluster,
+  HeaderAuthCluster,
+} from "@/features/navigation/header-auth-controls";
+import { getOptionalNavigationSession } from "@/server/auth/session";
+import { getOptionalCustomerActiveOrder } from "@/server/domains/orders/customer-order-tracker.service";
+
+/** Streams resolved navigation session roles and NotificationBell into desktop/discovery headers. */
+export async function AsyncDesktopHeaderAuth({
+  showNotifications,
+}: {
+  readonly showNotifications: boolean;
+}) {
+  const session = await getOptionalNavigationSession().catch(() => null);
+  return (
+    <HeaderAuthCluster
+      isAuthenticated={session !== null}
+      userId={session?.userId ?? null}
+      userName={session?.fullName ?? null}
+      userEmail={session?.email ?? null}
+      roles={session?.roles ?? []}
+      showNotifications={showNotifications}
+    />
+  );
+}
+
+/** Streams compact mobile header NotificationBell and account drawer trigger via Suspense. */
+export async function AsyncCompactMobileAuth({
+  showNotifications,
+  showAccount,
+}: {
+  readonly showNotifications: boolean;
+  readonly showAccount: boolean;
+}) {
+  const session = await getOptionalNavigationSession().catch(() => null);
+  return (
+    <CompactMobileAuthCluster
+      isAuthenticated={session !== null}
+      userId={session?.userId ?? null}
+      userName={session?.fullName ?? null}
+      userEmail={session?.email ?? null}
+      roles={session?.roles ?? []}
+      showNotifications={showNotifications}
+      showAccount={showAccount}
+    />
+  );
+}
+
+/** Streams active customer delivery tracker pill cleanly without delaying initial document flush. */
+export async function AsyncActiveOrderPill({ enabled }: { readonly enabled: boolean }) {
+  const activeOrder = enabled ? await getOptionalCustomerActiveOrder().catch(() => null) : null;
+  return <ActiveOrderPillDockBridge order={activeOrder} enabled={enabled} />;
+}

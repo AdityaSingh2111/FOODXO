@@ -3,6 +3,7 @@
 "use client";
 
 import { HeaderAccountMenu } from "@/features/navigation/header-account-menu";
+import { HeaderUiProvider } from "@/features/navigation/header-auth-controls";
 import { HeaderCartButton } from "@/features/navigation/header-cart-button";
 import { MobileAccountTrigger } from "@/features/navigation/mobile-account-trigger";
 import { NotificationBell } from "@/features/notifications/notification-bell";
@@ -23,6 +24,7 @@ export interface HeaderRightControlsProps {
   readonly cartCount: number;
   readonly cartBumpKey: number;
   readonly collapsed: boolean;
+  readonly headerAuthSlot?: React.ReactNode | undefined;
 }
 
 /** Shared right-aligned utility bar preserving touch targets across mobile and desktop header rows. */
@@ -40,7 +42,27 @@ export function HeaderRightControls({
   cartCount,
   cartBumpKey,
   collapsed,
+  headerAuthSlot,
 }: HeaderRightControlsProps) {
+  if (headerAuthSlot !== undefined) {
+    return (
+      <HeaderUiProvider value={{ collapsed, accountOpen, onAccountOpenChange }}>
+        <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 lg:order-6">
+          {headerAuthSlot}
+          <div className="order-3">
+            <HeaderCartButton
+              count={cartCount}
+              bumpKey={cartBumpKey}
+              open={cartOpen}
+              collapsed={collapsed}
+              onClick={onOpenCart}
+            />
+          </div>
+        </div>
+      </HeaderUiProvider>
+    );
+  }
+
   return (
     <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 lg:order-6">
       {isAuthenticated && userId && showNotifications ? (

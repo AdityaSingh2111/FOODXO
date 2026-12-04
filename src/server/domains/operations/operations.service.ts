@@ -4,10 +4,13 @@ import "server-only";
 
 import { z } from "zod";
 
-import { runtimeFallbackDefaults } from "@/config/defaults";
 import { AppError } from "@/lib/errors/app-error";
-import { runtimeConfigValueSchemas, updateRuntimeConfigSchema } from "@/lib/validation";
+import { updateRuntimeConfigSchema } from "@/lib/validation";
 import { authorize } from "@/server/auth/authorize";
+import {
+  getCachedPublicRuntimeConfigRows,
+  revalidateRuntimeConfigCache,
+} from "@/server/cache/runtime-config-cache";
 import {
   getAllRuntimeConfigs,
   getPublicRuntimeConfigs,
@@ -16,9 +19,15 @@ import {
 import { createPublicSupabaseClient } from "@/server/data/supabase/public";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
+import {
+  readPublicBooleanConfig,
+  readPublicStringConfig,
+  readRuntimeIntConfig,
+  resolveEffectiveConfigFromRows,
+  resolvePaymentFlagsFromRows,
+} from "@/server/domains/operations/runtime-config-parsers";
 
 import type { RuntimeFallbackDefaults } from "@/config/defaults";
-import type { RuntimeConfigKey } from "@/lib/validation";
 import type { Json, Tables } from "@/server/data/database.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
@@ -39,45 +48,25 @@ const PUBLIC_RUNTIME_KEYS = new Set<string>([
   "enabledMealCategories",
 ]);
 
-function applyConfigOverride(
-  target: Record<RuntimeConfigKey, unknown>,
-  key: string,
-  rawValue: Json
-): void {
-  if (!(key in runtimeConfigValueSchemas)) {
-    return;
+async function loadPublicRuntimeConfigRows(
+  client?: TypedSupabaseClient
+): Promise<readonly Tables<"runtime_configs">[]> {
+  if (!client) {
+    const cached = await getCachedPublicRuntimeConfigRows();
+    if (cached !== null) return cached;
   }
-
-  const typedKey = key as RuntimeConfigKey; // Safe: runtime check confirms key is in runtimeConfigValueSchemas.
-  const schema = runtimeConfigValueSchemas[typedKey];
-  const parsed = schema.safeParse(rawValue);
-  if (parsed.success) {
-    target[typedKey] = parsed.data;
-  }
+  const db = client ?? (await createServerSupabaseClient());
+  return getPublicRuntimeConfigs(db);
 }
 
-/**
- * Resolves effective runtime thresholds by merging `is_public = true` DB overrides
- * on top of compile-time safe defaults from `src/config/defaults.ts`.
- */
+/** Resolves effective runtime thresholds using cached public `runtime_configs` or a provided client. */
 export async function getEffectiveRuntimeConfig(
   client?: TypedSupabaseClient
 ): Promise<RuntimeFallbackDefaults> {
-  const db = client ?? (await createServerSupabaseClient());
-  const rows = await getPublicRuntimeConfigs(db);
-
-  const merged: Record<RuntimeConfigKey, unknown> = { ...runtimeFallbackDefaults };
-  for (const row of rows) {
-    applyConfigOverride(merged, row.key, row.value);
-  }
-
-  // Safe: every key in `merged` started from `runtimeFallbackDefaults` and was validated against `runtimeConfigValueSchemas`.
-  return merged as RuntimeFallbackDefaults;
+  return resolveEffectiveConfigFromRows(await loadPublicRuntimeConfigRows(client));
 }
 
-/**
- * Lists all centralised `runtime_configs` rows (restricted to `aal2`-verified admin).
- */
+/** Lists all centralised `runtime_configs` rows (restricted to `aal2`-verified admin). */
 export async function getAdminRuntimeConfigs(
   client?: TypedSupabaseClient
 ): Promise<Tables<"runtime_configs">[]> {
@@ -86,9 +75,7 @@ export async function getAdminRuntimeConfigs(
   return getAllRuntimeConfigs(db);
 }
 
-/**
- * Validates and updates a centralised `runtime_configs` entry as an `aal2` admin.
- */
+/** Validates and updates a centralised `runtime_configs` entry as an `aal2` admin. */
 export async function updateRuntimeConfig(
   input: unknown,
   client?: TypedSupabaseClient
@@ -102,31 +89,20 @@ export async function updateRuntimeConfig(
     throw new AppError("VALIDATION_ERROR", "Configuration value must be non-null valid JSON.");
   }
 
-  return upsertRuntimeConfig(db, {
+  const updated = await upsertRuntimeConfig(db, {
     key: parsed.key,
     value: safeJson.data,
     isPublic: PUBLIC_RUNTIME_KEYS.has(parsed.key),
     updatedBy: actor.userId,
     changeReason: parsed.changeReason,
   });
+  revalidateRuntimeConfigCache();
+  return updated;
 }
 
 export interface PublicManualUpiInstructions {
   readonly merchantVpa: string | null;
   readonly merchantPayeeName: string | null;
-}
-
-function readPublicStringConfig(
-  rows: readonly Tables<"runtime_configs">[],
-  keys: readonly string[]
-): string | null {
-  for (const key of keys) {
-    const match = rows.find((row) => row.key === key);
-    if (match && typeof match.value === "string" && match.value.trim().length > 0) {
-      return match.value.trim();
-    }
-  }
-  return null;
 }
 
 /**
@@ -149,33 +125,26 @@ export async function getPublicManualUpiInstructions(
   };
 }
 
-function readPublicBooleanConfig(
-  rows: readonly Tables<"runtime_configs">[],
-  key: string,
-  fallback: boolean
-): boolean {
-  const match = rows.find((row) => row.key === key);
-  return typeof match?.value === "boolean" ? match.value : fallback;
-}
-
-/**
- * Reads centralised payment circuit-breaker booleans (`payments.razorpayEnabled`,
- * `payments.manualUpiFallbackEnabled`) from public `runtime_configs`.
- */
+/** Reads centralised payment circuit-breaker booleans from public `runtime_configs`. */
 export async function getPaymentRuntimeFlags(client?: TypedSupabaseClient): Promise<{
   readonly razorpayEnabled: boolean;
   readonly manualUpiFallbackEnabled: boolean;
 }> {
-  const db = client ?? (await createServerSupabaseClient());
-  const rows = await getPublicRuntimeConfigs(db);
+  return resolvePaymentFlagsFromRows(await loadPublicRuntimeConfigRows(client));
+}
 
+/** Resolves effective thresholds and payment flags in one public `runtime_configs` read. */
+export async function getCheckoutRuntimeSnapshot(client?: TypedSupabaseClient): Promise<{
+  readonly effectiveConfig: RuntimeFallbackDefaults;
+  readonly paymentFlags: {
+    readonly razorpayEnabled: boolean;
+    readonly manualUpiFallbackEnabled: boolean;
+  };
+}> {
+  const rows = await loadPublicRuntimeConfigRows(client);
   return {
-    razorpayEnabled: readPublicBooleanConfig(rows, "payments.razorpayEnabled", true),
-    manualUpiFallbackEnabled: readPublicBooleanConfig(
-      rows,
-      "payments.manualUpiFallbackEnabled",
-      true
-    ),
+    effectiveConfig: resolveEffectiveConfigFromRows(rows),
+    paymentFlags: resolvePaymentFlagsFromRows(rows),
   };
 }
 
@@ -194,17 +163,6 @@ export async function getOpsRuntimeFlags(client?: TypedSupabaseClient): Promise<
     autoCancelOnChefTimeout: readPublicBooleanConfig(rows, "ops.autoCancelOnChefTimeout", true),
     deliveryPinEnabled: readPublicBooleanConfig(rows, "ops.deliveryPinEnabled", true),
   };
-}
-
-function readRuntimeIntConfig(
-  rows: readonly Tables<"runtime_configs">[],
-  key: string,
-  fallback: number
-): number {
-  const match = rows.find((row) => row.key === key);
-  return typeof match?.value === "number" && Number.isFinite(match.value) && match.value >= 0
-    ? Math.trunc(match.value)
-    : fallback;
 }
 
 /** Reads centralised growth promo, referral reward, and opt-in nudge defaults cleanly. */

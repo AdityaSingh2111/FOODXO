@@ -35,7 +35,7 @@ export async function getPublicRuntimeConfigs(
 ): Promise<Tables<"runtime_configs">[]> {
   const { data, error } = await client
     .from("runtime_configs")
-    .select("*")
+    .select("key, value, is_public, updated_at, updated_by")
     .eq("is_public", true)
     .order("key", { ascending: true });
 

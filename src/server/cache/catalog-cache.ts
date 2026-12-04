@@ -2,10 +2,9 @@
 // Cookie-free public catalog cache via Next.js unstable_cache with surgical revalidateTag busting.
 import "server-only";
 
-import * as nextCache from "next/cache";
-
 import { mapTiffinPlanRow } from "@/lib/domain/tiffin-plan";
 import { slugSchema } from "@/lib/validation";
+import { runCached, safeRevalidateTag } from "@/server/cache/cache-helpers";
 import {
   batchLoadKitchenDiscoveryEnrichments,
   getKitchenBySlug,
@@ -23,7 +22,11 @@ import type { PublicKitchenReviewView } from "@/lib/domain/growth.types";
 import type { CachedPublicKitchen } from "@/lib/domain/kitchen-discovery";
 import type { TiffinPlanView } from "@/lib/domain/tiffin-plan";
 import type { Tables } from "@/server/data/database.types";
-import type { KitchenDiscoveryEnrichment, ScheduleWithItems } from "@/server/data/repositories";
+import type {
+  KitchenDiscoveryEnrichment,
+  PublicKitchenRow,
+  ScheduleWithItems,
+} from "@/server/data/repositories";
 
 export const CACHE_TAGS = {
   publicKitchens: "kitchens:public",
@@ -33,7 +36,7 @@ export const CACHE_TAGS = {
 } as const;
 
 export interface CachedKitchenStorefront {
-  readonly kitchen: Tables<"kitchens">;
+  readonly kitchen: PublicKitchenRow;
   readonly schedules: readonly ScheduleWithItems[];
   readonly tiffinPlans: readonly TiffinPlanView[];
   readonly recentReviews?: readonly PublicKitchenReviewView[] | undefined;
@@ -46,34 +49,6 @@ export interface CachedSitemapData {
     readonly city: string;
     readonly updatedAt: string;
   }[];
-}
-
-async function runCached<T>(
-  fn: () => Promise<T>,
-  keyParts: string[],
-  options: { readonly revalidate: number; readonly tags: string[] }
-): Promise<T> {
-  if (typeof nextCache.unstable_cache !== "function") {
-    return fn();
-  }
-  try {
-    const cached = nextCache.unstable_cache(fn, keyParts, options);
-    return await cached();
-  } catch (err: unknown) {
-    // Graceful direct fallback when invoked inside unit tests lacking Next.js incrementalCache.
-    if (err instanceof Error && err.message.includes("incrementalCache missing")) {
-      return fn();
-    }
-    throw err;
-  }
-}
-
-function safeRevalidateTag(tag: string): void {
-  try {
-    if (typeof nextCache.revalidateTag === "function") nextCache.revalidateTag(tag, "max");
-  } catch {
-    // No-op in unit tests outside Next.js request lifecycle.
-  }
 }
 
 /** Purges cached public kitchen listings, sitemap entries, and optional kitchen storefront tag. */
@@ -119,7 +94,7 @@ export async function getCachedPublicKitchens(): Promise<readonly CachedPublicKi
       const ids = kitchens.map((k) => k.id);
       const [cutoffs, enrichments] = await Promise.all([
         listUpcomingPublishedScheduleCutoffs(db, ids, new Date().toISOString()).catch(() => []),
-        batchLoadKitchenDiscoveryEnrichments(db, ids).catch(
+        batchLoadKitchenDiscoveryEnrichments(db, ids, kitchens).catch(
           (): Map<string, KitchenDiscoveryEnrichment> => new Map()
         ),
       ]);

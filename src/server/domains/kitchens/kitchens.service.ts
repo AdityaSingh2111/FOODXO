@@ -20,6 +20,7 @@ import { createPublicSupabaseClient } from "@/server/data/supabase/public";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 
 import type { Tables } from "@/server/data/database.types";
+import type { PublicKitchenRow } from "@/server/data/repositories";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
 export { uploadChefDishPhotoBytes, uploadChefKitchenCoverBytes } from "./kitchen-media.service";
@@ -29,7 +30,7 @@ export type { ChefCoverUploadOutcome, ChefDishPhotoUploadOutcome } from "./kitch
 export async function listActiveKitchensByLocality(
   localityId: string,
   client?: TypedSupabaseClient
-): Promise<Tables<"kitchens">[]> {
+): Promise<PublicKitchenRow[]> {
   const db = client ?? (await createServerSupabaseClient());
   return listActiveKitchensByLocalityRepo(db, uuidSchema.parse(localityId));
 }
@@ -38,7 +39,7 @@ export async function listActiveKitchensByLocality(
 export async function getActiveKitchenBySlug(
   slug: string,
   client?: TypedSupabaseClient
-): Promise<Tables<"kitchens">> {
+): Promise<PublicKitchenRow> {
   const db = client ?? (await createServerSupabaseClient());
   const kitchen = await getKitchenBySlug(db, slugSchema.parse(slug));
   if (!kitchen || kitchen.status !== "approved") {
@@ -48,7 +49,7 @@ export async function getActiveKitchenBySlug(
 }
 
 /** Resolves the authenticated chef's own kitchen after live `'chef'` role verification. */
-export async function getChefOwnKitchen(client?: TypedSupabaseClient): Promise<Tables<"kitchens">> {
+export async function getChefOwnKitchen(client?: TypedSupabaseClient): Promise<PublicKitchenRow> {
   const db = client ?? (await createServerSupabaseClient());
   const actor = await authorize({ requiredRole: "chef", client: db });
   const kitchen = await getKitchenByOwnerId(db, actor.userId);
@@ -93,7 +94,7 @@ export async function updateChefKitchenCoverImage(
 export async function listPublicKitchens(
   localityId?: string | undefined,
   client?: TypedSupabaseClient
-): Promise<Tables<"kitchens">[]> {
+): Promise<PublicKitchenRow[]> {
   const db = client ?? (await createServerSupabaseClient());
   return listApprovedKitchensRepo(db, localityId ? uuidSchema.parse(localityId) : undefined);
 }
@@ -102,7 +103,7 @@ export async function listPublicKitchens(
 export async function getApprovedKitchenById(
   kitchenId: string,
   client?: TypedSupabaseClient
-): Promise<Tables<"kitchens">> {
+): Promise<PublicKitchenRow> {
   const db = client ?? (await createServerSupabaseClient());
   const kitchen = await getApprovedKitchenByIdRepo(db, uuidSchema.parse(kitchenId));
   if (!kitchen) throw new AppError("NOT_FOUND", "Kitchen not found.");

@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { axe } from "vitest-axe";
 
 import AdminCommandCenterLoading from "@/app/admin/loading";
+import CheckoutLoading from "@/app/checkout/loading";
 import ChefWorkspaceLoading from "@/app/chef/loading";
 import KitchenStorefrontLoading from "@/app/kitchens/[slug]/loading";
 import CustomerOrdersLoading from "@/app/orders/loading";
@@ -51,6 +52,13 @@ const ROUTE_LOADING_CASES = [
     Component: AdminCommandCenterLoading,
     label: "Loading admin command center",
     wrapsMain: false,
+  },
+  {
+    name: "/checkout/loading.tsx",
+    filePath: "src/app/checkout/loading.tsx",
+    Component: CheckoutLoading,
+    label: "Loading checkout",
+    wrapsMain: true,
   },
   {
     name: "/partner/loading.tsx",

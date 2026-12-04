@@ -11,6 +11,7 @@ import {
   markAllAuthorizedNotificationsRead,
   markAuthorizedNotificationRead,
 } from "@/server/domains/notifications/notification-bus.service";
+import { createServerTimer } from "@/server/observability/server-timing";
 import { assertSameOriginRequest } from "@/server/security/origin-guard";
 import { buildRateLimitHeaders, checkRateLimit } from "@/server/security/rate-limit";
 
@@ -53,30 +54,37 @@ function handleApiError(error: unknown, fallbackMessage: string): NextResponse {
 
 /** Returns current user's unread count and latest notifications with strict `no-store` caching. */
 export async function GET() {
+  const timer = createServerTimer();
   try {
-    const actor = await authorize();
+    const actor = await timer.measure("auth", () => authorize());
 
-    const rate = await checkRateLimit({
-      key: `notifications:unread:user:${actor.userId}`,
-      limit: UNREAD_POLL_LIMIT,
-      windowSeconds: UNREAD_POLL_WINDOW_SECONDS,
-    });
+    const rate = await timer.measure("cache", () =>
+      checkRateLimit({
+        key: `notifications:unread:user:${actor.userId}`,
+        limit: UNREAD_POLL_LIMIT,
+        windowSeconds: UNREAD_POLL_WINDOW_SECONDS,
+      })
+    );
     const rateHeaders = buildRateLimitHeaders(rate, UNREAD_POLL_LIMIT);
 
     if (!rate.allowed) {
-      return NextResponse.json(
-        { error: "Too many notification refresh requests. Please pause briefly." },
-        { status: 429, headers: { "Cache-Control": "no-store", ...rateHeaders } }
+      return timer.apply(
+        NextResponse.json(
+          { error: "Too many notification refresh requests. Please pause briefly." },
+          { status: 429, headers: { "Cache-Control": "no-store", ...rateHeaders } }
+        )
       );
     }
 
-    const summary = await getAuthorizedNotificationInbox({ limit: 15 });
-    return NextResponse.json(summary, {
-      status: 200,
-      headers: { "Cache-Control": "no-store", ...rateHeaders },
-    });
+    const summary = await timer.measure("db", () => getAuthorizedNotificationInbox({ limit: 15 }));
+    return timer.apply(
+      NextResponse.json(summary, {
+        status: 200,
+        headers: { "Cache-Control": "no-store", ...rateHeaders },
+      })
+    );
   } catch (error: unknown) {
-    return handleApiError(error, "Unable to load notifications.");
+    return timer.apply(handleApiError(error, "Unable to load notifications."));
   }
 }
 

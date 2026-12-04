@@ -21,7 +21,7 @@ import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { submitChefVerificationUpdate } from "@/server/domains/kitchens/chef-verification.service";
 import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
-import type { Tables } from "@/server/data/database.types";
+import type { PublicKitchenRow } from "@/server/data/repositories";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
 export type ChefCoverUploadOutcome =
@@ -29,7 +29,7 @@ export type ChefCoverUploadOutcome =
       readonly ok: true;
       readonly pendingApproval: true;
       readonly objectKey: string;
-      readonly kitchen: Tables<"kitchens">;
+      readonly kitchen: PublicKitchenRow;
     }
   | { readonly ok: false; readonly reasonCode: string; readonly error: string };
 

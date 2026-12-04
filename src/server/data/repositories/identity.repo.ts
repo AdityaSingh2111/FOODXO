@@ -7,6 +7,11 @@ import { mapPostgresError } from "@/server/data/pg-error";
 import type { Tables } from "@/server/data/database.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
+export type AddressRow = Omit<Tables<"addresses">, "location">;
+
+const ADDRESS_LIST_COLUMNS =
+  "id, profile_id, locality_id, label, recipient_name, recipient_phone, line1, line2, landmark, pincode, latitude, longitude, is_default, created_at, updated_at";
+
 export interface UpdateOwnProfileInput {
   readonly fullName: string;
   readonly phoneE164?: string | null | undefined;
@@ -83,10 +88,10 @@ export async function updateOwnProfile(
 export async function listAddresses(
   client: TypedSupabaseClient,
   profileId: string
-): Promise<Tables<"addresses">[]> {
+): Promise<AddressRow[]> {
   const { data, error } = await client
     .from("addresses")
-    .select("*")
+    .select(ADDRESS_LIST_COLUMNS)
     .eq("profile_id", profileId)
     .order("is_default", { ascending: false })
     .order("created_at", { ascending: false });

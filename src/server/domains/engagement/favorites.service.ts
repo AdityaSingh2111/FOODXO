@@ -2,6 +2,8 @@
 // Authenticated customer favorite kitchen lookup and toggle workflows with rate limiting.
 import "server-only";
 
+import { cache } from "react";
+
 import { AppError } from "@/lib/errors/app-error";
 import { toggleFavoriteKitchenSchema } from "@/lib/validation";
 import { authorize } from "@/server/auth/authorize";
@@ -16,15 +18,28 @@ import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
-/** Returns the current visitor's saved kitchen IDs, or `[]` when signed out. */
-export async function listOptionalUserFavoriteKitchenIds(
-  client?: TypedSupabaseClient
-): Promise<string[]> {
+const loadOptionalFavoriteKitchenIds = cache(async (): Promise<string[]> => {
   try {
     const session = await getOptionalSessionUser();
     if (!session) return [];
-    const db = client ?? (await createServerSupabaseClient());
+    const db = await createServerSupabaseClient();
     return await listUserFavoriteKitchenIdsRepo(db, session.userId);
+  } catch {
+    return [];
+  }
+});
+
+/** Returns the current visitor's saved kitchen IDs, or `[]` when signed out (React.cache memoized). */
+export async function listOptionalUserFavoriteKitchenIds(
+  client?: TypedSupabaseClient
+): Promise<string[]> {
+  if (!client) {
+    return loadOptionalFavoriteKitchenIds();
+  }
+  try {
+    const session = await getOptionalSessionUser();
+    if (!session) return [];
+    return await listUserFavoriteKitchenIdsRepo(client, session.userId);
   } catch {
     return [];
   }

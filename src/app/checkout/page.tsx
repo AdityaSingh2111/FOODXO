@@ -19,9 +19,9 @@ import { requireAuthenticatedUser } from "@/server/auth/session";
 import { getPublishedScheduleWithItems } from "@/server/domains/catalog/catalog.service";
 import { listCurrentUserAddresses } from "@/server/domains/identity/identity.service";
 import { getApprovedKitchenById } from "@/server/domains/kitchens/kitchens.service";
-import { listActiveLocalities } from "@/server/domains/localities/localities.service";
-import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
-import { getPaymentGatewayAvailability } from "@/server/domains/payments/razorpay-checkout.service";
+import { listCachedActiveLocalities } from "@/server/domains/localities/localities.service";
+import { getCheckoutRuntimeSnapshot } from "@/server/domains/operations/operations.service";
+import { resolvePaymentGatewayAvailability } from "@/server/domains/payments/razorpay-checkout.service";
 
 import type { Metadata } from "next";
 
@@ -60,6 +60,7 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
   await requireAuthenticatedUser(currentUrl);
 
   const parsedScheduleId = uuidSchema.safeParse(scheduleIdRaw);
+  const parsedKitchenId = uuidSchema.safeParse(kitchenIdRaw);
   const requestedQuantities = parseCheckoutItemQuantities(itemsRaw);
   const kitchensHeader = buildCheckoutHeader(routes.public.kitchens, "Back to kitchens");
 
@@ -76,20 +77,59 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
     );
   }
 
-  let schedule: Awaited<ReturnType<typeof getPublishedScheduleWithItems>> | null = null;
-  let kitchen: Awaited<ReturnType<typeof getApprovedKitchenById>> | null = null;
+  const checkoutLoadResult = await loadProtectedSsr(
+    () =>
+      Promise.all([
+        getPublishedScheduleWithItems(parsedScheduleId.data).catch(() => null),
+        parsedKitchenId.success
+          ? getApprovedKitchenById(parsedKitchenId.data).catch(() => null)
+          : Promise.resolve(null),
+        listCurrentUserAddresses(),
+        listCachedActiveLocalities().catch(() => []),
+        getCheckoutRuntimeSnapshot().catch(() => ({
+          effectiveConfig: runtimeFallbackDefaults,
+          paymentFlags: { razorpayEnabled: true, manualUpiFallbackEnabled: true },
+        })),
+      ]),
+    {
+      context: "checkout.deps",
+      loginNextPath: currentUrl,
+    }
+  );
 
-  try {
-    schedule = await getPublishedScheduleWithItems(parsedScheduleId.data);
-    kitchen = await getApprovedKitchenById(schedule.kitchen_id);
-  } catch {
-    schedule = null;
-    kitchen = null;
+  if (!checkoutLoadResult.ok) {
+    return (
+      <AuthenticatedMarketplaceShell chromeMode="transactional" mobileHeader={kitchensHeader}>
+        <SsrLoadFallback
+          kind={checkoutLoadResult.kind}
+          title={
+            checkoutLoadResult.kind === "forbidden"
+              ? "Account access unavailable"
+              : "Unable to load checkout"
+          }
+          description="We could not load your delivery addresses or payment options right now. Please try again."
+          homeHref={routes.public.kitchens}
+          homeLabel="Return to kitchens"
+        />
+      </AuthenticatedMarketplaceShell>
+    );
   }
+
+  const [schedule, optimisticKitchen, addressesRaw, localitiesRaw, runtimeSnapshot] =
+    checkoutLoadResult.data;
+  const kitchen = !schedule
+    ? null
+    : optimisticKitchen && optimisticKitchen.id === schedule.kitchen_id
+      ? optimisticKitchen
+      : await getApprovedKitchenById(schedule.kitchen_id).catch(() => null);
 
   if (!schedule || !kitchen) {
     return (
-      <AuthenticatedMarketplaceShell chromeMode="transactional" mobileHeader={kitchensHeader}>
+      <AuthenticatedMarketplaceShell
+        chromeMode="transactional"
+        localities={localitiesRaw}
+        mobileHeader={kitchensHeader}
+      >
         <CheckoutEmptyRouteState
           title="Schedule no longer available"
           description="This meal schedule could not be loaded or is no longer accepting orders."
@@ -109,7 +149,11 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
 
   if (checkoutItems.length === 0) {
     return (
-      <AuthenticatedMarketplaceShell chromeMode="transactional" mobileHeader={kitchenBackHeader}>
+      <AuthenticatedMarketplaceShell
+        chromeMode="transactional"
+        localities={localitiesRaw}
+        mobileHeader={kitchenBackHeader}
+      >
         <CheckoutEmptyRouteState
           title="Selected dishes are unavailable"
           description="Return to the kitchen menu to choose currently published dishes."
@@ -120,48 +164,14 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
     );
   }
 
-  const checkoutDepsResult = await loadProtectedSsr(
-    () =>
-      Promise.all([
-        listCurrentUserAddresses(),
-        listActiveLocalities().catch(() => []),
-        getEffectiveRuntimeConfig().catch(() => runtimeFallbackDefaults),
-        getPaymentGatewayAvailability().catch(() => ({
-          razorpayAvailable: false,
-          manualUpiAvailable: true,
-          keyId: null,
-        })),
-      ]),
-    {
-      context: "checkout.deps",
-      loginNextPath: currentUrl,
-    }
-  );
-
-  if (!checkoutDepsResult.ok) {
-    return (
-      <AuthenticatedMarketplaceShell chromeMode="transactional" mobileHeader={kitchenBackHeader}>
-        <SsrLoadFallback
-          kind={checkoutDepsResult.kind}
-          title={
-            checkoutDepsResult.kind === "forbidden"
-              ? "Account access unavailable"
-              : "Unable to load checkout"
-          }
-          description="We could not load your delivery addresses or payment options right now. Please try again."
-          homeHref={routes.public.kitchen(kitchen.slug)}
-          homeLabel={`Return to ${kitchen.display_name}`}
-        />
-      </AuthenticatedMarketplaceShell>
-    );
-  }
-
-  const [addressesRaw, localitiesRaw, effectiveConfig, gateway] = checkoutDepsResult.data;
+  const { effectiveConfig, paymentFlags } = runtimeSnapshot;
+  const gateway = resolvePaymentGatewayAvailability(paymentFlags);
 
   return (
     <AuthenticatedMarketplaceShell
       chromeMode="transactional"
       hasStickyActionBar
+      localities={localitiesRaw}
       mobileHeader={kitchenBackHeader}
     >
       <CheckoutFlow

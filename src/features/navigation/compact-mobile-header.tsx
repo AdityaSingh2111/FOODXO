@@ -72,6 +72,7 @@ export interface CompactMobileHeaderProps {
   readonly userName?: string | null | undefined;
   readonly userEmail?: string | null | undefined;
   readonly roles?: readonly MarketplaceAccountRole[] | undefined;
+  readonly authSlot?: React.ReactNode | undefined;
 }
 
 /**
@@ -86,6 +87,7 @@ export function CompactMobileHeader({
   userName,
   userEmail,
   roles = [],
+  authSlot,
 }: CompactMobileHeaderProps) {
   const [accountOpen, setAccountOpen] = useState(false);
   const isBelowLg = useIsBelowLgViewport();
@@ -132,20 +134,26 @@ export function CompactMobileHeader({
           </p>
         </div>
 
-        {config.rightSlot || showAccount || showBell ? (
+        {config.rightSlot || showAccount || showBell || authSlot ? (
           <div className="flex shrink-0 items-center gap-1.5">
             {config.rightSlot}
-            {showBell && userId ? <NotificationBell userId={userId} /> : null}
-            {showAccount ? (
-              <MobileAccountTrigger
-                open={accountOpen}
-                onOpenChange={setAccountOpen}
-                isAuthenticated={isAuthenticated}
-                userName={userName}
-                userEmail={userEmail}
-                roles={roles}
-              />
-            ) : null}
+            {authSlot !== undefined ? (
+              authSlot
+            ) : (
+              <>
+                {showBell && userId ? <NotificationBell userId={userId} /> : null}
+                {showAccount ? (
+                  <MobileAccountTrigger
+                    open={accountOpen}
+                    onOpenChange={setAccountOpen}
+                    isAuthenticated={isAuthenticated}
+                    userName={userName}
+                    userEmail={userEmail}
+                    roles={roles}
+                  />
+                ) : null}
+              </>
+            )}
           </div>
         ) : null}
       </div>

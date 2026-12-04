@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { routes } from "@/config/routes";
+import { useOptionalDiscoveryPersonalization } from "@/features/discovery/discovery-personalization-context";
 import { cn } from "@/lib/utils/cn";
 
 export interface FavoriteKitchenButtonProps {
@@ -33,14 +34,22 @@ export function FavoriteKitchenButton({
   className,
 }: FavoriteKitchenButtonProps) {
   const router = useRouter();
-  const [favorited, setFavorited] = useState(initialFavorited);
+  const personalization = useOptionalDiscoveryPersonalization();
+  const effectiveAuthenticated = isAuthenticated || Boolean(personalization?.isAuthenticated);
+  const [localOverride, setLocalOverride] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const favorited =
+    localOverride ??
+    (personalization?.hydrated
+      ? personalization.favoriteKitchenIds.includes(kitchenId)
+      : initialFavorited);
 
   async function handleToggle(event: React.MouseEvent<HTMLButtonElement>) {
     event.preventDefault();
     event.stopPropagation();
 
-    if (!isAuthenticated) {
+    if (!effectiveAuthenticated) {
       const currentPath =
         typeof window !== "undefined"
           ? `${window.location.pathname}${window.location.search}`
@@ -51,7 +60,7 @@ export function FavoriteKitchenButton({
     if (busy) return;
 
     const previous = favorited;
-    setFavorited(!previous);
+    setLocalOverride(!previous);
     setBusy(true);
 
     try {
@@ -69,16 +78,16 @@ export function FavoriteKitchenButton({
         return;
       }
       if (!res.ok) {
-        setFavorited(previous);
+        setLocalOverride(previous);
         return;
       }
       const data = (await res.json()) as { readonly favorited?: boolean };
       if (typeof data.favorited === "boolean") {
-        setFavorited(data.favorited);
+        setLocalOverride(data.favorited);
       }
       router.refresh();
     } catch {
-      setFavorited(previous);
+      setLocalOverride(previous);
     } finally {
       setBusy(false);
     }

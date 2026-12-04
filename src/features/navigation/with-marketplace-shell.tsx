@@ -1,13 +1,22 @@
 // src/features/navigation/with-marketplace-shell.tsx
-// Server wrapper resolving optional session roles, active localities, and veg-mode cookie for MarketplaceShell.
+// Non-blocking Server wrapper streaming session chrome via Suspense while public shell flushes at once.
 import { cookies } from "next/headers";
+import { Suspense } from "react";
 
+import {
+  AsyncActiveOrderPill,
+  AsyncCompactMobileAuth,
+  AsyncDesktopHeaderAuth,
+} from "@/features/navigation/async-shell-chrome";
+import {
+  CompactMobileAuthSkeleton,
+  HeaderAuthSkeleton,
+} from "@/features/navigation/header-auth-controls";
 import { MarketplaceShell } from "@/features/navigation/marketplace-shell";
+import { hasSupabaseAuthCookie } from "@/lib/auth/supabase-cookies";
 import { VEG_MODE_COOKIE_NAME, parseVegModeCookie } from "@/lib/preferences/veg-mode-cookie";
-import { getOptionalNavigationSession } from "@/server/auth/session";
-import { listActiveLocalities } from "@/server/domains/localities/localities.service";
+import { listCachedActiveLocalities } from "@/server/domains/localities/localities.service";
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
-import { getOptionalCustomerActiveOrder } from "@/server/domains/orders/customer-order-tracker.service";
 
 import type { HeaderLocalityOption } from "@/features/navigation/marketplace-header";
 import type { MobileChromeMode, MobileHeaderConfig } from "@/features/navigation/marketplace-shell";
@@ -32,29 +41,33 @@ export interface AuthenticatedMarketplaceShellProps {
 }
 
 /**
- * Async Server Component helper wiring live localities, resolved cookie location, and optional
- * session roles into `MarketplaceShell` without exposing server modules to client routes.
+ * Non-blocking Server Component wrapper resolving cached localities and local request cookies first,
+ * then streaming optional authenticated header/tracker UI inside granular Suspense boundaries.
  */
 export async function AuthenticatedMarketplaceShell({
   localities: providedLocalities,
   activeLocalitySlug,
   locationLabel,
   initialSearchQuery,
-  chromeMode,
+  chromeMode = "discovery",
   mobileHeader,
   hasStickyActionBar,
   children,
 }: AuthenticatedMarketplaceShellProps) {
-  const [session, localitiesRaw, resolvedCookieLocation, cookieStore] = await Promise.all([
-    getOptionalNavigationSession(),
-    providedLocalities ? Promise.resolve(null) : listActiveLocalities().catch(() => []),
+  const [localitiesRaw, resolvedCookieLocation, cookieStore] = await Promise.all([
+    providedLocalities ? Promise.resolve(null) : listCachedActiveLocalities().catch(() => []),
     locationLabel ? Promise.resolve(null) : resolveDiscoveryLocation().catch(() => null),
     cookies().catch(() => null),
   ]);
 
-  const activeOrder = session ? await getOptionalCustomerActiveOrder().catch(() => null) : null;
+  const hasAuthCookie = hasSupabaseAuthCookie(cookieStore?.getAll() ?? []);
   const initialLocationLabel = locationLabel ?? resolvedCookieLocation?.areaLabel;
   const initialVegMode = parseVegModeCookie(cookieStore?.get(VEG_MODE_COOKIE_NAME)?.value);
+  const showNotifications = chromeMode !== "transactional";
+  const showCompactAccount =
+    typeof mobileHeader === "object"
+      ? (mobileHeader.showAccount ?? chromeMode !== "transactional")
+      : chromeMode !== "transactional";
 
   const localities: readonly HeaderLocalityOption[] =
     providedLocalities ??
@@ -64,22 +77,55 @@ export async function AuthenticatedMarketplaceShell({
       name: loc.name,
     }));
 
+  const headerAuthSlot = hasAuthCookie ? (
+    <Suspense fallback={<HeaderAuthSkeleton showNotifications={showNotifications} />}>
+      <AsyncDesktopHeaderAuth showNotifications={showNotifications} />
+    </Suspense>
+  ) : undefined;
+
+  const mobileAuthSlot =
+    hasAuthCookie && chromeMode !== "discovery" && mobileHeader !== false ? (
+      <Suspense
+        fallback={
+          <CompactMobileAuthSkeleton
+            showBell={showNotifications}
+            showAccount={showCompactAccount}
+          />
+        }
+      >
+        <AsyncCompactMobileAuth
+          showNotifications={showNotifications}
+          showAccount={showCompactAccount}
+        />
+      </Suspense>
+    ) : undefined;
+
+  const activeOrderSlot =
+    hasAuthCookie && showNotifications ? (
+      <Suspense fallback={null}>
+        <AsyncActiveOrderPill enabled />
+      </Suspense>
+    ) : undefined;
+
   return (
     <MarketplaceShell
-      isAuthenticated={session !== null}
-      userId={session?.userId ?? null}
-      userName={session?.fullName ?? null}
-      userEmail={session?.email ?? null}
-      roles={session?.roles ?? []}
+      isAuthenticated={false}
+      userId={null}
+      userName={null}
+      userEmail={null}
+      roles={[]}
       localities={localities}
       activeLocalitySlug={activeLocalitySlug}
       initialLocationLabel={initialLocationLabel}
       initialSearchQuery={initialSearchQuery}
-      activeOrder={activeOrder}
+      activeOrder={null}
       initialVegMode={initialVegMode}
       chromeMode={chromeMode}
       mobileHeader={mobileHeader}
       hasStickyActionBar={hasStickyActionBar}
+      headerAuthSlot={headerAuthSlot}
+      mobileAuthSlot={mobileAuthSlot}
+      activeOrderSlot={activeOrderSlot}
     >
       {children}
     </MarketplaceShell>

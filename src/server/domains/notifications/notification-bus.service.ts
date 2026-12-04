@@ -29,6 +29,7 @@ import type {
   NotificationItemView,
 } from "@/lib/domain/notifications.types";
 import type { Tables } from "@/server/data/database.types";
+import type { NotificationSummaryRow } from "@/server/data/repositories";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
 export interface DispatchNotificationResult {
@@ -41,7 +42,7 @@ export interface DispatchOptions {
   readonly serviceClient?: TypedSupabaseClient | undefined;
 }
 
-function mapNotificationRow(row: Tables<"notifications">): NotificationItemView {
+function mapNotificationRow(row: NotificationSummaryRow): NotificationItemView {
   return {
     id: row.id,
     category: parseNotificationCategory(row.category),
@@ -215,16 +216,11 @@ export async function getAuthorizedNotificationInbox(
 ): Promise<NotificationInboxSummary> {
   const db = client ?? (await createServerSupabaseClient());
   const actor = await authorize({ client: db });
-
   const [rows, unreadCount] = await Promise.all([
     listUserNotifications(db, actor.userId, options),
     countUserUnreadNotifications(db, actor.userId),
   ]);
-
-  return {
-    unreadCount,
-    notifications: rows.map(mapNotificationRow),
-  };
+  return { unreadCount, notifications: rows.map(mapNotificationRow) };
 }
 
 /** Marks a single owned notification read after verifying live session ownership. */

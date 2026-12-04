@@ -47,12 +47,12 @@ export interface RazorpayLaunchPayload {
   };
 }
 
-/** Resolves active Stage-2 Razorpay & Stage-1 Manual UPI availability from env + runtime_configs. */
-export async function getPaymentGatewayAvailability(
-  client?: TypedSupabaseClient
-): Promise<PaymentGatewayAvailability> {
+/** Resolves gateway availability synchronously from preloaded payment runtime flags + env. */
+export function resolvePaymentGatewayAvailability(flags: {
+  readonly razorpayEnabled: boolean;
+  readonly manualUpiFallbackEnabled: boolean;
+}): PaymentGatewayAvailability {
   const keyId = getClientEnv().NEXT_PUBLIC_RAZORPAY_KEY_ID?.trim() || null;
-  const flags = await getPaymentRuntimeFlags(client);
   const razorpayAvailable = Boolean(
     appConfig.flags.enableAutomatedGateway &&
     isRazorpayConfigured() &&
@@ -65,6 +65,14 @@ export async function getPaymentGatewayAvailability(
     manualUpiAvailable: flags.manualUpiFallbackEnabled || !razorpayAvailable,
     keyId: razorpayAvailable ? keyId : null,
   };
+}
+
+/** Resolves active Stage-2 Razorpay & Stage-1 Manual UPI availability from env + runtime_configs. */
+export async function getPaymentGatewayAvailability(
+  client?: TypedSupabaseClient
+): Promise<PaymentGatewayAvailability> {
+  const flags = await getPaymentRuntimeFlags(client);
+  return resolvePaymentGatewayAvailability(flags);
 }
 
 /** Creates or reuses an authoritative Razorpay order for an existing awaiting-payment single order. */

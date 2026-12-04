@@ -113,10 +113,11 @@ describe("Prompt 15-B Tiffin Subscription UI & Accessibility", () => {
     expect(await axe(baseElement)).toHaveNoViolations();
 
     fireEvent.click(screen.getByRole("button", { name: /Subscribe/i }));
+    const continueBtn = await screen.findByRole("button", { name: "Continue to UPI Payment" });
     expect(await axe(baseElement)).toHaveNoViolations();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Continue to UPI Payment" }));
+      fireEvent.click(continueBtn);
     });
 
     await waitFor(() => {

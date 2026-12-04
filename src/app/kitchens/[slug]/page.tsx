@@ -2,13 +2,15 @@
 // Public kitchen storefront backed by tagged unstable_cache with FoodEstablishment, Menu & Breadcrumb JSON-LD.
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { cache } from "react";
+import { Suspense, cache } from "react";
 
 import { buildKitchenStorefrontJsonLd } from "@/app/kitchens/[slug]/kitchen-jsonld";
 import { getCanonicalSiteUrl } from "@/config/brand";
 import { runtimeFallbackDefaults } from "@/config/defaults";
 import { resolveKitchenPhotoUrl } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
+import { AsyncStorefrontPersonalization } from "@/features/discovery/async-discovery-personalization";
+import { DiscoveryPersonalizationProvider } from "@/features/discovery/discovery-personalization-context";
 import { KitchenCoverHeader } from "@/features/discovery/kitchen-cover-header";
 import { KitchenReviewsSection } from "@/features/discovery/kitchen-reviews-section";
 import { mapKitchenSchedulesToView } from "@/features/discovery/kitchen-schedule-mapper";
@@ -16,6 +18,7 @@ import { KitchenStickySubheader } from "@/features/discovery/kitchen-sticky-subh
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { KitchenStorefrontTabs } from "@/features/subscriptions/kitchen-storefront-tabs";
 import { readSingleQueryParam } from "@/lib/auth/safe-redirect";
+import { hasSupabaseAuthCookie } from "@/lib/auth/supabase-cookies";
 import { computeHaversineKm } from "@/lib/location/location-cookie";
 import { VEG_MODE_COOKIE_NAME, parseVegModeCookie } from "@/lib/preferences/veg-mode-cookie";
 import {
@@ -24,13 +27,10 @@ import {
   pickSafePublicImageUrl,
 } from "@/lib/seo/metadata";
 import { addDaysToIsoDate, getIstDateString } from "@/lib/utils/time";
-import { getOptionalSessionUser } from "@/server/auth/session";
 import {
   getCachedActiveLocalities,
   getCachedKitchenStorefrontBySlug,
 } from "@/server/cache/catalog-cache";
-import { listOptionalUserFavoriteKitchenIds } from "@/server/domains/engagement/favorites.service";
-import { listCurrentUserAddresses } from "@/server/domains/identity/identity.service";
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
 import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
 
@@ -91,35 +91,25 @@ export async function generateMetadata({
   }
 }
 
-/** Kitchen storefront and meal ordering route combining tagged catalog caching with user cart/diet overlays. */
+/** Kitchen storefront and meal ordering route combining tagged catalog caching with streamed personalization. */
 export default async function KitchenDetailPage({ params, searchParams }: KitchenDetailPageProps) {
   const [{ slug }, resolvedSearchParams] = await Promise.all([params, searchParams]);
   const initialTab: "single-meals" | "tiffin-plans" =
     readSingleQueryParam(resolvedSearchParams.tab) === "plans" ? "tiffin-plans" : "single-meals";
 
-  const storefront = await getStorefront(slug).catch(() => null);
-  if (!storefront) notFound();
-
-  const { kitchen, schedules: schedulesRaw, tiffinPlans, recentReviews = [] } = storefront;
-  const [sessionUser, cookieStore, resolvedLocation, localities, effectiveConfig, favoriteIds] =
+  const [storefront, cookieStore, resolvedLocation, localities, effectiveConfig] =
     await Promise.all([
-      getOptionalSessionUser(),
+      getStorefront(slug).catch(() => null),
       cookies().catch(() => null),
       resolveDiscoveryLocation().catch(() => null),
       getLocalities().catch(() => []),
       getEffectiveRuntimeConfig().catch(() => runtimeFallbackDefaults),
-      listOptionalUserFavoriteKitchenIds(),
     ]);
+  if (!storefront) notFound();
+
+  const { kitchen, schedules: schedulesRaw, tiffinPlans, recentReviews = [] } = storefront;
   const vegModeActive = parseVegModeCookie(cookieStore?.get(VEG_MODE_COOKIE_NAME)?.value);
-  const rawAddresses = sessionUser ? await listCurrentUserAddresses().catch(() => []) : [];
-  const customerAddresses = rawAddresses.map((a) => ({
-    id: a.id,
-    localityId: a.locality_id,
-    label: a.label,
-    line1: a.line1,
-    pincode: a.pincode,
-    isDefault: a.is_default,
-  }));
+  const hasAuthCookie = hasSupabaseAuthCookie(cookieStore?.getAll() ?? []);
 
   const locality = localities.find((loc) => loc.id === kitchen.locality_id);
   const baseUrl = getCanonicalSiteUrl();
@@ -177,61 +167,72 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
         baseUrl={baseUrl}
       />
 
-      <div className="space-y-2.5 sm:space-y-5">
-        <KitchenCoverHeader
-          kitchenId={kitchen.id}
-          isAuthenticated={sessionUser !== null}
-          isFavorited={favoriteIds.includes(kitchen.id)}
-          kitchenName={kitchen.display_name}
-          kitchenSlug={kitchen.slug}
-          description={kitchen.description}
-          isAcceptingOrders={kitchen.is_accepting_orders}
-          isPureVeg={kitchen.is_pure_veg}
-          isVerifiedChef={Boolean(kitchen.is_verified_chef)}
-          fssaiNumber={kitchen.fssai_number}
-          localityName={locality?.name}
-          distanceKm={distanceKm}
-          avgRating={Number(kitchen.avg_rating ?? 0)}
-          reviewCount={Number(kitchen.review_count ?? 0)}
-          reliabilityScore={
-            kitchen.reliability_score != null ? Number(kitchen.reliability_score) : null
-          }
-          coverPhotoUrl={coverPhotoUrl}
-          kitchenPhotoUrl={kitchen.cover_image_url}
-          baseUrl={baseUrl}
-        />
+      <DiscoveryPersonalizationProvider>
+        {hasAuthCookie ? (
+          <Suspense fallback={null}>
+            <AsyncStorefrontPersonalization
+              kitchenId={kitchen.id}
+              ownerProfileId={kitchen.owner_profile_id}
+            />
+          </Suspense>
+        ) : null}
 
-        <KitchenStorefrontTabs
-          kitchenId={kitchen.id}
-          kitchenSlug={kitchen.slug}
-          kitchenName={kitchen.display_name}
-          isAcceptingOrders={kitchen.is_accepting_orders}
-          isPureVegKitchen={kitchen.is_pure_veg}
-          globalVegMode={vegModeActive}
-          schedules={schedules}
-          minOrderPaise={effectiveConfig.minOrderPaise}
-          freeDeliveryThresholdPaise={effectiveConfig.freeDeliveryThresholdPaise}
-          tiffinPlans={tiffinPlans}
-          addresses={customerAddresses}
-          kitchenLocalityId={kitchen.locality_id}
-          isAuthenticated={sessionUser !== null}
-          defaultStartDate={getIstDateIso(1)}
-          maxStartDate={getIstDateIso(60)}
-          kitchenPhotoUrl={kitchen.cover_image_url}
-          isVerifiedChef={Boolean(kitchen.is_verified_chef)}
-          initialTab={initialTab}
-        />
+        <div className="space-y-2.5 sm:space-y-5">
+          <KitchenCoverHeader
+            kitchenId={kitchen.id}
+            isAuthenticated={false}
+            isFavorited={false}
+            kitchenName={kitchen.display_name}
+            kitchenSlug={kitchen.slug}
+            description={kitchen.description}
+            isAcceptingOrders={kitchen.is_accepting_orders}
+            isPureVeg={kitchen.is_pure_veg}
+            isVerifiedChef={Boolean(kitchen.is_verified_chef)}
+            fssaiNumber={kitchen.fssai_number}
+            localityName={locality?.name}
+            distanceKm={distanceKm}
+            avgRating={Number(kitchen.avg_rating ?? 0)}
+            reviewCount={Number(kitchen.review_count ?? 0)}
+            reliabilityScore={
+              kitchen.reliability_score != null ? Number(kitchen.reliability_score) : null
+            }
+            coverPhotoUrl={coverPhotoUrl}
+            kitchenPhotoUrl={kitchen.cover_image_url}
+            baseUrl={baseUrl}
+          />
 
-        <KitchenReviewsSection
-          avgRating={Number(kitchen.avg_rating ?? 0)}
-          reviewCount={Number(kitchen.review_count ?? 0)}
-          reliabilityScore={
-            kitchen.reliability_score != null ? Number(kitchen.reliability_score) : null
-          }
-          reviews={recentReviews}
-          canChefReply={Boolean(sessionUser && sessionUser.userId === kitchen.owner_profile_id)}
-        />
-      </div>
+          <KitchenStorefrontTabs
+            kitchenId={kitchen.id}
+            kitchenSlug={kitchen.slug}
+            kitchenName={kitchen.display_name}
+            isAcceptingOrders={kitchen.is_accepting_orders}
+            isPureVegKitchen={kitchen.is_pure_veg}
+            globalVegMode={vegModeActive}
+            schedules={schedules}
+            minOrderPaise={effectiveConfig.minOrderPaise}
+            freeDeliveryThresholdPaise={effectiveConfig.freeDeliveryThresholdPaise}
+            tiffinPlans={tiffinPlans}
+            addresses={[]}
+            kitchenLocalityId={kitchen.locality_id}
+            isAuthenticated={false}
+            defaultStartDate={getIstDateIso(1)}
+            maxStartDate={getIstDateIso(60)}
+            kitchenPhotoUrl={kitchen.cover_image_url}
+            isVerifiedChef={Boolean(kitchen.is_verified_chef)}
+            initialTab={initialTab}
+          />
+
+          <KitchenReviewsSection
+            avgRating={Number(kitchen.avg_rating ?? 0)}
+            reviewCount={Number(kitchen.review_count ?? 0)}
+            reliabilityScore={
+              kitchen.reliability_score != null ? Number(kitchen.reliability_score) : null
+            }
+            reviews={recentReviews}
+            canChefReply={false}
+          />
+        </div>
+      </DiscoveryPersonalizationProvider>
     </AuthenticatedMarketplaceShell>
   );
 }

@@ -10,6 +10,7 @@ import {
   readSessionCartSnapshot,
   syncSessionCart,
 } from "@/lib/cart/session-cart";
+import { scheduleIdleWork } from "@/lib/utils/idle-callback";
 import { cartDraftItemSchema } from "@/lib/validation/growth.schema";
 
 import type { SessionCartItemMetadata } from "@/lib/cart/session-cart-parser";
@@ -150,6 +151,9 @@ export function useOAuthCartDraftSync(isAuthenticated: boolean): void {
 
     if (!hydratedRef.current) {
       hydratedRef.current = true;
+    }
+
+    const cancelInitialSync = scheduleIdleWork(() => {
       const local = buildPutDraftPayload();
       if (local) {
         void syncRemote();
@@ -164,7 +168,7 @@ export function useOAuthCartDraftSync(isAuthenticated: boolean): void {
           })
           .catch(() => undefined);
       }
-    }
+    });
 
     const handleChange = () => {
       if (timer) clearTimeout(timer);
@@ -175,6 +179,7 @@ export function useOAuthCartDraftSync(isAuthenticated: boolean): void {
 
     window.addEventListener(SESSION_CART_CHANGE_EVENT, handleChange);
     return () => {
+      cancelInitialSync();
       if (timer) clearTimeout(timer);
       window.removeEventListener(SESSION_CART_CHANGE_EVENT, handleChange);
     };

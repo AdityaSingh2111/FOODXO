@@ -10,7 +10,7 @@ import {
   updateLocalitySchema,
 } from "@/lib/validation";
 import { authorize } from "@/server/auth/authorize";
-import { revalidateLocalitiesCache } from "@/server/cache/catalog-cache";
+import { getCachedActiveLocalities, revalidateLocalitiesCache } from "@/server/cache/catalog-cache";
 import {
   createLocality as createLocalityRepo,
   getLocalityById,
@@ -34,6 +34,13 @@ export async function listActiveLocalities(
 ): Promise<Tables<"localities">[]> {
   const db = client ?? (await createServerSupabaseClient());
   return listActiveLocalitiesRepo(db);
+}
+
+/**
+ * Lists active service localities from Next.js `unstable_cache` (cookie-free public RLS).
+ */
+export async function listCachedActiveLocalities(): Promise<readonly Tables<"localities">[]> {
+  return getCachedActiveLocalities();
 }
 
 /**

@@ -1,10 +1,10 @@
 // src/proxy.ts
-// Next.js 16 request proxy refreshing Supabase SSR authentication cookies across dynamic routes.
-// Excludes static assets, images, robots.txt, and sitemap.xml without running DB queries.
+// Next.js 16 request proxy refreshing Supabase SSR auth cookies on matched routes while short-circuiting anonymous public requests.
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 
 import { getClientEnv } from "@/config/env.client";
+import { hasSupabaseAuthCookie, isEligiblePublicProxyRoute } from "@/lib/auth/supabase-cookies";
 
 import type { NextRequest } from "next/server";
 
@@ -21,13 +21,20 @@ interface ProxySupabaseDatabase {
 }
 
 /**
- * Refreshes Supabase SSR auth session cookies on each matched request while preserving
- * incoming request cookies and forwarding updated response cookies downstream.
+ * Refreshes Supabase SSR auth session cookies on authenticated or protected routes while
+ * skipping unnecessary Auth network calls for anonymous visitors on eligible public routes.
  */
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   let response = NextResponse.next({
     request,
   });
+
+  if (
+    isEligiblePublicProxyRoute(request.nextUrl.pathname) &&
+    !hasSupabaseAuthCookie(request.cookies.getAll())
+  ) {
+    return response;
+  }
 
   const env = getClientEnv();
   const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL;

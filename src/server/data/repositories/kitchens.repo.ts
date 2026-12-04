@@ -7,16 +7,24 @@ import { mapPostgresError } from "@/server/data/pg-error";
 import type { Tables } from "@/server/data/database.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
+const PUBLIC_KITCHEN_COLUMNS =
+  "id, owner_profile_id, locality_id, slug, display_name, description, fssai_number, status, is_accepting_orders, is_pure_veg, is_verified_chef, delivery_radius_km, commission_bps, latitude, longitude, cover_image_url, avg_rating, review_count, reliability_score, created_at, updated_at";
+
+export type PublicKitchenRow = Omit<
+  Tables<"kitchens">,
+  "location" | "approved_at" | "approved_by" | "suspension_reason"
+>;
+
 /**
  * Lists approved kitchens currently accepting orders inside `localityId`.
  */
 export async function listActiveKitchensByLocality(
   client: TypedSupabaseClient,
   localityId: string
-): Promise<Tables<"kitchens">[]> {
+): Promise<PublicKitchenRow[]> {
   const { data, error } = await client
     .from("kitchens")
-    .select("*")
+    .select(PUBLIC_KITCHEN_COLUMNS)
     .eq("locality_id", localityId)
     .eq("status", "approved")
     .eq("is_accepting_orders", true)
@@ -35,8 +43,12 @@ export async function listActiveKitchensByLocality(
 export async function getKitchenBySlug(
   client: TypedSupabaseClient,
   slug: string
-): Promise<Tables<"kitchens"> | null> {
-  const { data, error } = await client.from("kitchens").select("*").eq("slug", slug).maybeSingle();
+): Promise<PublicKitchenRow | null> {
+  const { data, error } = await client
+    .from("kitchens")
+    .select(PUBLIC_KITCHEN_COLUMNS)
+    .eq("slug", slug)
+    .maybeSingle();
 
   if (error) {
     throw mapPostgresError(error, "Unable to fetch kitchen.");
@@ -51,10 +63,10 @@ export async function getKitchenBySlug(
 export async function getKitchenByOwnerId(
   client: TypedSupabaseClient,
   ownerProfileId: string
-): Promise<Tables<"kitchens"> | null> {
+): Promise<PublicKitchenRow | null> {
   const { data, error } = await client
     .from("kitchens")
-    .select("*")
+    .select(PUBLIC_KITCHEN_COLUMNS)
     .eq("owner_profile_id", ownerProfileId)
     .maybeSingle();
 
@@ -135,8 +147,8 @@ export async function listChefDocuments(
 export async function listApprovedKitchens(
   client: TypedSupabaseClient,
   localityId?: string | undefined
-): Promise<Tables<"kitchens">[]> {
-  let query = client.from("kitchens").select("*").eq("status", "approved");
+): Promise<PublicKitchenRow[]> {
+  let query = client.from("kitchens").select(PUBLIC_KITCHEN_COLUMNS).eq("status", "approved");
 
   if (localityId) {
     query = query.eq("locality_id", localityId);
@@ -159,10 +171,10 @@ export async function listApprovedKitchens(
 export async function getApprovedKitchenById(
   client: TypedSupabaseClient,
   kitchenId: string
-): Promise<Tables<"kitchens"> | null> {
+): Promise<PublicKitchenRow | null> {
   const { data, error } = await client
     .from("kitchens")
-    .select("*")
+    .select(PUBLIC_KITCHEN_COLUMNS)
     .eq("id", kitchenId)
     .eq("status", "approved")
     .maybeSingle();

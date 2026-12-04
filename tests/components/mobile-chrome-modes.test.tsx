@@ -9,7 +9,12 @@ import { axe } from "vitest-axe";
 const { pathnameRef } = vi.hoisted(() => ({ pathnameRef: { current: "/" } }));
 
 vi.mock("next/link", () => ({
-  default: ({ children, href, ...props }: React.ComponentProps<"a"> & { href: string }) => (
+  default: ({
+    children,
+    href,
+    prefetch: _prefetch,
+    ...props
+  }: React.ComponentProps<"a"> & { href: string; prefetch?: boolean | undefined }) => (
     <a href={href} {...props}>
       {children}
     </a>

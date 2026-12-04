@@ -3,138 +3,28 @@
 import "server-only";
 
 import { mapPostgresError } from "@/server/data/pg-error";
+import { SCHEDULE_WITH_ITEMS_SELECT } from "@/server/data/repositories/catalog.types";
 
 import type { Tables } from "@/server/data/database.types";
+import type {
+  CreatedScheduleWithItems,
+  CreateMenuScheduleInput,
+  ScheduleWithItems,
+} from "@/server/data/repositories/catalog.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
-export interface UpsertMenuItemInput {
-  readonly id?: string | undefined;
-  readonly kitchenId: string;
-  readonly name: string;
-  readonly description: string;
-  readonly portionDescription: string;
-  readonly category: string;
-  readonly dietaryType: string;
-  readonly allergenTags: readonly string[];
-  readonly basePricePaise: number;
-  readonly packagingFeePaise: number;
-  readonly photoUrl?: string | null | undefined;
-  readonly isActive?: boolean | undefined;
-}
-
-export interface CreateScheduleItemInput {
-  readonly menuItemId: string;
-  readonly totalPortions: number;
-  readonly maxPerOrder: number;
-  readonly overridePricePaise?: number | undefined;
-}
-
-export interface CreateMenuScheduleInput {
-  readonly kitchenId: string;
-  readonly serviceDate: string;
-  readonly mealSlot: string;
-  readonly orderCutoffAt: string;
-  readonly deliveryWindowStart: string;
-  readonly deliveryWindowEnd: string;
-  readonly status?: "draft" | "published" | undefined;
-  readonly items: readonly CreateScheduleItemInput[];
-}
-
-export type ScheduleItemWithMenuItem = Tables<"menu_schedule_items"> & {
-  readonly menu_items: Tables<"menu_items"> | null;
-};
-
-export type ScheduleWithItems = Tables<"menu_schedules"> & {
-  readonly menu_schedule_items: readonly ScheduleItemWithMenuItem[];
-};
-
-export interface CreatedScheduleWithItems {
-  readonly schedule: Tables<"menu_schedules">;
-  readonly items: Tables<"menu_schedule_items">[];
-}
-
-/**
- * Lists dish definitions belonging to `kitchenId`, filtering to active dishes by default.
- */
-export async function listKitchenMenuItems(
-  client: TypedSupabaseClient,
-  kitchenId: string,
-  includeInactive = false
-): Promise<Tables<"menu_items">[]> {
-  let query = client.from("menu_items").select("*").eq("kitchen_id", kitchenId);
-
-  if (!includeInactive) {
-    query = query.eq("is_active", true);
-  }
-
-  const { data, error } = await query
-    .order("category", { ascending: true })
-    .order("name", { ascending: true });
-
-  if (error) {
-    throw mapPostgresError(error, "Unable to list kitchen menu items.");
-  }
-
-  return data ?? [];
-}
-
-/**
- * Creates a new dish or updates an existing dish scoped to `kitchenId`.
- */
-export async function upsertMenuItem(
-  client: TypedSupabaseClient,
-  input: UpsertMenuItemInput
-): Promise<Tables<"menu_items">> {
-  if (input.id) {
-    const { data, error } = await client
-      .from("menu_items")
-      .update({
-        name: input.name,
-        description: input.description,
-        portion_description: input.portionDescription,
-        category: input.category,
-        dietary_type: input.dietaryType,
-        allergen_tags: [...input.allergenTags],
-        base_price_paise: input.basePricePaise,
-        packaging_fee_paise: input.packagingFeePaise,
-        ...(input.photoUrl !== undefined ? { photo_url: input.photoUrl } : {}),
-        ...(input.isActive !== undefined ? { is_active: input.isActive } : {}),
-      })
-      .eq("id", input.id)
-      .eq("kitchen_id", input.kitchenId)
-      .select("*")
-      .single();
-
-    if (error) {
-      throw mapPostgresError(error, "Unable to update menu item.");
-    }
-    return data;
-  }
-
-  const { data, error } = await client
-    .from("menu_items")
-    .insert({
-      kitchen_id: input.kitchenId,
-      name: input.name,
-      description: input.description,
-      portion_description: input.portionDescription,
-      category: input.category,
-      dietary_type: input.dietaryType,
-      allergen_tags: [...input.allergenTags],
-      base_price_paise: input.basePricePaise,
-      packaging_fee_paise: input.packagingFeePaise,
-      ...(input.photoUrl !== undefined ? { photo_url: input.photoUrl } : {}),
-      ...(input.isActive !== undefined ? { is_active: input.isActive } : {}),
-    })
-    .select("*")
-    .single();
-
-  if (error) {
-    throw mapPostgresError(error, "Unable to create menu item.");
-  }
-
-  return data;
-}
+export {
+  listKitchenMenuItems,
+  upsertMenuItem,
+} from "@/server/data/repositories/catalog-items.repo";
+export type {
+  CreatedScheduleWithItems,
+  CreateMenuScheduleInput,
+  CreateScheduleItemInput,
+  ScheduleItemWithMenuItem,
+  ScheduleWithItems,
+  UpsertMenuItemInput,
+} from "@/server/data/repositories/catalog.types";
 
 /**
  * Lists published meal schedules for `kitchenId`, optionally narrowed to a single IST `serviceDate`.
@@ -166,6 +56,26 @@ export async function getPublishedSchedulesByKitchen(
 }
 
 /**
+ * Counts published meal schedules for `kitchenId` without hydrating schedule rows or items.
+ */
+export async function countPublishedKitchenSchedules(
+  client: TypedSupabaseClient,
+  kitchenId: string
+): Promise<number> {
+  const { count, error } = await client
+    .from("menu_schedules")
+    .select("id", { count: "exact", head: true })
+    .eq("kitchen_id", kitchenId)
+    .eq("status", "published");
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to count published meal schedules.");
+  }
+
+  return count ?? 0;
+}
+
+/**
  * Fetches a single schedule joined with its scheduled portion items and dish definitions.
  */
 export async function getScheduleWithItems(
@@ -174,7 +84,7 @@ export async function getScheduleWithItems(
 ): Promise<ScheduleWithItems | null> {
   const { data, error } = await client
     .from("menu_schedules")
-    .select("*, menu_schedule_items(*, menu_items(*))")
+    .select(SCHEDULE_WITH_ITEMS_SELECT)
     .eq("id", scheduleId)
     .maybeSingle();
 
@@ -194,16 +104,12 @@ export async function listPublishedSchedulesWithItemsByKitchen(
 ): Promise<ScheduleWithItems[]> {
   const { data, error } = await client
     .from("menu_schedules")
-    .select("*, menu_schedule_items(*, menu_items(*))")
+    .select(SCHEDULE_WITH_ITEMS_SELECT)
     .eq("kitchen_id", kitchenId)
     .eq("status", "published")
     .order("service_date", { ascending: true })
     .order("order_cutoff_at", { ascending: true });
-
-  if (error) {
-    throw mapPostgresError(error, "Unable to fetch kitchen menu schedules.");
-  }
-
+  if (error) throw mapPostgresError(error, "Unable to fetch kitchen menu schedules.");
   return data ?? [];
 }
 
@@ -227,14 +133,8 @@ export async function createMenuScheduleWithItems(
     })
     .select("*")
     .single();
-
-  if (schedError) {
-    throw mapPostgresError(schedError, "Unable to create meal schedule.");
-  }
-
-  if (input.items.length === 0) {
-    return { schedule, items: [] };
-  }
+  if (schedError) throw mapPostgresError(schedError, "Unable to create meal schedule.");
+  if (input.items.length === 0) return { schedule, items: [] };
 
   const { data: items, error: itemsError } = await client
     .from("menu_schedule_items")

@@ -37,6 +37,9 @@ export type {
   VerifySubscriptionPaymentRpcResult,
 } from "./subscriptions.types";
 
+const TIFFIN_PLAN_COLUMNS =
+  "id, kitchen_id, name, plan_type, meal_slot, dietary_type, service_days, meal_credits, max_skips, cutoff_time_ist, price_paise, weekly_menu, is_active, created_at";
+
 /** Lists active tiffin plans configured for an approved kitchen ordered by meal credits ascending. */
 export async function listActiveTiffinPlansByKitchen(
   client: TypedSupabaseClient,
@@ -44,7 +47,7 @@ export async function listActiveTiffinPlansByKitchen(
 ): Promise<TiffinPlanRow[]> {
   const { data, error } = await client
     .from("tiffin_plans")
-    .select("*")
+    .select(TIFFIN_PLAN_COLUMNS)
     .eq("kitchen_id", kitchenId)
     .eq("is_active", true)
     .order("meal_credits", { ascending: true });

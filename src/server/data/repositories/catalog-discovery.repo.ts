@@ -68,24 +68,37 @@ function isValidTiffinSlot(raw: string): raw is TiffinMealSlot {
   return (TIFFIN_MEAL_SLOTS as readonly string[]).includes(raw);
 }
 
+export interface PreloadedKitchenDiscoveryMeta {
+  readonly id: string;
+  readonly is_pure_veg: boolean;
+  readonly is_verified_chef: boolean;
+  readonly cover_image_url: string | null;
+}
+
 /**
  * Batch-loads discovery enrichment (photos, Pure Veg flags, dietary types, tiffin plan previews,
- * and dish names) for public kitchens in parallel RLS-enforced queries.
+ * and dish names) for public kitchens in parallel RLS-enforced queries, skipping the duplicate
+ * kitchens table lookup when callers supply `preloadedKitchenMeta`.
  */
 export async function batchLoadKitchenDiscoveryEnrichments(
   client: TypedSupabaseClient,
-  kitchenIds: readonly string[]
+  kitchenIds: readonly string[],
+  preloadedKitchenMeta?: readonly PreloadedKitchenDiscoveryMeta[]
 ): Promise<Map<string, KitchenDiscoveryEnrichment>> {
   if (kitchenIds.length === 0) {
     return new Map();
   }
 
   const ids = [...kitchenIds];
+  const kitchenQuery = preloadedKitchenMeta
+    ? Promise.resolve({ data: preloadedKitchenMeta, error: null })
+    : client
+        .from("kitchens")
+        .select("id, is_pure_veg, is_verified_chef, cover_image_url")
+        .in("id", ids);
+
   const [kitchenRes, menuRes, planRes] = await Promise.all([
-    client
-      .from("kitchens")
-      .select("id, is_pure_veg, is_verified_chef, cover_image_url")
-      .in("id", ids),
+    kitchenQuery,
     client
       .from("menu_items")
       .select("kitchen_id, name, dietary_type, photo_url")

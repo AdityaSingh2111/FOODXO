@@ -13,6 +13,7 @@ import {
   countSheetDirectoryFilters,
   toFiltersDraft,
 } from "@/features/discovery/directory-filter-url";
+import { useOptionalDiscoveryPersonalization } from "@/features/discovery/discovery-personalization-context";
 import { KitchenDirectoryFilterButtons } from "@/features/discovery/kitchen-directory-filter-buttons";
 import { KitchenFiltersSheet } from "@/features/discovery/kitchen-filters-sheet";
 import { clearDeviceLocation } from "@/lib/location/device-location";
@@ -159,6 +160,9 @@ export function KitchenDirectoryFilters({
     void navigateFilters(EMPTY_DIRECTORY_FILTER_STATE, false, "clear");
   }
 
+  const personalization = useOptionalDiscoveryPersonalization();
+  const effectiveShowSavedFilter = showSavedFilter || Boolean(personalization?.isAuthenticated);
+
   return (
     <div
       aria-busy={isPending || undefined}
@@ -170,7 +174,7 @@ export function KitchenDirectoryFilters({
         sheetFilterCount={sheetFilterCount}
         verifiedActive={optimisticView.filters.verified}
         isVerifiedPending={isVerifiedPending}
-        showSavedFilter={showSavedFilter}
+        showSavedFilter={effectiveShowSavedFilter}
         savedActive={Boolean(optimisticView.filters.saved)}
         matchedCount={matchedCount}
         showClearButton={showClearButton}

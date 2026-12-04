@@ -8,12 +8,19 @@ import type { PublicKitchenReviewView } from "@/lib/domain/growth.types";
 import type { Tables } from "@/server/data/database.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
+export type PublicKitchenReviewRow = Pick<
+  Tables<"kitchen_reviews">,
+  "id" | "rating" | "tags" | "comment" | "chef_reply" | "chef_replied_at" | "created_at"
+> & {
+  readonly profiles?: { readonly full_name: string } | null;
+};
+
 export interface JoinedKitchenReviewRow extends Tables<"kitchen_reviews"> {
   readonly profiles?: { readonly full_name: string } | null;
 }
 
 /** Converts a joined kitchen review row into a PII-safe public storefront view. */
-export function toPublicKitchenReviewView(row: JoinedKitchenReviewRow): PublicKitchenReviewView {
+export function toPublicKitchenReviewView(row: PublicKitchenReviewRow): PublicKitchenReviewView {
   return {
     id: row.id,
     reviewerName: formatSafeReviewerLabel(row.profiles?.full_name),
@@ -75,10 +82,12 @@ export async function listVisibleKitchenReviewsRepo(
   client: TypedSupabaseClient,
   kitchenId: string,
   limit = 12
-): Promise<JoinedKitchenReviewRow[]> {
+): Promise<PublicKitchenReviewRow[]> {
   const { data, error } = await client
     .from("kitchen_reviews")
-    .select("*, profiles(full_name)")
+    .select(
+      "id, rating, tags, comment, chef_reply, chef_replied_at, created_at, profiles(full_name)"
+    )
     .eq("kitchen_id", kitchenId)
     .eq("is_hidden", false)
     .order("created_at", { ascending: false })
@@ -87,7 +96,7 @@ export async function listVisibleKitchenReviewsRepo(
   if (error) {
     throw mapPostgresError(error, "Unable to load kitchen reviews.");
   }
-  return (data ?? []) as unknown as JoinedKitchenReviewRow[];
+  return (data ?? []) as unknown as PublicKitchenReviewRow[];
 }
 
 /** Lists latest reviews for an authenticated chef's own kitchen or admin review queue. */

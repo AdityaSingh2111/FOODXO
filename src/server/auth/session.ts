@@ -1,14 +1,18 @@
 // src/server/auth/session.ts
-// Server-only authentication session helpers for PKCE/OAuth callback exchange, profile fallback, and MFA checks.
-// Keeps Next.js App Router modules cleanly decoupled from src/server/data/** imports.
+// Server-only session helpers with React.cache() request memoization, getClaims() read-only identity, and live getUser() guards.
 import "server-only";
 
 import { redirect } from "next/navigation";
+import { cache } from "react";
 
 import { routes } from "@/config/routes";
 import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
+import {
+  ensureOAuthProfileAndCustomerRole,
+  normalizeDisplayName,
+  resolveOAuthDisplayName,
+} from "@/server/auth/oauth-profile";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
-import { createServiceRoleClient } from "@/server/data/supabase/service";
 
 import type { UserRole } from "@/server/auth/authorize";
 
@@ -33,94 +37,56 @@ export interface NavigationSessionSummary extends SessionUserSummary {
   readonly roles: readonly UserRole[];
 }
 
-function normalizeDisplayName(raw: unknown): string {
-  return typeof raw === "string" ? raw.trim().slice(0, 100) : "";
+interface VerifiedSessionClaims extends SessionUserSummary {
+  readonly userMetadata: unknown;
 }
 
-function resolveOAuthDisplayName(metadata: unknown): string {
-  if (typeof metadata !== "object" || metadata === null) {
-    return "";
-  }
-  const record = metadata as Record<string, unknown>; // Safe: narrowed non-null metadata object.
-  const directCandidates = [record.full_name, record.name];
-  for (const candidate of directCandidates) {
-    const normalized = normalizeDisplayName(candidate);
-    if (normalized.length > 0) {
-      return normalized;
+const getRequestServerClient = cache(() => createServerSupabaseClient());
+
+const getOptionalClaimsAndClient = cache(
+  async (): Promise<{
+    readonly supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>;
+    readonly claims: VerifiedSessionClaims;
+  } | null> => {
+    try {
+      const supabase = await getRequestServerClient();
+      const { data, error } = await supabase.auth.getClaims();
+      const claims = data?.claims;
+      if (error || !claims || typeof claims.sub !== "string" || claims.sub.length === 0) {
+        return null;
+      }
+      return {
+        supabase,
+        claims: {
+          userId: claims.sub,
+          email: typeof claims.email === "string" && claims.email.length > 0 ? claims.email : null,
+          userMetadata: claims.user_metadata,
+        },
+      };
+    } catch {
+      return null;
     }
   }
+);
 
-  const givenName = normalizeDisplayName(record.given_name);
-  const familyName = normalizeDisplayName(record.family_name);
-  const combined = [givenName, familyName].filter((part) => part.length > 0).join(" ");
-  return combined.slice(0, 100);
-}
-
-/**
- * Idempotent fallback ensuring Google OAuth or PKCE users have a `profiles` row and at least
- * a default `'customer'` role in `user_roles` even if `user_metadata` omitted optional fields.
- */
-async function ensureOAuthProfileAndCustomerRole(userId: string, metadata: unknown): Promise<void> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
-    return;
-  }
-
-  const svc = createServiceRoleClient();
-  const displayName = resolveOAuthDisplayName(metadata);
-  const { data: existingProfile, error: profileReadError } = await svc
-    .from("profiles")
-    .select("id, full_name")
-    .eq("id", userId)
-    .maybeSingle();
-
-  if (profileReadError) {
-    throw profileReadError;
-  }
-
-  if (!existingProfile) {
-    const { error: upsertError } = await svc.from("profiles").upsert(
-      {
-        id: userId,
-        full_name: displayName,
-        is_active: true,
-      },
-      { onConflict: "id", ignoreDuplicates: true }
-    );
-    if (upsertError) {
-      throw upsertError;
+const getVerifiedRequestUser = cache(async (): Promise<SessionUserSummary | null> => {
+  try {
+    const supabase = await getRequestServerClient();
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+    if (error || !user) {
+      return null;
     }
-  } else if (existingProfile.full_name.trim().length === 0 && displayName.length > 0) {
-    // Backfill empty OAuth/signup profile names without overwriting user-edited names.
-    const { error: updateError } = await svc
-      .from("profiles")
-      .update({ full_name: displayName })
-      .eq("id", userId);
-    if (updateError) {
-      throw updateError;
-    }
+    return {
+      userId: user.id,
+      email: user.email ?? null,
+    };
+  } catch {
+    return null;
   }
-
-  const { data: activeRoles, error: rolesReadError } = await svc
-    .from("user_roles")
-    .select("role")
-    .eq("profile_id", userId)
-    .is("revoked_at", null);
-
-  if (rolesReadError) {
-    throw rolesReadError;
-  }
-
-  if ((activeRoles ?? []).length === 0) {
-    const { error: insertRoleError } = await svc.from("user_roles").insert({
-      profile_id: userId,
-      role: "customer",
-    });
-    // Ignore duplicate-key race (23505) if concurrent handle_auth_user_created populated the row.
-    if (insertRoleError && insertRoleError.code !== "23505") {
-      throw insertRoleError;
-    }
-  }
-}
+});
 
 /**
  * Exchanges a one-time PKCE / OAuth callback `code` for an SSR session cookie, runs idempotent
@@ -185,71 +151,66 @@ export async function getServerMfaStatus(): Promise<ServerMfaStatus> {
 }
 
 /**
- * Reads the authenticated user from SSR cookies cleanly, returning `null` if unauthenticated
- * or when public Supabase env vars are unavailable.
+ * Reads read-only SSR identity via `supabase.auth.getClaims()` memoized per-request with
+ * `React.cache()`. Never use claims alone to authorize mutations or sensitive operations.
  */
-export async function getOptionalSessionUser(): Promise<SessionUserSummary | null> {
-  try {
-    const supabase = await createServerSupabaseClient();
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
-    if (error || !user) {
-      return null;
-    }
-    return {
-      userId: user.id,
-      email: user.email ?? null,
-    };
-  } catch {
+export const getOptionalSessionUser = cache(async (): Promise<SessionUserSummary | null> => {
+  const session = await getOptionalClaimsAndClient();
+  if (!session) {
     return null;
   }
-}
+  return {
+    userId: session.claims.userId,
+    email: session.claims.email,
+  };
+});
 
 /**
- * Reads optional authenticated user identity along with active live-DB roles
- * (`customer`, `chef`, `admin`) so top navigation can surface portal switchers cleanly.
+ * Reads optional navigation identity (`getClaims()`) paired with live-DB `user_roles` and
+ * `profiles.full_name`, memoized per RSC render via `React.cache()`.
  */
-export async function getOptionalNavigationSession(): Promise<NavigationSessionSummary | null> {
-  try {
-    const supabase = await createServerSupabaseClient();
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
-    if (error || !user) {
+export const getOptionalNavigationSession = cache(
+  async (): Promise<NavigationSessionSummary | null> => {
+    try {
+      const session = await getOptionalClaimsAndClient();
+      if (!session) {
+        return null;
+      }
+
+      const { supabase, claims } = session;
+      const [rolesResult, profileResult] = await Promise.all([
+        supabase
+          .from("user_roles")
+          .select("role")
+          .eq("profile_id", claims.userId)
+          .is("revoked_at", null),
+        supabase.from("profiles").select("full_name").eq("id", claims.userId).maybeSingle(),
+      ]);
+
+      const roles = (rolesResult.data ?? []).map((row) => row.role);
+      const dbFullName = normalizeDisplayName(profileResult.data?.full_name);
+      // Display-only fallback when profile row is empty or still provisioning; roles remain DB-only.
+      const resolvedFullName =
+        dbFullName.length > 0 ? dbFullName : resolveOAuthDisplayName(claims.userMetadata);
+
+      return {
+        userId: claims.userId,
+        email: claims.email,
+        fullName: resolvedFullName.length > 0 ? resolvedFullName : null,
+        roles,
+      };
+    } catch {
       return null;
     }
-
-    const [rolesResult, profileResult] = await Promise.all([
-      supabase.from("user_roles").select("role").eq("profile_id", user.id).is("revoked_at", null),
-      supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
-    ]);
-
-    const roles = (rolesResult.data ?? []).map((row) => row.role);
-    const dbFullName = normalizeDisplayName(profileResult.data?.full_name);
-    // Display-only fallback when profile row is empty or still provisioning; roles remain DB-only.
-    const resolvedFullName =
-      dbFullName.length > 0 ? dbFullName : resolveOAuthDisplayName(user.user_metadata);
-
-    return {
-      userId: user.id,
-      email: user.email ?? null,
-      fullName: resolvedFullName.length > 0 ? resolvedFullName : null,
-      roles,
-    };
-  } catch {
-    return null;
   }
-}
+);
 
 /**
- * Enforces an authenticated SSR session on protected customer pages, redirecting cleanly
- * to `routes.auth.login?next=...` using open-redirect sanitization when unauthenticated.
+ * Enforces an authenticated SSR session via live `auth.getUser()` on protected routes, redirecting
+ * cleanly to `routes.auth.login?next=...` using open-redirect sanitization when unauthenticated.
  */
 export async function requireAuthenticatedUser(loginNextPath: string): Promise<SessionUserSummary> {
-  const user = await getOptionalSessionUser();
+  const user = await getVerifiedRequestUser();
   if (!user) {
     const safeNext = sanitizeRedirectPath(loginNextPath, routes.public.home);
     redirect(`${routes.auth.login}?next=${encodeURIComponent(safeNext)}`);
