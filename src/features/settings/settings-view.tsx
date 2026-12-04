@@ -2,13 +2,15 @@
 // Modular authenticated /settings dashboard consolidating Push, Notification Prefs, Dining/MFA, and DPDP tools.
 "use client";
 
-import { ChefHat, Lock, MapPin, Save, SlidersHorizontal, Sprout } from "lucide-react";
+import { ChefHat, Lock, MapPin, Save, SlidersHorizontal, Sprout, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { Badge, Button, Card, CardContent, CardHeader, Switch, toast } from "@/components/ui";
+import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { DpdpPrivacyCard } from "@/features/settings/dpdp-privacy-card";
+import { PREFERENCE_ROWS } from "@/features/settings/notification-preference-rows";
 import { PushOptInCard } from "@/features/settings/push-opt-in-card";
 import { setVegMode, useVegMode } from "@/lib/preferences/veg-mode";
 import { updateNotificationPreferencesAction } from "@/server/actions/settings.actions";
@@ -19,47 +21,6 @@ export interface SettingsViewProps {
   readonly snapshot: SettingsSnapshotView;
   readonly referralSlot?: React.ReactNode | undefined;
 }
-
-interface PreferenceRowDescriptor {
-  readonly key:
-    "inAppEnabled" | "emailEnabled" | "orderUpdates" | "subscriptionUpdates" | "marketingOptIn";
-  readonly id: string;
-  readonly label: string;
-  readonly description: string;
-}
-
-const PREFERENCE_ROWS: readonly PreferenceRowDescriptor[] = [
-  {
-    key: "inAppEnabled",
-    id: "pref-in-app",
-    label: "In-App Bell Alerts",
-    description: "Real-time notifications inside your header inbox and order trackers.",
-  },
-  {
-    key: "emailEnabled",
-    id: "pref-email",
-    label: "Email Notifications",
-    description: "Order confirmations, UPI verification receipts, and refund updates via email.",
-  },
-  {
-    key: "orderUpdates",
-    id: "pref-orders",
-    label: "Order Updates",
-    description: "Live kitchen acceptance, cooking start, dispatch, and delivery alerts.",
-  },
-  {
-    key: "subscriptionUpdates",
-    id: "pref-subs",
-    label: "Daily Tiffin Updates",
-    description: "Meal schedule activations, skip rollovers, and admin review status.",
-  },
-  {
-    key: "marketingOptIn",
-    id: "pref-marketing",
-    label: "Offers & Announcements (Marketing Opt-In)",
-    description: "Occasional neighborhood menu launches and locality announcements.",
-  },
-];
 
 /** Renders `/settings` with a single `<h1>`, Push opt-in, channel preferences, referrals, MFA, and DPDP tools. */
 export function SettingsView({ snapshot, referralSlot }: SettingsViewProps) {
@@ -199,6 +160,21 @@ export function SettingsView({ snapshot, referralSlot }: SettingsViewProps) {
                 <Link href={routes.auth.mfaChallenge}>Manage MFA</Link>
               </Button>
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div>
+              <p className="text-text-primary flex items-center gap-1.5 text-sm font-medium">
+                <Wallet aria-hidden="true" className="text-primary size-4" />
+                <span>Wallet &amp; Credits Passbook</span>
+              </p>
+              <p className="text-text-secondary text-xs">
+                View your non-expiring refund credits and promotional {brandConfig.name} Credits.
+              </p>
+            </div>
+            <Button asChild variant="outline" size="md" className="min-h-[44px]">
+              <Link href={routes.customer.wallet}>Open Wallet</Link>
+            </Button>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 py-3">

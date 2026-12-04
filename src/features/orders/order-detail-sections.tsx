@@ -2,7 +2,9 @@
 // Focused presentational sections for itemized dishes, pricing totals, delivery snapshot, and refunds.
 import { MoneyDisplay } from "@/components/patterns";
 import { Card, CardContent, CardHeader, CardTitle, StatusIndicator } from "@/components/ui";
+import { brandConfig } from "@/config/brand";
 import { formatIstDateTime } from "@/lib/utils/ist-format";
+import { formatInrFromPaise } from "@/lib/utils/money";
 
 import type { StatusIndicatorProps } from "@/components/ui";
 import type { ManualRefundStatus } from "@/lib/domain/state-machines";
@@ -33,6 +35,7 @@ export interface OrderBreakdownProps {
   readonly discountPaise: number;
   readonly taxPaise: number;
   readonly grandTotalPaise: number;
+  readonly walletAppliedPaise?: number | undefined;
 }
 
 const REFUND_TONE: Record<ManualRefundStatus, NonNullable<StatusIndicatorProps["tone"]>> = {
@@ -53,7 +56,9 @@ export function OrderBreakdownCard({
   discountPaise,
   taxPaise,
   grandTotalPaise,
+  walletAppliedPaise = 0,
 }: OrderBreakdownProps) {
+  const netPayablePaise = Math.max(0, grandTotalPaise - walletAppliedPaise);
   return (
     <Card>
       <CardHeader>
@@ -104,6 +109,18 @@ export function OrderBreakdownCard({
             <span className="text-text-primary font-semibold">Grand total</span>
             <MoneyDisplay amountPaise={grandTotalPaise} size="lg" />
           </div>
+          {walletAppliedPaise > 0 ? (
+            <>
+              <div className="text-success flex justify-between font-medium">
+                <span>Paid via {brandConfig.name} Credits</span>
+                <span className="tabular-nums">−{formatInrFromPaise(walletAppliedPaise)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-text-primary font-semibold">Net UPI / Gateway total</span>
+                <MoneyDisplay amountPaise={netPayablePaise} size="md" />
+              </div>
+            </>
+          ) : null}
         </div>
       </CardContent>
     </Card>

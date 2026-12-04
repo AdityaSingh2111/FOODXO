@@ -94,7 +94,9 @@ export async function routeSlaTimeoutRefund(
   order: OverduePlacedOrderRow
 ): Promise<"razorpay" | "manual_upi" | "skipped"> {
   const ctx = await getRefundTargetContext(svc, { targetType: "order", targetId: order.id });
-  if (!ctx) return "skipped";
+  if (!ctx || ctx.payment.payment_method === "wallet_credits" || ctx.payment.amount_paise <= 0) {
+    return "skipped";
+  }
 
   const hasNonRejectedRefund = ctx.existingRefunds.some((r) => r.status !== "rejected");
   if (hasNonRejectedRefund) return "skipped";

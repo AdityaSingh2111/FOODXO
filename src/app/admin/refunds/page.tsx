@@ -2,11 +2,13 @@
 // Non-indexed AAL2 Admin refund queue (Razorpay & Manual UPI) and subscription cancellation calculator.
 import { SsrLoadFallback } from "@/components/patterns";
 import { routes } from "@/config/routes";
+import { AdminGoodwillCreditCard } from "@/features/admin/admin-goodwill-credit-card";
 import { ManualRefundQueue } from "@/features/admin/manual-refund-queue";
 import { SubscriptionRefundCalculator } from "@/features/admin/subscription-refund-calculator";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { loadProtectedSsr } from "@/server/auth/safe-ssr-load";
 import { listAdminCancellableSubscriptions } from "@/server/domains/operations/admin-ops.service";
+import { getWalletRuntimeFlags } from "@/server/domains/operations/operations.service";
 import { listAdminUnifiedRefundQueue } from "@/server/domains/payments/razorpay-refund.service";
 
 import type { Metadata } from "next";
@@ -22,7 +24,17 @@ export const metadata: Metadata = buildPageMetadata({
 /** Admin unified refund queue & pro-rata subscription cancellation calculator (`/admin/refunds`). */
 export default async function AdminRefundsQueuePage() {
   const result = await loadProtectedSsr(
-    () => Promise.all([listAdminUnifiedRefundQueue(), listAdminCancellableSubscriptions()]),
+    () =>
+      Promise.all([
+        listAdminUnifiedRefundQueue(),
+        listAdminCancellableSubscriptions(),
+        getWalletRuntimeFlags().catch(() => ({
+          walletEnabled: true,
+          promoExpiryDays: 180,
+          maxGoodwillCreditPaise: 200_000,
+          referralRewardToWallet: true,
+        })),
+      ]),
     {
       context: "admin.refunds",
       loginNextPath: routes.admin.refunds,
@@ -42,7 +54,7 @@ export default async function AdminRefundsQueuePage() {
     );
   }
 
-  const [queue, subscriptions] = result.data;
+  const [queue, subscriptions, walletFlags] = result.data;
 
   return (
     <div className="space-y-8">
@@ -71,6 +83,13 @@ export default async function AdminRefundsQueuePage() {
       />
 
       <SubscriptionRefundCalculator initialSubscriptions={subscriptions} />
+
+      {walletFlags.walletEnabled ? (
+        <AdminGoodwillCreditCard
+          maxGoodwillCreditPaise={walletFlags.maxGoodwillCreditPaise}
+          promoExpiryDays={walletFlags.promoExpiryDays}
+        />
+      ) : null}
     </div>
   );
 }

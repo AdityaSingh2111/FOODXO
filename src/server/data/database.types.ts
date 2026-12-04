@@ -1610,6 +1610,9 @@ export type Database = {
           status: Database["public"]["Enums"]["order_status"];
           subtotal_paise: number;
           updated_at: string;
+          wallet_applied_paise: number;
+          wallet_promo_applied_paise: number;
+          wallet_refund_applied_paise: number;
         };
         ComputedFields: never;
         Insert: {
@@ -1642,6 +1645,9 @@ export type Database = {
           status?: Database["public"]["Enums"]["order_status"];
           subtotal_paise: number;
           updated_at?: string;
+          wallet_applied_paise?: number;
+          wallet_promo_applied_paise?: number;
+          wallet_refund_applied_paise?: number;
         };
         Update: {
           accepted_at?: string | null;
@@ -1673,6 +1679,9 @@ export type Database = {
           status?: Database["public"]["Enums"]["order_status"];
           subtotal_paise?: number;
           updated_at?: string;
+          wallet_applied_paise?: number;
+          wallet_promo_applied_paise?: number;
+          wallet_refund_applied_paise?: number;
         };
         Relationships: [
           {
@@ -2037,6 +2046,7 @@ export type Database = {
           provider_refund_status: string | null;
           reason_code: string;
           reason_note: string;
+          refund_destination: string;
           requested_by: string;
           status: Database["public"]["Enums"]["manual_refund_status"];
           subscription_id: string | null;
@@ -2061,6 +2071,7 @@ export type Database = {
           provider_refund_status?: string | null;
           reason_code: string;
           reason_note: string;
+          refund_destination?: string;
           requested_by: string;
           status?: Database["public"]["Enums"]["manual_refund_status"];
           subscription_id?: string | null;
@@ -2084,6 +2095,7 @@ export type Database = {
           provider_refund_status?: string | null;
           reason_code?: string;
           reason_note?: string;
+          refund_destination?: string;
           requested_by?: string;
           status?: Database["public"]["Enums"]["manual_refund_status"];
           subscription_id?: string | null;
@@ -2799,6 +2811,89 @@ export type Database = {
         };
         Relationships: [];
       };
+      wallet_accounts: {
+        Row: {
+          created_at: string;
+          promo_balance_paise: number;
+          refund_balance_paise: number;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          promo_balance_paise?: number;
+          refund_balance_paise?: number;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          promo_balance_paise?: number;
+          refund_balance_paise?: number;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      wallet_transactions: {
+        Row: {
+          amount_paise: number;
+          balance_after_paise: number;
+          bucket: string;
+          created_at: string;
+          created_by: string | null;
+          description: string;
+          direction: string;
+          expires_at: string | null;
+          id: string;
+          idempotency_key: string;
+          order_id: string | null;
+          refund_id: string | null;
+          remaining_paise: number;
+          source_type: string;
+          subscription_id: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_paise: number;
+          balance_after_paise: number;
+          bucket: string;
+          created_at?: string;
+          created_by?: string | null;
+          description: string;
+          direction: string;
+          expires_at?: string | null;
+          id?: string;
+          idempotency_key: string;
+          order_id?: string | null;
+          refund_id?: string | null;
+          remaining_paise?: number;
+          source_type: string;
+          subscription_id?: string | null;
+          user_id: string;
+        };
+        Update: {
+          amount_paise?: number;
+          balance_after_paise?: number;
+          bucket?: string;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string;
+          direction?: string;
+          expires_at?: string | null;
+          id?: string;
+          idempotency_key?: string;
+          order_id?: string | null;
+          refund_id?: string | null;
+          remaining_paise?: number;
+          source_type?: string;
+          subscription_id?: string | null;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       geography_columns: {
@@ -3177,7 +3272,32 @@ export type Database = {
         };
         Returns: Json;
       };
+      rpc_apply_wallet_to_order: {
+        Args: { p_order_id: string; p_requested_paise?: number; p_user_id: string };
+        Returns: Json;
+      };
+      rpc_credit_wallet: {
+        Args: {
+          p_actor_id?: string;
+          p_amount_paise: number;
+          p_bucket: string;
+          p_description: string;
+          p_expires_at?: string;
+          p_idempotency_key: string;
+          p_order_id?: string;
+          p_refund_id?: string;
+          p_source_type: string;
+          p_subscription_id?: string;
+          p_user_id: string;
+        };
+        Returns: Json;
+      };
       rpc_expire_unpaid_orders: { Args: { p_batch_limit?: number }; Returns: Json };
+      rpc_expire_wallet_promo_credits: { Args: { p_batch_limit?: number }; Returns: Json };
+      rpc_issue_instant_wallet_refund: {
+        Args: { p_actor_id: string; p_refund_id: string };
+        Returns: Json;
+      };
       rpc_manage_manual_refund: {
         Args: {
           p_action: string;
@@ -3193,6 +3313,7 @@ export type Database = {
         Returns: Json;
       };
       rpc_release_order_promo: { Args: { p_order_id: string }; Returns: boolean };
+      rpc_release_order_wallet: { Args: { p_order_id: string }; Returns: Json };
       rpc_reserve_and_create_order: {
         Args: {
           p_address_id: string;
@@ -3679,7 +3800,9 @@ export type Database = {
         | "PLATFORM_COMMISSION_REVENUE"
         | "DELIVERY_FEE_REVENUE"
         | "GATEWAY_FEE_EXPENSE"
-        | "PLATFORM_ABSORPTION_EXPENSE";
+        | "PLATFORM_ABSORPTION_EXPENSE"
+        | "CUSTOMER_WALLET_LIABILITY"
+        | "WALLET_PROMO_EXPENSE";
       manual_refund_status: "requested" | "approved" | "processed" | "rejected";
       manual_upi_status:
         "initiated" | "submitted" | "under_review" | "verified" | "rejected" | "expired";
@@ -3831,6 +3954,8 @@ export const Constants = {
         "DELIVERY_FEE_REVENUE",
         "GATEWAY_FEE_EXPENSE",
         "PLATFORM_ABSORPTION_EXPENSE",
+        "CUSTOMER_WALLET_LIABILITY",
+        "WALLET_PROMO_EXPENSE",
       ],
       manual_refund_status: ["requested", "approved", "processed", "rejected"],
       manual_upi_status: [

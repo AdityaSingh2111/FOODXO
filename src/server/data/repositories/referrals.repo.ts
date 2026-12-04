@@ -146,7 +146,7 @@ export async function markReferralRewardedRepo(
   input: {
     readonly referralId: string;
     readonly qualifyingOrderId: string;
-    readonly rewardPromoId: string;
+    readonly rewardPromoId?: string | null | undefined;
   }
 ): Promise<Tables<"referrals"> | null> {
   const { data, error } = await serviceClient
@@ -154,7 +154,7 @@ export async function markReferralRewardedRepo(
     .update({
       status: "rewarded",
       qualifying_order_id: input.qualifyingOrderId,
-      reward_promo_id: input.rewardPromoId,
+      reward_promo_id: input.rewardPromoId ?? null,
       rewarded_at: new Date().toISOString(),
     })
     .eq("id", input.referralId)

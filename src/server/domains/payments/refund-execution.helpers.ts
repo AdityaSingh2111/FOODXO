@@ -21,7 +21,7 @@ export interface RefundOutcomeSummary {
   readonly refundId: string;
   readonly targetType: "order" | "subscription";
   readonly targetId: string;
-  readonly rail: "razorpay" | "manual_upi";
+  readonly rail: "razorpay" | "manual_upi" | "wallet_credits";
   readonly status: Tables<"refunds">["status"];
   readonly providerRefundId: string | null;
   readonly providerRefundStatus: string | null;

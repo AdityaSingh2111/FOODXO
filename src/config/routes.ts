@@ -39,6 +39,7 @@ export const routes = {
     notifications: "/notifications",
     orders: "/orders",
     settings: "/settings",
+    wallet: "/wallet",
     orderDetail: (orderId: string): string => `/orders/${safeSegment(orderId)}`,
     orderInvoice: (orderId: string): string => `/orders/${safeSegment(orderId)}/invoice`,
     subscriptions: "/subscriptions",

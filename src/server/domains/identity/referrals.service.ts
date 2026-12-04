@@ -26,6 +26,7 @@ import {
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
+import { rewardReferrerViaWallet } from "@/server/domains/identity/referrals-wallet-helper";
 import { tryDispatchNotification } from "@/server/domains/notifications/notification-bus.service";
 import { getGrowthRuntimeFlags } from "@/server/domains/operations/operations.service";
 import { enforceActionRateLimit } from "@/server/security/rate-limit";
@@ -154,6 +155,20 @@ export async function qualifyAndRewardReferralForOrder(
     const referral = await getReferralByRefereeRepo(svc, order.customer_id);
     if (!referral || referral.status !== "pending") {
       return { rewarded: false };
+    }
+
+    if (growthFlags.referralRewardToWallet === true) {
+      const credited = await rewardReferrerViaWallet({
+        svc,
+        referralId: referral.id,
+        referrerId: referral.referrer_id,
+        refereeId: referral.referee_id,
+        orderId: order.id,
+        orderNumber: order.order_number,
+        rewardPaise: growthFlags.referralRewardPaise,
+        promoExpiryDays: growthFlags.walletPromoExpiryDays ?? 180,
+      });
+      return { rewarded: credited };
     }
 
     const rewardCode = generateRandomCode("RWD", 8);

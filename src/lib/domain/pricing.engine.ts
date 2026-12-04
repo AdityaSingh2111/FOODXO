@@ -3,6 +3,7 @@
 // Computes customer grand total, delivery fee waivers, commission, parameterized taxes, and kitchen net.
 import { err, ok } from "@/lib/errors/app-error";
 
+import type { WalletCheckoutSplit } from "@/lib/domain/wallet.types";
 import type { AppResult } from "@/lib/errors/app-error";
 
 const BPS_DENOMINATOR = 10_000;
@@ -141,4 +142,42 @@ export function calculateOrderPricing(input: OrderPricingInput): AppResult<Order
     platformFeePaise,
     kitchenNetPaise,
   });
+}
+
+/**
+ * Pure FIFO checkout tender split: consumes expiring promo credits first, then non-expiring
+ * refund credits, leaving `netPayablePaise` for UPI / Razorpay without altering GST totals.
+ */
+export function calculateWalletCheckoutSplit(input: {
+  readonly grandTotalPaise: number;
+  readonly promoBalancePaise: number;
+  readonly refundBalancePaise: number;
+  readonly useCredits: boolean;
+}): WalletCheckoutSplit {
+  const safeGrandTotal = Math.max(0, Math.trunc(input.grandTotalPaise));
+  if (!input.useCredits || safeGrandTotal <= 0) {
+    return {
+      walletAppliedPaise: 0,
+      walletPromoAppliedPaise: 0,
+      walletRefundAppliedPaise: 0,
+      netPayablePaise: safeGrandTotal,
+      coversFullOrder: false,
+    };
+  }
+
+  const safePromo = Math.max(0, Math.trunc(input.promoBalancePaise));
+  const safeRefund = Math.max(0, Math.trunc(input.refundBalancePaise));
+  const walletPromoAppliedPaise = Math.min(safeGrandTotal, safePromo);
+  const remainingNeed = safeGrandTotal - walletPromoAppliedPaise;
+  const walletRefundAppliedPaise = Math.min(remainingNeed, safeRefund);
+  const walletAppliedPaise = walletPromoAppliedPaise + walletRefundAppliedPaise;
+  const netPayablePaise = Math.max(0, safeGrandTotal - walletAppliedPaise);
+
+  return {
+    walletAppliedPaise,
+    walletPromoAppliedPaise,
+    walletRefundAppliedPaise,
+    netPayablePaise,
+    coversFullOrder: walletAppliedPaise > 0 && netPayablePaise === 0,
+  };
 }

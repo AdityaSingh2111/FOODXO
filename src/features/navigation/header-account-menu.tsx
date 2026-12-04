@@ -15,6 +15,7 @@ import {
   Settings,
   ShieldCheck,
   User,
+  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
@@ -157,6 +158,7 @@ export function HeaderAccountMenu({
             {[
               { href: routes.customer.orders, label: "Your orders", icon: Receipt },
               { href: routes.customer.subscriptions, label: "My Tiffins", icon: CalendarDays },
+              { href: routes.customer.wallet, label: "Wallet & Credits", icon: Wallet },
               { href: routes.customer.addresses, label: "Saved addresses", icon: MapPin },
               { href: routes.customer.notifications, label: "Notifications", icon: Bell },
               { href: routes.customer.settings, label: "Settings", icon: Settings },

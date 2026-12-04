@@ -23,12 +23,12 @@ import {
   listActiveKitchensByLocality,
 } from "@/server/domains/kitchens/kitchens.service";
 import { assertKitchenNotOnVacationDate } from "@/server/domains/kitchens/vacations.service";
-import { tryDispatchNotification } from "@/server/domains/notifications/notification-bus.service";
 import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
 import {
   applyCheckoutPromoAndClearDraft,
   precheckCheckoutPromoIfPresent,
 } from "@/server/orchestrators/checkout-promo-helper";
+import { finalizeCheckoutWalletAndNotifications } from "@/server/orchestrators/checkout-wallet-helper";
 import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
 import type { OrderPricingBreakdown } from "@/lib/domain/pricing.engine";
@@ -49,12 +49,16 @@ export const placeManualUpiOrderSchema = z.object({
     .min(1, "Order must include at least one scheduled item."),
   idempotencyKey: idempotencyKeySchema,
   promoCode: promoCodeStringSchema.optional(),
+  useWalletCredits: z.boolean().optional(),
 });
 
 export type PlaceManualUpiOrderInput = z.infer<typeof placeManualUpiOrderSchema>;
 
 export type PlaceManualUpiOrderResult = ReserveAndCreateOrderResult & {
   readonly pricingPreview: OrderPricingBreakdown;
+  readonly walletAppliedPaise?: number | undefined;
+  readonly netPayablePaise?: number | undefined;
+  readonly orderPlacedImmediately?: boolean | undefined;
 };
 
 /**
@@ -216,26 +220,22 @@ async function executePlaceManualUpiOrder(
     address,
   });
 
-  if (!created.idempotent_replay) {
-    await tryDispatchNotification({
-      userId: actorUserId,
-      category: "order",
-      title: `Order placed — ${created.order_number}`,
-      body: `Your order ${created.order_number} from ${kitchen.display_name} is reserved. Complete UPI payment before expiry.`,
-      actionUrl: `/orders/${created.order_id}/payment`,
-      dedupeKey: `order:${created.order_id}:placed`,
-      metadata: {
-        order_id: created.order_id,
-        order_number: created.order_number,
-        amount_paise: created.grand_total_paise,
-      },
-      sendEmail: true,
-      emailTemplateKey: "order_placed",
-    });
-  }
+  const walletOutcome = await finalizeCheckoutWalletAndNotifications({
+    orderId: created.order_id,
+    orderNumber: created.order_number,
+    kitchenId: kitchen.id,
+    kitchenDisplayName: kitchen.display_name,
+    actorUserId,
+    grandTotalPaise: created.grand_total_paise,
+    useWalletCredits: parsed.useWalletCredits,
+    idempotentReplay: created.idempotent_replay,
+  });
 
   return {
     ...created,
     pricingPreview,
+    walletAppliedPaise: walletOutcome.walletAppliedPaise,
+    netPayablePaise: walletOutcome.netPayablePaise,
+    orderPlacedImmediately: walletOutcome.orderPlacedImmediately,
   };
 }

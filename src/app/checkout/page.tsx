@@ -22,6 +22,7 @@ import { getApprovedKitchenById } from "@/server/domains/kitchens/kitchens.servi
 import { listCachedActiveLocalities } from "@/server/domains/localities/localities.service";
 import { getCheckoutRuntimeSnapshot } from "@/server/domains/operations/operations.service";
 import { resolvePaymentGatewayAvailability } from "@/server/domains/payments/razorpay-checkout.service";
+import { getOptionalCheckoutWalletBalance } from "@/server/domains/payments/wallet.service";
 
 import type { Metadata } from "next";
 
@@ -57,7 +58,7 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
       ? `${routes.customer.checkout}?${queryParts.toString()}`
       : routes.customer.checkout;
 
-  await requireAuthenticatedUser(currentUrl);
+  const sessionUser = await requireAuthenticatedUser(currentUrl);
 
   const parsedScheduleId = uuidSchema.safeParse(scheduleIdRaw);
   const parsedKitchenId = uuidSchema.safeParse(kitchenIdRaw);
@@ -90,6 +91,7 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
           effectiveConfig: runtimeFallbackDefaults,
           paymentFlags: { razorpayEnabled: true, manualUpiFallbackEnabled: true },
         })),
+        getOptionalCheckoutWalletBalance(sessionUser.userId).catch(() => null),
       ]),
     {
       context: "checkout.deps",
@@ -115,7 +117,7 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
     );
   }
 
-  const [schedule, optimisticKitchen, addressesRaw, localitiesRaw, runtimeSnapshot] =
+  const [schedule, optimisticKitchen, addressesRaw, localitiesRaw, runtimeSnapshot, walletBalance] =
     checkoutLoadResult.data;
   const kitchen = !schedule
     ? null
@@ -218,6 +220,7 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
           razorpayAvailable: gateway.razorpayAvailable,
           manualUpiAvailable: gateway.manualUpiAvailable,
         }}
+        walletBalance={walletBalance}
       />
     </AuthenticatedMarketplaceShell>
   );

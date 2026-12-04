@@ -214,3 +214,14 @@ export type {
   SaveCartDraftInput,
   SubmitKitchenReviewInput,
 } from "./growth.schema";
+
+export {
+  WALLET_FILTER_TABS,
+  issueGoodwillCreditSchema,
+  walletPassbookFilterSchema,
+} from "./wallet.schema";
+export type {
+  IssueGoodwillCreditInput,
+  WalletFilterTab,
+  WalletPassbookFilterInput,
+} from "./wallet.schema";

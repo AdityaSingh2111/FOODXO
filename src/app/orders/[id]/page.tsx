@@ -112,9 +112,8 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
   const reservedRefundPaise = refunds
     .filter((entry) => entry.status !== "rejected")
     .reduce((sum, entry) => sum + entry.amount_paise, 0);
-  const remainingRefundablePaise = payment
-    ? Math.max(0, payment.amount_paise - reservedRefundPaise)
-    : 0;
+  const maxRefundablePaise = payment ? payment.amount_paise + (order.wallet_applied_paise ?? 0) : 0;
+  const remainingRefundablePaise = Math.max(0, maxRefundablePaise - reservedRefundPaise);
 
   const canReorder =
     (order.status === "delivered" ||
@@ -147,6 +146,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
         discountPaise={order.discount_paise}
         taxPaise={order.food_tax_paise + order.delivery_tax_paise}
         grandTotalPaise={order.grand_total_paise}
+        walletAppliedPaise={order.wallet_applied_paise}
         deliveryAddressSnapshot={order.delivery_address_snapshot}
         kitchen={kitchen ? { slug: kitchen.slug, displayName: kitchen.display_name } : null}
         payment={

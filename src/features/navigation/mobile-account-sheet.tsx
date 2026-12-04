@@ -14,6 +14,7 @@ import {
   Receipt,
   Settings,
   ShieldCheck,
+  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -53,6 +54,7 @@ export interface MobileAccountSheetProps {
 const SIGNED_IN_LINKS = [
   { label: "Your orders", href: routes.customer.orders, icon: Receipt },
   { label: "My Tiffins", href: routes.customer.subscriptions, icon: CalendarDays },
+  { label: "Wallet & Credits", href: routes.customer.wallet, icon: Wallet },
   { label: "Notifications", href: routes.customer.notifications, icon: Bell },
   { label: "Saved addresses", href: routes.customer.addresses, icon: MapPin },
   { label: "Settings", href: routes.customer.settings, icon: Settings },

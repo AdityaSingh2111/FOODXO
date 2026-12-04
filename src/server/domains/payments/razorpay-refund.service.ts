@@ -2,7 +2,6 @@
 // AAL2-gated unified refund execution service for Razorpay API refunds, Manual UPI, and clawbacks.
 import "server-only";
 
-import { evaluateRefundCapacity } from "@/lib/domain/policy.engine";
 import { AppError } from "@/lib/errors/app-error";
 import { adminExecuteRefundSchema } from "@/lib/validation";
 import { authorize } from "@/server/auth/authorize";
@@ -23,6 +22,10 @@ import {
   recordClawbackIfSettled,
   type RefundOutcomeSummary,
 } from "@/server/domains/payments/refund-execution.helpers";
+import {
+  assertRefundExecutionCapacity,
+  executeInstantWalletRefundBranch,
+} from "@/server/domains/payments/wallet-refund.helper";
 import { createRazorpayRefund } from "@/server/integrations/payments/razorpay.adapter";
 import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
@@ -75,15 +78,21 @@ export async function executeAdminRefund(
   }
 
   const amountPaise = existingRow?.amount_paise ?? parsed.amountPaise ?? 0;
-  const capacity = evaluateRefundCapacity(
-    ctx.payment.amount_paise,
-    ctx.existingRefunds
-      .filter((r) => r.id !== existingRow?.id)
-      .map((r) => ({ status: r.status, amountPaise: r.amount_paise })),
-    amountPaise
-  );
-  if (!capacity.ok) {
-    throw new AppError(capacity.error.code, capacity.error.message, capacity.error.details);
+  const destination = parsed.destination ?? "original_source";
+  assertRefundExecutionCapacity({ ctx, existingRow, amountPaise, destination });
+
+  if (destination === "wallet_credits") {
+    return executeInstantWalletRefundBranch({
+      svc,
+      ctx,
+      existingRow,
+      amountPaise,
+      adminId: actor.userId,
+      reasonCode: parsed.reasonCode,
+      reasonNote: parsed.reasonNote,
+      adminNotes: parsed.adminNotes,
+      idempotencyKey: parsed.idempotencyKey,
+    });
   }
 
   const isRazorpayRail =

@@ -79,7 +79,7 @@ export function ManualRefundQueue({ initialRefunds }: ManualRefundQueueProps) {
       return;
     }
 
-    if (action === "razorpay") {
+    if (action === "razorpay" || action === "wallet") {
       setReviewError(null);
       setIsSubmitting(true);
       try {
@@ -87,6 +87,7 @@ export function ManualRefundQueue({ initialRefunds }: ManualRefundQueueProps) {
           refundId: item.id,
           targetType: item.targetType ?? "order",
           targetId: item.orderId,
+          ...(action === "wallet" ? { destination: "wallet_credits" as const } : {}),
           adminNotes: reviewNote.trim() || undefined,
         });
         if (!res.ok) {
@@ -112,12 +113,18 @@ export function ManualRefundQueue({ initialRefunds }: ManualRefundQueueProps) {
           );
         }
         toast.success(
-          `Razorpay refund ${res.data.providerRefundId ?? ""} ${res.data.status} for ${item.orderNumber}.`
+          action === "wallet"
+            ? `Credited wallet refund for ${item.orderNumber}.`
+            : `Razorpay refund ${res.data.providerRefundId ?? ""} ${res.data.status} for ${item.orderNumber}.`
         );
         setReviewTarget(null);
         router.refresh();
       } catch {
-        setReviewError("Unable to execute Razorpay refund right now.");
+        setReviewError(
+          action === "wallet"
+            ? "Unable to issue wallet refund right now."
+            : "Unable to execute Razorpay refund right now."
+        );
       } finally {
         setIsSubmitting(false);
       }
@@ -180,6 +187,7 @@ export function ManualRefundQueue({ initialRefunds }: ManualRefundQueueProps) {
                 onReject={() => openReview(refund, "reject")}
                 onProcess={() => setProcessTarget(refund)}
                 onIssueRazorpay={() => openReview(refund, "razorpay")}
+                onIssueWalletRefund={() => openReview(refund, "wallet")}
               />
             ))}
           </div>

@@ -5,8 +5,10 @@
 import { AlertTriangle, Calculator } from "lucide-react";
 
 import { Button, Card, CardContent, CardHeader, CardTitle, Textarea } from "@/components/ui";
+import { brandConfig } from "@/config/brand";
 import { formatInrFromPaise } from "@/lib/utils/money";
 
+import type { RefundDestination } from "@/lib/domain/wallet.types";
 import type { ProRataRefundResult } from "@/lib/subscriptions/prorata-refund";
 
 export interface RefundBreakdownCardProps {
@@ -15,10 +17,12 @@ export interface RefundBreakdownCardProps {
   readonly hasSelectedSubscription: boolean;
   readonly subscriptionLabel: string | null;
   readonly adminNote: string;
+  readonly destination?: RefundDestination | undefined;
   readonly confirmOpen: boolean;
   readonly submitting: boolean;
   readonly errorMsg: string | null;
   readonly onAdminNoteChange: (val: string) => void;
+  readonly onDestinationChange?: ((dest: RefundDestination) => void) | undefined;
   readonly onRequestConfirm: () => void;
   readonly onCancelConfirm: () => void;
   readonly onExecuteCancel: () => void;
@@ -31,10 +35,12 @@ export function RefundBreakdownCard({
   hasSelectedSubscription,
   subscriptionLabel,
   adminNote,
+  destination = "original_source",
   confirmOpen,
   submitting,
   errorMsg,
   onAdminNoteChange,
+  onDestinationChange,
   onRequestConfirm,
   onCancelConfirm,
   onExecuteCancel,
@@ -91,6 +97,29 @@ export function RefundBreakdownCard({
 
         {!isManualMode && hasSelectedSubscription ? (
           <div className="border-border-subtle space-y-3 border-t pt-4">
+            {onDestinationChange ? (
+              <div className="space-y-1.5" role="group" aria-label="Refund destination">
+                <p className="text-text-primary text-xs font-medium">Refund destination</p>
+                <div className="flex flex-wrap gap-2">
+                  {(["original_source", "wallet_credits"] as const).map((dest) => (
+                    <Button
+                      key={dest}
+                      type="button"
+                      size="sm"
+                      variant={destination === dest ? "primary" : "outline"}
+                      aria-pressed={destination === dest}
+                      onClick={() => onDestinationChange(dest)}
+                      className="min-h-[44px]"
+                    >
+                      {dest === "wallet_credits"
+                        ? `Instant ${brandConfig.name} Credits (No Expiry)`
+                        : "Original Payment Source (UPI / Razorpay)"}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
             <div className="space-y-1.5">
               <label htmlFor="sub-cancel-note" className="text-text-primary text-sm font-medium">
                 Admin cancellation &amp; refund note
@@ -125,9 +154,19 @@ export function RefundBreakdownCard({
                 <p className="text-text-primary flex items-start gap-2 text-xs font-medium">
                   <AlertTriangle aria-hidden="true" className="text-error mt-0.5 size-4 shrink-0" />
                   <span>
-                    Confirm cancelling <strong>{subscriptionLabel}</strong> and recording{" "}
-                    <strong>{formatInrFromPaise(calculation.refundablePaise)}</strong> refundable
-                    via manual UPI? Scheduled upcoming meals will be cancelled immediately.
+                    Confirm cancelling <strong>{subscriptionLabel}</strong> and{" "}
+                    {destination === "wallet_credits" ? (
+                      <>
+                        crediting <strong>{formatInrFromPaise(calculation.refundablePaise)}</strong>{" "}
+                        instantly to customer&apos;s {brandConfig.name} Credits wallet
+                      </>
+                    ) : (
+                      <>
+                        recording <strong>{formatInrFromPaise(calculation.refundablePaise)}</strong>{" "}
+                        refundable to original payment source
+                      </>
+                    )}
+                    ? Scheduled upcoming meals will be cancelled immediately.
                   </span>
                 </p>
                 <div className="flex flex-wrap gap-2">

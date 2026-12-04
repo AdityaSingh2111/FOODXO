@@ -3,11 +3,12 @@
 "use client";
 
 import { ConfirmDialog, Textarea } from "@/components/ui";
+import { brandConfig } from "@/config/brand";
 import { formatInrFromPaise } from "@/lib/utils/money";
 
 import type { PendingManualRefundItemView } from "@/features/admin/manual-refund-card";
 
-export type RefundReviewAction = "approve" | "reject" | "razorpay";
+export type RefundReviewAction = "approve" | "reject" | "razorpay" | "wallet";
 
 export interface ManualRefundConfirmDialogProps {
   readonly target: {
@@ -33,26 +34,32 @@ export function ManualRefundConfirmDialog({
   onConfirm,
 }: ManualRefundConfirmDialogProps) {
   const title =
-    target?.action === "razorpay"
-      ? `Issue Razorpay refund for ${target.item.orderNumber}?`
-      : target?.action === "approve"
-        ? `Approve refund for ${target.item.orderNumber}?`
-        : `Reject refund for ${target?.item.orderNumber ?? ""}?`;
+    target?.action === "wallet"
+      ? `Issue instant ${brandConfig.name} Credits for ${target.item.orderNumber}?`
+      : target?.action === "razorpay"
+        ? `Issue Razorpay refund for ${target.item.orderNumber}?`
+        : target?.action === "approve"
+          ? `Approve refund for ${target.item.orderNumber}?`
+          : `Reject refund for ${target?.item.orderNumber ?? ""}?`;
 
   const description = target
-    ? target.action === "razorpay"
-      ? `Trigger instant Razorpay refund of ${formatInrFromPaise(target.item.amountPaise)} to customer source payment.`
-      : target.action === "approve"
-        ? `Approve ${formatInrFromPaise(target.item.amountPaise)} for subsequent manual bank disbursement.`
-        : "Reject this refund request and restore refundable balance capacity."
+    ? target.action === "wallet"
+      ? `Instantly credit ${formatInrFromPaise(target.item.amountPaise)} to the customer's non-expiring ${brandConfig.name} Credits wallet.`
+      : target.action === "razorpay"
+        ? `Trigger instant Razorpay refund of ${formatInrFromPaise(target.item.amountPaise)} to customer source payment.`
+        : target.action === "approve"
+          ? `Approve ${formatInrFromPaise(target.item.amountPaise)} for subsequent manual bank disbursement.`
+          : "Reject this refund request and restore refundable balance capacity."
     : undefined;
 
   const confirmLabel =
-    target?.action === "razorpay"
-      ? "Confirm Razorpay Refund"
-      : target?.action === "approve"
-        ? "Approve Refund"
-        : "Reject Refund";
+    target?.action === "wallet"
+      ? "Confirm Wallet Credit"
+      : target?.action === "razorpay"
+        ? "Confirm Razorpay Refund"
+        : target?.action === "approve"
+          ? "Approve Refund"
+          : "Reject Refund";
 
   return (
     <ConfirmDialog

@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 
 import { AppError } from "@/lib/errors/app-error";
 import { expireUnpaidOrders } from "@/server/domains/orders/orders.service";
+import { expireDueWalletPromoCredits } from "@/server/domains/payments/wallet.service";
 import { assertCronAuthorized } from "@/server/security/cron-auth";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,10 @@ async function handleExpireOrdersCron(request: Request): Promise<NextResponse> {
   const startedAt = Date.now();
   try {
     assertCronAuthorized(request);
-    const result = await expireUnpaidOrders();
+    const [result, walletExpiry] = await Promise.all([
+      expireUnpaidOrders(),
+      expireDueWalletPromoCredits(100).catch(() => ({ expiredCount: 0, expiredPaise: 0 })),
+    ]);
 
     return NextResponse.json(
       {
@@ -20,6 +24,8 @@ async function handleExpireOrdersCron(request: Request): Promise<NextResponse> {
         processed: result.expired_count,
         expiredCount: result.expired_count,
         expiredOrderIds: result.expired_order_ids,
+        expiredWalletCreditsCount: walletExpiry.expiredCount,
+        expiredWalletCreditsPaise: walletExpiry.expiredPaise,
         durationMs: Math.max(0, Date.now() - startedAt),
       },
       { status: 200, headers: { "Cache-Control": "no-store" } }

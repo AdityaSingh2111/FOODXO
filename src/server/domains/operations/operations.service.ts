@@ -170,6 +170,8 @@ export async function getGrowthRuntimeFlags(client?: TypedSupabaseClient): Promi
   readonly referralRewardPaise: number;
   readonly referralMinOrderPaise: number;
   readonly nudgesEnabled: boolean;
+  readonly referralRewardToWallet: boolean;
+  readonly walletPromoExpiryDays: number;
 }> {
   const db = client ?? (await createServerSupabaseClient());
   const rows = await getAllRuntimeConfigs(db).catch(() => getPublicRuntimeConfigs(db));
@@ -177,6 +179,28 @@ export async function getGrowthRuntimeFlags(client?: TypedSupabaseClient): Promi
     referralRewardPaise: readRuntimeIntConfig(rows, "growth.referralRewardPaise", 10_000),
     referralMinOrderPaise: readRuntimeIntConfig(rows, "growth.referralMinOrderPaise", 29_900),
     nudgesEnabled: readPublicBooleanConfig(rows, "growth.nudgesEnabled", true),
+    referralRewardToWallet: readPublicBooleanConfig(rows, "wallet.referralRewardToWallet", true),
+    walletPromoExpiryDays: readRuntimeIntConfig(rows, "wallet.promoExpiryDays", 180),
+  };
+}
+
+/** Reads Platform Credits Wallet feature, promo expiry, and AAL2 goodwill caps cleanly. */
+export async function getWalletRuntimeFlags(client?: TypedSupabaseClient): Promise<{
+  readonly walletEnabled: boolean;
+  readonly promoExpiryDays: number;
+  readonly maxGoodwillCreditPaise: number;
+  readonly referralRewardToWallet: boolean;
+}> {
+  const db = client ?? (await createServerSupabaseClient());
+  const rows = await getAllRuntimeConfigs(db).catch(() => getPublicRuntimeConfigs(db));
+  return {
+    walletEnabled: readPublicBooleanConfig(rows, "wallet.enabled", true),
+    promoExpiryDays: Math.max(1, readRuntimeIntConfig(rows, "wallet.promoExpiryDays", 180)),
+    maxGoodwillCreditPaise: Math.max(
+      1_000,
+      readRuntimeIntConfig(rows, "wallet.maxGoodwillCreditPaise", 200_000)
+    ),
+    referralRewardToWallet: readPublicBooleanConfig(rows, "wallet.referralRewardToWallet", true),
   };
 }
 

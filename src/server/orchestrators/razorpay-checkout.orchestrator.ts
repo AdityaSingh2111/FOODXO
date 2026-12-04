@@ -33,6 +33,20 @@ export async function initiateRazorpayOrderCheckout(
   await authorize({ client: db });
 
   const placed = await placeManualUpiOrder(input, db);
+  if (placed.orderPlacedImmediately) {
+    return {
+      settledByWallet: true,
+      paymentId: placed.payment_id,
+      targetType: "order",
+      targetId: placed.order_id,
+      referenceNumber: placed.order_number,
+      razorpayOrderId: "",
+      amountPaise: 0,
+      currency: "INR",
+      keyId: "",
+      prefill: { name: "Customer" },
+    };
+  }
   return createGatewayOrderForExistingOrder(placed.order_id, db);
 }
 

@@ -33,6 +33,7 @@ export interface PaymentGatewayAvailability {
 }
 
 export interface RazorpayLaunchPayload {
+  readonly settledByWallet?: boolean | undefined;
   readonly paymentId: string;
   readonly targetType: "order" | "subscription";
   readonly targetId: string;
@@ -109,11 +110,19 @@ export async function createGatewayOrderForExistingOrder(
     throw new AppError("CONFLICT", "Payment is already verified or pending UTR review.");
   }
 
+  const netPayablePaise = Math.max(0, order.grand_total_paise - (order.wallet_applied_paise ?? 0));
+  if (netPayablePaise <= 0) {
+    throw new AppError(
+      "INVALID_STATE_TRANSITION",
+      "This order is already fully settled by platform wallet credits."
+    );
+  }
+
   const razorpayOrderId =
     existingPayment.razorpay_order_id ??
     (
       await createRazorpayOrder({
-        amountPaise: order.grand_total_paise,
+        amountPaise: netPayablePaise,
         receipt: order.order_number,
         notes: { target_type: "order", target_id: order.id, reference: order.order_number },
       })
@@ -131,7 +140,7 @@ export async function createGatewayOrderForExistingOrder(
     targetId: order.id,
     referenceNumber: order.order_number,
     razorpayOrderId,
-    amountPaise: order.grand_total_paise,
+    amountPaise: netPayablePaise,
     currency: "INR",
     keyId: availability.keyId,
     prefill: {

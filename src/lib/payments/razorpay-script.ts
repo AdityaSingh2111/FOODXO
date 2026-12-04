@@ -13,6 +13,7 @@ export interface PaymentGatewayAvailability {
 }
 
 export interface RazorpayLaunchPayload {
+  readonly settledByWallet?: boolean | undefined;
   readonly paymentId: string;
   readonly targetType: "order" | "subscription";
   readonly targetId: string;

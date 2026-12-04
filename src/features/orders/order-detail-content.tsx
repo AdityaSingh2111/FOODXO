@@ -42,6 +42,7 @@ export interface OrderDetailContentProps {
   readonly discountPaise: number;
   readonly taxPaise: number;
   readonly grandTotalPaise: number;
+  readonly walletAppliedPaise?: number | undefined;
   readonly deliveryAddressSnapshot: unknown;
   readonly kitchen: { readonly slug: string; readonly displayName: string } | null;
   readonly payment: {
@@ -87,11 +88,11 @@ export function OrderDetailContent(props: OrderDetailContentProps) {
       discountPaise={props.discountPaise}
       taxPaise={props.taxPaise}
       grandTotalPaise={props.grandTotalPaise}
+      walletAppliedPaise={props.walletAppliedPaise}
     />
   );
 
   const addressCard = <DeliverySnapshotCard snapshot={props.deliveryAddressSnapshot} />;
-
   const actionsPanel = (
     <OrderActionsPanel
       orderId={props.orderId}

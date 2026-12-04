@@ -89,6 +89,7 @@ export async function cancelSubscriptionWithRefundAction(
     revalidatePath(routes.admin.payouts);
     revalidatePath(routes.customer.subscriptions);
     revalidatePath(routes.customer.subscriptionDetail(result.subscription_id));
+    revalidatePath(routes.customer.wallet);
     revalidatePath(routes.chef.prep);
     return result;
   });
@@ -104,6 +105,7 @@ export async function executeRazorpayRefundAction(
     revalidatePath(routes.admin.payouts);
     revalidatePath(routes.admin.dashboard);
     revalidatePath(routes.chef.payouts);
+    revalidatePath(routes.customer.wallet);
     if (result.targetType === "order") {
       revalidatePath(routes.customer.orderDetail(result.targetId));
     } else {

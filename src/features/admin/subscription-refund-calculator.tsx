@@ -19,6 +19,7 @@ import { RefundBreakdownCard } from "./refund-breakdown-card";
 import { RefundCalculatorInputs } from "./refund-calculator-inputs";
 
 import type { AdminCancellableSubscriptionView } from "./admin-ops.types";
+import type { RefundDestination } from "@/lib/domain/wallet.types";
 
 export interface SubscriptionRefundCalculatorProps {
   readonly initialSubscriptions: readonly AdminCancellableSubscriptionView[];
@@ -51,6 +52,7 @@ export function SubscriptionRefundCalculator({
   const [manualTotalCredits, setManualTotalCredits] = useState("7");
   const [manualConsumedMeals, setManualConsumedMeals] = useState("2");
   const [adminNote, setAdminNote] = useState("");
+  const [destination, setDestination] = useState<RefundDestination>("original_source");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -95,6 +97,7 @@ export function SubscriptionRefundCalculator({
       subscriptionId: activeSub.id,
       mode,
       singleMealRatePaise: parsedRatePaise,
+      ...(destination === "wallet_credits" ? { destination } : {}),
       note: adminNote,
     });
     if (!check.success) {
@@ -111,6 +114,7 @@ export function SubscriptionRefundCalculator({
       subscriptionId: activeSub.id,
       mode,
       singleMealRatePaise: parsedRatePaise,
+      ...(destination === "wallet_credits" ? { destination } : {}),
       note: adminNote,
     });
     if (!parsed.success) {
@@ -225,10 +229,12 @@ export function SubscriptionRefundCalculator({
             hasSelectedSubscription={Boolean(activeSub)}
             subscriptionLabel={activeSub?.subscriptionNumber ?? null}
             adminNote={adminNote}
+            destination={destination}
             confirmOpen={confirmOpen}
             submitting={submitting}
             errorMsg={errorMsg}
             onAdminNoteChange={setAdminNote}
+            onDestinationChange={setDestination}
             onRequestConfirm={handleRequestConfirm}
             onCancelConfirm={() => setConfirmOpen(false)}
             onExecuteCancel={() => void handleExecuteCancel()}

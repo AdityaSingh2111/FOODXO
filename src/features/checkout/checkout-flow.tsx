@@ -5,20 +5,17 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { toast } from "@/components/ui";
-import { routes } from "@/config/routes";
 import { CheckoutAddressSection } from "@/features/checkout/checkout-address-section";
 import { CheckoutHeaderBar } from "@/features/checkout/checkout-header-bar";
 import {
   applyCartItemDelta,
   clearCheckoutCartStorage,
   computeCheckoutPricingPreview,
-  runManualUpiOrderRequest,
-  runRazorpayOrderRequest,
 } from "@/features/checkout/checkout-helpers";
 import { CheckoutEmptyBagCard, CheckoutItemsCard } from "@/features/checkout/checkout-items-card";
 import { CheckoutPromoField } from "@/features/checkout/checkout-promo-field";
 import { CheckoutSummaryCard } from "@/features/checkout/checkout-summary-card";
+import { useCheckoutSubmit } from "@/features/checkout/use-checkout-submit";
 import { AddressFormModal } from "@/features/identity/address-form-modal";
 import { createIdempotencyKey } from "@/lib/utils/idempotency";
 
@@ -26,8 +23,6 @@ import type { SelectedCheckoutRail } from "@/features/checkout/checkout-method-s
 import type { CheckoutFlowProps } from "@/features/checkout/checkout-types";
 import type { AddressView } from "@/features/identity/address-form-modal";
 import type { PromoPreviewResult } from "@/lib/domain/growth.types";
-import type { AppResult } from "@/lib/errors/app-error";
-import type { RazorpayLaunchPayload } from "@/lib/payments/razorpay-script";
 
 export type { CheckoutFlowProps, CheckoutLineItemView } from "@/features/checkout/checkout-types";
 
@@ -40,6 +35,7 @@ export function CheckoutFlow({
   localities,
   pricingConfig,
   paymentAvailability = { razorpayAvailable: false, manualUpiAvailable: true },
+  walletBalance = null,
 }: CheckoutFlowProps) {
   const router = useRouter();
   const [addresses, setAddresses] = useState<readonly AddressView[]>(initialAddresses);
@@ -49,9 +45,8 @@ export function CheckoutFlow({
   );
   const [cartItems, setCartItems] = useState(items);
   const [addressModalOpen, setAddressModalOpen] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [isPlacing, setIsPlacing] = useState(false);
   const [appliedPromo, setAppliedPromo] = useState<PromoPreviewResult | null>(null);
+  const [useWalletCredits, setUseWalletCredits] = useState(false);
   const [selectedRail, setSelectedRail] = useState<SelectedCheckoutRail>(
     paymentAvailability.razorpayAvailable ? "razorpay" : "manual_upi"
   );
@@ -60,6 +55,17 @@ export function CheckoutFlow({
   useEffect(() => {
     idempotencyKeyRef.current ??= createIdempotencyKey();
   }, []);
+
+  const { submitError, setSubmitError, isPlacing, handleRazorpayOrderRequest, handlePlaceOrder } =
+    useCheckoutSubmit(schedule.id, () => ({
+      cartItems,
+      selectedAddressId,
+      kitchenId: kitchen.id,
+      scheduleId: schedule.id,
+      idempotencyKey: (idempotencyKeyRef.current ??= createIdempotencyKey()),
+      ...(appliedPromo ? { promoCode: appliedPromo.code } : {}),
+      ...(useWalletCredits ? { useWalletCredits: true } : {}),
+    }));
 
   const pricingResult = computeCheckoutPricingPreview(
     cartItems,
@@ -91,54 +97,25 @@ export function CheckoutFlow({
     router.refresh();
   }
 
-  async function handleRazorpayOrderRequest(): Promise<AppResult<RazorpayLaunchPayload>> {
-    setSubmitError(null);
-    setIsPlacing(true);
-    try {
-      const idempotencyKey = (idempotencyKeyRef.current ??= createIdempotencyKey());
-      const res = await runRazorpayOrderRequest({
-        cartItems,
-        selectedAddressId,
-        kitchenId: kitchen.id,
-        scheduleId: schedule.id,
-        idempotencyKey,
-        ...(appliedPromo ? { promoCode: appliedPromo.code } : {}),
-      });
-      if (!res.ok) setSubmitError(res.error.message);
-      return res;
-    } finally {
-      setIsPlacing(false);
-    }
-  }
-
-  async function handlePlaceOrder() {
-    setSubmitError(null);
-    setIsPlacing(true);
-    try {
-      const idempotencyKey = (idempotencyKeyRef.current ??= createIdempotencyKey());
-      const outcome = await runManualUpiOrderRequest({
-        cartItems,
-        selectedAddressId,
-        kitchenId: kitchen.id,
-        scheduleId: schedule.id,
-        idempotencyKey,
-        ...(appliedPromo ? { promoCode: appliedPromo.code } : {}),
-      });
-      if (!outcome.ok) {
-        setSubmitError(outcome.message);
-        toast.error(outcome.message);
-        return;
-      }
-      toast.success("Order created! Complete UPI payment to place your order.");
-      router.push(routes.customer.orderDetail(outcome.orderId));
-    } finally {
-      setIsPlacing(false);
-    }
-  }
-
   const selectedAddress = addresses.find((addr) => addr.id === selectedAddressId) ?? null;
   const localityMismatch =
     selectedAddress !== null && selectedAddress.localityId !== kitchen.localityId;
+
+  function handleToggleWallet(next: boolean) {
+    setUseWalletCredits(next);
+    idempotencyKeyRef.current = createIdempotencyKey();
+    setSubmitError(null);
+  }
+
+  function handleApplyPromo(promo: PromoPreviewResult) {
+    setAppliedPromo(promo);
+    idempotencyKeyRef.current = createIdempotencyKey();
+  }
+
+  function handleRemovePromo() {
+    setAppliedPromo(null);
+    idempotencyKeyRef.current = createIdempotencyKey();
+  }
 
   if (cartItems.length === 0 || !pricingResult) {
     return <CheckoutEmptyBagCard kitchenName={kitchen.displayName} kitchenSlug={kitchen.slug} />;
@@ -194,14 +171,8 @@ export function CheckoutFlow({
             addressId={selectedAddressId || undefined}
             appliedPromo={appliedPromo}
             disabled={isPlacing}
-            onApply={(p) => {
-              setAppliedPromo(p);
-              idempotencyKeyRef.current = createIdempotencyKey();
-            }}
-            onRemove={() => {
-              setAppliedPromo(null);
-              idempotencyKeyRef.current = createIdempotencyKey();
-            }}
+            onApply={handleApplyPromo}
+            onRemove={handleRemovePromo}
           />
         </section>
 
@@ -223,6 +194,9 @@ export function CheckoutFlow({
             onRazorpayOrder={() => handleRazorpayOrderRequest()}
             onClearCart={() => clearCheckoutCartStorage(schedule.id)}
             onGatewayError={setSubmitError}
+            walletBalance={walletBalance}
+            useWalletCredits={useWalletCredits}
+            onToggleWalletCredits={handleToggleWallet}
           />
         </section>
       </div>

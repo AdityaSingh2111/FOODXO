@@ -77,11 +77,14 @@ export const SUBSCRIPTION_CANCEL_MODES = [
   "kitchen_failure",
 ] as const;
 
-/** Validated AAL2 admin payload cancelling a tiffin subscription with pro-rata UPI refund calculation. */
+export const REFUND_DESTINATIONS = ["original_source", "wallet_credits"] as const;
+
+/** Validated AAL2 admin payload cancelling a tiffin subscription with pro-rata UPI or wallet refund. */
 export const cancelSubscriptionAdminSchema = z.object({
   subscriptionId: uuidSchema,
   mode: z.enum(SUBSCRIPTION_CANCEL_MODES),
   singleMealRatePaise: z.number().int().min(0).max(500_000).optional(),
+  destination: z.enum(REFUND_DESTINATIONS).optional(),
   note: z
     .string()
     .trim()
@@ -93,12 +96,13 @@ export type CancelSubscriptionAdminInput = z.infer<typeof cancelSubscriptionAdmi
 
 const DATE_ISO_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Admin AAL2 payload executing a Razorpay or Manual UPI refund across orders/subscriptions. */
+/** Admin AAL2 payload executing a Razorpay, Manual UPI, or Instant Wallet refund across orders/subscriptions. */
 export const adminExecuteRefundSchema = z.object({
   refundId: uuidSchema.optional(),
   targetType: z.enum(["order", "subscription"]),
   targetId: uuidSchema,
   amountPaise: positivePaiseSchema.optional(),
+  destination: z.enum(REFUND_DESTINATIONS).optional(),
   reasonCode: z.enum(MANUAL_REFUND_REASON_CODES).optional(),
   reasonNote: z.string().trim().min(5).max(500).optional(),
   externalRefundReference: z.string().trim().min(1).max(120).optional(),

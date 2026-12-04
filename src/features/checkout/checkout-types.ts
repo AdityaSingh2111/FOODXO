@@ -2,6 +2,7 @@
 // Shared TypeScript interfaces for the customer checkout client flow.
 
 import type { AddressView, LocalityOption } from "@/features/identity/address-form-modal";
+import type { WalletBalanceSummary } from "@/lib/domain/wallet.types";
 import type { DietaryType } from "@/lib/validation/catalog.schema";
 
 export interface CheckoutLineItemView {
@@ -45,4 +46,5 @@ export interface CheckoutFlowProps {
     readonly razorpayAvailable: boolean;
     readonly manualUpiAvailable: boolean;
   };
+  readonly walletBalance?: WalletBalanceSummary | null | undefined;
 }

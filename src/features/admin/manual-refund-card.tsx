@@ -2,7 +2,7 @@
 // Focused AAL2 refund review card supporting Manual UPI 4-state transitions and Razorpay auto-refunds.
 "use client";
 
-import { AlertCircle, CheckCircle2, Send, Sparkles, XCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2, Send, Sparkles, Wallet, XCircle } from "lucide-react";
 
 import { MoneyDisplay } from "@/components/patterns";
 import {
@@ -50,11 +50,12 @@ export interface ManualRefundCardProps {
   readonly onReject: () => void;
   readonly onProcess: () => void;
   readonly onIssueRazorpay?: (() => void) | undefined;
+  readonly onIssueWalletRefund?: (() => void) | undefined;
   readonly isGatewayBusy?: boolean | undefined;
 }
 
 /**
- * Displays a pending refund item across Manual UPI or Automated Razorpay rails.
+ * Displays a pending refund item across Manual UPI, Automated Razorpay, and Instant Wallet Credits.
  */
 export function ManualRefundCard({
   refund,
@@ -62,6 +63,7 @@ export function ManualRefundCard({
   onReject,
   onProcess,
   onIssueRazorpay,
+  onIssueWalletRefund,
   isGatewayBusy = false,
 }: ManualRefundCardProps) {
   const isRazorpay = refund.paymentRail === "razorpay";
@@ -74,6 +76,8 @@ export function ManualRefundCard({
     refund.status !== "processed" &&
     refund.status !== "rejected" &&
     refund.providerRefundStatus !== "pending";
+  const canIssueWallet =
+    Boolean(onIssueWalletRefund) && refund.status !== "processed" && refund.status !== "rejected";
 
   return (
     <Card>
@@ -186,6 +190,19 @@ export function ManualRefundCard({
           <Button type="button" size="md" onClick={onProcess} className="min-h-[44px]">
             <Send aria-hidden="true" className="size-4" />
             <span>Mark Processed</span>
+          </Button>
+        ) : null}
+        {canIssueWallet ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="md"
+            isLoading={isGatewayBusy}
+            onClick={onIssueWalletRefund}
+            className="min-h-[44px]"
+          >
+            <Wallet aria-hidden="true" className="size-4" />
+            <span>Credit to Wallet</span>
           </Button>
         ) : null}
         {canIssueRazorpay ? (

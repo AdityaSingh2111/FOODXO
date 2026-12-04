@@ -242,3 +242,4 @@ export * from "./favorites-cart.repo";
 export * from "./promos.repo";
 export * from "./referrals.repo";
 export * from "./growth-nudges.repo";
+export * from "./wallet.repo";

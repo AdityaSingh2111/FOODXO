@@ -70,6 +70,7 @@ function buildPayloadOrError(input: {
   readonly scheduleId: string;
   readonly idempotencyKey: string;
   readonly promoCode?: string | undefined;
+  readonly useWalletCredits?: boolean | undefined;
 }) {
   if (input.cartItems.length === 0) {
     return { error: "Add at least one dish before placing your order.", payload: null };
@@ -92,6 +93,7 @@ function buildPayloadOrError(input: {
       })),
       idempotencyKey: input.idempotencyKey,
       ...(input.promoCode ? { promoCode: input.promoCode } : {}),
+      ...(input.useWalletCredits ? { useWalletCredits: true } : {}),
     },
   };
 }
@@ -103,6 +105,7 @@ export async function runRazorpayOrderRequest(input: {
   readonly scheduleId: string;
   readonly idempotencyKey: string;
   readonly promoCode?: string | undefined;
+  readonly useWalletCredits?: boolean | undefined;
 }): Promise<AppResult<RazorpayLaunchPayload>> {
   const built = buildPayloadOrError(input);
   if (!built.payload) {
@@ -121,8 +124,10 @@ export async function runManualUpiOrderRequest(input: {
   readonly scheduleId: string;
   readonly idempotencyKey: string;
   readonly promoCode?: string | undefined;
+  readonly useWalletCredits?: boolean | undefined;
 }): Promise<
-  { readonly ok: true; readonly orderId: string } | { readonly ok: false; readonly message: string }
+  | { readonly ok: true; readonly orderId: string; readonly orderPlacedImmediately: boolean }
+  | { readonly ok: false; readonly message: string }
 > {
   const built = buildPayloadOrError(input);
   if (!built.payload) {
@@ -134,7 +139,11 @@ export async function runManualUpiOrderRequest(input: {
       return { ok: false, message: result.error.message };
     }
     clearCheckoutCartStorage(input.scheduleId);
-    return { ok: true, orderId: result.data.order_id };
+    return {
+      ok: true,
+      orderId: result.data.order_id,
+      orderPlacedImmediately: Boolean(result.data.orderPlacedImmediately),
+    };
   } catch {
     return { ok: false, message: "Unable to place order right now. Please try again." };
   }

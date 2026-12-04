@@ -2,6 +2,7 @@
 // Cross-domain orchestrator coordinating AAL2 subscription cancellation with automated Razorpay refunds.
 import "server-only";
 
+import { cancelSubscriptionAdminSchema } from "@/lib/validation";
 import { authorize } from "@/server/auth/authorize";
 import { getRefundTargetContext } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
@@ -37,12 +38,17 @@ export async function cancelSubscriptionWithAutoRefund(
     return cancelled;
   }
 
+  const parsed = cancelSubscriptionAdminSchema.parse(input);
+  const destination = parsed.destination ?? "original_source";
   const svc = serviceClient ?? createServiceRoleClient();
   const ctx = await getRefundTargetContext(svc, {
     targetType: "subscription",
     targetId: cancelled.subscription_id,
   });
-  if (!ctx || ctx.payment.payment_method !== "razorpay" || !ctx.payment.razorpay_payment_id) {
+  const isRazorpay = Boolean(
+    ctx && ctx.payment.payment_method === "razorpay" && ctx.payment.razorpay_payment_id
+  );
+  if (!ctx || (destination !== "wallet_credits" && !isRazorpay)) {
     return cancelled;
   }
 
@@ -51,10 +57,14 @@ export async function cancelSubscriptionWithAutoRefund(
       targetType: "subscription",
       targetId: cancelled.subscription_id,
       amountPaise: cancelled.refund_paise,
+      ...(destination === "wallet_credits" ? { destination: "wallet_credits" as const } : {}),
       reasonCode: "customer_cancelled",
       reasonNote: `Pro-rata subscription cancellation (${cancelled.subscription_number})`,
       adminNotes: cancelled.admin_note,
-      idempotencyKey: `sub-cancel-rzp-${cancelled.subscription_id}`,
+      idempotencyKey:
+        destination === "wallet_credits"
+          ? `sub-cancel-wallet-${cancelled.subscription_id}`
+          : `sub-cancel-rzp-${cancelled.subscription_id}`,
     },
     db,
     svc

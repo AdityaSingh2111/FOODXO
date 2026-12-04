@@ -154,9 +154,28 @@ export function OrderInvoiceView({ invoice }: OrderInvoiceViewProps) {
                 <span>{formatInrFromPaise(invoice.gstBreakdown.sgstPaise)}</span>
               </div>
               <div className="border-border-subtle text-text-primary flex justify-between border-t pt-2 text-base font-bold">
-                <span>Grand Total Paid</span>
+                <span>
+                  {(invoice.walletAppliedPaise ?? 0) > 0 ? "Grand Total" : "Grand Total Paid"}
+                </span>
                 <span>{formatInrFromPaise(invoice.grandTotalPaise)}</span>
               </div>
+              {(invoice.walletAppliedPaise ?? 0) > 0 ? (
+                <>
+                  <div className="text-success flex justify-between text-xs font-medium">
+                    <span>Paid via {brandConfig.name} Credits</span>
+                    <span>−{formatInrFromPaise(invoice.walletAppliedPaise ?? 0)}</span>
+                  </div>
+                  <div className="text-text-primary flex justify-between text-xs font-semibold">
+                    <span>Net Paid via UPI / Gateway</span>
+                    <span>
+                      {formatInrFromPaise(
+                        invoice.netCashPaidPaise ??
+                          Math.max(0, invoice.grandTotalPaise - (invoice.walletAppliedPaise ?? 0))
+                      )}
+                    </span>
+                  </div>
+                </>
+              ) : null}
             </section>
 
             {invoice.processedRefunds.length > 0 ? (

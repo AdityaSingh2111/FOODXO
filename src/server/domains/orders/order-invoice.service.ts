@@ -2,6 +2,7 @@
 // Authorised GST tax invoice projection loading order totals, CGST/SGST splits, and FSSAI metadata.
 import "server-only";
 
+import { brandConfig } from "@/config/brand";
 import { calculateGstSplit } from "@/lib/domain/settlement.engine";
 import { authorize } from "@/server/auth/authorize";
 import {
@@ -57,6 +58,8 @@ export interface OrderInvoiceViewModel {
   readonly deliveryTaxPaise: number;
   readonly gstBreakdown: GstSplitBreakdown;
   readonly grandTotalPaise: number;
+  readonly walletAppliedPaise?: number | undefined;
+  readonly netCashPaidPaise?: number | undefined;
   readonly paymentMethodLabel: string;
   readonly maskedPaymentRef: string | null;
   readonly paidAt: string | null;
@@ -138,13 +141,26 @@ export async function getAuthorizedOrderInvoice(
       createdAt: r.processed_at ?? r.created_at,
     }));
 
+  const walletAppliedPaise = order.wallet_applied_paise ?? 0;
+  const netCashPaidPaise = Math.max(0, order.grand_total_paise - walletAppliedPaise);
   const isRazorpay = payment?.payment_method === "razorpay";
-  const paymentMethodLabel = isRazorpay ? "Razorpay UPI / Card" : "Manual UPI";
-  const maskedPaymentRef = maskRef(
-    isRazorpay
-      ? (payment?.razorpay_payment_id ?? payment?.razorpay_order_id)
-      : payment?.submitted_utr
-  );
+  const isWalletOnly =
+    payment?.payment_method === "wallet_credits" ||
+    (walletAppliedPaise > 0 && netCashPaidPaise === 0);
+  const paymentMethodLabel = isWalletOnly
+    ? `${brandConfig.name} Credits`
+    : walletAppliedPaise > 0
+      ? `${brandConfig.name} Credits + ${isRazorpay ? "Razorpay UPI / Card" : "Manual UPI"}`
+      : isRazorpay
+        ? "Razorpay UPI / Card"
+        : "Manual UPI";
+  const maskedPaymentRef = isWalletOnly
+    ? "Wallet Settled"
+    : maskRef(
+        isRazorpay
+          ? (payment?.razorpay_payment_id ?? payment?.razorpay_order_id)
+          : payment?.submitted_utr
+      );
 
   return {
     orderId: order.id,
@@ -173,6 +189,8 @@ export async function getAuthorizedOrderInvoice(
     deliveryTaxPaise: order.delivery_tax_paise,
     gstBreakdown,
     grandTotalPaise: order.grand_total_paise,
+    walletAppliedPaise,
+    netCashPaidPaise,
     paymentMethodLabel,
     maskedPaymentRef,
     paidAt: payment?.verified_at ?? null,
