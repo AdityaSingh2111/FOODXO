@@ -42,22 +42,37 @@ export function UnserviceableCardSkeleton() {
 
 /** Streams signed-in customer's latest completed order banner independently of homepage hero/cards. */
 export async function AsyncHomeReorderBanner() {
-  const latestOrder = await getLatestReorderBannerForOptionalUser().catch(() => null);
+  let latestOrder = null;
+  try {
+    latestOrder = await getLatestReorderBannerForOptionalUser().catch(() => null);
+  } catch {
+    latestOrder = null;
+  }
   return latestOrder ? <ReorderBanner latestOrder={latestOrder} /> : null;
 }
 
 /** Streams visitor auth flag + saved favorite kitchen IDs for public `/` and `/kitchens` grids. */
 export async function AsyncDiscoveryPersonalization() {
-  const [session, favoriteIds] = await Promise.all([
-    getOptionalSessionUser().catch(() => null),
-    listOptionalUserFavoriteKitchenIds().catch(() => []),
-  ]);
+  let isAuthenticated = false;
+  let favoriteKitchenIds: readonly string[] = [];
+
+  try {
+    const [session, favoriteIds] = await Promise.all([
+      getOptionalSessionUser().catch(() => null),
+      listOptionalUserFavoriteKitchenIds().catch((): string[] => []),
+    ]);
+    isAuthenticated = session !== null;
+    favoriteKitchenIds = favoriteIds;
+  } catch {
+    isAuthenticated = false;
+    favoriteKitchenIds = [];
+  }
 
   return (
     <DiscoveryPersonalizationHydrator
       value={{
-        isAuthenticated: session !== null,
-        favoriteKitchenIds: favoriteIds,
+        isAuthenticated,
+        favoriteKitchenIds,
         canChefReply: false,
         customerAddresses: [],
       }}
@@ -73,27 +88,48 @@ export async function AsyncStorefrontPersonalization({
   readonly kitchenId: string;
   readonly ownerProfileId: string;
 }) {
-  const [sessionUser, favoriteIds] = await Promise.all([
-    getOptionalSessionUser().catch(() => null),
-    listOptionalUserFavoriteKitchenIds().catch((): string[] => []),
-  ]);
+  let isAuthenticated = false;
+  let favoriteKitchenIds: readonly string[] = [];
+  let canChefReply = false;
+  let customerAddresses: {
+    readonly id: string;
+    readonly localityId: string;
+    readonly label: string;
+    readonly line1: string;
+    readonly pincode: string;
+    readonly isDefault: boolean;
+  }[] = [];
 
-  const rawAddresses = sessionUser ? await listCurrentUserAddresses().catch(() => []) : [];
-  const customerAddresses = rawAddresses.map((addr) => ({
-    id: addr.id,
-    localityId: addr.locality_id,
-    label: addr.label,
-    line1: addr.line1,
-    pincode: addr.pincode,
-    isDefault: addr.is_default,
-  }));
+  try {
+    const [sessionUser, favoriteIds] = await Promise.all([
+      getOptionalSessionUser().catch(() => null),
+      listOptionalUserFavoriteKitchenIds().catch((): string[] => []),
+    ]);
+    const rawAddresses = sessionUser ? await listCurrentUserAddresses().catch(() => []) : [];
+    isAuthenticated = sessionUser !== null;
+    favoriteKitchenIds = favoriteIds.includes(kitchenId) ? [kitchenId] : [];
+    canChefReply = Boolean(sessionUser && sessionUser.userId === ownerProfileId);
+    customerAddresses = rawAddresses.map((addr) => ({
+      id: addr.id,
+      localityId: addr.locality_id,
+      label: addr.label,
+      line1: addr.line1,
+      pincode: addr.pincode,
+      isDefault: addr.is_default,
+    }));
+  } catch {
+    isAuthenticated = false;
+    favoriteKitchenIds = [];
+    canChefReply = false;
+    customerAddresses = [];
+  }
 
   return (
     <DiscoveryPersonalizationHydrator
       value={{
-        isAuthenticated: sessionUser !== null,
-        favoriteKitchenIds: favoriteIds.includes(kitchenId) ? [kitchenId] : [],
-        canChefReply: Boolean(sessionUser && sessionUser.userId === ownerProfileId),
+        isAuthenticated,
+        favoriteKitchenIds,
+        canChefReply,
         customerAddresses,
       }}
     />
@@ -112,10 +148,20 @@ export async function AsyncUnserviceableWaitlistCard({
   readonly areaLabel: string;
   readonly postalCode: string | null;
 }) {
-  const [session, hasWaitlistRequest] = await Promise.all([
-    getOptionalSessionUser().catch(() => null),
-    hasUserRequestedLocationWaitlist({ areaLabel, postalCode }).catch(() => false),
-  ]);
+  let userEmail: string | null = null;
+  let initialRequested = false;
+
+  try {
+    const [session, hasWaitlistRequest] = await Promise.all([
+      getOptionalSessionUser().catch(() => null),
+      hasUserRequestedLocationWaitlist({ areaLabel, postalCode }).catch(() => false),
+    ]);
+    userEmail = session?.email ?? null;
+    initialRequested = Boolean(session && hasWaitlistRequest);
+  } catch {
+    userEmail = null;
+    initialRequested = false;
+  }
 
   return (
     <UnserviceableAreaCard
@@ -124,8 +170,8 @@ export async function AsyncUnserviceableWaitlistCard({
       longitude={longitude}
       areaLabel={areaLabel}
       postalCode={postalCode}
-      userEmail={session?.email ?? null}
-      initialRequested={session ? hasWaitlistRequest : false}
+      userEmail={userEmail}
+      initialRequested={initialRequested}
     />
   );
 }

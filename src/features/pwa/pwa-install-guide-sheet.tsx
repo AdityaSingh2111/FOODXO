@@ -35,6 +35,8 @@ export function PwaInstallGuideSheet() {
   const isMobile = useIsBelowMdViewport();
   const [copied, setCopied] = useState(false);
 
+  if (!state.isGuideOpen) return null;
+
   const title = `Install ${brandConfig.name}`;
   const description = `Install ${brandConfig.name} for 1-tap meal ordering, live slot cut-offs, and instant tiffin skips.`;
 

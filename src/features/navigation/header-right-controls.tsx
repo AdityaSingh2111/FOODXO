@@ -2,6 +2,8 @@
 // Right-hand header control cluster grouping NotificationBell, MobileAccountTrigger, Cart, and Account menu.
 "use client";
 
+import { useMemo } from "react";
+
 import { HeaderAccountMenu } from "@/features/navigation/header-account-menu";
 import { HeaderUiProvider } from "@/features/navigation/header-auth-controls";
 import { HeaderCartButton } from "@/features/navigation/header-cart-button";
@@ -44,9 +46,14 @@ export function HeaderRightControls({
   collapsed,
   headerAuthSlot,
 }: HeaderRightControlsProps) {
+  const headerUiValue = useMemo(
+    () => ({ collapsed, accountOpen, onAccountOpenChange }),
+    [collapsed, accountOpen, onAccountOpenChange]
+  );
+
   if (headerAuthSlot !== undefined) {
     return (
-      <HeaderUiProvider value={{ collapsed, accountOpen, onAccountOpenChange }}>
+      <HeaderUiProvider value={headerUiValue}>
         <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 lg:order-6">
           {headerAuthSlot}
           <div className="order-3">

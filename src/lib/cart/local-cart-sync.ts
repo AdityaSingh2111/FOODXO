@@ -130,6 +130,7 @@ export function useOAuthCartDraftSync(isAuthenticated: boolean): void {
     }
 
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let isApplyingRemoteDraft = false;
     const syncRemote = async () => {
       try {
         const body = buildPutDraftPayload();
@@ -163,7 +164,12 @@ export function useOAuthCartDraftSync(isAuthenticated: boolean): void {
             if (!res || !res.ok) return;
             const data = (await res.json()) as ServerCartDraftPayload;
             if (readSessionCartSnapshot().itemCount === 0) {
-              hydrateSessionFromServerDraft(data);
+              try {
+                isApplyingRemoteDraft = true;
+                hydrateSessionFromServerDraft(data);
+              } finally {
+                isApplyingRemoteDraft = false;
+              }
             }
           })
           .catch(() => undefined);
@@ -171,6 +177,7 @@ export function useOAuthCartDraftSync(isAuthenticated: boolean): void {
     });
 
     const handleChange = () => {
+      if (isApplyingRemoteDraft) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         void syncRemote();

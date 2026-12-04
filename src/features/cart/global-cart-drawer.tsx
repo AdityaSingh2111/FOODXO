@@ -47,6 +47,8 @@ export function GlobalCartDrawer({
   const isMobile = useIsBelowMdViewport();
   const summary = useSessionCartSummary();
 
+  if (!open) return null;
+
   const effectiveCount = summary.itemCount > 0 ? summary.itemCount : (fallbackCount ?? 0);
   const resolvedCheckoutHref =
     summary.checkoutHref ?? fallbackCheckoutHref ?? routes.customer.checkout;

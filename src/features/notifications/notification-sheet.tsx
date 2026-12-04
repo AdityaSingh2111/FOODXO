@@ -55,6 +55,8 @@ export function NotificationSheet({
   onMarkRead,
   onMarkAllRead,
 }: NotificationSheetProps) {
+  if (!open) return null;
+
   return (
     <ResponsiveModal
       open={open}

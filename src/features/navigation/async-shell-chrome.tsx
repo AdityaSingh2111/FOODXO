@@ -14,7 +14,12 @@ export async function AsyncDesktopHeaderAuth({
 }: {
   readonly showNotifications: boolean;
 }) {
-  const session = await getOptionalNavigationSession().catch(() => null);
+  let session = null;
+  try {
+    session = await getOptionalNavigationSession();
+  } catch {
+    session = null;
+  }
   return (
     <HeaderAuthCluster
       isAuthenticated={session !== null}
@@ -35,7 +40,12 @@ export async function AsyncCompactMobileAuth({
   readonly showNotifications: boolean;
   readonly showAccount: boolean;
 }) {
-  const session = await getOptionalNavigationSession().catch(() => null);
+  let session = null;
+  try {
+    session = await getOptionalNavigationSession();
+  } catch {
+    session = null;
+  }
   return (
     <CompactMobileAuthCluster
       isAuthenticated={session !== null}
@@ -51,6 +61,11 @@ export async function AsyncCompactMobileAuth({
 
 /** Streams active customer delivery tracker pill cleanly without delaying initial document flush. */
 export async function AsyncActiveOrderPill({ enabled }: { readonly enabled: boolean }) {
-  const activeOrder = enabled ? await getOptionalCustomerActiveOrder().catch(() => null) : null;
+  let activeOrder = null;
+  try {
+    activeOrder = enabled ? await getOptionalCustomerActiveOrder() : null;
+  } catch {
+    activeOrder = null;
+  }
   return <ActiveOrderPillDockBridge order={activeOrder} enabled={enabled} />;
 }

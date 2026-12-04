@@ -73,6 +73,8 @@ export function MobileAccountSheet({
   userEmail,
   roles = [],
 }: MobileAccountSheetProps) {
+  if (!open) return null;
+
   const isChef = isAuthenticated && roles.includes("chef");
   const isAdmin = isAuthenticated && roles.includes("admin");
   const trimmedName = userName?.trim() || null;
