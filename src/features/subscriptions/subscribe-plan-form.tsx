@@ -95,7 +95,7 @@ export function SubscribePlanForm({
         toast.error(result.error.message);
         return;
       }
-      toast.success("Subscription created! Complete UPI payment to activate.");
+      toast.info("Pending payment — complete UPI payment below to activate.");
       onClose();
       router.push(routes.customer.subscriptionDetail(result.data.subscription_id));
     } catch {

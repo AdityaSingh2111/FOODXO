@@ -12,12 +12,13 @@ import {
   getOrderByIdWithItems,
   getPaymentByRazorpayOrderId,
   getSubscriptionDetailById,
+  recordRazorpayAttemptFailure,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
 import { scheduleAfterTask } from "@/server/domains/notifications/after-flush";
 import { notifyRazorpayPaymentConfirmed } from "@/server/domains/payments/razorpay-notifications";
-import { fetchRazorpayOrderPayments } from "@/server/integrations/payments/razorpay.adapter";
+import { fetchRazorpayPaymentById } from "@/server/integrations/payments/razorpay.adapter";
 import { verifyRazorpayCheckoutSignature } from "@/server/integrations/payments/razorpay.crypto";
 import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
@@ -72,15 +73,31 @@ export async function verifyCallerRazorpayPayment(
     ? routes.customer.orderDetail(payment.order_id)
     : routes.customer.subscriptionDetail(payment.subscription_id ?? "");
 
+  let expectedAmountPaise = payment.amount_paise;
   if (payment.order_id) {
     const order = await getOrderByIdWithItems(db, payment.order_id);
     if (!order || order.customer_id !== actor.userId) {
       throw new AppError("FORBIDDEN", "You do not have access to verify this payment.");
     }
+    if (order.status && order.status !== "awaiting_payment") {
+      throw new AppError("INVALID_STATE_TRANSITION", "Order is no longer awaiting payment.");
+    }
+    if (typeof order.grand_total_paise === "number") {
+      expectedAmountPaise = Math.max(
+        0,
+        order.grand_total_paise - (order.wallet_applied_paise ?? 0)
+      );
+    }
   } else if (payment.subscription_id) {
     const sub = await getSubscriptionDetailById(db, payment.subscription_id);
     if (!sub || sub.customer_id !== actor.userId) {
       throw new AppError("FORBIDDEN", "You do not have access to verify this payment.");
+    }
+    if (sub.status && sub.status !== "awaiting_payment" && sub.status !== "payment_submitted") {
+      throw new AppError("INVALID_STATE_TRANSITION", "Subscription is no longer awaiting payment.");
+    }
+    if (typeof sub.total_paise === "number") {
+      expectedAmountPaise = sub.total_paise;
     }
   }
 
@@ -88,21 +105,46 @@ export async function verifyCallerRazorpayPayment(
     return { verified: true, alreadyProcessed: true, redirectUrl };
   }
 
-  const gatewayPayments = await fetchRazorpayOrderPayments(parsed.razorpayOrderId);
-  const matched = gatewayPayments.find(
-    (item) => item.id === parsed.razorpayPaymentId && item.status === "captured"
-  );
-  if (!matched) {
-    return { verified: false, pendingWebhook: true, redirectUrl };
+  const gatewayPayment = await fetchRazorpayPaymentById(parsed.razorpayPaymentId);
+  if (
+    gatewayPayment.id !== parsed.razorpayPaymentId ||
+    (gatewayPayment.order_id && gatewayPayment.order_id !== parsed.razorpayOrderId)
+  ) {
+    throw new AppError("VALIDATION_ERROR", "Razorpay payment does not match this order.");
+  }
+
+  if (gatewayPayment.status !== "captured") {
+    const reason =
+      gatewayPayment.error_description ??
+      `Payment not completed (status: ${gatewayPayment.status}) — retry or switch payment method.`;
+    await recordRazorpayAttemptFailure(svc, {
+      razorpayOrderId: parsed.razorpayOrderId,
+      reason,
+    }).catch(() => undefined);
+    throw new AppError("CONFLICT", "Payment not completed — retry or switch payment method.", {
+      httpStatus: 402,
+      gatewayStatus: gatewayPayment.status,
+    });
+  }
+
+  if (
+    gatewayPayment.currency.toUpperCase() !== "INR" ||
+    gatewayPayment.amount !== payment.amount_paise ||
+    gatewayPayment.amount !== expectedAmountPaise
+  ) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Payment currency or captured amount mismatch — contact support if debited."
+    );
   }
 
   const rpcRes = await applyRazorpayPaymentVerifiedRpc(svc, {
     razorpayOrderId: parsed.razorpayOrderId,
-    razorpayPaymentId: matched.id,
-    amountPaise: matched.amount,
-    currency: matched.currency,
-    gatewayFeePaise: matched.fee ?? 0,
-    gatewayTaxPaise: matched.tax ?? 0,
+    razorpayPaymentId: gatewayPayment.id,
+    amountPaise: gatewayPayment.amount,
+    currency: gatewayPayment.currency,
+    gatewayFeePaise: gatewayPayment.fee ?? 0,
+    gatewayTaxPaise: gatewayPayment.tax ?? 0,
   });
 
   if (rpcRes.applied) {

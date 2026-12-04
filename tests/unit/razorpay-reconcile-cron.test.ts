@@ -11,6 +11,7 @@ const {
   createServiceRoleClientMock,
   dispatchNotificationMock,
   fetchOrderPaymentsMock,
+  fetchPaymentByIdMock,
   getKitchenOwnerMock,
   scheduleAfterTaskMock,
 } = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ const {
   createServiceRoleClientMock: vi.fn(),
   dispatchNotificationMock: vi.fn().mockResolvedValue({ inAppWritten: true, emailQueued: true }),
   fetchOrderPaymentsMock: vi.fn(),
+  fetchPaymentByIdMock: vi.fn(),
   getKitchenOwnerMock: vi.fn().mockResolvedValue({ ownerProfileId: "chef-owner-1" }),
   scheduleAfterTaskMock: vi.fn((fn: () => Promise<void>) => {
     void fn();
@@ -46,6 +48,7 @@ vi.mock("@/server/integrations/payments/razorpay.adapter", () => ({
   isRazorpayConfigured: () =>
     Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
   fetchRazorpayOrderPayments: fetchOrderPaymentsMock,
+  fetchRazorpayPaymentById: fetchPaymentByIdMock,
 }));
 
 import { POST as reconcileCronPost } from "@/app/api/cron/reconcile-payments/route";
@@ -210,16 +213,15 @@ describe("Razorpay 15-Min Reconciliation Cron & /api/payments/razorpay/verify", 
     const sig = createHmac("sha256", "rzp_secret_1")
       .update("order_Missed1|pay_Verified1", "utf8")
       .digest("hex");
-    fetchOrderPaymentsMock.mockResolvedValueOnce([
-      {
-        id: "pay_Verified1",
-        status: "captured",
-        amount: 42000,
-        currency: "INR",
-        fee: 800,
-        tax: 144,
-      },
-    ]);
+    fetchPaymentByIdMock.mockResolvedValueOnce({
+      id: "pay_Verified1",
+      order_id: "order_Missed1",
+      status: "captured",
+      amount: 42000,
+      currency: "INR",
+      fee: 800,
+      tax: 144,
+    });
 
     const validRes = await verifyPaymentPost(
       new Request("https://app.test/api/payments/razorpay/verify", {

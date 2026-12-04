@@ -10,8 +10,11 @@ import { assertSameOriginRequest } from "@/server/security/origin-guard";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function mapErrorStatus(code: AppError["code"]): number {
-  switch (code) {
+function mapErrorStatus(error: AppError): number {
+  if (typeof error.details?.httpStatus === "number") {
+    return error.details.httpStatus;
+  }
+  switch (error.code) {
     case "UNAUTHORIZED":
       return 401;
     case "FORBIDDEN":
@@ -55,7 +58,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       return NextResponse.json(
         { ok: false, error: error.message, code: error.code },
         {
-          status: mapErrorStatus(error.code),
+          status: mapErrorStatus(error),
           headers: { "Cache-Control": "no-store", ...retryAfter },
         }
       );

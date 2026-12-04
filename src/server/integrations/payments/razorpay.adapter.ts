@@ -160,3 +160,46 @@ export async function fetchRazorpayOrderPayments(
 
   return parsed.data.items;
 }
+
+/**
+ * Fetches an authoritative individual payment entity directly from Razorpay (`GET /v1/payments/{id}`).
+ */
+export async function fetchRazorpayPaymentById(
+  razorpayPaymentId: string
+): Promise<RazorpayPaymentEntityDto> {
+  const trimmedId = razorpayPaymentId.trim();
+  if (!trimmedId) {
+    throw new AppError("VALIDATION_ERROR", "Razorpay payment identifier is required.");
+  }
+
+  const { keyId, keySecret } = getRazorpayCredentials();
+
+  let response: Response;
+  try {
+    response = await fetch(`${RAZORPAY_API_BASE}/payments/${encodeURIComponent(trimmedId)}`, {
+      method: "GET",
+      headers: { Authorization: buildRazorpayBasicAuthHeader(keyId, keySecret) },
+      signal: AbortSignal.timeout(RAZORPAY_TIMEOUT_MS),
+    });
+  } catch {
+    throw new AppError("INTERNAL_ERROR", "Timed out checking payment status with Razorpay.");
+  }
+
+  if (response.status === 404) {
+    throw new AppError("NOT_FOUND", "Payment record was not found at Razorpay.");
+  }
+  if (!response.ok) {
+    throw new AppError(
+      "INTERNAL_ERROR",
+      `Failed to verify payment with Razorpay (HTTP ${String(response.status)}).`
+    );
+  }
+
+  const json: unknown = await response.json();
+  const parsed = razorpayPaymentEntitySchema.safeParse(json);
+  if (!parsed.success) {
+    throw new AppError("INTERNAL_ERROR", "Malformed payment entity received from Razorpay.");
+  }
+
+  return parsed.data;
+}

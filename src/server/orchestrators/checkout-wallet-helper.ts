@@ -116,9 +116,9 @@ export async function dispatchCheckoutPlacementNotifications(input: {
   await tryDispatchNotification({
     userId: input.actorUserId,
     category: "order",
-    title: `Order placed — ${input.orderNumber}`,
+    title: `Payment pending — ${input.orderNumber}`,
     body: pendingMsg,
-    actionUrl: `/orders/${input.orderId}/payment`,
+    actionUrl: routes.customer.orderDetail(input.orderId),
     dedupeKey: `order:${input.orderId}:placed`,
     metadata: {
       order_id: input.orderId,
@@ -126,8 +126,7 @@ export async function dispatchCheckoutPlacementNotifications(input: {
       amount_paise: input.grandTotalPaise,
       net_payable_paise: input.walletOutcome.netPayablePaise,
     },
-    sendEmail: true,
-    emailTemplateKey: "order_placed",
+    sendEmail: false,
   });
 }
 

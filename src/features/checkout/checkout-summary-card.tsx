@@ -170,8 +170,7 @@ export function CheckoutSummaryCard({
                 amountPaise={payablePaise}
                 onCreateGatewayOrder={onRazorpayOrder}
                 disabled={!canSubmit || belowMinOrder}
-                redirectOnDismiss
-                onBeforeModalOpen={() => onClearCart?.()}
+                onPaymentVerified={() => onClearCart?.()}
                 onError={onGatewayError}
               />
             ) : (
@@ -221,8 +220,7 @@ export function CheckoutSummaryCard({
                 amountPaise={payablePaise}
                 onCreateGatewayOrder={onRazorpayOrder}
                 disabled={!canSubmit || belowMinOrder}
-                redirectOnDismiss
-                onBeforeModalOpen={() => onClearCart?.()}
+                onPaymentVerified={() => onClearCart?.()}
                 onError={onGatewayError}
               />
             </div>

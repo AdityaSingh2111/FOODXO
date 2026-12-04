@@ -43,18 +43,28 @@ export function SubscriptionPaymentSection({
   const [showManualFallback, setShowManualFallback] = useState(
     !razorpayAvailable || status !== "awaiting_payment"
   );
+  const [gatewayError, setGatewayError] = useState<string | null>(null);
 
   const canPayOnline = razorpayAvailable && status === "awaiting_payment";
 
   return (
     <div className="space-y-3">
+      {gatewayError ? (
+        <div
+          role="alert"
+          className="border-warning/35 bg-warning-bg text-warning rounded-[var(--radius-md)] border px-3.5 py-2.5 text-xs font-medium"
+        >
+          {gatewayError}
+        </div>
+      ) : null}
       {canPayOnline ? (
         <Card className="border-primary/25">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
             <div>
               <CardTitle className="text-base">Activate Tiffin Plan Instantly</CardTitle>
               <CardDescription>
-                Pay via UPI Intent or Card — skip &amp; schedule controls unlock immediately.
+                Pay via UPI Intent or Card — skip &amp; schedule controls unlock only after payment
+                confirmation.
               </CardDescription>
             </div>
             <Badge variant="success">Instant</Badge>
@@ -65,6 +75,7 @@ export function SubscriptionPaymentSection({
               onCreateGatewayOrder={() =>
                 initiateRazorpaySubscriptionCheckoutAction({ subscriptionId })
               }
+              onError={setGatewayError}
             />
 
             {manualUpiAvailable ? (

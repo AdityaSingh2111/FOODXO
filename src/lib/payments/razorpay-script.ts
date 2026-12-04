@@ -113,6 +113,9 @@ export async function launchRazorpayModal(input: {
       ? `Tiffin Plan ${input.launch.referenceNumber}`
       : `Meal Order ${input.launch.referenceNumber}`;
 
+  let settled = false;
+  let lastFailureReason: string | null = null;
+
   const instance = new win.Razorpay({
     key: input.launch.keyId,
     amount: input.launch.amountPaise,
@@ -123,17 +126,24 @@ export async function launchRazorpayModal(input: {
     prefill: input.launch.prefill,
     theme: { color: brandConfig.theme.themeColor },
     handler: (response: RazorpayCheckoutSuccessPayload) => {
+      settled = true;
       input.onSuccess(response);
     },
     modal: {
       ondismiss: () => {
+        if (settled) return;
+        if (lastFailureReason) {
+          input.onPaymentFailed?.(lastFailureReason);
+        }
         input.onDismiss();
       },
     },
   });
 
   instance.on?.("payment.failed", () => {
-    input.onPaymentFailed?.("Payment attempt was declined. You can retry or switch to Manual UPI.");
+    const reason = "Payment not completed — retry or switch payment method.";
+    lastFailureReason = reason;
+    input.onPaymentFailed?.(reason);
   });
   instance.open();
 }

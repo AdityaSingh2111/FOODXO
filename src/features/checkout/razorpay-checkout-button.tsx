@@ -21,19 +21,19 @@ export interface RazorpayCheckoutButtonProps {
   readonly amountPaise: number;
   readonly onCreateGatewayOrder: () => Promise<AppResult<RazorpayLaunchPayload>>;
   readonly disabled?: boolean | undefined;
-  readonly redirectOnDismiss?: boolean | undefined;
-  readonly onBeforeModalOpen?: ((launch: RazorpayLaunchPayload) => void) | undefined;
+  readonly onPaymentVerified?: ((launch: RazorpayLaunchPayload) => void) | undefined;
   readonly onError?: ((message: string) => void) | undefined;
   readonly className?: string | undefined;
 }
 
-/** Lazy-loads Razorpay Checkout ONLY when clicked, verifies completion via `/api/payments/razorpay/verify`. */
+const INCOMPLETE_PAYMENT_BANNER = "Payment not completed — retry or switch payment method.";
+
+/** Lazy-loads Razorpay Checkout ONLY when clicked, verifies captured completion via `/api/payments/razorpay/verify`. */
 export function RazorpayCheckoutButton({
   amountPaise,
   onCreateGatewayOrder,
   disabled = false,
-  redirectOnDismiss = false,
-  onBeforeModalOpen,
+  onPaymentVerified,
   onError,
   className,
 }: RazorpayCheckoutButtonProps) {
@@ -71,32 +71,22 @@ export function RazorpayCheckoutButton({
         readonly error?: string;
       } | null;
 
-      if (response.ok && body?.ok && body.verified) {
+      if (response.ok && body?.ok && body.verified === true) {
+        onPaymentVerified?.(launch);
         toast.success("Payment confirmed!");
         router.push(body.redirectUrl ?? fallbackUrl);
         router.refresh();
         return;
       }
 
-      if (response.ok && body?.ok) {
-        setStatusMessage(
-          "Payment submitted! Waiting for gateway settlement webhook — redirecting shortly."
-        );
-        router.push(body.redirectUrl ?? fallbackUrl);
-        router.refresh();
-        return;
-      }
-
-      const msg = body?.error ?? "Verification delayed — webhook will reconcile within minutes.";
+      const msg = body?.error ?? INCOMPLETE_PAYMENT_BANNER;
       setStatusMessage(msg);
       onError?.(msg);
-      router.push(fallbackUrl);
+      toast.error(msg);
     } catch {
-      const fallbackMsg =
-        "Connection dropped while verifying — your order is reserved and webhook will confirm shortly.";
-      setStatusMessage(fallbackMsg);
-      onError?.(fallbackMsg);
-      router.push(fallbackUrl);
+      setStatusMessage(INCOMPLETE_PAYMENT_BANNER);
+      onError?.(INCOMPLETE_PAYMENT_BANNER);
+      toast.error(INCOMPLETE_PAYMENT_BANNER);
     } finally {
       setPhase("idle");
     }
@@ -115,7 +105,6 @@ export function RazorpayCheckoutButton({
       }
 
       const launch = result.data;
-      onBeforeModalOpen?.(launch);
       setPhase("idle");
 
       await launchRazorpayModal({
@@ -124,26 +113,20 @@ export function RazorpayCheckoutButton({
           void handleVerifiedCallback(launch, payload);
         },
         onDismiss: () => {
-          const msg = "Checkout closed before completion. Retry anytime or use Manual UPI.";
-          setStatusMessage(msg);
-          if (redirectOnDismiss) {
-            const url =
-              launch.targetType === "subscription"
-                ? routes.customer.subscriptionDetail(launch.targetId)
-                : routes.customer.orderDetail(launch.targetId);
-            router.push(url);
-          }
+          setStatusMessage(INCOMPLETE_PAYMENT_BANNER);
+          onError?.(INCOMPLETE_PAYMENT_BANNER);
         },
         onPaymentFailed: (reason) => {
-          setStatusMessage(reason);
-          onError?.(reason);
+          const msg = reason || INCOMPLETE_PAYMENT_BANNER;
+          setStatusMessage(msg);
+          onError?.(msg);
         },
       });
     } catch (error: unknown) {
       const msg =
         error instanceof Error
           ? error.message
-          : "Unable to open Razorpay Checkout. You may use Manual UPI.";
+          : "Unable to open Razorpay Checkout. Retry or switch payment method.";
       setStatusMessage(msg);
       onError?.(msg);
       toast.error(msg);
@@ -184,9 +167,9 @@ export function RazorpayCheckoutButton({
 
       {statusMessage ? (
         <p
-          role="status"
-          aria-live="polite"
-          className="border-border-subtle bg-surface-muted text-text-secondary rounded-[var(--radius-md)] border px-3 py-2 text-xs"
+          role="alert"
+          aria-live="assertive"
+          className="border-warning/35 bg-warning-bg text-warning rounded-[var(--radius-md)] border px-3 py-2 text-xs font-medium"
         >
           {statusMessage}
         </p>

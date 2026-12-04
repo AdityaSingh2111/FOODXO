@@ -47,7 +47,13 @@ export async function reconcileStaleRazorpayPayments(
     if (!payment.razorpay_order_id) continue;
     try {
       const gatewayPayments = await fetchRazorpayOrderPayments(payment.razorpay_order_id);
-      const captured = gatewayPayments.find((item) => item.status === "captured");
+      const captured = gatewayPayments.find(
+        (item) =>
+          item.status === "captured" &&
+          item.currency.toUpperCase() === "INR" &&
+          item.amount === payment.amount_paise &&
+          (!item.order_id || item.order_id === payment.razorpay_order_id)
+      );
       if (!captured) continue;
 
       const rpcRes = await applyRazorpayPaymentVerifiedRpc(svc, {

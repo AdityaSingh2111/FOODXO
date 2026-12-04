@@ -41,6 +41,7 @@ export interface HandleRazorpayWebhookResult {
 const paymentEntitySchema = z.object({
   id: z.string().min(4),
   order_id: z.string().nullable().optional(),
+  status: z.string().optional(),
   amount: z.number().int().positive(),
   currency: z.string().min(3),
   fee: z.number().int().nonnegative().nullable().optional(),
@@ -153,6 +154,10 @@ export async function handleRazorpayWebhook(
           "VALIDATION_ERROR",
           "Missing Razorpay order_id or payment_id in payload."
         );
+      }
+      if (paymentEntity?.status && paymentEntity.status !== "captured") {
+        await markWebhookEventStatus(svc, { webhookId: claimed.row.id, status: "ignored" });
+        return { statusCode: 200, body: { ok: true, ignored: true } };
       }
 
       const rpcRes = await applyRazorpayPaymentVerifiedRpc(svc, {
