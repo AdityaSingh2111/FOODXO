@@ -2,6 +2,7 @@
 // Non-indexed authenticated customer order tracking route with hoisted UPI UTR and order progress.
 import { notFound } from "next/navigation";
 
+import { runtimeFallbackDefaults } from "@/config/defaults";
 import { routes } from "@/config/routes";
 import { MobileHeaderHelpLink } from "@/features/navigation/compact-mobile-header";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
@@ -9,6 +10,7 @@ import { OrderDetailContent } from "@/features/orders/order-detail-content";
 import { OrderReviewCard } from "@/features/orders/order-review-card";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { uuidSchema } from "@/lib/validation";
+import { logSafeSsrWarning } from "@/server/auth/safe-ssr-load";
 import { requireAuthenticatedUser } from "@/server/auth/session";
 import { getOrderScheduleSummary } from "@/server/domains/catalog/catalog.service";
 import { getCustomerOrderReview } from "@/server/domains/engagement/reviews.service";
@@ -75,14 +77,30 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
     deliveryHandoverPin,
     existingReview,
   ] = await Promise.all([
-    listAuthorizedOrderHistory(order.id),
-    getAuthorizedOrderPayment(order.id),
-    listAuthorizedOrderRefunds(order.id),
+    listAuthorizedOrderHistory(order.id).catch((err) => {
+      logSafeSsrWarning("order.detail.history", err);
+      return [];
+    }),
+    getAuthorizedOrderPayment(order.id).catch((err) => {
+      logSafeSsrWarning("order.detail.payment", err);
+      return null;
+    }),
+    listAuthorizedOrderRefunds(order.id).catch((err) => {
+      logSafeSsrWarning("order.detail.refunds", err);
+      return [];
+    }),
     getApprovedKitchenById(order.kitchen_id).catch(() => null),
     getOrderScheduleSummary(order.schedule_id).catch(() => null),
-    getEffectiveRuntimeConfig(),
-    getPublicManualUpiInstructions(),
-    getPaymentGatewayAvailability(),
+    getEffectiveRuntimeConfig().catch(() => runtimeFallbackDefaults),
+    getPublicManualUpiInstructions().catch(() => ({
+      merchantVpa: null,
+      merchantPayeeName: null,
+    })),
+    getPaymentGatewayAvailability().catch(() => ({
+      razorpayAvailable: false,
+      manualUpiAvailable: true,
+      keyId: null,
+    })),
     order.status === "out_for_delivery"
       ? getAuthorizedOrderDeliveryPin(order.id).catch(() => null)
       : Promise.resolve(null),

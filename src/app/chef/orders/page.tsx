@@ -2,11 +2,13 @@
 // Non-indexed Chef order fulfilment queue route (/chef/orders).
 import { ChefHat } from "lucide-react";
 
+import { SsrLoadFallback } from "@/components/patterns";
 import { EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { ChefOrderQueue } from "@/features/chef/chef-order-queue";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { formatIstTimeRange } from "@/lib/utils/ist-format";
+import { loadProtectedSsr } from "@/server/auth/safe-ssr-load";
 import { listChefOrderSummaries } from "@/server/domains/orders/orders.service";
 
 import type { Metadata } from "next";
@@ -42,22 +44,33 @@ function extractRecipientAndArea(snapshot: unknown): {
  * Chef orders page (`/chef/orders`).
  */
 export default async function ChefOrdersPage() {
-  let data: Awaited<ReturnType<typeof listChefOrderSummaries>> | null = null;
-  try {
-    data = await listChefOrderSummaries();
-  } catch {
-    data = null;
-  }
+  const result = await loadProtectedSsr(() => listChefOrderSummaries(), {
+    context: "chef.orders",
+    loginNextPath: routes.chef.orders,
+  });
 
-  if (!data) {
+  if (!result.ok) {
+    if (result.kind === "not_found") {
+      return (
+        <EmptyState
+          icon={<ChefHat className="size-5" />}
+          title="Kitchen profile required"
+          description="Your chef account must be linked to an approved kitchen to inspect orders."
+        />
+      );
+    }
     return (
-      <EmptyState
-        icon={<ChefHat className="size-5" />}
-        title="Kitchen profile required"
-        description="Your chef account must be linked to an approved kitchen to inspect orders."
+      <SsrLoadFallback
+        kind={result.kind}
+        title="Unable to load kitchen orders"
+        description="We could not load incoming kitchen orders right now. Please try again."
+        homeHref={routes.chef.dashboard}
+        homeLabel="Chef overview"
       />
     );
   }
+
+  const data = result.data;
 
   return (
     <ChefOrderQueue

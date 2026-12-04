@@ -2,10 +2,12 @@
 // Authenticated Chef Daily Batch Prep Sheet route (/chef/prep) combining tiffins and single pre-orders.
 import { ChefHat } from "lucide-react";
 
+import { SsrLoadFallback } from "@/components/patterns";
 import { EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { DailyPrepSheet } from "@/features/chef/daily-prep-sheet";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { loadProtectedSsr } from "@/server/auth/safe-ssr-load";
 import { getChefDailyPrepSheet } from "@/server/domains/kitchens/daily-prep.service";
 
 import type { Metadata } from "next";
@@ -28,22 +30,33 @@ export default async function ChefDailyPrepPage({
   const { date } = await searchParams;
   const safeDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined;
 
-  let prepData: Awaited<ReturnType<typeof getChefDailyPrepSheet>> | null = null;
-  try {
-    prepData = await getChefDailyPrepSheet(safeDate);
-  } catch {
-    prepData = null;
-  }
+  const result = await loadProtectedSsr(() => getChefDailyPrepSheet(safeDate), {
+    context: "chef.prep",
+    loginNextPath: routes.chef.prep,
+  });
 
-  if (!prepData) {
+  if (!result.ok) {
+    if (result.kind === "not_found") {
+      return (
+        <EmptyState
+          icon={<ChefHat className="size-5" />}
+          title="Kitchen profile required"
+          description="Your chef account must be linked to an approved kitchen to view Daily Batch Prep counts."
+        />
+      );
+    }
     return (
-      <EmptyState
-        icon={<ChefHat className="size-5" />}
-        title="Kitchen profile required"
-        description="Your chef account must be linked to an approved kitchen to view Daily Batch Prep counts."
+      <SsrLoadFallback
+        kind={result.kind}
+        title="Unable to load Daily Batch Prep Sheet"
+        description="We could not retrieve today's batch prep counts right now. Please try again."
+        homeHref={routes.chef.dashboard}
+        homeLabel="Chef overview"
       />
     );
   }
+
+  const prepData = result.data;
 
   return <DailyPrepSheet key={prepData.serviceDate} initialData={prepData} />;
 }

@@ -63,9 +63,24 @@ export async function getSettingsSnapshot(
   const [userRes, factorsRes, profile, prefs, pushCount] = await Promise.all([
     db.auth.getUser(),
     db.auth.mfa.listFactors().catch(() => ({ data: null })),
-    getProfileById(db, actor.userId),
-    getNotificationPreferencesByUserId(db, actor.userId),
-    countActivePushSubscriptionsForUser(db, actor.userId),
+    getProfileById(db, actor.userId).catch((err: unknown) => {
+      process.stderr.write(
+        `[settings] profile read warning code=${err instanceof AppError ? err.code : "ERR"}\n`
+      );
+      return null;
+    }),
+    getNotificationPreferencesByUserId(db, actor.userId).catch((err: unknown) => {
+      process.stderr.write(
+        `[settings] preferences read warning code=${err instanceof AppError ? err.code : "ERR"}\n`
+      );
+      return null;
+    }),
+    countActivePushSubscriptionsForUser(db, actor.userId).catch((err: unknown) => {
+      process.stderr.write(
+        `[settings] push subscriptions read warning code=${err instanceof AppError ? err.code : "ERR"}\n`
+      );
+      return 0;
+    }),
   ]);
 
   const factors = factorsRes.data;

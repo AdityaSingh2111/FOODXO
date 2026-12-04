@@ -1,9 +1,11 @@
 // src/app/addresses/page.tsx
 // Non-indexed authenticated customer delivery address management page.
+import { SsrLoadFallback } from "@/components/patterns";
 import { routes } from "@/config/routes";
 import { AddressManager } from "@/features/identity/address-manager";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { loadProtectedSsr } from "@/server/auth/safe-ssr-load";
 import { requireAuthenticatedUser } from "@/server/auth/session";
 import { listCurrentUserAddresses } from "@/server/domains/identity/identity.service";
 import { listActiveLocalities } from "@/server/domains/localities/localities.service";
@@ -25,10 +27,41 @@ export const metadata: Metadata = buildPageMetadata({
 export default async function AddressesPage() {
   await requireAuthenticatedUser(routes.customer.addresses);
 
-  const [addressesRaw, localitiesRaw] = await Promise.all([
-    listCurrentUserAddresses(),
-    listActiveLocalities(),
-  ]);
+  const result = await loadProtectedSsr(
+    () => Promise.all([listCurrentUserAddresses(), listActiveLocalities().catch(() => [])]),
+    {
+      context: "customer.addresses",
+      loginNextPath: routes.customer.addresses,
+    }
+  );
+
+  if (!result.ok) {
+    return (
+      <AuthenticatedMarketplaceShell
+        chromeMode="transactional"
+        mobileHeader={{
+          title: "Saved Addresses",
+          backHref: routes.public.home,
+          backLabel: "Back to home",
+          showAccount: false,
+        }}
+      >
+        <SsrLoadFallback
+          kind={result.kind}
+          title={
+            result.kind === "forbidden" ? "Account access unavailable" : "Unable to load addresses"
+          }
+          description={
+            result.kind === "forbidden"
+              ? "Your account profile is inactive or pending verification. Contact support if you need help."
+              : "We could not load your saved delivery addresses right now. Please try again."
+          }
+        />
+      </AuthenticatedMarketplaceShell>
+    );
+  }
+
+  const [addressesRaw, localitiesRaw] = result.data;
 
   const addresses = addressesRaw.map((addr) => ({
     id: addr.id,

@@ -25,12 +25,19 @@ export async function runServerAction<T>(fn: () => Promise<T>): Promise<AppResul
     }
 
     if (error instanceof ZodError) {
-      return err("VALIDATION_ERROR", "Submitted input failed validation.", {
-        issues: error.issues.map((issue) => ({
-          path: issue.path.join("."),
-          message: issue.message,
-        })),
-      });
+      const firstIssueMessage = error.issues[0]?.message?.trim();
+      return err(
+        "VALIDATION_ERROR",
+        firstIssueMessage && firstIssueMessage.length > 0
+          ? firstIssueMessage
+          : "Submitted input failed validation.",
+        {
+          issues: error.issues.map((issue) => ({
+            path: issue.path.join("."),
+            message: issue.message,
+          })),
+        }
+      );
     }
 
     return err("INTERNAL_ERROR", "An unexpected error occurred.");

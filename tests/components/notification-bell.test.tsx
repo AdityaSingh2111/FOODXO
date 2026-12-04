@@ -3,6 +3,7 @@
 // Component & WCAG tests for NotificationBell, visibility-aware Realtime cleanup, and 4-mode Bell rules.
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
@@ -35,6 +36,7 @@ vi.mock("@/lib/supabase/browser", () => ({
 
 import { MarketplaceShell } from "@/features/navigation/marketplace-shell";
 import { NotificationBell } from "@/features/notifications/notification-bell";
+import { resetRealtimeNotificationStoresForTests } from "@/features/notifications/use-realtime-notifications";
 import { resetFloatingDockStoreForTests } from "@/lib/ui/floating-dock-store";
 
 import { installCartTestDomMocks } from "./helpers/storefront-cart-fixtures";
@@ -56,6 +58,7 @@ describe("NotificationBell, visibility-aware Realtime & 4-mode Chrome", () => {
     vi.clearAllMocks();
     pathnameRef.current = "/";
     resetFloatingDockStoreForTests();
+    resetRealtimeNotificationStoresForTests();
     installCartTestDomMocks(true);
     setVisibility("visible");
 
@@ -187,5 +190,85 @@ describe("NotificationBell, visibility-aware Realtime & 4-mode Chrome", () => {
       </MarketplaceShell>
     );
     expect(screen.queryByTestId("notification-bell-button")).toBeNull();
+  });
+
+  it("shares one Realtime channel across MarketplaceHeader & CompactMobileHeader in consumer-tab mode and survives StrictMode", async () => {
+    installCartTestDomMocks(false);
+
+    // Enforce @supabase/realtime-js's invariant: .on("postgres_changes", ...) after subscribe()
+    // throws on an active channel, and removeChannel removes asynchronously.
+    const activeChannels = new Map<
+      string,
+      {
+        topic: string;
+        state: "closed" | "joining" | "joined" | "leaving";
+        on: (type: string) => unknown;
+        subscribe: () => unknown;
+      }
+    >();
+
+    channelMock.mockImplementation((name: string) => {
+      const topic = `realtime:${name}`;
+      const existing = activeChannels.get(topic);
+      if (existing) {
+        return existing;
+      }
+      const ch = {
+        topic,
+        state: "closed" as "closed" | "joining" | "joined" | "leaving",
+        on(type: string) {
+          if (type === "postgres_changes" && (ch.state === "joining" || ch.state === "joined")) {
+            throw new Error(
+              `cannot add \`postgres_changes\` callbacks for ${topic} after \`subscribe()\`.`
+            );
+          }
+          return ch;
+        },
+        subscribe() {
+          ch.state = "joined";
+          return ch;
+        },
+      };
+      activeChannels.set(topic, ch);
+      return ch;
+    });
+
+    removeChannelMock.mockImplementation(async (ch: { topic?: string }) => {
+      await Promise.resolve();
+      if (ch.topic) {
+        activeChannels.delete(ch.topic);
+      }
+      return "ok";
+    });
+
+    pathnameRef.current = "/subscriptions";
+    render(
+      <StrictMode>
+        <MarketplaceShell
+          isAuthenticated
+          userId="08d70590-5e2b-419e-b70d-35cf4f5c5353"
+          chromeMode="consumer-tab"
+          mobileHeader={{ title: "My Tiffins", showAccount: true }}
+        >
+          <h1>My Tiffins</h1>
+        </MarketplaceShell>
+      </StrictMode>
+    );
+
+    const bells = await screen.findAllByTestId("notification-bell-button");
+    expect(bells).toHaveLength(2);
+
+    await waitFor(() => {
+      const badges = screen.getAllByTestId("notification-bell-badge");
+      expect(badges).toHaveLength(2);
+      expect(badges[0]).toHaveTextContent("9+");
+      expect(badges[1]).toHaveTextContent("9+");
+    });
+
+    expect(channelMock).toHaveBeenCalledWith("notifications:08d70590-5e2b-419e-b70d-35cf4f5c5353");
+    const notificationFetches = fetchMock.mock.calls.filter(
+      ([url]) => url === "/api/notifications/unread"
+    );
+    expect(notificationFetches).toHaveLength(1);
   });
 });

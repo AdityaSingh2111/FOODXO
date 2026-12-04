@@ -2,10 +2,12 @@
 // Non-indexed role-gated Chef earnings & settlement ledger page (/chef/payouts).
 import { ChefHat } from "lucide-react";
 
+import { SsrLoadFallback } from "@/components/patterns";
 import { EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { ChefPayoutsView } from "@/features/chef/chef-payouts-view";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { loadProtectedSsr } from "@/server/auth/safe-ssr-load";
 import { getChefPayoutSummary } from "@/server/domains/settlements/payouts.service";
 
 import type { Metadata } from "next";
@@ -19,13 +21,24 @@ export const metadata: Metadata = buildPageMetadata({
 
 /** Self-serve Chef Earnings & Payout Settlement Ledger (`/chef/payouts`). */
 export default async function ChefPayoutsPage() {
-  let summary = null;
-  try {
-    summary = await getChefPayoutSummary();
-  } catch {
-    summary = null;
+  const result = await loadProtectedSsr(() => getChefPayoutSummary(), {
+    context: "chef.payouts",
+    loginNextPath: routes.chef.payouts,
+  });
+
+  if (!result.ok) {
+    return (
+      <SsrLoadFallback
+        kind={result.kind}
+        title="Unable to load earnings & payouts"
+        description="We could not retrieve your settlement summary right now. Please try again."
+        homeHref={routes.chef.dashboard}
+        homeLabel="Chef overview"
+      />
+    );
   }
 
+  const summary = result.data;
   if (!summary) {
     return (
       <EmptyState

@@ -2,11 +2,13 @@
 // Non-indexed Chef Verification & Private Profile portal consolidating PII, KYC docs, and workspace photo.
 import { ChefHat } from "lucide-react";
 
+import { SsrLoadFallback } from "@/components/patterns";
 import { Button, EmptyState, PendingActionLink } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { ChefProfileEditor } from "@/features/chef/chef-profile-editor";
 import { ChefVacationCard } from "@/features/chef/chef-vacation-card";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { loadProtectedSsr } from "@/server/auth/safe-ssr-load";
 import { getChefPrivateProfileAndPendingRequest } from "@/server/domains/kitchens/chef-verification.service";
 import { isPartnerKycStorageConfigured } from "@/server/domains/kitchens/partner-onboarding.service";
 import { listChefPortalVacations } from "@/server/domains/kitchens/vacations.service";
@@ -24,31 +26,41 @@ export const metadata: Metadata = buildPageMetadata({
 
 /** Unified `/chef/profile` verification editor guarded by `ChefPortalLayout`. */
 export default async function ChefProfilePage() {
-  let state: Awaited<ReturnType<typeof getChefPrivateProfileAndPendingRequest>> | null = null;
-  let vacationState: Awaited<ReturnType<typeof listChefPortalVacations>> | null = null;
-  try {
-    [state, vacationState] = await Promise.all([
-      getChefPrivateProfileAndPendingRequest(),
-      listChefPortalVacations().catch(() => null),
-    ]);
-  } catch {
-    state = null;
-  }
+  const [stateResult, vacationState] = await Promise.all([
+    loadProtectedSsr(() => getChefPrivateProfileAndPendingRequest(), {
+      context: "chef.profile",
+      loginNextPath: routes.chef.profile,
+    }),
+    listChefPortalVacations().catch(() => null),
+  ]);
 
-  if (!state) {
+  if (!stateResult.ok) {
+    if (stateResult.kind === "not_found") {
+      return (
+        <EmptyState
+          icon={<ChefHat className="size-5" />}
+          title="No kitchen profile registered yet"
+          description="Complete chef partner onboarding first before managing private verification documents."
+          action={
+            <Button asChild size="lg" className="min-h-[48px]">
+              <PendingActionLink href={routes.chef.dashboard}>← Back to Overview</PendingActionLink>
+            </Button>
+          }
+        />
+      );
+    }
     return (
-      <EmptyState
-        icon={<ChefHat className="size-5" />}
-        title="No kitchen profile registered yet"
-        description="Complete chef partner onboarding first before managing private verification documents."
-        action={
-          <Button asChild size="lg" className="min-h-[48px]">
-            <PendingActionLink href={routes.chef.dashboard}>← Back to Overview</PendingActionLink>
-          </Button>
-        }
+      <SsrLoadFallback
+        kind={stateResult.kind}
+        title="Unable to load verification profile"
+        description="We could not retrieve your private verification documents right now. Please try again."
+        homeHref={routes.chef.dashboard}
+        homeLabel="Chef overview"
       />
     );
   }
+
+  const state = stateResult.data;
 
   return (
     <div className="space-y-6">

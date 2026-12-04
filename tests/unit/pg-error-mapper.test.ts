@@ -130,6 +130,66 @@ describe("mapPostgresError()", () => {
     ).toBe("INVALID_STATE_TRANSITION");
   });
 
+  it("maps subscription/checkout delivery area, start date, UTR format, and promo 23514 constraints cleanly", () => {
+    const radiusErr = mapPostgresError({
+      code: "23514",
+      message: "Delivery address is outside kitchen delivery radius (5.00 km)",
+    });
+    expect(radiusErr.code).toBe("VALIDATION_ERROR");
+    expect(radiusErr.message).toBe(
+      "Delivery address is outside this kitchen's delivery radius or service locality."
+    );
+
+    const localityMismatch = mapPostgresError({
+      code: "23514",
+      message: "Delivery address locality does not match kitchen service locality",
+    });
+    expect(localityMismatch.code).toBe("VALIDATION_ERROR");
+    expect(localityMismatch.message).toContain("delivery radius or service locality");
+
+    const startDateErr = mapPostgresError({
+      code: "23514",
+      message: "Start date must be between today and 60 days ahead",
+    });
+    expect(startDateErr.code).toBe("VALIDATION_ERROR");
+    expect(startDateErr.message).toBe(
+      "Subscription start date must be between today and 60 days ahead."
+    );
+
+    const minOrderErr = mapPostgresError({
+      code: "23514",
+      message: "Order subtotal is below minimum order (15000 paise)",
+    });
+    expect(minOrderErr.code).toBe("VALIDATION_ERROR");
+    expect(minOrderErr.message).toBe("Order subtotal is below the minimum order amount.");
+
+    const utrFormatErr = mapPostgresError({
+      code: "23514",
+      message: "UTR must be a 12-digit numeric reference",
+    });
+    expect(utrFormatErr.code).toBe("VALIDATION_ERROR");
+
+    const promoFirstOrderErr = mapPostgresError({
+      code: "23514",
+      message: "This promo is valid strictly on your first order",
+    });
+    expect(promoFirstOrderErr.code).toBe("VALIDATION_ERROR");
+    expect(promoFirstOrderErr.message).toBe("This promo code is valid strictly on first orders.");
+
+    const promoAddrErr = mapPostgresError({
+      code: "23514",
+      message: "First-order promo already redeemed at this delivery address",
+    });
+    expect(promoAddrErr.code).toBe("VALIDATION_ERROR");
+    expect(promoAddrErr.message).toContain("already been redeemed at this delivery address");
+
+    const promoLimitErr = mapPostgresError({
+      code: "23514",
+      message: "Promo redemption limit reached",
+    });
+    expect(promoLimitErr.code).toBe("CONFLICT");
+  });
+
   it("passes through existing AppError and masks unknown/primitive errors", () => {
     const original = new AppError("CONFLICT", "Already exists");
     expect(mapPostgresError(original)).toBe(original);

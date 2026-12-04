@@ -2,6 +2,7 @@
 // Authenticated tiffin subscription detail route hoisting upfront UPI payment or delivery calendar.
 import { notFound } from "next/navigation";
 
+import { SsrLoadFallback } from "@/components/patterns";
 import { routes } from "@/config/routes";
 import { MobileHeaderHelpLink } from "@/features/navigation/compact-mobile-header";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
@@ -9,6 +10,7 @@ import { SubscriptionDetailContent } from "@/features/subscriptions/subscription
 import { SUBSCRIPTION_STATUS_META } from "@/features/subscriptions/types";
 import { AppError } from "@/lib/errors/app-error";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { logSafeSsrWarning } from "@/server/auth/safe-ssr-load";
 import { requireAuthenticatedUser } from "@/server/auth/session";
 import { getPaymentGatewayAvailability } from "@/server/domains/payments/razorpay-checkout.service";
 import { getCustomerSubscriptionDetail } from "@/server/domains/subscriptions/subscriptions.service";
@@ -50,18 +52,52 @@ export default async function SubscriptionDetailPage({
   const { id } = await params;
   await requireAuthenticatedUser(routes.customer.subscriptionDetail(id));
 
-  let detail: Awaited<ReturnType<typeof getCustomerSubscriptionDetail>>;
-  let gateway: Awaited<ReturnType<typeof getPaymentGatewayAvailability>>;
+  let detail: Awaited<ReturnType<typeof getCustomerSubscriptionDetail>> | null = null;
+  let gateway: Awaited<ReturnType<typeof getPaymentGatewayAvailability>> = {
+    razorpayAvailable: false,
+    manualUpiAvailable: true,
+    keyId: null,
+  };
+  let loadErrorKind: "forbidden" | "unavailable" | null = null;
   try {
     [detail, gateway] = await Promise.all([
       getCustomerSubscriptionDetail(id),
-      getPaymentGatewayAvailability(),
+      getPaymentGatewayAvailability().catch(() => ({
+        razorpayAvailable: false,
+        manualUpiAvailable: true,
+        keyId: null,
+      })),
     ]);
   } catch (err) {
     if (err instanceof AppError && (err.code === "NOT_FOUND" || err.code === "VALIDATION_ERROR")) {
       notFound();
     }
-    throw err;
+    logSafeSsrWarning("subscription.detail", err);
+    loadErrorKind =
+      err instanceof AppError && err.code === "FORBIDDEN" ? "forbidden" : "unavailable";
+  }
+
+  if (!detail || loadErrorKind) {
+    return (
+      <AuthenticatedMarketplaceShell
+        chromeMode="transactional"
+        mobileHeader={{
+          title: "Subscription",
+          backHref: routes.customer.subscriptions,
+          backLabel: "Back to My Tiffins",
+          showAccount: false,
+          rightSlot: <MobileHeaderHelpLink />,
+        }}
+      >
+        <SsrLoadFallback
+          kind={loadErrorKind ?? "unavailable"}
+          title="Unable to load tiffin subscription"
+          description="We could not retrieve this tiffin subscription right now. Please try again."
+          homeHref={routes.customer.subscriptions}
+          homeLabel="Back to My Tiffins"
+        />
+      </AuthenticatedMarketplaceShell>
+    );
   }
 
   const { subscription, weeklyMenu, upiInstructions } = detail;

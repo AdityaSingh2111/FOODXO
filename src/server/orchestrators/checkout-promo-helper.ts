@@ -16,13 +16,19 @@ import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 /** Validates promo eligibility BEFORE reserving stock so rejected promos never hold inventory. */
 export async function precheckCheckoutPromoIfPresent(input: {
   readonly db: TypedSupabaseClient;
+  readonly kitchenId: string;
   readonly promoCode?: string | undefined;
   readonly subtotalPaise: number;
   readonly addressId: string;
 }): Promise<void> {
   if (!input.promoCode) return;
   await previewPromoCode(
-    { code: input.promoCode, subtotalPaise: input.subtotalPaise, addressId: input.addressId },
+    {
+      code: input.promoCode,
+      kitchenId: input.kitchenId,
+      subtotalPaise: input.subtotalPaise,
+      addressId: input.addressId,
+    },
     { client: input.db }
   );
 }

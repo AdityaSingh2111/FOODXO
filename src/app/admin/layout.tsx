@@ -11,6 +11,7 @@ import { PortalShell } from "@/features/navigation/portal-shell";
 import { AppError } from "@/lib/errors/app-error";
 import { signOutAction } from "@/server/actions/auth.actions";
 import { authorize } from "@/server/auth/authorize";
+import { logSafeSsrWarning } from "@/server/auth/safe-ssr-load";
 
 import type { PortalNavDescriptor } from "@/features/navigation/portal-shell";
 import type { Metadata } from "next";
@@ -52,7 +53,7 @@ const ADMIN_NAV_ITEMS: readonly PortalNavDescriptor[] = [
  * Enforces `'admin'` role + `'aal2'` TOTP assurance server-side on every `/admin/*` route.
  */
 export default async function AdminPortalLayout({ children }: { children: React.ReactNode }) {
-  let outcome: "ok" | "unauthorized" | "mfa_required" | "forbidden" = "ok";
+  let outcome: "ok" | "unauthorized" | "mfa_required" | "forbidden" | "unavailable" = "ok";
   let actorUserId: string | undefined;
 
   try {
@@ -64,11 +65,15 @@ export default async function AdminPortalLayout({ children }: { children: React.
         outcome = "unauthorized";
       } else if (error.code === "MFA_REQUIRED") {
         outcome = "mfa_required";
-      } else {
+      } else if (error.code === "FORBIDDEN") {
         outcome = "forbidden";
+      } else {
+        logSafeSsrWarning("admin.layout", error);
+        outcome = "unavailable";
       }
     } else {
-      outcome = "forbidden";
+      logSafeSsrWarning("admin.layout", error);
+      outcome = "unavailable";
     }
   }
 
@@ -80,15 +85,26 @@ export default async function AdminPortalLayout({ children }: { children: React.
     redirect(`${routes.auth.mfaChallenge}?next=${encodeURIComponent(routes.admin.dashboard)}`);
   }
 
-  if (outcome === "forbidden") {
+  if (outcome === "forbidden" || outcome === "unavailable") {
+    const isUnavailable = outcome === "unavailable";
     return (
       <main className="bg-bg mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center gap-6 px-4 py-10">
         <div className="flex justify-center">
           <BrandLogo variant="full" size="md" />
         </div>
+        <h1 className="sr-only">
+          {isUnavailable ? "Admin portal unavailable" : "Admin access required"}
+        </h1>
+        <h2 className="sr-only">Account status</h2>
         <ErrorState
-          title="Admin access required"
-          description={`Only verified ${brandConfig.name} operations administrators may view verification and refund queues.`}
+          title={
+            isUnavailable ? "Temporarily unable to verify admin session" : "Admin access required"
+          }
+          description={
+            isUnavailable
+              ? "Please try refreshing in a moment. If this continues, return home or sign in again."
+              : `Only verified ${brandConfig.name} operations administrators may view verification and refund queues.`
+          }
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Button asChild variant="outline" size="md">

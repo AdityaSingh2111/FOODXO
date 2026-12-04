@@ -6,6 +6,7 @@ import { cache } from "react";
 
 import { buildKitchenStorefrontJsonLd } from "@/app/kitchens/[slug]/kitchen-jsonld";
 import { getCanonicalSiteUrl } from "@/config/brand";
+import { runtimeFallbackDefaults } from "@/config/defaults";
 import { resolveKitchenPhotoUrl } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
 import { KitchenCoverHeader } from "@/features/discovery/kitchen-cover-header";
@@ -106,13 +107,14 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
       cookies().catch(() => null),
       resolveDiscoveryLocation().catch(() => null),
       getLocalities().catch(() => []),
-      getEffectiveRuntimeConfig(),
+      getEffectiveRuntimeConfig().catch(() => runtimeFallbackDefaults),
       listOptionalUserFavoriteKitchenIds(),
     ]);
   const vegModeActive = parseVegModeCookie(cookieStore?.get(VEG_MODE_COOKIE_NAME)?.value);
-  const rawAddresses = sessionUser ? await listCurrentUserAddresses() : [];
+  const rawAddresses = sessionUser ? await listCurrentUserAddresses().catch(() => []) : [];
   const customerAddresses = rawAddresses.map((a) => ({
     id: a.id,
+    localityId: a.locality_id,
     label: a.label,
     line1: a.line1,
     pincode: a.pincode,
@@ -211,6 +213,7 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
           freeDeliveryThresholdPaise={effectiveConfig.freeDeliveryThresholdPaise}
           tiffinPlans={tiffinPlans}
           addresses={customerAddresses}
+          kitchenLocalityId={kitchen.locality_id}
           isAuthenticated={sessionUser !== null}
           defaultStartDate={getIstDateIso(1)}
           maxStartDate={getIstDateIso(60)}

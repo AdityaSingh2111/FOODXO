@@ -1,0 +1,19 @@
+version: "3.8"
+
+services:
+  foodxo-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: foodxo-development-container
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+    environment:
+      - NODE_ENV=development
+      - WATCHPACK_POLLING=true
+      - NEXT_WATCH_POLLING_MS=1000
+    restart: unless-stopped

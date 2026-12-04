@@ -31,23 +31,25 @@ export interface AdminChefApplicationJoinedRow extends Tables<"chef_onboarding_a
 
 export type DemandWaitlistRow = Tables<"location_demand_waitlist">;
 
+/** Logs and degrades individual non-fatal KPI count failures cleanly to zero. */
+function readMetricOrZero(
+  metric: string,
+  res: { readonly error: { readonly code?: unknown } | null; readonly count?: number | null }
+): number {
+  if (res.error) {
+    const code = typeof res.error.code === "string" ? res.error.code : "UNKNOWN";
+    process.stderr.write(`[admin-ops] metric=${metric} code=${code}\n`);
+    return 0;
+  }
+  return res.count ?? 0;
+}
+
 /** Fetches real-time daily meal, subscription, KYC, refund, and demand KPI counts in parallel. */
 export async function getAdminDailyOpsSummary(
   client: TypedSupabaseClient,
   todayIst: string
 ): Promise<AdminDailyOpsSummaryRow> {
-  const [
-    activeSubsRes,
-    mealDaysRes,
-    singleOrdersRes,
-    pendingOrderUtrsRes,
-    pendingSubUtrsRes,
-    pendingPartnersRes,
-    pendingVerificationsRes,
-    pendingRefundsRes,
-    demandPingsRes,
-    failedWebhooksRes,
-  ] = await Promise.all([
+  const results = await Promise.all([
     client
       .from("tiffin_subscriptions")
       .select("id", { count: "exact", head: true })
@@ -89,7 +91,11 @@ export async function getAdminDailyOpsSummary(
       .eq("status", "failed"),
   ]);
 
-  for (const res of [
+  if (results.every((entry) => entry.error !== null)) {
+    throw mapPostgresError(results[0].error, "Unable to load admin operations summary.");
+  }
+
+  const [
     activeSubsRes,
     mealDaysRes,
     singleOrdersRes,
@@ -100,32 +106,34 @@ export async function getAdminDailyOpsSummary(
     pendingRefundsRes,
     demandPingsRes,
     failedWebhooksRes,
-  ]) {
-    if (res.error) throw mapPostgresError(res.error, "Unable to load admin operations summary.");
-  }
+  ] = results;
 
   let scheduled = 0;
   let delivered = 0;
   let skipped = 0;
-  for (const row of mealDaysRes.data ?? []) {
-    if (row.status === "scheduled") scheduled += 1;
-    else if (row.status === "delivered") delivered += 1;
-    else if (row.status === "skipped") skipped += 1;
+  if (mealDaysRes.error) {
+    process.stderr.write(`[admin-ops] metric=meal_days code=${mealDaysRes.error.code ?? "ERR"}\n`);
+  } else {
+    for (const row of mealDaysRes.data ?? []) {
+      if (row.status === "scheduled") scheduled += 1;
+      else if (row.status === "delivered") delivered += 1;
+      else if (row.status === "skipped") skipped += 1;
+    }
   }
 
   return {
-    activeSubscriptions: activeSubsRes.count ?? 0,
+    activeSubscriptions: readMetricOrZero("active_subs", activeSubsRes),
     todayMealsScheduled: scheduled,
     todayMealsDelivered: delivered,
     todayMealsSkipped: skipped,
-    todaySingleOrders: singleOrdersRes.count ?? 0,
-    pendingOrderUtrs: pendingOrderUtrsRes.count ?? 0,
-    pendingSubscriptionUtrs: pendingSubUtrsRes.count ?? 0,
-    pendingPartnerApplications: pendingPartnersRes.count ?? 0,
-    pendingVerificationRequests: pendingVerificationsRes.count ?? 0,
-    pendingRefunds: pendingRefundsRes.count ?? 0,
-    totalDemandPings: demandPingsRes.count ?? 0,
-    failedWebhookCount: failedWebhooksRes.count ?? 0,
+    todaySingleOrders: readMetricOrZero("today_orders", singleOrdersRes),
+    pendingOrderUtrs: readMetricOrZero("pending_order_utrs", pendingOrderUtrsRes),
+    pendingSubscriptionUtrs: readMetricOrZero("pending_sub_utrs", pendingSubUtrsRes),
+    pendingPartnerApplications: readMetricOrZero("pending_partners", pendingPartnersRes),
+    pendingVerificationRequests: readMetricOrZero("pending_verifications", pendingVerificationsRes),
+    pendingRefunds: readMetricOrZero("pending_refunds", pendingRefundsRes),
+    totalDemandPings: readMetricOrZero("demand_pings", demandPingsRes),
+    failedWebhookCount: readMetricOrZero("failed_webhooks", failedWebhooksRes),
   };
 }
 

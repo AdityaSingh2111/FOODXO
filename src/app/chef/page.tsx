@@ -17,6 +17,7 @@ import { ChefKycUploader } from "@/features/chef/chef-kyc-uploader";
 import { ChefVerificationSummaryCard } from "@/features/chef/chef-verification-summary-card";
 import { KitchenStatusCard } from "@/features/chef/kitchen-status-card";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { logSafeSsrWarning } from "@/server/auth/safe-ssr-load";
 import { listPublishedKitchenSchedules } from "@/server/domains/catalog/catalog.service";
 import { getChefPrivateProfileAndPendingRequest } from "@/server/domains/kitchens/chef-verification.service";
 import { getChefOwnKitchen } from "@/server/domains/kitchens/kitchens.service";
@@ -53,8 +54,14 @@ export default async function ChefOverviewPage() {
   }
 
   const [schedules, orders, verificationState] = await Promise.all([
-    listPublishedKitchenSchedules(kitchen.id),
-    listChefKitchenOrders(),
+    listPublishedKitchenSchedules(kitchen.id).catch((err) => {
+      logSafeSsrWarning("chef.overview.schedules", err);
+      return [];
+    }),
+    listChefKitchenOrders().catch((err) => {
+      logSafeSsrWarning("chef.overview.orders", err);
+      return [];
+    }),
     getChefPrivateProfileAndPendingRequest().catch(() => null),
   ]);
 

@@ -2,12 +2,14 @@
 // Non-indexed Chef meal schedule publication and inventory route (/chef/schedules).
 import { ChefHat } from "lucide-react";
 
+import { SsrLoadFallback } from "@/components/patterns";
 import { EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { ChefSchedulePublisher } from "@/features/chef/chef-schedule-publisher";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { getIstDateString } from "@/lib/utils/time";
 import { DIETARY_TYPES, MEAL_CATEGORIES } from "@/lib/validation";
+import { loadProtectedSsr } from "@/server/auth/safe-ssr-load";
 import {
   listChefMenuItems,
   listPublishedKitchenSchedulesWithItems,
@@ -54,10 +56,28 @@ export default async function ChefSchedulesPage() {
     );
   }
 
-  const [schedulesRaw, menuItemsRaw] = await Promise.all([
-    listPublishedKitchenSchedulesWithItems(kitchen.id),
-    listChefMenuItems(),
-  ]);
+  const kitchenId = kitchen.id;
+  const loaded = await loadProtectedSsr(
+    () => Promise.all([listPublishedKitchenSchedulesWithItems(kitchenId), listChefMenuItems()]),
+    {
+      context: "chef.schedules",
+      loginNextPath: routes.chef.schedules,
+    }
+  );
+
+  if (!loaded.ok) {
+    return (
+      <SsrLoadFallback
+        kind={loaded.kind}
+        title="Unable to load kitchen schedules"
+        description="We could not retrieve your meal schedules right now. Please try again."
+        homeHref={routes.chef.dashboard}
+        homeLabel="Chef overview"
+      />
+    );
+  }
+
+  const [schedulesRaw, menuItemsRaw] = loaded.data;
 
   const activeDishes = menuItemsRaw
     .filter((item) => item.is_active)

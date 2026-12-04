@@ -127,7 +127,15 @@ function buildContentSecurityPolicy(isProduction: boolean): string {
   return directives.join("; ");
 }
 
+function parseWatchPollIntervalMs(): number | undefined {
+  const raw = process.env.NEXT_WATCH_POLLING_MS?.trim();
+  if (!raw) return undefined;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : undefined;
+}
+
 const isProduction = process.env.NODE_ENV === "production";
+const watchPollIntervalMs = parseWatchPollIntervalMs();
 
 const securityHeaders = [
   {
@@ -163,6 +171,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   allowedDevOrigins: ["192.168.0.103", "localhost", "127.0.0.1"],
+  // Opt-in polling for containerized bind mounts (e.g. Docker Desktop on Windows) where inotify events drop.
+  ...(watchPollIntervalMs ? { watchOptions: { pollIntervalMs: watchPollIntervalMs } } : {}),
   images: {
     remotePatterns: buildImageRemotePatterns(),
   },

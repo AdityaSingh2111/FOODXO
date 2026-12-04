@@ -28,6 +28,7 @@ export interface TiffinPlanCardItem {
 
 export interface CustomerAddressOption {
   readonly id: string;
+  readonly localityId?: string | undefined;
   readonly label: string;
   readonly line1: string;
   readonly pincode: string;

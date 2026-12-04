@@ -34,6 +34,7 @@ export interface KitchenTiffinPlansProps {
   readonly kitchenSlug: string;
   readonly plans: readonly TiffinPlanCardItem[];
   readonly addresses: readonly CustomerAddressOption[];
+  readonly kitchenLocalityId?: string | undefined;
   readonly isAuthenticated: boolean;
   readonly defaultStartDate: string;
   readonly maxStartDate: string;
@@ -55,6 +56,7 @@ export function KitchenTiffinPlans({
   kitchenSlug,
   plans,
   addresses,
+  kitchenLocalityId,
   isAuthenticated,
   defaultStartDate,
   maxStartDate,
@@ -231,6 +233,7 @@ export function KitchenTiffinPlans({
         kitchenName={kitchenName}
         kitchenSlug={kitchenSlug}
         addresses={addresses}
+        kitchenLocalityId={kitchenLocalityId}
         isAuthenticated={isAuthenticated}
         defaultStartDate={defaultStartDate}
         maxStartDate={maxStartDate}

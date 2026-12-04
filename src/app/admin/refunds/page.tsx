@@ -1,9 +1,11 @@
 // src/app/admin/refunds/page.tsx
 // Non-indexed AAL2 Admin refund queue (Razorpay & Manual UPI) and subscription cancellation calculator.
+import { SsrLoadFallback } from "@/components/patterns";
 import { routes } from "@/config/routes";
 import { ManualRefundQueue } from "@/features/admin/manual-refund-queue";
 import { SubscriptionRefundCalculator } from "@/features/admin/subscription-refund-calculator";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { loadProtectedSsr } from "@/server/auth/safe-ssr-load";
 import { listAdminCancellableSubscriptions } from "@/server/domains/operations/admin-ops.service";
 import { listAdminUnifiedRefundQueue } from "@/server/domains/payments/razorpay-refund.service";
 
@@ -19,10 +21,28 @@ export const metadata: Metadata = buildPageMetadata({
 
 /** Admin unified refund queue & pro-rata subscription cancellation calculator (`/admin/refunds`). */
 export default async function AdminRefundsQueuePage() {
-  const [queue, subscriptions] = await Promise.all([
-    listAdminUnifiedRefundQueue(),
-    listAdminCancellableSubscriptions(),
-  ]);
+  const result = await loadProtectedSsr(
+    () => Promise.all([listAdminUnifiedRefundQueue(), listAdminCancellableSubscriptions()]),
+    {
+      context: "admin.refunds",
+      loginNextPath: routes.admin.refunds,
+      mfaNextPath: routes.admin.refunds,
+    }
+  );
+
+  if (!result.ok) {
+    return (
+      <SsrLoadFallback
+        kind={result.kind}
+        title="Unable to load refund queue"
+        description="We could not retrieve refund and subscription cancellation records right now."
+        homeHref={routes.admin.dashboard}
+        homeLabel="Admin overview"
+      />
+    );
+  }
+
+  const [queue, subscriptions] = result.data;
 
   return (
     <div className="space-y-8">

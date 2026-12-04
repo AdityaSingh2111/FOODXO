@@ -2,11 +2,13 @@
 // Non-indexed Chef dish catalog management route (/chef/menu).
 import { ChefHat } from "lucide-react";
 
+import { SsrLoadFallback } from "@/components/patterns";
 import { EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { ChefMenuManager } from "@/features/chef/chef-menu-manager";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { DIETARY_TYPES, MEAL_CATEGORIES } from "@/lib/validation";
+import { loadProtectedSsr } from "@/server/auth/safe-ssr-load";
 import { listChefMenuItems } from "@/server/domains/catalog/catalog.service";
 
 import type { MealCategory } from "@/config/defaults";
@@ -32,22 +34,33 @@ function toDietaryType(raw: string): DietaryType {
  * Chef menu management page (`/chef/menu`).
  */
 export default async function ChefMenuPage() {
-  let itemsRaw: Awaited<ReturnType<typeof listChefMenuItems>> | null = null;
-  try {
-    itemsRaw = await listChefMenuItems();
-  } catch {
-    itemsRaw = null;
-  }
+  const result = await loadProtectedSsr(() => listChefMenuItems(), {
+    context: "chef.menu",
+    loginNextPath: routes.chef.menu,
+  });
 
-  if (!itemsRaw) {
+  if (!result.ok) {
+    if (result.kind === "not_found") {
+      return (
+        <EmptyState
+          icon={<ChefHat className="size-5" />}
+          title="Kitchen profile required"
+          description="Your chef account is not linked to an active kitchen catalog yet."
+        />
+      );
+    }
     return (
-      <EmptyState
-        icon={<ChefHat className="size-5" />}
-        title="Kitchen profile required"
-        description="Your chef account is not linked to an active kitchen catalog yet."
+      <SsrLoadFallback
+        kind={result.kind}
+        title="Unable to load dish catalog"
+        description="We could not retrieve your kitchen dish catalog right now. Please try again."
+        homeHref={routes.chef.dashboard}
+        homeLabel="Chef overview"
       />
     );
   }
+
+  const itemsRaw = result.data;
 
   return (
     <ChefMenuManager

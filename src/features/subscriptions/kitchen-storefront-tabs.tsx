@@ -23,6 +23,7 @@ export interface KitchenStorefrontTabsProps {
   readonly freeDeliveryThresholdPaise: number;
   readonly tiffinPlans: readonly TiffinPlanCardItem[];
   readonly addresses: readonly CustomerAddressOption[];
+  readonly kitchenLocalityId?: string | undefined;
   readonly isAuthenticated: boolean;
   readonly defaultStartDate: string;
   readonly maxStartDate: string;
@@ -50,6 +51,7 @@ export function KitchenStorefrontTabs({
   freeDeliveryThresholdPaise,
   tiffinPlans,
   addresses,
+  kitchenLocalityId,
   isAuthenticated,
   defaultStartDate,
   maxStartDate,
@@ -93,6 +95,7 @@ export function KitchenStorefrontTabs({
           kitchenSlug={kitchenSlug}
           plans={tiffinPlans}
           addresses={addresses}
+          kitchenLocalityId={kitchenLocalityId}
           isAuthenticated={isAuthenticated}
           defaultStartDate={defaultStartDate}
           maxStartDate={maxStartDate}

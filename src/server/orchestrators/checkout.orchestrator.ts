@@ -194,6 +194,7 @@ async function executePlaceManualUpiOrder(
 
   await precheckCheckoutPromoIfPresent({
     db,
+    kitchenId: kitchen.id,
     promoCode: parsed.promoCode,
     subtotalPaise: pricing.data.subtotalPaise,
     addressId: parsed.addressId,

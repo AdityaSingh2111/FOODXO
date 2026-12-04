@@ -1,8 +1,10 @@
 // src/app/admin/payments/page.tsx
 // Non-indexed AAL2 Admin Manual UPI UTR verification queue route (/admin/payments).
+import { SsrLoadFallback } from "@/components/patterns";
 import { routes } from "@/config/routes";
 import { AdminPaymentsTabs } from "@/features/admin/admin-payments-tabs";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { loadProtectedSsr } from "@/server/auth/safe-ssr-load";
 import { listPendingManualUpiQueueForAdmin } from "@/server/domains/payments/payments.service";
 import { listSubmittedSubscriptionsForAdmin } from "@/server/domains/subscriptions/subscriptions.service";
 
@@ -19,10 +21,28 @@ export const metadata: Metadata = buildPageMetadata({
  * Admin manual UPI verification queue (`/admin/payments`).
  */
 export default async function AdminPaymentsQueuePage() {
-  const [pending, pendingSubscriptions] = await Promise.all([
-    listPendingManualUpiQueueForAdmin(),
-    listSubmittedSubscriptionsForAdmin(),
-  ]);
+  const result = await loadProtectedSsr(
+    () => Promise.all([listPendingManualUpiQueueForAdmin(), listSubmittedSubscriptionsForAdmin()]),
+    {
+      context: "admin.payments",
+      loginNextPath: routes.admin.payments,
+      mfaNextPath: routes.admin.payments,
+    }
+  );
+
+  if (!result.ok) {
+    return (
+      <SsrLoadFallback
+        kind={result.kind}
+        title="Unable to load payments verification queue"
+        description="We could not retrieve pending UTR submissions right now. Please try again."
+        homeHref={routes.admin.dashboard}
+        homeLabel="Admin overview"
+      />
+    );
+  }
+
+  const [pending, pendingSubscriptions] = result.data;
 
   return (
     <AdminPaymentsTabs

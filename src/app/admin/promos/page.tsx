@@ -1,8 +1,10 @@
 // src/app/admin/promos/page.tsx
 // Non-indexed AAL2 Admin Promo Code Management & anti-fraud budget console (`/admin/promos`).
+import { SsrLoadFallback } from "@/components/patterns";
 import { routes } from "@/config/routes";
 import { AdminPromosManager } from "@/features/admin/admin-promos-manager";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { loadProtectedSsr } from "@/server/auth/safe-ssr-load";
 import { listAdminPromos } from "@/server/domains/payments/promos.service";
 
 import type { Metadata } from "next";
@@ -18,7 +20,25 @@ export const metadata: Metadata = buildPageMetadata({
 
 /** Renders AAL2 Admin Promo management route. */
 export default async function AdminPromosPage() {
-  const promos = await listAdminPromos();
+  const result = await loadProtectedSsr(() => listAdminPromos(), {
+    context: "admin.promos",
+    loginNextPath: routes.admin.promos,
+    mfaNextPath: routes.admin.promos,
+  });
+
+  if (!result.ok) {
+    return (
+      <SsrLoadFallback
+        kind={result.kind}
+        title="Unable to load promo campaigns"
+        description="We could not retrieve promotional codes right now. Please try again."
+        homeHref={routes.admin.dashboard}
+        homeLabel="Admin overview"
+      />
+    );
+  }
+
+  const promos = result.data;
 
   return (
     <div className="space-y-4">
