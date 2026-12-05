@@ -95,7 +95,7 @@ test.describe("Prompt 17-A Consolidated Header Search, Active Areas Single Sourc
     await assertNoHorizontalOverflow(page);
 
     const viewportHeight = viewport?.height ?? 844;
-    const ctaLink = page.getByRole("link", { name: "Browse Kitchens" });
+    const ctaLink = page.getByRole("link", { name: "Explore Kitchens" });
     await expect(ctaLink).toBeVisible();
     const ctaBox = await ctaLink.boundingBox();
     expect((ctaBox?.y ?? 0) + (ctaBox?.height ?? 0)).toBeLessThanOrEqual(viewportHeight);

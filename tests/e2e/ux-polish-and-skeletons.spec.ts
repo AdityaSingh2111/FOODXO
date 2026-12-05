@@ -68,7 +68,7 @@ test.describe("Prompt 17-B Slot Deduplication, Clean Card Badges & Route Skeleto
     page,
   }) => {
     await page.goto("/");
-    const orderMealsCta = page.getByRole("link", { name: "Browse Kitchens" });
+    const orderMealsCta = page.getByRole("link", { name: "Explore Kitchens" });
     await expect(orderMealsCta).toBeVisible();
 
     await expect(page.getByTestId("app-launch-splash")).toHaveCount(0, { timeout: 5_000 });

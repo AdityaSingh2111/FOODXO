@@ -61,11 +61,20 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
       </main>
     );
 
-    expect(screen.getByRole("heading", { level: 1, name: brandConfig.tagline })).toBeVisible();
-    expect(screen.getByText(brandConfig.description)).toBeVisible();
-    expect(screen.getByRole("link", { name: "Browse Kitchens" })).toHaveAttribute(
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "Real Home-Cooked Meals, Made Fresh Near You",
+      })
+    ).toBeVisible();
+    expect(screen.getByText(`Ghar Ka Khana • ${brandConfig.name}`)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Explore Kitchens" })).toHaveAttribute(
       "href",
       "/kitchens"
+    );
+    expect(screen.getByRole("link", { name: "Daily Tiffins" })).toHaveAttribute(
+      "href",
+      "/kitchens?tab=tiffins"
     );
     expect(screen.queryByRole("link", { name: "Partner as a Home Chef" })).toBeNull();
     expect(screen.getByText("4 home kitchens cooking")).toBeInTheDocument();

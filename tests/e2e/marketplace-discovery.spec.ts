@@ -21,11 +21,13 @@ test.describe("Marketplace public discovery, GlobalCartDrawer, mobile nav & auth
     if (!isMobile) {
       await expect(page.getByRole("link", { name: brandConfig.name, exact: true })).toBeVisible();
     }
-    await expect(page.getByRole("heading", { level: 1, name: brandConfig.tagline })).toBeVisible();
-    await expect(page.getByText(brandConfig.description).first()).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Real Home-Cooked Meals, Made Fresh Near You" })
+    ).toBeVisible();
+    await expect(page.getByText(`Ghar Ka Khana • ${brandConfig.name}`).first()).toBeVisible();
     await expect(page.getByRole("contentinfo")).toBeVisible();
 
-    const orderCta = page.getByRole("link", { name: "Browse Kitchens" });
+    const orderCta = page.getByRole("link", { name: "Explore Kitchens" });
     await expect(orderCta).toBeVisible();
     if (isMobile) {
       const box = await orderCta.boundingBox();

@@ -32,6 +32,11 @@ export interface BrandOpenGraphImage {
   readonly alt: string;
 }
 
+export interface BrandMediaAssets {
+  readonly cdnOrigin: string;
+  readonly heroImages?: readonly (string | null | undefined)[] | undefined;
+}
+
 export interface BrandConfig {
   readonly name: string;
   readonly shortName: string;
@@ -43,6 +48,7 @@ export interface BrandConfig {
     readonly logo: BrandLogoAssets;
     readonly icons: BrandIconAssets;
   };
+  readonly media?: BrandMediaAssets | undefined;
   readonly theme: {
     // Verified WCAG AA primary terracotta (--primitive-orange-600) and warm cream (--primitive-orange-50).
     readonly themeColor: string;
@@ -166,6 +172,10 @@ export const brandConfig: BrandConfig = {
       pwa512: "/icons/icon-512.png",
       pwaMaskable512: "/icons/icon-maskable-512.png",
     },
+  },
+  media: {
+    cdnOrigin: DEFAULT_MEDIA_CDN_URL,
+    heroImages: undefined,
   },
   theme: {
     themeColor: "#B8391E",

@@ -59,10 +59,15 @@ describe("Storefront Editorial Landing & Upgraded Cards", () => {
       </main>
     );
 
-    expect(screen.getByRole("heading", { level: 1, name: brandConfig.tagline })).toBeVisible();
-    expect(screen.getByText(brandConfig.description)).toBeVisible();
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "Real Home-Cooked Meals, Made Fresh Near You",
+      })
+    ).toBeVisible();
+    expect(screen.getByText(`Ghar Ka Khana • ${brandConfig.name}`)).toBeVisible();
     for (const [label, href] of [
-      ["Browse Kitchens", "/kitchens"],
+      ["Explore Kitchens", "/kitchens"],
       ["Tiffin Ghar Kitchen", "/kitchens/tiffin-ghar-demo"],
     ] as const) {
       expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", href);

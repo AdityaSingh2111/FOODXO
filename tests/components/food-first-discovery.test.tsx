@@ -204,7 +204,7 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("renders visual food LandingHero with active kitchen count, Browse Kitchens CTA, and 0 fallback", async () => {
+  it("renders visual food LandingHero with active kitchen count, Explore Kitchens CTA, and 0 fallback", async () => {
     const { container, rerender } = render(
       <main>
         <LandingHero activeKitchenCount={3} />
@@ -212,9 +212,13 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
     );
 
     expect(screen.getByText("3 home kitchens cooking")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Browse Kitchens" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Explore Kitchens" })).toHaveAttribute(
       "href",
       "/kitchens"
+    );
+    expect(screen.getByRole("link", { name: "Daily Tiffins" })).toHaveAttribute(
+      "href",
+      "/kitchens?tab=tiffins"
     );
     expect(screen.queryByRole("link", { name: "Partner as a Home Chef" })).toBeNull();
     expect(screen.queryByText("Today's Meal Slots")).toBeNull();
