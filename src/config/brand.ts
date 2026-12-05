@@ -175,7 +175,11 @@ export const brandConfig: BrandConfig = {
   },
   media: {
     cdnOrigin: DEFAULT_MEDIA_CDN_URL,
-    heroImages: undefined,
+    heroImages: [
+      `${DEFAULT_MEDIA_CDN_URL}/hero/hero-thali.webp`,
+      `${DEFAULT_MEDIA_CDN_URL}/hero/hero-tiffin.webp`,
+      `${DEFAULT_MEDIA_CDN_URL}/hero/hero-chef.webp`,
+    ],
   },
   theme: {
     themeColor: "#B8391E",

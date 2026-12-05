@@ -15,7 +15,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { brandConfig } from "@/config/brand";
+import { PUBLIC_MEDIA_CDN_ORIGIN, brandConfig } from "@/config/brand";
 import { getDefaultHeroSlides, resolveSafeHeroImageUrl } from "@/features/discovery/hero-slides";
 import { HeroSlideshow, LandingHero } from "@/features/discovery/landing-hero";
 
@@ -170,28 +170,26 @@ describe("Prompt 34-HERO Accessible 3-Slide HeroSlideshow", () => {
 
   it("sanitizes custom hero WebP overrides and falls back cleanly on unsafe URLs or image load error", () => {
     const fb = "/images/meals/veg-thali.jpg";
+    const ok = "https://cdn.example.test/hero/slide-1.webp";
+    const broken = "https://cdn.example.test/hero/broken.webp";
     expect(resolveSafeHeroImageUrl("javascript:alert(1)", fb)).toBe(fb);
     expect(resolveSafeHeroImageUrl("https://cdn.example.test/kyc/secret.webp", fb)).toBe(fb);
-    expect(resolveSafeHeroImageUrl("https://cdn.example.test/hero/slide-1.webp", fb)).toBe(
-      "https://cdn.example.test/hero/slide-1.webp"
-    );
+    expect(resolveSafeHeroImageUrl(ok, fb)).toBe(ok);
 
-    const custom = getDefaultHeroSlides([
-      "https://cdn.example.test/hero/slide-1.webp",
-      "http://insecure.example.test/slide-2.webp",
-    ]);
-    expect(custom[0]?.imageSrc).toBe("https://cdn.example.test/hero/slide-1.webp");
+    const custom = getDefaultHeroSlides([ok, "http://insecure.example.test/slide-2.webp"]);
+    expect(custom[0]?.imageSrc).toBe(ok);
     expect(custom[1]?.imageSrc).toBe(fb);
-
-    const { container } = renderHero({
-      slideImageOverrides: ["https://cdn.example.test/hero/broken.webp"],
-    });
-    const img = container.querySelector('[aria-roledescription="slide"] img');
-    expect(img).toHaveAttribute("src", "https://cdn.example.test/hero/broken.webp");
-    if (img) fireEvent.error(img);
-    expect(container.querySelector('[aria-roledescription="slide"] img')).toHaveAttribute(
-      "src",
-      "/images/meals/kitchen-hero-platter.jpg"
+    expect(getDefaultHeroSlides().map((s) => s.imageSrc)).toEqual(
+      ["hero-thali", "hero-tiffin", "hero-chef"].map(
+        (n) => `${PUBLIC_MEDIA_CDN_ORIGIN}/hero/${n}.webp`
+      )
     );
+
+    const { container } = renderHero({ slideImageOverrides: [broken] });
+    const slideImg = () => container.querySelector('[aria-roledescription="slide"] img');
+    const img = slideImg();
+    expect(img).toHaveAttribute("src", broken);
+    if (img) fireEvent.error(img);
+    expect(slideImg()?.getAttribute("src")).toMatch(/\/images\/meals\/kitchen-hero-platter\.jpg$/);
   });
 });

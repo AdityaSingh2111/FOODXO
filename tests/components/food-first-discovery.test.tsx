@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/location/device-location", () => ({ clearDeviceLocation: vi.fn() }));
 
-import { brandConfig } from "@/config/brand";
+import { PUBLIC_MEDIA_CDN_ORIGIN, brandConfig } from "@/config/brand";
 import { resolveKitchenPhotoUrl } from "@/config/meal-photos";
 import { CravingChipsRail } from "@/features/discovery/craving-chips-rail";
 import { KitchenCard } from "@/features/discovery/kitchen-card";
@@ -228,7 +228,7 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
           name: "Overhead spread of warm Indian home-cooked dishes, dal, paneer, and phulkas",
         })
         .getAttribute("src")
-    ).toMatch(/\/images\/meals\/kitchen-hero-platter\.jpg$/);
+    ).toBe(`${PUBLIC_MEDIA_CDN_ORIGIN}/hero/hero-thali.webp`);
     expect(await axe(container)).toHaveNoViolations();
 
     rerender(

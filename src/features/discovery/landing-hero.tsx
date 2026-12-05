@@ -38,6 +38,8 @@ const SLIDE_OFF = `${FADE} pointer-events-none z-0 opacity-0`;
 const DOT = "h-2 rounded-full transition-all duration-300 motion-reduce:transition-none";
 const DOT_ON = `${DOT} w-6 bg-white`;
 const DOT_OFF = `${DOT} w-2 bg-white/55 hover:bg-white/85`;
+const SCRIM =
+  "absolute inset-0 bg-[linear-gradient(to_right,rgba(12,10,9,0.9),rgba(12,10,9,0.62)_52%,transparent),linear-gradient(to_top,rgba(12,10,9,0.85),rgba(12,10,9,0.32)_50%,transparent)]";
 
 /** Props for `HeroSlideshow` and backward-compatible `LandingHero`. */
 export interface HeroSlideshowProps {
@@ -126,10 +128,11 @@ export function HeroSlideshow({
           >
             {src ? (
               <Image
+                key={src}
                 unoptimized
                 fill
                 priority={isFirst}
-                loading={isFirst ? "eager" : "lazy"}
+                loading="eager"
                 fetchPriority={isFirst ? "high" : "low"}
                 decoding={isFirst ? "sync" : "async"}
                 src={src}
@@ -139,12 +142,7 @@ export function HeroSlideshow({
                 onError={() => markFailed(src)}
               />
             ) : null}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-r from-stone-950/95 via-stone-950/80 to-stone-950/30"
-            >
-              <div className="absolute inset-0 bg-gradient-to-t from-stone-950/90 via-stone-950/45 to-stone-950/20" />
-            </div>
+            <div aria-hidden="true" className={SCRIM} />
             <div className="relative z-[2] flex h-full max-w-2xl flex-col justify-center gap-3 p-5 pb-16 sm:gap-4 sm:p-8 sm:pb-20 lg:p-12 lg:pb-20">
               <div className={`flex flex-wrap items-center gap-2 ${isFirst ? "hero-enter" : ""}`}>
                 <span className={`${PILL} border-white/25 px-3 text-white`}>
