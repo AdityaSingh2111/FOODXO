@@ -20,10 +20,14 @@ import { getDefaultHeroSlides, resolveSafeHeroImageUrl } from "@/features/discov
 import { HeroSlideshow, LandingHero } from "@/features/discovery/landing-hero";
 
 const link = (name: string) => screen.getByRole("link", { name });
+const hasLink = (n: string, href: string) => expect(link(n)).toHaveAttribute("href", href);
 const dot = (n: number) => screen.getByRole("button", { name: `Go to slide ${n}` });
+const ctrl = (name: string) => screen.getByRole("button", { name });
+const expectSlide = (n: number) => expect(dot(n)).toHaveAttribute("aria-current", "true");
 const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
 function installMatchMedia(reducedMotion = false) {
+  const noop = vi.fn();
   Object.defineProperty(window, "matchMedia", {
     writable: true,
     configurable: true,
@@ -31,51 +35,47 @@ function installMatchMedia(reducedMotion = false) {
       matches: query === "(prefers-reduced-motion: reduce)" && reducedMotion,
       media: query,
       onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
+      addListener: noop,
+      removeListener: noop,
+      addEventListener: noop,
+      removeEventListener: noop,
       dispatchEvent: vi.fn(() => true),
     })),
   });
 }
 
-function renderHero(props?: React.ComponentProps<typeof HeroSlideshow>) {
-  return render(
+const renderHero = (props?: React.ComponentProps<typeof HeroSlideshow>) =>
+  render(
     <main>
       <HeroSlideshow {...props} />
     </main>
   );
-}
 
 describe("Prompt 34-HERO Accessible 3-Slide HeroSlideshow", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     installMatchMedia(false);
   });
-
   afterEach(() => {
     vi.useRealTimers();
     cleanup();
   });
 
   it("renders only Slide 1 in SSR HTML with LCP eager/high priority and isolates Slide 1 as sole h1 after hydration", async () => {
-    const ssrHtml = renderToString(<LandingHero activeKitchenCount={5} />);
-    expect(ssrHtml).toContain("Real Home-Cooked Meals, Made Fresh Near You");
-    expect(ssrHtml).not.toContain("Hassle-Free Daily Tiffins for Office &amp; Students");
-    expect(ssrHtml).not.toContain("Cooked in Clean Home Kitchens You Can Trust");
-    expect(ssrHtml).toContain('fetchPriority="high"');
-    expect(ssrHtml).toContain('loading="eager"');
+    const ssr = renderToString(<LandingHero activeKitchenCount={5} />);
+    expect(ssr).toContain("Real Home-Cooked Meals, Made Fresh Near You");
+    expect(ssr).not.toContain("Hassle-Free Daily Tiffins for Office &amp; Students");
+    expect(ssr).not.toContain("Cooked in Clean Home Kitchens You Can Trust");
+    expect(ssr).toContain('fetchPriority="high"');
+    expect(ssr).toContain('loading="eager"');
 
     const { container } = renderHero({ activeKitchenCount: 5 });
     const carousel = screen.getByRole("region", { name: /Featured homestyle kitchens/i });
     expect(carousel).toHaveAttribute("aria-roledescription", "carousel");
-    expect(carousel.className).toContain("h-[420px]");
-    expect(carousel.className).toContain("sm:h-[480px]");
-    expect(carousel.className).toContain("lg:h-[520px]");
+    expect(carousel.className).toMatch(/h-\[420px\].*sm:h-\[480px\].*lg:h-\[520px\]/);
 
     expect(container.querySelectorAll("h1")).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
       "Real Home-Cooked Meals, Made Fresh Near You"
     );
     expect(screen.getByText(`Ghar Ka Khana • ${brandConfig.name}`)).toBeInTheDocument();
@@ -84,10 +84,10 @@ describe("Prompt 34-HERO Accessible 3-Slide HeroSlideshow", () => {
     const slides = container.querySelectorAll('[aria-roledescription="slide"]');
     expect(slides).toHaveLength(3);
     expect(slides[0]?.querySelector("h1")).not.toBeNull();
-    expect(slides[1]?.querySelector("h2")).toHaveTextContent(
+    expect(slides[1]?.querySelector("h2")?.textContent).toBe(
       "Hassle-Free Daily Tiffins for Office & Students"
     );
-    expect(slides[2]?.querySelector("h2")).toHaveTextContent(
+    expect(slides[2]?.querySelector("h2")?.textContent).toBe(
       "Cooked in Clean Home Kitchens You Can Trust"
     );
 
@@ -100,72 +100,78 @@ describe("Prompt 34-HERO Accessible 3-Slide HeroSlideshow", () => {
   it("switches slides via >=44px pagination & pause controls, updating aria-current, aria-hidden, and CTA tabIndex", async () => {
     const { container } = renderHero();
     const slides = container.querySelectorAll('[aria-roledescription="slide"]');
-    const pauseBtn = screen.getByRole("button", { name: "Pause slideshow" });
+    const pauseBtn = ctrl("Pause slideshow");
 
     for (const btn of [dot(1), dot(2), dot(3), pauseBtn]) {
       expect(btn).toHaveClass("min-h-[44px]", "min-w-[44px]");
     }
-    expect(dot(1)).toHaveAttribute("aria-current", "true");
+    expectSlide(1);
     expect(dot(2)).not.toHaveAttribute("aria-current");
     expect(slides[0]).toHaveAttribute("aria-hidden", "false");
     expect(slides[1]).toHaveAttribute("aria-hidden", "true");
+    hasLink("Explore Kitchens", "/kitchens");
+    hasLink("Daily Tiffins", "/kitchens?tab=tiffins");
     expect(link("Explore Kitchens")).toHaveAttribute("tabindex", "0");
-    expect(link("Explore Kitchens")).toHaveAttribute("href", "/kitchens");
-    expect(link("Daily Tiffins")).toHaveAttribute("href", "/kitchens?tab=tiffins");
 
     fireEvent.click(dot(2));
-    expect(dot(2)).toHaveAttribute("aria-current", "true");
+    expectSlide(2);
     expect(dot(1)).not.toHaveAttribute("aria-current");
     expect(slides[0]).toHaveAttribute("aria-hidden", "true");
     expect(slides[1]).toHaveAttribute("aria-hidden", "false");
     expect(screen.queryByRole("link", { name: "Explore Kitchens" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Explore Kitchens", hidden: true })).toHaveAttribute(
-      "tabindex",
-      "-1"
-    );
+    expect(slides[0]?.querySelector('a[href="/kitchens"]')).toHaveAttribute("tabindex", "-1");
     expect(link("View Tiffin Plans")).toHaveAttribute("tabindex", "0");
-    expect(link("View Tiffin Plans")).toHaveAttribute("href", "/kitchens?tab=tiffins");
-    expect(link("How It Works")).toHaveAttribute("href", "/support");
+    hasLink("View Tiffin Plans", "/kitchens?tab=tiffins");
+    hasLink("How It Works", "/support");
 
     fireEvent.click(dot(3));
     expect(slides[2]).toHaveAttribute("aria-hidden", "false");
-    expect(link("Browse Verified Chefs")).toHaveAttribute("href", "/kitchens?verified=1");
-    expect(link("Cook With Us")).toHaveAttribute("href", "/partner/apply");
+    hasLink("Browse Verified Chefs", "/kitchens?verified=1");
+    hasLink("Cook With Us", "/partner/apply");
 
     fireEvent.click(pauseBtn);
-    expect(screen.getByRole("button", { name: "Play slideshow" })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
+    expect(ctrl("Play slideshow")).toHaveAttribute("aria-pressed", "true");
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("auto-advances on timer and pauses on hover, manual pause, and prefers-reduced-motion", () => {
+  it("auto-advances on timer and pauses/resumes cleanly across hover, Play/Pause, and reduced motion", () => {
     vi.useFakeTimers();
     const { unmount } = renderHero({ autoAdvanceMs: 5_000 });
     const carousel = screen.getByRole("region", { name: /Featured homestyle kitchens/i });
 
     advance(5_000);
-    expect(dot(2)).toHaveAttribute("aria-current", "true");
+    expectSlide(2);
 
     fireEvent.mouseEnter(carousel);
     advance(10_000);
-    expect(dot(2)).toHaveAttribute("aria-current", "true");
+    expectSlide(2);
 
     fireEvent.mouseLeave(carousel);
     advance(5_000);
-    expect(dot(3)).toHaveAttribute("aria-current", "true");
+    expectSlide(3);
 
-    fireEvent.click(screen.getByRole("button", { name: "Pause slideshow" }));
+    fireEvent.mouseEnter(carousel);
+    fireEvent.pointerDown(carousel);
+    fireEvent.click(ctrl("Pause slideshow"));
     advance(10_000);
-    expect(dot(3)).toHaveAttribute("aria-current", "true");
+    expectSlide(3);
+
+    fireEvent.click(ctrl("Play slideshow"));
+    expect(ctrl("Pause slideshow")).toHaveAttribute("aria-pressed", "false");
+    advance(5_000);
+    expectSlide(1);
     unmount();
 
     installMatchMedia(true);
     renderHero({ autoAdvanceMs: 5_000 });
-    expect(screen.getByRole("button", { name: "Play slideshow" })).toBeInTheDocument();
+    const playBtn = ctrl("Play slideshow");
+    expect(playBtn).toHaveAttribute("aria-pressed", "true");
     advance(15_000);
-    expect(dot(1)).toHaveAttribute("aria-current", "true");
+    expectSlide(1);
+    fireEvent.click(playBtn);
+    expect(ctrl("Pause slideshow")).toHaveAttribute("aria-pressed", "false");
+    advance(5_000);
+    expectSlide(2);
   });
 
   it("sanitizes custom hero WebP overrides and falls back cleanly on unsafe URLs or image load error", () => {
@@ -179,17 +185,14 @@ describe("Prompt 34-HERO Accessible 3-Slide HeroSlideshow", () => {
     const custom = getDefaultHeroSlides([ok, "http://insecure.example.test/slide-2.webp"]);
     expect(custom[0]?.imageSrc).toBe(ok);
     expect(custom[1]?.imageSrc).toBe(fb);
-    expect(getDefaultHeroSlides().map((s) => s.imageSrc)).toEqual(
-      ["hero-thali", "hero-tiffin", "hero-chef"].map(
-        (n) => `${PUBLIC_MEDIA_CDN_ORIGIN}/hero/${n}.webp`
-      )
-    );
-
+    const cdn = (n: string) => `${PUBLIC_MEDIA_CDN_ORIGIN}/hero/hero-${n}.webp`;
+    const srcs = getDefaultHeroSlides().map((s) => s.imageSrc);
+    expect(srcs).toEqual(["thali", "tiffin", "chef"].map(cdn));
     const { container } = renderHero({ slideImageOverrides: [broken] });
-    const slideImg = () => container.querySelector('[aria-roledescription="slide"] img');
-    const img = slideImg();
-    expect(img).toHaveAttribute("src", broken);
-    if (img) fireEvent.error(img);
-    expect(slideImg()?.getAttribute("src")).toMatch(/\/images\/meals\/kitchen-hero-platter\.jpg$/);
+    const img = () => container.querySelector('[aria-roledescription="slide"] img');
+    const brokenEl = img();
+    expect(brokenEl).toHaveAttribute("src", broken);
+    if (brokenEl) fireEvent.error(brokenEl);
+    expect(img()?.getAttribute("src")).toMatch(/\/images\/meals\/kitchen-hero-platter\.jpg$/);
   });
 });
