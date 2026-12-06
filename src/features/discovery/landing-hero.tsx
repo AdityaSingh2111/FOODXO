@@ -39,7 +39,7 @@ const slideCls = (on: boolean) =>
 const dotCls = (on: boolean) =>
   `h-2 rounded-full transition-all duration-300 motion-reduce:transition-none ${on ? "w-6 bg-white" : "w-2 bg-white/55 hover:bg-white/85"}`;
 const SCRIM =
-  "absolute inset-0 bg-[linear-gradient(to_right,rgba(12,10,9,0.9),rgba(12,10,9,0.62)_52%,transparent),linear-gradient(to_top,rgba(12,10,9,0.85),rgba(12,10,9,0.32)_50%,transparent)]";
+  "absolute inset-0 bg-[linear-gradient(180deg,rgba(12,10,9,0.12)_0%,rgba(12,10,9,0.32)_28%,rgba(12,10,9,0.82)_52%,rgba(12,10,9,0.88)_82%,rgba(12,10,9,0.75)_100%)] sm:bg-[linear-gradient(0deg,rgba(12,10,9,0.55)_0%,transparent_28%),linear-gradient(90deg,rgba(12,10,9,0.86)_0%,rgba(12,10,9,0.74)_42%,rgba(12,10,9,0.28)_72%,rgba(12,10,9,0.10)_100%)]";
 
 /** Props for `HeroSlideshow` and backward-compatible `LandingHero`. */
 export interface HeroSlideshowProps {
@@ -144,7 +144,7 @@ export function HeroSlideshow({
                 src={src}
                 alt={slide.imageAlt}
                 sizes="(max-width: 1280px) 100vw, 1280px"
-                className="object-cover"
+                className="object-cover brightness-105 saturate-110"
                 onError={() => markFailed(src)}
               />
             ) : null}
