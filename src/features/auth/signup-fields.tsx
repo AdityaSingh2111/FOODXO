@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
   Input,
+  TurnstileWidget,
   toast,
 } from "@/components/ui";
 import { AuthCardFrame, AuthFormErrorAlert } from "@/features/auth/auth-card-header";
@@ -46,6 +47,8 @@ export function SignupConfirmationView({
   const [isResending, setIsResending] = useState(false);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [resendError, setResendError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   useEffect(() => {
     if (cooldownSeconds <= 0) return;
@@ -61,6 +64,7 @@ export function SignupConfirmationView({
       const res = await resendVerificationEmailAction({
         email: confirmationEmail,
         ...(nextPath ? { nextPath } : {}),
+        ...(turnstileToken ? { turnstileToken } : {}),
       });
       if (!res.ok) {
         setResendError(res.error.message);
@@ -71,6 +75,8 @@ export function SignupConfirmationView({
     } catch {
       setResendError("Unable to resend verification email right now. Please try again.");
     } finally {
+      setTurnstileResetKey((k) => k + 1);
+      setTurnstileToken("");
       setIsResending(false);
     }
   }
@@ -91,6 +97,13 @@ export function SignupConfirmationView({
             Open the verification link in your inbox (or spam folder) to activate your account. If
             an account already exists for this email, sign in or reset your password instead.
           </p>
+          <TurnstileWidget
+            action="resend"
+            resetKey={turnstileResetKey}
+            onToken={setTurnstileToken}
+            onExpire={() => setTurnstileToken("")}
+            onError={() => setResendError("Security check could not load. Refresh and retry.")}
+          />
           <div className="space-y-2.5">
             <Button
               type="button"

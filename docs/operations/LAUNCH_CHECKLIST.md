@@ -21,7 +21,7 @@
   - **Authentication → Emails (Custom SMTP)** enabled with verified Resend (`smtp.resend.com`) or Brevo SMTP credentials and matching `no-reply@` sender on verified SPF/DKIM/DMARC domain; confirm **Rate Limits → Emails sent** is raised above default built-in limits.
   - **Authentication → URL Configuration**: **Site URL** set to canonical production origin and **Redirect URLs** include `/auth/callback` for production (`https://foodxo.in/auth/callback`, `www` if used) and preview origins.
   - **Authentication → Email Templates**: Confirm Signup & Reset Password templates use `/auth/callback?token_hash={{ .TokenHash }}&type=signup` / `type=recovery&next=/auth/reset-password` (avoids cross-device/in-app browser PKCE failures).
-  - **Authentication → Bot Protection & Password Security**: Enable Cloudflare Turnstile CAPTCHA and Leaked Password Protection (HaveIBeenPwned) in Supabase Auth settings.
+  - **Authentication → Bot Protection & Password Security**: Enable Cloudflare Turnstile CAPTCHA and Leaked Password Protection (HaveIBeenPwned) in Supabase Auth settings, and set `SUPABASE_AUTH_CAPTCHA_ENABLED=true` in production environment variables so `auth.actions.ts` forwards single-use `captchaToken` values directly to Supabase Auth without double-consuming them.
 
 ---
 

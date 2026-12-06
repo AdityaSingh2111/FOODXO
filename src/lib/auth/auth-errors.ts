@@ -50,6 +50,16 @@ export function isEmailNotConfirmedError(error: unknown): boolean {
   return shape.code === "email_not_confirmed" || /email not confirmed/i.test(shape.message ?? "");
 }
 
+/** Returns `true` when the raw Supabase Auth error indicates a failed or expired CAPTCHA token. */
+export function isAuthCaptchaError(shape: AuthErrorShape): boolean {
+  const code = shape.code ?? "";
+  const message = shape.message ?? "";
+  return (
+    code === "captcha_failed" ||
+    /captcha.*(fail|invalid|verif|missing|required|timeout)|timeout-or-duplicate/i.test(message)
+  );
+}
+
 /**
  * Translates raw Supabase Auth, OAuth, or network errors into consistent, non-enumerating,
  * user-friendly copy without leaking internal provider strings.
@@ -61,6 +71,10 @@ export function mapAuthErrorMessage(error: unknown, flow: AuthErrorFlow): string
 
   if (isOfflineOrNetworkError(message)) {
     return "You appear to be offline or the connection timed out. Check your connection and try again.";
+  }
+
+  if (isAuthCaptchaError(shape)) {
+    return "Security check expired or failed. Please try again.";
   }
 
   if (isAuthRateLimitError(shape)) {

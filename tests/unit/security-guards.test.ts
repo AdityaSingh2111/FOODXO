@@ -22,7 +22,7 @@ import {
   resetInMemoryRateLimitStore,
 } from "@/server/security/rate-limit";
 import { extractClientIpFromHeaders } from "@/server/security/request-meta";
-import { verifyTurnstileToken } from "@/server/security/turnstile";
+import { resolveAuthCaptchaToken, verifyTurnstileToken } from "@/server/security/turnstile";
 
 describe("Prompt 31-B Rate Limiting, Turnstile, Origin & Cron Security", () => {
   beforeEach(() => {
@@ -142,6 +142,21 @@ describe("Prompt 31-B Rate Limiting, Turnstile, Origin & Cron Security", () => {
     await expect(
       verifyTurnstileToken({ token: "bad-token", expectedAction: "login" })
     ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+
+    // When SUPABASE_AUTH_CAPTCHA_ENABLED=true, resolveAuthCaptchaToken passes single-use tokens
+    // straight through without double-consuming them via siteverify.
+    vi.stubEnv("SUPABASE_AUTH_CAPTCHA_ENABLED", "true");
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "1x00000000000000000000AA");
+    const passthroughFetchSpy = vi.fn();
+    vi.stubGlobal("fetch", passthroughFetchSpy);
+
+    await expect(
+      resolveAuthCaptchaToken({ token: "  ", expectedAction: "login" })
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await expect(
+      resolveAuthCaptchaToken({ token: " cf-token-123 ", expectedAction: "login" })
+    ).resolves.toBe("cf-token-123");
+    expect(passthroughFetchSpy).not.toHaveBeenCalled();
   });
 
   it("enforces same-origin POST headers and timing-safe CRON_SECRET Bearer auth", () => {

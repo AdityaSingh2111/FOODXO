@@ -21,6 +21,7 @@ const {
   createServerSupabaseClientMock,
   enforceRateLimitMock,
   verifyTurnstileMock,
+  resolveAuthCaptchaTokenMock,
 } = vi.hoisted(() => ({
   redirectMock: vi.fn((url: string): never => {
     throw new Error(`NEXT_REDIRECT:${url}`);
@@ -39,6 +40,7 @@ const {
   createServerSupabaseClientMock: vi.fn(),
   enforceRateLimitMock: vi.fn(),
   verifyTurnstileMock: vi.fn(),
+  resolveAuthCaptchaTokenMock: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -55,6 +57,7 @@ vi.mock("@/server/security/rate-limit", () => ({
 
 vi.mock("@/server/security/turnstile", () => ({
   verifyTurnstileToken: verifyTurnstileMock,
+  resolveAuthCaptchaToken: resolveAuthCaptchaTokenMock,
 }));
 
 vi.mock("@/server/security/request-meta", () => ({
@@ -78,6 +81,7 @@ describe("auth.actions", () => {
     extractIpMock.mockReturnValue("127.0.0.1");
     enforceRateLimitMock.mockResolvedValue(undefined);
     verifyTurnstileMock.mockResolvedValue(undefined);
+    resolveAuthCaptchaTokenMock.mockResolvedValue(undefined);
     listFactorsMock.mockResolvedValue({ data: { totp: [], all: [] }, error: null });
     getAalMock.mockResolvedValue({
       data: { currentLevel: "aal1", nextLevel: "aal1" },
@@ -127,7 +131,8 @@ describe("auth.actions", () => {
 
     expect(res).toEqual({ ok: true, data: { sent: true } });
     expect(enforceRateLimitMock).toHaveBeenCalledTimes(2);
-    expect(verifyTurnstileMock).toHaveBeenCalledWith({
+    expect(verifyTurnstileMock).not.toHaveBeenCalled();
+    expect(resolveAuthCaptchaTokenMock).toHaveBeenCalledWith({
       token: "cf-token",
       remoteIp: "127.0.0.1",
       expectedAction: "password_reset",
@@ -373,5 +378,88 @@ describe("auth.actions", () => {
       email: "new@example.com",
       options: { emailRedirectTo: "http://localhost:3000/auth/callback?next=%2Fcheckout" },
     });
+  });
+
+  it("forwards captchaToken to all Supabase Auth flows when resolveAuthCaptchaToken returns one and maps captcha_failed", async () => {
+    resolveAuthCaptchaTokenMock.mockResolvedValue("cf-passthrough-token");
+
+    signInWithPasswordMock.mockResolvedValueOnce({
+      data: { user: { id: "u-1" } },
+      error: null,
+    });
+    await signInWithPasswordAction({
+      email: "diner@example.com",
+      password: "Password1!",
+      turnstileToken: "cf-passthrough-token",
+    });
+    expect(signInWithPasswordMock).toHaveBeenCalledWith({
+      email: "diner@example.com",
+      password: "Password1!",
+      options: { captchaToken: "cf-passthrough-token" },
+    });
+
+    signUpMock.mockResolvedValueOnce({
+      data: { user: { id: "u-2" }, session: null },
+      error: null,
+    });
+    await signUpWithEmailAction({
+      fullName: "Meera Nair",
+      email: "meera@example.com",
+      password: "strong-password-1",
+      nextPath: "/orders",
+      turnstileToken: "cf-passthrough-token",
+    });
+    expect(signUpMock).toHaveBeenCalledWith({
+      email: "meera@example.com",
+      password: "strong-password-1",
+      options: {
+        data: { full_name: "Meera Nair" },
+        emailRedirectTo: "http://localhost:3000/auth/callback?next=%2Forders",
+        captchaToken: "cf-passthrough-token",
+      },
+    });
+
+    resetPasswordForEmailMock.mockResolvedValueOnce({ error: null });
+    await requestPasswordResetAction({
+      email: "diner@example.com",
+      turnstileToken: "cf-passthrough-token",
+    });
+    expect(resetPasswordForEmailMock).toHaveBeenCalledWith("diner@example.com", {
+      redirectTo: "http://localhost:3000/auth/callback?next=%2Fauth%2Freset-password",
+      captchaToken: "cf-passthrough-token",
+    });
+
+    resendMock.mockResolvedValueOnce({ error: null });
+    await resendVerificationEmailAction({
+      email: "diner@example.com",
+      turnstileToken: "cf-passthrough-token",
+    });
+    expect(resendMock).toHaveBeenCalledWith({
+      type: "signup",
+      email: "diner@example.com",
+      options: {
+        emailRedirectTo: "http://localhost:3000/auth/callback",
+        captchaToken: "cf-passthrough-token",
+      },
+    });
+
+    signInWithPasswordMock.mockResolvedValueOnce({
+      data: { user: null },
+      error: {
+        status: 400,
+        code: "captcha_failed",
+        message: "captcha verification process failed",
+      },
+    });
+    const captchaErr = await signInWithPasswordAction({
+      email: "diner@example.com",
+      password: "Password1!",
+      turnstileToken: "cf-passthrough-token",
+    });
+    expect(captchaErr.ok).toBe(false);
+    if (!captchaErr.ok) {
+      expect(captchaErr.error.code).toBe("VALIDATION_ERROR");
+      expect(captchaErr.error.message).toMatch(/security check/i);
+    }
   });
 });

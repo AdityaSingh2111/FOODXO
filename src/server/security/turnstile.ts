@@ -109,3 +109,33 @@ export async function verifyTurnstileToken(input: VerifyTurnstileInput): Promise
     }
   }
 }
+
+/**
+ * Coordinates Turnstile enforcement for Supabase Auth mutations:
+ * - When `SUPABASE_AUTH_CAPTCHA_ENABLED=true`, avoids double-consuming the single-use token
+ *   in Next.js, enforces presence when Turnstile is active, and returns `captchaToken` for GoTrue.
+ * - Otherwise verifies the token via `verifyTurnstileToken` on the Next.js server directly.
+ */
+export async function resolveAuthCaptchaToken(
+  input: VerifyTurnstileInput
+): Promise<string | undefined> {
+  const env = getServerEnv();
+  const nativeCaptchaEnabled = env.SUPABASE_AUTH_CAPTCHA_ENABLED?.trim().toLowerCase() === "true";
+
+  if (!nativeCaptchaEnabled) {
+    await verifyTurnstileToken(input);
+    return undefined;
+  }
+
+  const token = typeof input.token === "string" ? input.token.trim() : "";
+  const captchaRequired =
+    Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()) ||
+    Boolean(env.TURNSTILE_SECRET_KEY?.trim()) ||
+    process.env.VERCEL_ENV === "production";
+
+  if (captchaRequired && !token) {
+    throw new AppError("VALIDATION_ERROR", "Complete the security verification challenge first.");
+  }
+
+  return token.length > 0 ? token : undefined;
+}

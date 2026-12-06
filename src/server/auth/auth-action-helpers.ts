@@ -4,7 +4,11 @@ import "server-only";
 
 import { brandConfig, getCanonicalSiteUrl } from "@/config/brand";
 import { routes } from "@/config/routes";
-import { isAuthRateLimitError, readAuthErrorShape } from "@/lib/auth/auth-errors";
+import {
+  isAuthCaptchaError,
+  isAuthRateLimitError,
+  readAuthErrorShape,
+} from "@/lib/auth/auth-errors";
 import { AppError } from "@/lib/errors/app-error";
 import { renderBrandedEmailHtml } from "@/server/adapters/notifications/email-layout";
 import { sendTransactionalEmail } from "@/server/adapters/notifications/email-provider";
@@ -115,6 +119,10 @@ export function handleAuthEmailProviderError(params: {
     code,
     message,
   });
+
+  if (isAuthCaptchaError(shape)) {
+    throw new AppError("VALIDATION_ERROR", "Security check expired or failed. Please try again.");
+  }
 
   if (isAuthRateLimitError(shape)) {
     throw new AppError("RATE_LIMITED", params.rateLimitMessage);

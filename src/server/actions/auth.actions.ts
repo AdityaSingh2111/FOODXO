@@ -8,6 +8,7 @@ import { z } from "zod";
 import { routes } from "@/config/routes";
 import { newPasswordSchema, signupFormSchema } from "@/features/auth/auth-schemas";
 import {
+  isAuthCaptchaError,
   isAuthRateLimitError,
   isEmailNotConfirmedError,
   mapAuthErrorMessage,
@@ -29,7 +30,7 @@ import {
   hashRateLimitIdentifier,
   readRequestHeadersSafe,
 } from "@/server/security/request-meta";
-import { verifyTurnstileToken } from "@/server/security/turnstile";
+import { resolveAuthCaptchaToken, verifyTurnstileToken } from "@/server/security/turnstile";
 
 import type { AppResult } from "@/lib/errors/app-error";
 
@@ -61,6 +62,7 @@ const resetRequestInputSchema = z.object({
 const resendVerificationInputSchema = z.object({
   email: z.string().trim().email("Enter a valid email address."),
   nextPath: z.string().optional(),
+  turnstileToken: z.string().optional(),
 });
 
 const updatePasswordInputSchema = z.object({
@@ -129,7 +131,7 @@ export async function signInWithPasswordAction(
       emailMessage: "Too many attempts for this account. Please wait 15 minutes and try again.",
     });
 
-    await verifyTurnstileToken({
+    const captchaToken = await resolveAuthCaptchaToken({
       token: parsed.turnstileToken,
       remoteIp: clientIp,
       expectedAction: "login",
@@ -139,14 +141,19 @@ export async function signInWithPasswordAction(
     const { data, error: signInError } = await supabase.auth.signInWithPassword({
       email: parsed.email,
       password: parsed.password,
+      ...(captchaToken ? { options: { captchaToken } } : {}),
     });
 
     if (signInError) {
+      const shape = readAuthErrorShape(signInError);
       const friendlyMessage = mapAuthErrorMessage(signInError, "login");
+      if (isAuthCaptchaError(shape)) {
+        throw new AppError("VALIDATION_ERROR", friendlyMessage);
+      }
       if (isEmailNotConfirmedError(signInError)) {
         throw new AppError("FORBIDDEN", friendlyMessage, { reason: "email_not_confirmed" });
       }
-      if (isAuthRateLimitError(readAuthErrorShape(signInError))) {
+      if (isAuthRateLimitError(shape)) {
         throw new AppError("RATE_LIMITED", friendlyMessage);
       }
       throw new AppError("UNAUTHORIZED", friendlyMessage);
@@ -200,7 +207,7 @@ export async function signUpWithEmailAction(
       emailMessage: "Too many attempts for this account. Please wait 15 minutes and try again.",
     });
 
-    await verifyTurnstileToken({
+    const captchaToken = await resolveAuthCaptchaToken({
       token: parsed.turnstileToken,
       remoteIp: clientIp,
       expectedAction: "signup",
@@ -216,7 +223,11 @@ export async function signUpWithEmailAction(
       signUpResult = await supabase.auth.signUp({
         email: parsed.email,
         password: parsed.password,
-        options: { data: { full_name: parsed.fullName }, emailRedirectTo },
+        options: {
+          data: { full_name: parsed.fullName },
+          emailRedirectTo,
+          ...(captchaToken ? { captchaToken } : {}),
+        },
       });
     } catch (caught: unknown) {
       logAuthEmailFailure({
@@ -247,6 +258,9 @@ export async function signUpWithEmailAction(
       }
 
       const friendlyMessage = mapAuthErrorMessage(signUpError, "signup");
+      if (isAuthCaptchaError(shape)) {
+        throw new AppError("VALIDATION_ERROR", friendlyMessage);
+      }
       if (isAuthRateLimitError(shape)) {
         throw new AppError("RATE_LIMITED", friendlyMessage);
       }
@@ -290,7 +304,7 @@ export async function requestPasswordResetAction(
         "Too many reset requests for this email. Please wait 15 minutes and check your inbox.",
     });
 
-    await verifyTurnstileToken({
+    const captchaToken = await resolveAuthCaptchaToken({
       token: parsed.turnstileToken,
       remoteIp: clientIp,
       expectedAction: "password_reset",
@@ -302,7 +316,10 @@ export async function requestPasswordResetAction(
 
     let resetError: unknown = null;
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(parsed.email, { redirectTo });
+      const { error } = await supabase.auth.resetPasswordForEmail(parsed.email, {
+        redirectTo,
+        ...(captchaToken ? { captchaToken } : {}),
+      });
       resetError = error;
     } catch (caught: unknown) {
       logAuthEmailFailure({
@@ -358,6 +375,12 @@ export async function resendVerificationEmailAction(
         "Verification email was recently sent. Please check your inbox or wait 15 minutes.",
     });
 
+    const captchaToken = await resolveAuthCaptchaToken({
+      token: parsed.turnstileToken,
+      remoteIp: clientIp,
+      expectedAction: "resend",
+    });
+
     const origin = resolveSafeCallbackOrigin(reqHeaders);
     const safeNext = sanitizeRedirectPath(parsed.nextPath, routes.public.home);
     const emailRedirectTo =
@@ -372,7 +395,10 @@ export async function resendVerificationEmailAction(
       const { error } = await supabase.auth.resend({
         type: "signup",
         email: parsed.email,
-        options: { emailRedirectTo },
+        options: {
+          emailRedirectTo,
+          ...(captchaToken ? { captchaToken } : {}),
+        },
       });
       resendError = error;
     } catch (caught: unknown) {

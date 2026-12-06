@@ -36,6 +36,7 @@ vi.mock("@/features/location/dynamic-pin-map", () => ({
 
 import { brandConfig } from "@/config/brand";
 import { LoginForm } from "@/features/auth/login-form";
+import { SignupConfirmationView } from "@/features/auth/signup-fields";
 import { SignupForm } from "@/features/auth/signup-form";
 import { ChefOnboardingWizard } from "@/features/partner/chef-onboarding-wizard";
 import { FoodSafetyView } from "@/features/policies/food-safety-view";
@@ -64,6 +65,13 @@ describe("Prompt 31-B Turnstile Form Rendering & Indian Compliance Defaults", ()
     expect(screen.getByTestId("turnstile-widget")).toBeInTheDocument();
     expect(await axe(signupRender.container)).toHaveNoViolations();
     signupRender.unmount();
+
+    const resendRender = render(
+      <SignupConfirmationView confirmationEmail="meera@example.com" loginHref="/auth/login" />
+    );
+    expect(screen.getByTestId("turnstile-widget")).toBeInTheDocument();
+    expect(await axe(resendRender.container)).toHaveNoViolations();
+    resendRender.unmount();
 
     const wizardRender = render(
       <ChefOnboardingWizard

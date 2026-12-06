@@ -63,6 +63,8 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
   const [isResendingConfirmation, setIsResendingConfirmation] = useState(false);
   const [resendCooldownSeconds, setResendCooldownSeconds] = useState(0);
+  const [resendTurnstileToken, setResendTurnstileToken] = useState("");
+  const [resendTurnstileResetKey, setResendTurnstileResetKey] = useState(0);
 
   useEffect(() => {
     if (resendCooldownSeconds <= 0) return;
@@ -93,6 +95,7 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
       const res = await resendVerificationEmailAction({
         email: unconfirmedEmail,
         nextPath: safeNext,
+        ...(resendTurnstileToken ? { turnstileToken: resendTurnstileToken } : {}),
       });
       if (!res.ok) {
         setFormError(res.error.message);
@@ -103,6 +106,8 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
     } catch {
       setFormError("Unable to resend verification email right now. Please try again.");
     } finally {
+      setResendTurnstileResetKey((k) => k + 1);
+      setResendTurnstileToken("");
       setIsResendingConfirmation(false);
     }
   }
@@ -174,19 +179,28 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
             <AuthFormErrorAlert message={formError} />
 
             {unconfirmedEmail ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                className="w-full"
-                isLoading={isResendingConfirmation}
-                disabled={resendCooldownSeconds > 0}
-                onClick={handleResendUnconfirmed}
-              >
-                {resendCooldownSeconds > 0
-                  ? `Resend available in ${String(resendCooldownSeconds)}s`
-                  : "Resend verification email"}
-              </Button>
+              <div className="space-y-2.5">
+                <TurnstileWidget
+                  action="resend"
+                  resetKey={resendTurnstileResetKey}
+                  onToken={setResendTurnstileToken}
+                  onExpire={() => setResendTurnstileToken("")}
+                  onError={() => setFormError("Security check could not load. Refresh and retry.")}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  className="w-full"
+                  isLoading={isResendingConfirmation}
+                  disabled={resendCooldownSeconds > 0}
+                  onClick={handleResendUnconfirmed}
+                >
+                  {resendCooldownSeconds > 0
+                    ? `Resend available in ${String(resendCooldownSeconds)}s`
+                    : "Resend verification email"}
+                </Button>
+              </div>
             ) : null}
 
             <div className="space-y-1.5">
