@@ -31,6 +31,29 @@ export const signupFormSchema = z.object({
 export type SignupFormValues = z.infer<typeof signupFormSchema>;
 
 /**
+ * Forgot-password email request schema.
+ */
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address."),
+});
+
+/**
+ * Password reset form validation schema with confirmation matching.
+ */
+export const resetPasswordSchema = z
+  .object({
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters.")
+      .max(128, "Password cannot exceed 128 characters."),
+    confirmPassword: z.string().min(1, "Confirm your new password."),
+  })
+  .refine((values) => values.password === values.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match.",
+  });
+
+/**
  * Authenticator app 6-digit TOTP verification code schema.
  */
 export const totpCodeSchema = z

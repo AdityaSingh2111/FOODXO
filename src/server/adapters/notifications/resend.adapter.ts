@@ -54,8 +54,8 @@ export async function sendResendEmail(
   const env = getServerEnv();
   const apiKey = env.RESEND_API_KEY?.trim();
   const fromEmail =
-    env.EMAIL_FROM_ADDRESS?.trim() ||
     env.RESEND_FROM_EMAIL?.trim() ||
+    env.EMAIL_FROM_ADDRESS?.trim() ||
     brandConfig.contact.noReplyEmail;
 
   if (!apiKey) {

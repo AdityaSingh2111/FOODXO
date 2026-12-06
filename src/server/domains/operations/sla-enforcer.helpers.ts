@@ -202,7 +202,8 @@ export async function notifySlaAutoCancellation(input: {
         dedupeKey: `sla-cancel:cust:${order.id}`,
         metadata: { order_id: order.id, order_number: order.order_number },
         sendEmail: true,
-        emailTemplateKey: "order_status_updated",
+        emailTemplateKey: "order_sla_cancelled",
+        mandatoryTransactional: true,
       },
       { serviceClient: svc }
     ),

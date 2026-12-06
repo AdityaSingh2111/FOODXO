@@ -60,12 +60,10 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   function validateFieldOnBlur(field: "email" | "password", value: string) {
-    if (!value && !fieldErrors[field]) {
-      return;
-    }
+    if (!value && !fieldErrors[field]) return;
     const check = loginFormSchema.shape[field].safeParse(value);
-    setFieldErrors((prev) => ({
-      ...prev,
+    setFieldErrors((p) => ({
+      ...p,
       [field]: check.success ? undefined : check.error.issues[0]?.message,
     }));
   }
@@ -79,11 +77,8 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
     if (!parsed.success) {
       const nextErrors = extractAuthFieldErrors(parsed.error, ["email", "password"]);
       setFieldErrors(nextErrors);
-      if (nextErrors.email) {
-        emailRef.current?.focus();
-      } else if (nextErrors.password) {
-        passwordRef.current?.focus();
-      }
+      if (nextErrors.email) emailRef.current?.focus();
+      else if (nextErrors.password) passwordRef.current?.focus();
       return;
     }
 
@@ -180,12 +175,20 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
             </div>
 
             <div className="space-y-1.5">
-              <label
-                htmlFor="login-password"
-                className="text-text-primary block text-sm font-medium"
-              >
-                Password
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="login-password"
+                  className="text-text-primary block text-sm font-medium"
+                >
+                  Password
+                </label>
+                <Link
+                  href={routes.auth.forgotPassword}
+                  className="text-primary hover:text-primary-hover text-xs font-medium underline-offset-4 hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <PasswordInput
                 ref={passwordRef}
                 id="login-password"
@@ -198,9 +201,7 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
                 onChange={(event) => {
                   setPassword(event.target.value);
                   if (formError) setFormError(null);
-                  if (fieldErrors.password) {
-                    setFieldErrors((prev) => ({ ...prev, password: undefined }));
-                  }
+                  if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: undefined }));
                 }}
                 onBlur={() => validateFieldOnBlur("password", password)}
                 error={Boolean(fieldErrors.password)}

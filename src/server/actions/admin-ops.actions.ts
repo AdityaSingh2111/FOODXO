@@ -1,5 +1,5 @@
 // src/server/actions/admin-ops.actions.ts
-// AAL2-enforced Next.js Server Actions for admin Chef KYC onboarding and profile verification reviews.
+// AAL2-enforced Next.js Server Actions for admin Chef KYC reviews and failed outbox replay.
 "use server";
 
 import { revalidatePath } from "next/cache";
@@ -8,12 +8,14 @@ import { routes } from "@/config/routes";
 import { runServerAction } from "@/server/actions/action-result";
 import { reviewChefVerificationRequest } from "@/server/domains/kitchens/chef-verification.service";
 import { reviewPartnerApplication } from "@/server/domains/operations/admin-ops.service";
+import { retryFailedOutboxItem } from "@/server/domains/operations/outbox-admin.service";
 
 import type { AppResult } from "@/lib/errors/app-error";
 import type {
   ReviewChefApplicationRpcResult,
   ReviewVerificationRpcResult,
 } from "@/server/data/repositories";
+import type { RetryFailedOutboxResult } from "@/server/domains/operations/outbox-admin.service";
 
 /** Approves, requests changes on, or rejects a submitted home-chef partner application. */
 export async function reviewPartnerApplicationAction(
@@ -44,6 +46,17 @@ export async function reviewChefVerificationRequestAction(
     revalidatePath(routes.chef.profile);
     revalidatePath(routes.public.home);
     revalidatePath(routes.public.kitchens);
+    return result;
+  });
+}
+
+/** Resets a permanently failed notification_outbox item to `pending` under AAL2 admin auth. */
+export async function retryFailedOutboxItemAction(
+  input: unknown
+): Promise<AppResult<RetryFailedOutboxResult>> {
+  return runServerAction(async () => {
+    const result = await retryFailedOutboxItem(input);
+    revalidatePath(routes.admin.dashboard);
     return result;
   });
 }

@@ -1,8 +1,9 @@
 // src/features/auth/signup-fields.tsx
-// Presentational field controls and confirmation card extracted from SignupForm.
+// Presentational field controls and confirmation card with verification resend extracted from SignupForm.
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 
 import {
   Button,
@@ -12,9 +13,11 @@ import {
   CardHeader,
   CardTitle,
   Input,
+  toast,
 } from "@/components/ui";
-import { AuthCardFrame } from "@/features/auth/auth-card-header";
+import { AuthCardFrame, AuthFormErrorAlert } from "@/features/auth/auth-card-header";
 import { PasswordInput } from "@/features/auth/password-input";
+import { resendVerificationEmailAction } from "@/server/actions/auth.actions";
 
 import type { RefObject } from "react";
 
@@ -38,6 +41,35 @@ export function SignupConfirmationView({
   readonly confirmationEmail: string;
   readonly loginHref: string;
 }) {
+  const [isResending, setIsResending] = useState(false);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
+  const [resendError, setResendError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = setTimeout(() => setCooldownSeconds((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldownSeconds]);
+
+  async function handleResend() {
+    if (isResending || cooldownSeconds > 0) return;
+    setResendError(null);
+    setIsResending(true);
+    try {
+      const res = await resendVerificationEmailAction({ email: confirmationEmail });
+      if (!res.ok) {
+        setResendError(res.error.message);
+        return;
+      }
+      setCooldownSeconds(60);
+      toast.success("Verification email resent. Check your inbox.");
+    } catch {
+      setResendError("Unable to resend verification email right now. Please try again.");
+    } finally {
+      setIsResending(false);
+    }
+  }
+
   return (
     <AuthCardFrame>
       <Card className="overflow-hidden shadow-md">
@@ -49,13 +81,29 @@ export function SignupConfirmationView({
           </CardDescription>
         </CardHeader>
         <CardContent className="text-text-secondary space-y-4 text-sm">
+          <AuthFormErrorAlert message={resendError} />
           <p>
             Open the verification link in your inbox (or spam folder) to activate your account and
             sign in automatically.
           </p>
-          <Button asChild size="lg" className="w-full">
-            <Link href={loginHref}>Return to sign in</Link>
-          </Button>
+          <div className="space-y-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              className="w-full"
+              isLoading={isResending}
+              disabled={cooldownSeconds > 0}
+              onClick={handleResend}
+            >
+              {cooldownSeconds > 0
+                ? `Resend available in ${String(cooldownSeconds)}s`
+                : "Resend verification email"}
+            </Button>
+            <Button asChild size="lg" className="w-full">
+              <Link href={loginHref}>Return to sign in</Link>
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </AuthCardFrame>

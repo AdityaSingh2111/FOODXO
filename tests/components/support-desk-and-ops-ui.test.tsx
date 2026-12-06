@@ -12,12 +12,14 @@ const {
   replyTicketMock,
   updateTicketStatusMock,
   scheduleVacationMock,
+  retryOutboxMock,
 } = vi.hoisted(() => ({
   refreshMock: vi.fn(),
   createTicketMock: vi.fn(),
   replyTicketMock: vi.fn(),
   updateTicketStatusMock: vi.fn(),
   scheduleVacationMock: vi.fn(),
+  retryOutboxMock: vi.fn(),
 }));
 
 vi.mock("next/link", () => ({
@@ -44,6 +46,9 @@ vi.mock("@/server/actions/support.actions", () => ({
 vi.mock("@/server/actions/vacations.actions", () => ({
   scheduleChefVacationAction: scheduleVacationMock,
   cancelChefVacationAction: vi.fn(),
+}));
+vi.mock("@/server/actions/admin-ops.actions", () => ({
+  retryFailedOutboxItemAction: retryOutboxMock,
 }));
 
 import { AdminSupportQueue } from "@/features/admin/admin-support-queue";
@@ -212,6 +217,10 @@ describe("Support Desk, Admin Queue, Delivery PIN, Chef Vacation & Outbox UI", (
       </main>
     );
 
+    retryOutboxMock.mockResolvedValue({
+      ok: true,
+      data: { notificationId: "out-1", status: "pending", templateKey: "order_placed" },
+    });
     expect(screen.getByText("4 8 2 9")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open Refunds" })).toHaveAttribute(
       "href",
@@ -220,6 +229,10 @@ describe("Support Desk, Admin Queue, Delivery PIN, Chef Vacation & Outbox UI", (
     fireEvent.click(screen.getByRole("button", { name: "Resolve Ticket" }));
     await waitFor(() => {
       expect(updateTicketStatusMock).toHaveBeenCalledWith({ ticketId: "t-2", status: "resolved" });
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Retry order_placed" }));
+    await waitFor(() => {
+      expect(retryOutboxMock).toHaveBeenCalledWith({ notificationId: "out-1" });
     });
     expect(await axe(container)).toHaveNoViolations();
   });

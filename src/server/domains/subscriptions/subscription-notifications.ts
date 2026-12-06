@@ -87,6 +87,7 @@ export async function notifySubscriptionPaymentDecision(
         },
         sendEmail: true,
         emailTemplateKey: "subscription_payment_decided",
+        mandatoryTransactional: true,
       },
       { serviceClient: svc }
     );

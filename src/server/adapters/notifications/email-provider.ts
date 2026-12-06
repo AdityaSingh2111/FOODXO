@@ -1,5 +1,5 @@
 // src/server/adapters/notifications/email-provider.ts
-// Provider-agnostic email router selecting Brevo primary (300/day free) with Resend fallback.
+// Provider-agnostic email router selecting Brevo primary (300/day free) with runtime Resend failover.
 import "server-only";
 
 import { getServerEnv } from "@/config/env.server";
@@ -34,8 +34,8 @@ const resendEmailProvider: EmailProvider = {
 };
 
 /**
- * Selects the active email provider: Brevo primary when `BREVO_API_KEY` is configured,
- * falling back cleanly to Resend when only `RESEND_API_KEY` is configured.
+ * Selects the primary email provider: Brevo when `BREVO_API_KEY` is configured,
+ * otherwise Resend when `RESEND_API_KEY` is configured.
  */
 export function resolveEmailProvider(): EmailProvider | null {
   const env = getServerEnv();
@@ -48,17 +48,49 @@ export function resolveEmailProvider(): EmailProvider | null {
   return null;
 }
 
-/** Dispatches a single transactional email via the resolved `EmailProvider`. */
+/**
+ * Dispatches a single transactional email via Brevo first, failing over automatically at runtime
+ * to Resend if Brevo fails (including 402/403/429/5xx/timeouts) and `RESEND_API_KEY` is set.
+ */
 export async function sendTransactionalEmail(
   request: EmailSendRequest
 ): Promise<NotificationDeliveryResult> {
-  const provider = resolveEmailProvider();
-  if (!provider) {
+  const env = getServerEnv();
+  const hasBrevo = Boolean(env.BREVO_API_KEY?.trim());
+  const hasResend = Boolean(env.RESEND_API_KEY?.trim());
+
+  if (!hasBrevo && !hasResend) {
     return {
       delivered: false,
       permanent: false,
       error: "No transactional email provider (Brevo or Resend) is configured.",
     };
   }
-  return provider.send(request);
+
+  if (hasBrevo) {
+    const brevoRes = await sendViaBrevoEmail(request);
+    if (brevoRes.delivered || !hasResend) {
+      return brevoRes;
+    }
+
+    process.stderr.write(
+      `[email-provider] brevo_failover_to_resend permanent=${String(Boolean(brevoRes.permanent))} reason=${(brevoRes.error ?? "unknown").slice(0, 120)}\n`
+    );
+    const resendRes = await sendResendEmail(request);
+    if (resendRes.delivered) {
+      return resendRes;
+    }
+
+    return {
+      delivered: false,
+      permanent: Boolean(brevoRes.permanent) && Boolean(resendRes.permanent),
+      error:
+        `Brevo failed (${brevoRes.error ?? "unknown"}); Resend failover failed (${resendRes.error ?? "unknown"})`.slice(
+          0,
+          450
+        ),
+    };
+  }
+
+  return sendResendEmail(request);
 }

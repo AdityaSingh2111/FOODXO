@@ -87,11 +87,13 @@ export async function executeInstantWalletRefundBranch(input: {
           dedupeKey: `refund:${refundRow.id}:wallet_processed`,
           metadata: {
             refund_id: refundRow.id,
+            reference_number: ctx.referenceNumber,
             amount_paise: refundRow.amount_paise,
             destination: "wallet_credits",
           },
           sendEmail: true,
           emailTemplateKey: "refund_updated",
+          mandatoryTransactional: true,
         },
         { serviceClient: svc }
       );

@@ -98,6 +98,7 @@ export async function notifyManualUpiVerified(
         emailTemplateKey: approved
           ? "customer_order_payment_verified"
           : "customer_manual_upi_rejected",
+        mandatoryTransactional: true,
       },
       { serviceClient: svc }
     );
@@ -176,6 +177,11 @@ export async function notifyRefundTransition(params: {
       return;
     }
 
+    const idempotencyPrefixMap = {
+      approved: "notify-refund-app",
+      processed: "notify-refund-proc",
+      rejected: "notify-refund-rej",
+    } as const;
     const templateMap = {
       approved: "customer_refund_approved",
       processed: "customer_refund_processed",
@@ -202,6 +208,7 @@ export async function notifyRefundTransition(params: {
         body: bodyMap[params.action],
         actionUrl: routes.customer.orderDetail(params.result.order_id),
         dedupeKey: `refund:${params.action}:cust:${params.result.refund_id}`,
+        emailIdempotencyKey: `${idempotencyPrefixMap[params.action]}:${params.result.refund_id}`,
         metadata: {
           refund_id: params.result.refund_id,
           order_id: params.result.order_id,
@@ -214,6 +221,7 @@ export async function notifyRefundTransition(params: {
         },
         sendEmail: true,
         emailTemplateKey: templateMap[params.action],
+        mandatoryTransactional: true,
       },
       { serviceClient: svc }
     );

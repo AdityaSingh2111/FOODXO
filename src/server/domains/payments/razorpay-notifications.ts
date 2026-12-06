@@ -4,7 +4,11 @@ import "server-only";
 
 import { routes } from "@/config/routes";
 import { formatInrFromPaise } from "@/lib/utils/money";
-import { getKitchenOwnerProfileId } from "@/server/data/repositories";
+import {
+  getKitchenOwnerProfileId,
+  getOrderByIdWithItems,
+  getSubscriptionDetailById,
+} from "@/server/data/repositories";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
 import { tryDispatchNotification } from "@/server/domains/notifications/notification-bus.service";
 
@@ -40,6 +44,7 @@ export async function notifyRazorpayPaymentConfirmed(
           metadata: { order_id: result.targetId, order_number: orderRef },
           sendEmail: true,
           emailTemplateKey: "customer_order_payment_verified",
+          mandatoryTransactional: true,
         },
         { serviceClient: svc }
       );
@@ -141,6 +146,21 @@ export async function notifyRazorpayRefundProcessed(
         : routes.customer.orderDetail(result.targetId);
 
     const isProcessed = result.status === "processed";
+    let targetMeta: Record<string, string> = {};
+    if (result.targetType === "order") {
+      const ord = await getOrderByIdWithItems(svc, result.targetId).catch(() => null);
+      targetMeta = {
+        order_id: result.targetId,
+        ...(ord?.order_number ? { order_number: ord.order_number } : {}),
+      };
+    } else if (result.targetType === "subscription") {
+      const sub = await getSubscriptionDetailById(svc, result.targetId).catch(() => null);
+      targetMeta = {
+        subscription_id: result.targetId,
+        ...(sub?.subscription_number ? { subscription_number: sub.subscription_number } : {}),
+      };
+    }
+
     await tryDispatchNotification(
       {
         userId: result.customerId,
@@ -153,9 +173,14 @@ export async function notifyRazorpayRefundProcessed(
           : `${amountLabel} refund has been submitted to Razorpay and will credit shortly.`,
         actionUrl,
         dedupeKey: `rzp-refund:${result.status}:cust:${result.refundId}`,
-        metadata: { refund_id: result.refundId, amount_paise: result.amountPaise ?? 0 },
+        metadata: {
+          refund_id: result.refundId,
+          amount_paise: result.amountPaise ?? 0,
+          ...targetMeta,
+        },
         sendEmail: isProcessed,
         emailTemplateKey: "customer_refund_processed",
+        mandatoryTransactional: isProcessed,
       },
       { serviceClient: svc }
     );

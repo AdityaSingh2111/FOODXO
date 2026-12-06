@@ -220,14 +220,17 @@ describe("dispatchPendingNotifications()", () => {
       }),
     ];
 
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "em_1" }), { status: 200 }))
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ ok: true, result: { message_id: 99 } }), { status: 200 })
-      )
-      .mockResolvedValueOnce(new Response(JSON.stringify({ message: "Outage" }), { status: 503 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ message: "Outage" }), { status: 503 }));
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).includes("api.telegram.org")) {
+        return new Response(JSON.stringify({ ok: true, result: { message_id: 99 } }), {
+          status: 200,
+        });
+      }
+      if (String(init?.body ?? "").includes("customer@example.com")) {
+        return new Response(JSON.stringify({ id: "em_1" }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ message: "Outage" }), { status: 503 });
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     const { client, updates } = createMockOutboxClient(rows, { [userId]: "customer@example.com" });

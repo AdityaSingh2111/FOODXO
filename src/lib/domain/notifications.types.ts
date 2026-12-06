@@ -53,6 +53,8 @@ export interface DispatchNotificationInput {
   /** Optional explicit `notification_outbox.idempotency_key` overriding `email:<dedupeKey>`. */
   readonly emailIdempotencyKey?: string | undefined;
   readonly skipOutboxFlush?: boolean | undefined;
+  /** Bypasses optional order/subscription preference suppression for mandatory financial/legal receipts. */
+  readonly mandatoryTransactional?: boolean | undefined;
 }
 
 /**

@@ -73,8 +73,9 @@ export async function notifyOrderTransition(params: {
   readonly toStatus: Enums<"order_status">;
   readonly actorUserId: string;
 }): Promise<void> {
-  const { order, toStatus, actorUserId } = params;
+  const { order, fromStatus, toStatus, actorUserId } = params;
   const copy = buildCustomerOrderStatusCopy(order.order_number, toStatus);
+  const isMandatory = toStatus === "rejected" || toStatus === "cancelled";
 
   await tryDispatchNotification({
     userId: order.customer_id,
@@ -83,6 +84,7 @@ export async function notifyOrderTransition(params: {
     body: copy.body,
     actionUrl: routes.customer.orderDetail(order.id),
     dedupeKey: `order:${order.id}:status:${toStatus}`,
+    emailIdempotencyKey: `notify-order:${order.id}:${fromStatus}:${toStatus}`,
     metadata: {
       order_id: order.id,
       order_number: order.order_number,
@@ -90,6 +92,7 @@ export async function notifyOrderTransition(params: {
     },
     sendEmail: copy.sendEmail,
     emailTemplateKey: "order_status_updated",
+    ...(isMandatory ? { mandatoryTransactional: true } : {}),
   });
 
   // Notify kitchen owner privately when a customer cancels an active order.

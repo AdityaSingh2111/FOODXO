@@ -80,8 +80,13 @@ export async function notifyAdminSubscriptionCancelled(
         body: `Subscription ${result.subscription_number} was cancelled and ${result.cancelled_meal_days} upcoming meals were released.`,
         actionUrl: routes.customer.subscriptionDetail(result.subscription_id),
         dedupeKey: `sub-admin-cancel:cust:${result.subscription_id}`,
+        metadata: {
+          subscription_id: result.subscription_id,
+          subscription_number: result.subscription_number,
+        },
         sendEmail: true,
-        emailTemplateKey: "subscription_payment_decided",
+        emailTemplateKey: "subscription_cancelled",
+        mandatoryTransactional: true,
       },
       { serviceClient: svc }
     );

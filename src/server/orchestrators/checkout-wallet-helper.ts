@@ -79,7 +79,8 @@ export async function dispatchCheckoutPlacementNotifications(input: {
               wallet_applied_paise: input.walletOutcome.walletAppliedPaise,
             },
             sendEmail: true,
-            emailTemplateKey: "order_placed",
+            emailTemplateKey: "order_wallet_confirmed",
+            mandatoryTransactional: true,
           },
           { serviceClient: svc }
         ),

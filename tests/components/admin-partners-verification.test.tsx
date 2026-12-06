@@ -25,6 +25,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/server/actions/admin-ops.actions", () => ({
   reviewPartnerApplicationAction: reviewAppMock,
   reviewChefVerificationRequestAction: reviewReqMock,
+  retryFailedOutboxItemAction: vi.fn(),
 }));
 
 import { AdminOpsOverview } from "@/features/admin/admin-ops-overview";

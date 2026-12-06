@@ -2,10 +2,7 @@
 // Central notification event bus: preference gating, in-app persistence, outbox email queueing, and inbox APIs.
 import "server-only";
 
-import {
-  parseNotificationCategory,
-  sanitizeInternalActionUrl,
-} from "@/lib/domain/notifications.types";
+import { sanitizeInternalActionUrl } from "@/lib/domain/notifications.types";
 import { uuidSchema } from "@/lib/validation";
 import { authorize } from "@/server/auth/authorize";
 import {
@@ -21,15 +18,17 @@ import {
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
 import { scheduleAfterTask, scheduleOutboxFlush } from "@/server/domains/notifications/after-flush";
+import {
+  mapNotificationRow,
+  normalizeOutboxKey,
+  resolveCategoryAllowed,
+} from "@/server/domains/notifications/notification-bus.helpers";
 
 import type {
   DispatchNotificationInput,
-  NotificationCategory,
   NotificationInboxSummary,
   NotificationItemView,
 } from "@/lib/domain/notifications.types";
-import type { Tables } from "@/server/data/database.types";
-import type { NotificationSummaryRow } from "@/server/data/repositories";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
 export interface DispatchNotificationResult {
@@ -42,48 +41,10 @@ export interface DispatchOptions {
   readonly serviceClient?: TypedSupabaseClient | undefined;
 }
 
-function mapNotificationRow(row: NotificationSummaryRow): NotificationItemView {
-  return {
-    id: row.id,
-    category: parseNotificationCategory(row.category),
-    title: row.title,
-    body: row.body,
-    actionUrl: sanitizeInternalActionUrl(row.action_url),
-    readAt: row.read_at,
-    createdAt: row.created_at,
-  };
-}
-
-function normalizeOutboxKey(dedupeKey: string, explicitKey?: string): string {
-  const custom = explicitKey?.trim();
-  const base = custom && custom.length > 0 ? custom : `email:${dedupeKey.trim()}`;
-  return base.length >= 8 ? base.slice(0, 160) : base.padEnd(8, "0");
-}
-
-function resolveCategoryAllowed(
-  category: NotificationCategory,
-  prefs: Tables<"notification_preferences"> | null
-): { readonly allowed: boolean; readonly reason?: string } {
-  if (!prefs) {
-    return category === "marketing"
-      ? { allowed: false, reason: "marketing_opt_out" }
-      : { allowed: true };
-  }
-  if (category === "marketing" && !prefs.marketing_opt_in) {
-    return { allowed: false, reason: "marketing_opt_out" };
-  }
-  if (category === "order" && !prefs.order_updates) {
-    return { allowed: false, reason: "order_updates_disabled" };
-  }
-  if (category === "subscription" && !prefs.subscription_updates) {
-    return { allowed: false, reason: "subscription_updates_disabled" };
-  }
-  return { allowed: true };
-}
-
 /**
- * Persists a deduplicated in-app alert, respects notification preferences, queues a durable email job
- * when opted in, and schedules non-blocking `after()` flushing.
+ * Persists a deduplicated in-app alert, respects notification preferences (unless
+ * `mandatoryTransactional` applies to a non-marketing receipt), queues a durable email job,
+ * and schedules non-blocking `after()` flushing.
  */
 export async function dispatchNotification(
   input: DispatchNotificationInput,
@@ -91,7 +52,8 @@ export async function dispatchNotification(
 ): Promise<DispatchNotificationResult> {
   const db = options?.serviceClient ?? createServiceRoleClient();
   const prefs = await getNotificationPreferencesByUserId(db, input.userId);
-  const gate = resolveCategoryAllowed(input.category, prefs);
+  const isMandatory = input.mandatoryTransactional === true && input.category !== "marketing";
+  const gate = resolveCategoryAllowed(input.category, prefs, isMandatory);
 
   if (!gate.allowed) {
     return {
@@ -103,8 +65,8 @@ export async function dispatchNotification(
 
   const safeActionUrl = sanitizeInternalActionUrl(input.actionUrl);
   const normalizedDedupe = input.dedupeKey.trim().slice(0, 160) || null;
-  const allowInApp = prefs ? prefs.in_app_enabled : true;
-  const allowEmail = prefs ? prefs.email_enabled : true;
+  const allowInApp = isMandatory ? true : prefs ? prefs.in_app_enabled : true;
+  const allowEmail = isMandatory ? true : prefs ? prefs.email_enabled : true;
   const allowPush = prefs ? prefs.push_enabled : false;
   const safeTitle = input.title.trim().slice(0, 160);
   const safeBody = input.body.trim().slice(0, 600);
@@ -150,8 +112,8 @@ export async function dispatchNotification(
       idempotencyKey: normalizeOutboxKey(input.dedupeKey, input.emailIdempotencyKey),
       payload: {
         ...(input.emailPayload ?? input.metadata ?? {}),
-        title: input.title.trim().slice(0, 160),
-        body: input.body.trim().slice(0, 600),
+        title: safeTitle,
+        body: safeBody,
         ...(safeActionUrl ? { action_url: safeActionUrl } : {}),
       },
     });

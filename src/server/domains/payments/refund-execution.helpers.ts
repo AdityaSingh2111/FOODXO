@@ -99,11 +99,19 @@ export async function executeManualUpiRefundBranch(input: {
   }
 
   if (status === "requested") {
-    await manageManualRefund(db, {
+    const approved = await manageManualRefund(db, {
       action: "approve",
       refundId,
       adminNotes: input.adminNotes ?? "Approved by admin",
     });
+    if (!input.externalRefundReference) {
+      await notifyRefundTransition({
+        action: "approved",
+        result: approved,
+        customerId: ctx.customerId,
+        orderNumber: ctx.referenceNumber,
+      });
+    }
   }
 
   if (!input.externalRefundReference) {

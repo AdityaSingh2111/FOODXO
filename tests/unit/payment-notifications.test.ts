@@ -23,7 +23,10 @@ vi.mock("@/server/domains/notifications/notification-bus.service", () => ({
   tryDispatchNotification: tryDispatchNotificationMock,
 }));
 
-import { notifyManualUpiVerified } from "@/server/domains/payments/payment-notifications";
+import {
+  notifyManualUpiVerified,
+  notifyRefundTransition,
+} from "@/server/domains/payments/payment-notifications";
 
 describe("notifyManualUpiVerified email outbox key alignment", () => {
   beforeEach(() => {
@@ -88,6 +91,32 @@ describe("notifyManualUpiVerified email outbox key alignment", () => {
         dedupeKey: "payment-verify:cust:pay-456:rejected",
         emailIdempotencyKey: "notify-reject-cust:pay-456",
         emailTemplateKey: "customer_manual_upi_rejected",
+      }),
+      expect.anything()
+    );
+  });
+
+  it("aligns refund transition emailIdempotencyKey with SQL RPC keys", async () => {
+    await notifyRefundTransition({
+      action: "processed",
+      customerId: "cust-1",
+      orderNumber: "ORD-1",
+      result: {
+        refund_id: "ref-99",
+        order_id: "ord-1",
+        payment_id: "pay-1",
+        status: "processed",
+        amount_paise: 25000,
+        external_refund_reference: "EXT-9",
+        journal_id: "jrn-1",
+      },
+    });
+
+    expect(tryDispatchNotificationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        emailIdempotencyKey: "notify-refund-proc:ref-99",
+        emailTemplateKey: "customer_refund_processed",
+        mandatoryTransactional: true,
       }),
       expect.anything()
     );

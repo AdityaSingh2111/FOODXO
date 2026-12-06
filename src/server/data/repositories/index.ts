@@ -82,6 +82,7 @@ export {
   markOutboxNotificationFailed,
   markOutboxNotificationRetry,
   markOutboxNotificationSent,
+  resetFailedOutboxNotificationRepo,
   upsertRuntimeConfig,
 } from "./operations.repo";
 export type { InsertAuditLogInput, UpsertRuntimeConfigInput } from "./operations.repo";

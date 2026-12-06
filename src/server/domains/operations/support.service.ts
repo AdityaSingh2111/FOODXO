@@ -175,8 +175,9 @@ export async function replySupportTicket(
         body: parsed.body.slice(0, 200),
         actionUrl: routes.public.support,
         dedupeKey: `support:reply:${message.id}`,
+        metadata: { ticket_id: ticket.id, ticket_number: ticket.ticket_number },
         sendEmail: true,
-        emailTemplateKey: "order_status_updated",
+        emailTemplateKey: "support_ticket_reply",
       },
       { serviceClient: svc }
     );

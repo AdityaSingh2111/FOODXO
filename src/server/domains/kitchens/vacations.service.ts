@@ -117,10 +117,12 @@ export async function scheduleChefVacation(
           metadata: {
             subscription_id: sub.subscriptionId,
             subscription_number: sub.subscriptionNumber,
-            approved: true,
+            kitchen_name: kitchen.display_name,
+            extended_until: formatIstServiceDate(sub.extendedUntilDate),
+            paused_meal_count: sub.pausedMealCount,
           },
           sendEmail: true,
-          emailTemplateKey: "subscription_payment_decided",
+          emailTemplateKey: "subscription_vacation_extended",
         },
         { serviceClient: svc }
       )

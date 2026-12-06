@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 
 import { AppError } from "@/lib/errors/app-error";
+import { dispatchPendingNotifications } from "@/server/adapters/notifications/dispatcher";
 import { reconcileStaleRazorpayPayments } from "@/server/domains/payments/payment-reconciler.service";
 import { assertCronAuthorized } from "@/server/security/cron-auth";
 
@@ -14,6 +15,9 @@ async function handleReconcileCron(request: Request): Promise<NextResponse> {
   try {
     assertCronAuthorized(request);
     const summary = await reconcileStaleRazorpayPayments();
+    if (summary.reconciled > 0) {
+      await dispatchPendingNotifications(25).catch(() => undefined);
+    }
 
     return NextResponse.json(
       {

@@ -31,6 +31,7 @@ vi.mock("@/server/actions/partner.actions", () => ({
   markSubscriptionMealDeliveredAction: vi.fn(),
 }));
 vi.mock("@/server/actions/admin-config.actions", () => ({ updateRuntimeConfigAction: vi.fn() }));
+vi.mock("@/server/actions/admin-ops.actions", () => ({ retryFailedOutboxItemAction: vi.fn() }));
 
 import { NavigationShell } from "@/components/ui/navigation-shell";
 import { AdminOpsOverview } from "@/features/admin/admin-ops-overview";
