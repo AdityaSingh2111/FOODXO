@@ -34,18 +34,30 @@ export function SignupFieldError({ id, message }: { id: string; message?: string
   );
 }
 
+function readRetryAfterSeconds(details: Record<string, unknown> | undefined): number | null {
+  const raw = details?.retryAfterSeconds;
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) {
+    return null;
+  }
+  return Math.min(3600, Math.ceil(raw));
+}
+
 /** Confirmation view shown after email verification signup succeeds without immediate session. */
 export function SignupConfirmationView({
   confirmationEmail,
   loginHref,
   nextPath,
+  initialCooldownSeconds = 60,
 }: {
   readonly confirmationEmail: string;
   readonly loginHref: string;
   readonly nextPath?: string | undefined;
+  readonly initialCooldownSeconds?: number | undefined;
 }) {
   const [isResending, setIsResending] = useState(false);
-  const [cooldownSeconds, setCooldownSeconds] = useState(0);
+  const [cooldownSeconds, setCooldownSeconds] = useState(() =>
+    Math.max(0, Math.floor(initialCooldownSeconds))
+  );
   const [resendError, setResendError] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
@@ -67,6 +79,10 @@ export function SignupConfirmationView({
         ...(turnstileToken ? { turnstileToken } : {}),
       });
       if (!res.ok) {
+        const retrySeconds = readRetryAfterSeconds(res.error.details);
+        if (retrySeconds !== null) {
+          setCooldownSeconds(retrySeconds);
+        }
         setResendError(res.error.message);
         return;
       }

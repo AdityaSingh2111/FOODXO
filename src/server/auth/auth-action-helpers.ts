@@ -5,6 +5,7 @@ import "server-only";
 import { brandConfig, getCanonicalSiteUrl } from "@/config/brand";
 import { routes } from "@/config/routes";
 import {
+  extractAuthCooldownSeconds,
   isAuthCaptchaError,
   isAuthRateLimitError,
   readAuthErrorShape,
@@ -125,6 +126,14 @@ export function handleAuthEmailProviderError(params: {
   }
 
   if (isAuthRateLimitError(shape)) {
+    const retryAfterSeconds = extractAuthCooldownSeconds(shape.message);
+    if (retryAfterSeconds !== null) {
+      throw new AppError(
+        "RATE_LIMITED",
+        `Please wait ${String(retryAfterSeconds)} seconds before requesting another email.`,
+        { retryAfterSeconds }
+      );
+    }
     throw new AppError("RATE_LIMITED", params.rateLimitMessage);
   }
 

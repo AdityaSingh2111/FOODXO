@@ -54,6 +54,7 @@ vi.mock("@/server/actions/auth.actions", () => ({
 
 import { LoginForm } from "@/features/auth/login-form";
 import { ResetPasswordForm } from "@/features/auth/reset-password-form";
+import { SignupConfirmationView } from "@/features/auth/signup-fields";
 import { SignupForm } from "@/features/auth/signup-form";
 
 describe("Authentication Login & Signup Forms", () => {
@@ -248,6 +249,29 @@ describe("Authentication Login & Signup Forms", () => {
       });
 
       expect(await screen.findByText("Check your email")).toBeInTheDocument();
+      const postSignupResendBtn = screen.getByRole("button", { name: "Resend available in 60s" });
+      expect(postSignupResendBtn).toBeDisabled();
+    });
+
+    it("SignupConfirmationView resends with nextPath and syncs cooldown from server retryAfterSeconds", async () => {
+      resendVerificationEmailActionMock.mockResolvedValueOnce({
+        ok: false,
+        error: {
+          code: "RATE_LIMITED",
+          message: "Please wait 42 seconds before requesting another email.",
+          details: { retryAfterSeconds: 42 },
+        },
+      });
+
+      const view = render(
+        <SignupConfirmationView
+          confirmationEmail="meera@example.com"
+          loginHref="/auth/login"
+          nextPath="/orders/99"
+          initialCooldownSeconds={0}
+        />
+      );
+
       fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
       await waitFor(() => {
         expect(resendVerificationEmailActionMock).toHaveBeenCalledWith({
@@ -255,6 +279,23 @@ describe("Authentication Login & Signup Forms", () => {
           nextPath: "/orders/99",
         });
       });
+      expect(
+        await screen.findByText("Please wait 42 seconds before requesting another email.")
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Resend available in 42s" })).toBeDisabled();
+      view.unmount();
+
+      resendVerificationEmailActionMock.mockResolvedValueOnce({ ok: true, data: { sent: true } });
+      render(
+        <SignupConfirmationView
+          confirmationEmail="meera@example.com"
+          loginHref="/auth/login"
+          nextPath="/orders/99"
+          initialCooldownSeconds={0}
+        />
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
+      expect(await screen.findByRole("button", { name: "Resend available in 60s" })).toBeDisabled();
     });
   });
 

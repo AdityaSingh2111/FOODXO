@@ -98,6 +98,10 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
         ...(resendTurnstileToken ? { turnstileToken: resendTurnstileToken } : {}),
       });
       if (!res.ok) {
+        const rawRetry = res.error.details?.retryAfterSeconds;
+        if (typeof rawRetry === "number" && Number.isFinite(rawRetry) && rawRetry > 0) {
+          setResendCooldownSeconds(Math.min(3600, Math.ceil(rawRetry)));
+        }
         setFormError(res.error.message);
         return;
       }

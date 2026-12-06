@@ -49,6 +49,16 @@ export function isAuthRateLimitError(shape: AuthErrorShape): boolean {
   );
 }
 
+/** Extracts wait seconds from Supabase cooldown messages like `"only request this after 42 seconds."` */
+export function extractAuthCooldownSeconds(message: string | undefined): number | null {
+  if (!message) return null;
+  const match = /only request this after\s+(\d+)\s+seconds?/i.exec(message);
+  const rawSeconds = match?.[1];
+  if (!rawSeconds) return null;
+  const parsed = Number.parseInt(rawSeconds, 10);
+  return Number.isFinite(parsed) && parsed > 0 && parsed <= 3600 ? parsed : null;
+}
+
 /** Returns `true` when a login failure indicates the user has not confirmed their email yet. */
 export function isEmailNotConfirmedError(error: unknown): boolean {
   const shape = readAuthErrorShape(error);

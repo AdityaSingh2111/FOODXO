@@ -193,13 +193,17 @@ describe("auth.actions", () => {
         error: {
           status: 429,
           code: "over_email_send_rate_limit",
-          message: "Email rate limit exceeded",
+          message: "For security purposes, you can only request this after 42 seconds.",
         },
       });
       const rateRes = await resendVerificationEmailAction({ email: "diner@example.com" });
       expect(rateRes.ok).toBe(false);
       if (!rateRes.ok) {
         expect(rateRes.error.code).toBe("RATE_LIMITED");
+        expect(rateRes.error.message).toBe(
+          "Please wait 42 seconds before requesting another email."
+        );
+        expect(rateRes.error.details).toEqual({ retryAfterSeconds: 42 });
       }
 
       resendMock.mockResolvedValueOnce({

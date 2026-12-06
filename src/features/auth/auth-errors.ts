@@ -2,6 +2,7 @@
 // Re-exports shared client-safe auth error mappers for feature components.
 
 export {
+  extractAuthCooldownSeconds,
   isAuthCaptchaError,
   isAuthRateLimitError,
   isEmailNotConfirmedError,
