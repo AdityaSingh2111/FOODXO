@@ -2,8 +2,8 @@
 // Client cluster & CLS-safe skeletons binding streamed SSR session identity into navigation chrome.
 "use client";
 
-import { usePathname } from "next/navigation";
-import { createContext, useContext, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import { routes } from "@/config/routes";
 import { HeaderAccountMenu } from "@/features/navigation/header-account-menu";
@@ -11,6 +11,7 @@ import { MobileAccountTrigger } from "@/features/navigation/mobile-account-trigg
 import { isDiscoveryCartRoute } from "@/features/navigation/mobile-bottom-nav";
 import { NotificationBell } from "@/features/notifications/notification-bell";
 import { ActiveOrderPill } from "@/features/orders/active-order-pill";
+import { hasSupabaseAuthCookie } from "@/lib/auth/supabase-cookies";
 import { useOAuthCartDraftSync } from "@/lib/cart/local-cart-sync";
 import { useSessionCartSummary } from "@/lib/cart/session-cart";
 
@@ -41,6 +42,57 @@ export interface StreamedAuthClusterProps {
   readonly showNotifications: boolean;
 }
 
+function hasDocumentSupabaseAuthCookie(): boolean {
+  if (typeof document === "undefined" || !document.cookie) {
+    return false;
+  }
+  const cookies = document.cookie
+    .split(";")
+    .map((part) => part.split("=")[0]?.trim() ?? "")
+    .filter((name) => name.length > 0)
+    .map((name) => ({ name }));
+  return hasSupabaseAuthCookie(cookies);
+}
+
+/**
+ * Refreshes cached RSC header props when restored from browser bfcache or after auth cookies
+ * are cleared on another route (e.g., deleted/revoked user navigating Back from `/auth/login`).
+ */
+function useStaleSessionRefresh(isAuthenticated: boolean): void {
+  const router = useRouter();
+  const hadAuthCookieRef = useRef(false);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      hadAuthCookieRef.current = false;
+      return;
+    }
+
+    if (hasDocumentSupabaseAuthCookie()) {
+      hadAuthCookieRef.current = true;
+    }
+
+    function refreshIfStale(forceOnRestore: boolean) {
+      if (forceOnRestore || (hadAuthCookieRef.current && !hasDocumentSupabaseAuthCookie())) {
+        hadAuthCookieRef.current = hasDocumentSupabaseAuthCookie();
+        router.refresh?.();
+      }
+    }
+
+    const handlePageShow = (event: PageTransitionEvent) => refreshIfStale(event.persisted);
+    const handleVisibilityOrPop = () => refreshIfStale(false);
+
+    window.addEventListener("pageshow", handlePageShow);
+    window.addEventListener("popstate", handleVisibilityOrPop);
+    window.addEventListener("focus", handleVisibilityOrPop);
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+      window.removeEventListener("popstate", handleVisibilityOrPop);
+      window.removeEventListener("focus", handleVisibilityOrPop);
+    };
+  }, [isAuthenticated, router]);
+}
+
 /** Streamed auth controls rendered into `HeaderRightControls` around the non-blocking cart button. */
 export function HeaderAuthCluster({
   isAuthenticated,
@@ -51,6 +103,7 @@ export function HeaderAuthCluster({
   showNotifications,
 }: StreamedAuthClusterProps) {
   useOAuthCartDraftSync(isAuthenticated);
+  useStaleSessionRefresh(isAuthenticated);
   const { collapsed, accountOpen, onAccountOpenChange } = useContext(HeaderUiContext);
 
   return (
@@ -96,6 +149,7 @@ export function CompactMobileAuthCluster({
   showNotifications,
 }: StreamedAuthClusterProps & { readonly showAccount: boolean }) {
   useOAuthCartDraftSync(isAuthenticated);
+  useStaleSessionRefresh(isAuthenticated);
   const [accountOpen, setAccountOpen] = useState(false);
 
   return (

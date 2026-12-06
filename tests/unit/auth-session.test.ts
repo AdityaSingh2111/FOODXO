@@ -37,6 +37,7 @@ function makeServerSupabaseMock(options: {
     readonly user_metadata?: Record<string, unknown>;
   } | null;
   readonly profileFullName?: string | null;
+  readonly profileIsActive?: boolean;
   readonly roles?: readonly string[];
 }) {
   const getUser = vi.fn().mockResolvedValue({
@@ -86,7 +87,12 @@ function makeServerSupabaseMock(options: {
             eq: () => ({
               maybeSingle: async () => ({
                 data:
-                  options.profileFullName != null ? { full_name: options.profileFullName } : null,
+                  options.profileFullName != null
+                    ? {
+                        full_name: options.profileFullName,
+                        is_active: options.profileIsActive ?? true,
+                      }
+                    : null,
                 error: null,
               }),
             }),
@@ -262,5 +268,34 @@ describe("getOptionalNavigationSession & OAuth profile name resolution", () => {
     const outcome = await verifyEmailOtpAndCheckAal("token-hash-abc", "recovery");
     expect(outcome).toEqual({ ok: true, requiresMfa: false });
     expect(await hasVerifiedSessionUser()).toBe(true);
+  });
+
+  it("returns null from getOptionalNavigationSession when user was deleted or deactivated", async () => {
+    createServerClientMock.mockResolvedValueOnce(
+      makeServerSupabaseMock({
+        user: {
+          id: "deleted-user-1",
+          email: "deleted@example.com",
+          user_metadata: { full_name: "Deleted User" },
+        },
+        profileFullName: null,
+        roles: [],
+      })
+    );
+    expect(await getOptionalNavigationSession()).toBeNull();
+
+    createServerClientMock.mockResolvedValueOnce(
+      makeServerSupabaseMock({
+        user: {
+          id: "inactive-user-1",
+          email: "inactive@example.com",
+          user_metadata: { full_name: "Suspended User" },
+        },
+        profileFullName: "Suspended User",
+        profileIsActive: false,
+        roles: ["customer"],
+      })
+    );
+    expect(await getOptionalNavigationSession()).toBeNull();
   });
 });

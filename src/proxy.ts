@@ -4,9 +4,37 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 
 import { getClientEnv } from "@/config/env.client";
-import { hasSupabaseAuthCookie, isEligiblePublicProxyRoute } from "@/lib/auth/supabase-cookies";
+import {
+  hasSupabaseAuthCookie,
+  isEligiblePublicProxyRoute,
+  isSupabaseAuthCookieName,
+} from "@/lib/auth/supabase-cookies";
 
 import type { NextRequest } from "next/server";
+
+function isTransientAuthError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const status = "status" in error && typeof error.status === "number" ? error.status : undefined;
+  if (status !== undefined && status >= 500) {
+    return true;
+  }
+  const name = "name" in error && typeof error.name === "string" ? error.name : "";
+  const message = "message" in error && typeof error.message === "string" ? error.message : "";
+  return (
+    name === "AuthRetryableFetchError" ||
+    /failed to fetch|networkerror|network request failed|timed? ?out|econnrefused/i.test(message)
+  );
+}
+
+function clearStaleSupabaseAuthCookies(request: NextRequest, response: NextResponse): void {
+  for (const cookie of request.cookies.getAll()) {
+    if (!isSupabaseAuthCookieName(cookie.name)) continue;
+    request.cookies.delete(cookie.name);
+    response.cookies.set(cookie.name, "", { path: "/", maxAge: 0 });
+  }
+}
 
 interface EmptyProxySchema {
   Tables: Record<string, never>;
@@ -65,7 +93,14 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     },
   });
 
-  await supabase.auth.getUser();
+  const { data, error } = await supabase.auth.getUser();
+  if (
+    hasSupabaseAuthCookie(request.cookies.getAll()) &&
+    !data?.user &&
+    !isTransientAuthError(error)
+  ) {
+    clearStaleSupabaseAuthCookies(request, response);
+  }
   return response;
 }
 

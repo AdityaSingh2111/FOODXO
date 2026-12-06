@@ -31,6 +31,30 @@ function normalizePathname(pathname: string): string {
 }
 
 /**
+ * Returns `true` when a single cookie name matches Supabase SSR standard, chunked (`.0`, `.1`),
+ * legacy, or custom-prefixed authentication cookie names.
+ */
+export function isSupabaseAuthCookieName(
+  name: string,
+  customCookieNames: readonly string[] = []
+): boolean {
+  if (STANDARD_AUTH_COOKIE_PATTERN.test(name) || LEGACY_AUTH_COOKIE_NAMES.has(name)) {
+    return true;
+  }
+
+  for (const rawPrefix of customCookieNames) {
+    const prefix = rawPrefix.trim();
+    if (!prefix) continue;
+    const pattern = new RegExp(`^${escapeRegExp(prefix)}(?:\\.\\d+)?$`);
+    if (pattern.test(name)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
  * Returns `true` when at least one request cookie name matches Supabase SSR standard,
  * chunked (`.0`, `.1`), legacy, or custom-prefixed authentication cookie names.
  * Inspects cookie names only — never reads or logs cookie values.
@@ -39,22 +63,7 @@ export function hasSupabaseAuthCookie(
   cookies: ReadonlyArray<{ readonly name: string }>,
   customCookieNames: readonly string[] = []
 ): boolean {
-  const customPatterns = customCookieNames
-    .map((prefix) => prefix.trim())
-    .filter((prefix) => prefix.length > 0)
-    .map((prefix) => new RegExp(`^${escapeRegExp(prefix)}(?:\\.\\d+)?$`));
-
-  for (const cookie of cookies) {
-    const { name } = cookie;
-    if (
-      STANDARD_AUTH_COOKIE_PATTERN.test(name) ||
-      LEGACY_AUTH_COOKIE_NAMES.has(name) ||
-      customPatterns.some((pattern) => pattern.test(name))
-    ) {
-      return true;
-    }
-  }
-  return false;
+  return cookies.some((cookie) => isSupabaseAuthCookieName(cookie.name, customCookieNames));
 }
 
 /**

@@ -220,11 +220,25 @@ export const getOptionalNavigationSession = cache(
           .select("role")
           .eq("profile_id", claims.userId)
           .is("revoked_at", null),
-        supabase.from("profiles").select("full_name").eq("id", claims.userId).maybeSingle(),
+        supabase
+          .from("profiles")
+          .select("full_name, is_active")
+          .eq("id", claims.userId)
+          .maybeSingle(),
       ]);
 
       const roles = (rolesResult.data ?? []).map((row) => row.role);
-      const dbFullName = normalizeDisplayName(profileResult.data?.full_name);
+      const profile = profileResult.data;
+
+      // Return null when the user is deactivated or both profile and roles were cascade-deleted.
+      if (profile?.is_active === false) {
+        return null;
+      }
+      if (!profileResult.error && !rolesResult.error && profile === null && roles.length === 0) {
+        return null;
+      }
+
+      const dbFullName = normalizeDisplayName(profile?.full_name);
       // Display-only fallback when profile row is empty or still provisioning; roles remain DB-only.
       const resolvedFullName =
         dbFullName.length > 0 ? dbFullName : resolveOAuthDisplayName(claims.userMetadata);

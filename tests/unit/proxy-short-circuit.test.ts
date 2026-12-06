@@ -136,4 +136,40 @@ describe("Pillar 1 Proxy Anonymous Short-Circuit & Route Guard", () => {
     expect(createServerClientMock).toHaveBeenCalledTimes(protectedPaths.length);
     expect(getUserMock).toHaveBeenCalledTimes(protectedPaths.length);
   });
+
+  it("clears stale Supabase auth cookies when getUser rejects a deleted/invalid user, but preserves them on 5xx outages", async () => {
+    getUserMock.mockResolvedValueOnce({
+      data: { user: null },
+      error: {
+        status: 403,
+        code: "user_not_found",
+        message: "User from sub claim in JWT does not exist",
+      },
+    });
+
+    const deletedReq = buildRequest("/kitchens", [
+      { name: "sb-demo-auth-token.0", value: "stale-0" },
+      { name: "sb-demo-auth-token.1", value: "stale-1" },
+      { name: "veg_mode", value: "1" },
+    ]);
+    const deletedRes = await proxy(deletedReq);
+    const setCookies = deletedRes.headers.getSetCookie();
+    expect(
+      setCookies.some((c) => c.startsWith("sb-demo-auth-token.0=;") && c.includes("Max-Age=0"))
+    ).toBe(true);
+    expect(
+      setCookies.some((c) => c.startsWith("sb-demo-auth-token.1=;") && c.includes("Max-Age=0"))
+    ).toBe(true);
+    expect(setCookies.some((c) => c.startsWith("veg_mode=;"))).toBe(false);
+
+    getUserMock.mockResolvedValueOnce({
+      data: { user: null },
+      error: { status: 503, name: "AuthRetryableFetchError", message: "Upstream timeout" },
+    });
+    const transientReq = buildRequest("/orders", [
+      { name: "sb-demo-auth-token.0", value: "valid-0" },
+    ]);
+    const transientRes = await proxy(transientReq);
+    expect(transientRes.headers.getSetCookie()).toHaveLength(0);
+  });
 });

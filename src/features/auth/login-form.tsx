@@ -70,6 +70,13 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
     return () => clearTimeout(timer);
   }, [resendCooldownSeconds]);
 
+  useEffect(() => {
+    // Invalidate Next.js Client Router Cache when redirected here so pressing Back re-renders fresh auth chrome.
+    if (safeNext !== routes.public.home || Boolean(callbackError)) {
+      router.refresh?.();
+    }
+  }, [safeNext, callbackError, router]);
+
   function validateFieldOnBlur(field: "email" | "password", value: string) {
     if (!value && !fieldErrors[field]) return;
     const check = loginFormSchema.shape[field].safeParse(value);
