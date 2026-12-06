@@ -2,10 +2,38 @@
 // Typed repository for unified Razorpay/Manual UPI refund queues and gateway refund persistence.
 import "server-only";
 
+import { z } from "zod";
+
 import { mapPostgresError } from "@/server/data/pg-error";
+import { invokePostgresRpc } from "@/server/data/rpc-client";
 
 import type { Tables } from "@/server/data/database.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
+
+const refundRowRpcSchema = z.object({
+  id: z.string().uuid(),
+  order_id: z.string().nullable(),
+  subscription_id: z.string().nullable(),
+  payment_id: z.string().uuid(),
+  amount_paise: z.number(),
+  reason_code: z.string(),
+  reason_note: z.string(),
+  status: z.enum(["requested", "approved", "processed", "rejected"]),
+  refund_destination: z.string(),
+  idempotency_key: z.string(),
+  requested_by: z.string(),
+  approved_by: z.string().nullable(),
+  approved_at: z.string().nullable(),
+  processed_by: z.string().nullable(),
+  processed_at: z.string().nullable(),
+  external_refund_reference: z.string().nullable(),
+  provider_refund_id: z.string().nullable(),
+  provider_refund_status: z.string().nullable(),
+  failure_reason: z.string().nullable(),
+  admin_notes: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
 
 export type RefundPaymentRail = "manual_upi" | "razorpay";
 
@@ -148,7 +176,7 @@ export async function listUnifiedAdminRefundQueue(
   });
 }
 
-/** Creates and approves a refund row via service role (`requested -> approved`). */
+/** Atomically creates and approves a refund row with its balanced ledger journal via `service_role` RPC. */
 export async function createAndApproveRefundRow(
   svc: TypedSupabaseClient,
   input: {
@@ -163,50 +191,20 @@ export async function createAndApproveRefundRow(
     readonly adminNotes?: string | undefined;
   }
 ): Promise<Tables<"refunds">> {
-  const { data: existing, error: exErr } = await svc
-    .from("refunds")
-    .select("*")
-    .eq("idempotency_key", input.idempotencyKey)
-    .maybeSingle();
-  if (exErr) throw mapPostgresError(exErr, "Unable to inspect refund idempotency key.");
+  const { data, error } = await invokePostgresRpc(svc, "rpc_create_and_approve_refund", {
+    p_target_type: input.targetType,
+    p_target_id: input.targetId,
+    p_payment_id: input.paymentId,
+    p_amount_paise: input.amountPaise,
+    p_reason_code: input.reasonCode,
+    p_reason_note: input.reasonNote,
+    p_idempotency_key: input.idempotencyKey,
+    p_admin_id: input.adminId,
+    p_admin_notes: input.adminNotes ?? null,
+  });
 
-  let targetRow = existing;
-  if (!targetRow) {
-    const { data: inserted, error: insErr } = await svc
-      .from("refunds")
-      .insert({
-        order_id: input.targetType === "order" ? input.targetId : null,
-        subscription_id: input.targetType === "subscription" ? input.targetId : null,
-        payment_id: input.paymentId,
-        amount_paise: input.amountPaise,
-        reason_code: input.reasonCode,
-        reason_note: input.reasonNote,
-        status: "requested",
-        idempotency_key: input.idempotencyKey,
-        requested_by: input.adminId,
-      })
-      .select("*")
-      .single();
-    if (insErr) throw mapPostgresError(insErr, "Unable to create refund record.");
-    targetRow = inserted;
-  }
-
-  if (targetRow.status === "requested") {
-    const { data: approved, error: appErr } = await svc
-      .from("refunds")
-      .update({
-        status: "approved",
-        approved_by: input.adminId,
-        approved_at: new Date().toISOString(),
-        ...(input.adminNotes ? { admin_notes: input.adminNotes } : {}),
-      })
-      .eq("id", targetRow.id)
-      .select("*")
-      .single();
-    if (appErr) throw mapPostgresError(appErr, "Unable to approve refund record.");
-    return approved;
-  }
-  return targetRow;
+  if (error) throw mapPostgresError(error, "Unable to create and approve refund record.");
+  return refundRowRpcSchema.parse(data);
 }
 
 /** Updates Razorpay gateway tracking fields on a `public.refunds` row. */

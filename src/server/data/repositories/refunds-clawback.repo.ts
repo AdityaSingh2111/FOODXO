@@ -2,9 +2,16 @@
 // Post-payout refund clawback lookup and batch adjustment persistence helpers.
 import "server-only";
 
+import { z } from "zod";
+
 import { mapPostgresError } from "@/server/data/pg-error";
+import { invokePostgresRpc } from "@/server/data/rpc-client";
 
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
+
+const attachClawbackResultSchema = z.object({
+  attached: z.boolean(),
+});
 
 export interface SettledPayoutLink {
   readonly payoutId: string;
@@ -49,7 +56,7 @@ export async function getSettledPayoutLink(
   };
 }
 
-/** Attaches a post-payout refund clawback immediately when an open batch has headroom; otherwise returns false cleanly. */
+/** Atomically attaches a post-payout refund clawback when an open batch has headroom via `service_role` RPC. */
 export async function tryAttachOpenBatchClawback(
   svc: TypedSupabaseClient,
   input: {
@@ -62,45 +69,14 @@ export async function tryAttachOpenBatchClawback(
 ): Promise<boolean> {
   if (input.clawbackPaise <= 0) return false;
 
-  const { data: openBatches, error } = await svc
-    .from("kitchen_payouts")
-    .select("*")
-    .eq("kitchen_id", input.kitchenId)
-    .in("status", ["pending", "approved"])
-    .order("created_at", { ascending: false })
-    .limit(1);
-  if (error) throw mapPostgresError(error, "Unable to inspect open payout batches for clawback.");
-
-  const batch = openBatches?.[0];
-  if (!batch || batch.net_payout_paise < input.clawbackPaise) {
-    return false;
-  }
-
-  const tag = `refund:${input.refundId}`;
-  const { data: existingAdj } = await svc
-    .from("kitchen_payout_adjustments")
-    .select("id")
-    .eq("kitchen_id", input.kitchenId)
-    .ilike("reason", `%${tag}%`)
-    .maybeSingle();
-  if (existingAdj) return true;
-
-  const { error: adjErr } = await svc.from("kitchen_payout_adjustments").insert({
-    payout_id: batch.id,
-    kitchen_id: input.kitchenId,
-    amount_paise: -input.clawbackPaise,
-    reason: `Post-payout refund clawback [${tag}] for ${input.referenceLabel}`,
-    created_by: input.adminId,
+  const { data, error } = await invokePostgresRpc(svc, "rpc_attach_open_batch_clawback", {
+    p_kitchen_id: input.kitchenId,
+    p_admin_id: input.adminId,
+    p_refund_id: input.refundId,
+    p_reference_label: input.referenceLabel,
+    p_clawback_paise: input.clawbackPaise,
   });
-  if (adjErr) throw mapPostgresError(adjErr, "Unable to insert refund clawback adjustment.");
 
-  const nextAdjustments = batch.adjustments_paise - input.clawbackPaise;
-  const nextNet = Math.max(0, batch.gross_paise - batch.commission_paise + nextAdjustments);
-  const { error: updErr } = await svc
-    .from("kitchen_payouts")
-    .update({ adjustments_paise: nextAdjustments, net_payout_paise: nextNet })
-    .eq("id", batch.id);
-  if (updErr) throw mapPostgresError(updErr, "Unable to update payout batch net total.");
-
-  return true;
+  if (error) throw mapPostgresError(error, "Unable to attach refund clawback adjustment.");
+  return attachClawbackResultSchema.parse(data).attached;
 }
