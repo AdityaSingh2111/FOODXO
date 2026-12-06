@@ -135,15 +135,7 @@ export type Database = {
           ip_address?: unknown;
           metadata?: NonNullable<Json>;
         };
-        Relationships: [
-          {
-            foreignKeyName: "audit_logs_actor_id_fkey";
-            columns: ["actor_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
+        Relationships: [];
       };
       cart_drafts: {
         Row: {
