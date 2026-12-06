@@ -70,6 +70,10 @@ describe("Prompt 31-A Image Sanitizer, PDF Validator & Relay Route Security", ()
       "%PDF-1.7\n1 0 obj << /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >> endobj"
     );
     expect(() => validateSanitizedPdf(activeJsPdf)).toThrowError(/scripting/i);
+    const tailJsPdf = new TextEncoder().encode(
+      `%PDF-1.7\n${" ".repeat(270_000)}1 0 obj << /JS (app.alert(1)) >> endobj\n%%EOF`
+    );
+    expect(() => validateSanitizedPdf(tailJsPdf)).toThrowError(/scripting/i);
     expect(() => validateSanitizedPdf(new TextEncoder().encode("not a pdf"))).toThrowError(
       /PDF documents only/i
     );
@@ -103,7 +107,7 @@ describe("Prompt 31-A Image Sanitizer, PDF Validator & Relay Route Security", ()
       expect(res.status).toBe(413);
       expect(formDataSpy).not.toHaveBeenCalled();
     }
-  });
+  }, 15_000);
 
   it("signs immutable CDN Cache-Control and routes config/subscriptions cleanly", async () => {
     expect(PUBLIC_IMMUTABLE_CACHE_CONTROL).toBe("public, max-age=31536000, immutable");

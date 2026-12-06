@@ -157,10 +157,8 @@ export function validateSanitizedPdf(
   if (verifyKycMagicBytes(bytes) !== "application/pdf") {
     throw new AppError("VALIDATION_ERROR", "Upload JPEG, PNG, WebP, or PDF documents only.");
   }
-  const asciiProbe = Buffer.from(bytes.subarray(0, Math.min(bytes.byteLength, 262_144))).toString(
-    "latin1"
-  );
-  if (/\/(?:JavaScript|JS|Launch)\b/.test(asciiProbe)) {
+  const fullPdfProbe = Buffer.from(bytes).toString("latin1");
+  if (/\/(?:JavaScript|JS|Launch|OpenAction|RichMedia)\b/.test(fullPdfProbe)) {
     throw new AppError("VALIDATION_ERROR", "PDF contains unsupported active scripting actions.");
   }
   return bytes;

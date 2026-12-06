@@ -85,7 +85,7 @@ describe("Kitchen Cover Photo Promotion & Discovery Priority", () => {
         expect(urlStr).toContain(`/kitchens/${KITCHEN_ID}/cover/`);
         return new Response(null, { status: 200 });
       }
-      expect(urlStr).toContain(`/kyc/u1/kitchen_photo/photo.jpg`);
+      expect(urlStr).toContain(`/kyc/chef-user-01/kitchen_photo/photo.jpg`);
       return new Response(jpegWithExif, { status: 200 });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -94,7 +94,7 @@ describe("Kitchen Cover Photo Promotion & Discovery Priority", () => {
       await import("@/server/adapters/storage/kitchen-cover-storage");
 
     const publicUrl = await promotePrivateKycPhotoToPublicCover({
-      sourceKey: "kyc/u1/kitchen_photo/photo.jpg",
+      sourceKey: "kyc/chef-user-01/kitchen_photo/photo.jpg",
       kitchenId: KITCHEN_ID,
     });
 
@@ -113,7 +113,7 @@ describe("Kitchen Cover Photo Promotion & Discovery Priority", () => {
       .mockResolvedValue("https://cdn.foodxo.test/kitchens/k1/cover/cover.jpg");
     const updateCoverMock = vi.fn().mockResolvedValue({});
     const getKycMetaMock = vi.fn().mockResolvedValue({
-      kitchenPhotoKey: "kyc/u1/kitchen_photo/photo.jpg",
+      kitchenPhotoKey: "kyc/chef-user-01/kitchen_photo/photo.jpg",
       publishKitchenPhoto: true,
     });
     const reviewRpcMock = vi.fn().mockResolvedValue({
@@ -149,7 +149,7 @@ describe("Kitchen Cover Photo Promotion & Discovery Priority", () => {
     );
     expect(res.status).toBe("approved");
     expect(promoteMock).toHaveBeenCalledWith({
-      sourceKey: "kyc/u1/kitchen_photo/photo.jpg",
+      sourceKey: "kyc/chef-user-01/kitchen_photo/photo.jpg",
       kitchenId: KITCHEN_ID,
     });
     expect(updateCoverMock).toHaveBeenCalledWith(
@@ -161,7 +161,7 @@ describe("Kitchen Cover Photo Promotion & Discovery Priority", () => {
     // Opt-out respects checkbox and skips public promotion
     vi.clearAllMocks();
     getKycMetaMock.mockResolvedValueOnce({
-      kitchenPhotoKey: "kyc/u1/kitchen_photo/photo.jpg",
+      kitchenPhotoKey: "kyc/chef-user-01/kitchen_photo/photo.jpg",
       publishKitchenPhoto: false,
     });
     await reviewPartnerApplication({ applicationId: APP_ID, decision: "approved" }, {} as never);
@@ -170,7 +170,7 @@ describe("Kitchen Cover Photo Promotion & Discovery Priority", () => {
     // Non-blocking fallback when storage promotion throws
     vi.clearAllMocks();
     getKycMetaMock.mockResolvedValueOnce({
-      kitchenPhotoKey: "kyc/u1/kitchen_photo/photo.jpg",
+      kitchenPhotoKey: "kyc/chef-user-01/kitchen_photo/photo.jpg",
       publishKitchenPhoto: true,
     });
     promoteMock.mockRejectedValueOnce(new Error("R2 down"));

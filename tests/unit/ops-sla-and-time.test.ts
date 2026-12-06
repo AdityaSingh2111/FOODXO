@@ -13,6 +13,7 @@ const {
   updateGatewayMock,
   applyRefundRpcMock,
   createRazorpayRefundMock,
+  listActiveAdminsMock,
   dispatchAdminsMock,
   tryDispatchMock,
   insertAuditMock,
@@ -28,6 +29,7 @@ const {
   updateGatewayMock: vi.fn(),
   applyRefundRpcMock: vi.fn(),
   createRazorpayRefundMock: vi.fn(),
+  listActiveAdminsMock: vi.fn().mockResolvedValue(["admin-sla-1"]),
   dispatchAdminsMock: vi.fn().mockResolvedValue(1),
   tryDispatchMock: vi.fn().mockResolvedValue({ inAppWritten: true, emailQueued: false }),
   insertAuditMock: vi.fn().mockResolvedValue({ id: "audit-1" }),
@@ -61,6 +63,7 @@ vi.mock("@/server/data/repositories", () => ({
   updateRefundGatewayTracking: updateGatewayMock,
   applyRazorpayRefundProcessedRpc: applyRefundRpcMock,
   insertAuditLog: insertAuditMock,
+  listActiveAdminUserIds: listActiveAdminsMock,
 }));
 
 import { runtimeFallbackDefaults } from "@/config/defaults";
@@ -175,6 +178,14 @@ describe("Centralized Asia/Kolkata IST helpers & Chef SLA Enforcer", () => {
       errors: 0,
     });
     expect(claimEscalationMock).toHaveBeenCalledTimes(1);
+    expect(createAndApproveRefundMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ adminId: "admin-sla-1" })
+    );
+    expect(updateGatewayMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ providerRefundId: "rfnd_Sla123", providerRefundStatus: "pending" })
+    );
     expect(applyRefundRpcMock).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ razorpayRefundId: "rfnd_Sla123", status: "processed" })

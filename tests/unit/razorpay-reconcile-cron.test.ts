@@ -76,26 +76,32 @@ function createMockClients(ownerId = "cust-1") {
                 },
                 error: null,
               }),
-              in: () => ({
-                not: () => ({
-                  gte: () => ({
-                    lte: () => ({
-                      order: () => ({
-                        limit: async () => ({
-                          data: [
+              in: () => {
+                let notCol = "";
+                const chain = {
+                  not: (col: string) => {
+                    if (col === "order_id" || col === "subscription_id") notCol = col;
+                    return chain;
+                  },
+                  gte: () => chain,
+                  lte: () => chain,
+                  order: () => chain,
+                  limit: async () => ({
+                    data:
+                      notCol === "subscription_id"
+                        ? []
+                        : [
                             {
                               id: "pay-db-1",
                               razorpay_order_id: "order_Missed1",
                               amount_paise: 42000,
                             },
                           ],
-                          error: null,
-                        }),
-                      }),
-                    }),
+                    error: null,
                   }),
-                }),
-              }),
+                };
+                return chain;
+              },
             }),
           }),
         };

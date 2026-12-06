@@ -27,6 +27,7 @@ import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 export interface VerifyRazorpayClientResult {
   readonly verified: boolean;
   readonly alreadyProcessed?: boolean | undefined;
+  readonly pendingCapture?: boolean | undefined;
   readonly pendingWebhook?: boolean | undefined;
   readonly redirectUrl: string;
 }
@@ -74,14 +75,15 @@ export async function verifyCallerRazorpayPayment(
     : routes.customer.subscriptionDetail(payment.subscription_id ?? "");
 
   let expectedAmountPaise = payment.amount_paise;
+  let orderStatus: string | null = null;
+  let subStatus: string | null = null;
+
   if (payment.order_id) {
     const order = await getOrderByIdWithItems(db, payment.order_id);
     if (!order || order.customer_id !== actor.userId) {
       throw new AppError("FORBIDDEN", "You do not have access to verify this payment.");
     }
-    if (order.status && order.status !== "awaiting_payment") {
-      throw new AppError("INVALID_STATE_TRANSITION", "Order is no longer awaiting payment.");
-    }
+    orderStatus = order.status ?? null;
     if (typeof order.grand_total_paise === "number") {
       expectedAmountPaise = Math.max(
         0,
@@ -93,27 +95,39 @@ export async function verifyCallerRazorpayPayment(
     if (!sub || sub.customer_id !== actor.userId) {
       throw new AppError("FORBIDDEN", "You do not have access to verify this payment.");
     }
-    if (sub.status && sub.status !== "awaiting_payment" && sub.status !== "payment_submitted") {
-      throw new AppError("INVALID_STATE_TRANSITION", "Subscription is no longer awaiting payment.");
-    }
+    subStatus = sub.status ?? null;
     if (typeof sub.total_paise === "number") {
       expectedAmountPaise = sub.total_paise;
     }
   }
 
-  if (payment.status === "verified" && payment.razorpay_payment_id === parsed.razorpayPaymentId) {
-    return { verified: true, alreadyProcessed: true, redirectUrl };
+  // Webhook may beat browser verification callback: short-circuit idempotently BEFORE status transition checks.
+  if (payment.status === "verified") {
+    if (payment.razorpay_payment_id === parsed.razorpayPaymentId) {
+      return { verified: true, alreadyProcessed: true, redirectUrl };
+    }
+    throw new AppError(
+      "INVALID_STATE_TRANSITION",
+      "This payment is already settled under a different transaction reference."
+    );
+  }
+
+  if (orderStatus && orderStatus !== "awaiting_payment") {
+    throw new AppError("INVALID_STATE_TRANSITION", "Order is no longer awaiting payment.");
+  }
+  if (subStatus && subStatus !== "awaiting_payment" && subStatus !== "payment_submitted") {
+    throw new AppError("INVALID_STATE_TRANSITION", "Subscription is no longer awaiting payment.");
   }
 
   const gatewayPayment = await fetchRazorpayPaymentById(parsed.razorpayPaymentId);
   if (
     gatewayPayment.id !== parsed.razorpayPaymentId ||
-    (gatewayPayment.order_id && gatewayPayment.order_id !== parsed.razorpayOrderId)
+    gatewayPayment.order_id !== parsed.razorpayOrderId
   ) {
     throw new AppError("VALIDATION_ERROR", "Razorpay payment does not match this order.");
   }
 
-  if (gatewayPayment.status !== "captured") {
+  if (gatewayPayment.status !== "captured" && gatewayPayment.status !== "authorized") {
     const reason =
       gatewayPayment.error_description ??
       `Payment not completed (status: ${gatewayPayment.status}) — retry or switch payment method.`;
@@ -136,6 +150,10 @@ export async function verifyCallerRazorpayPayment(
       "VALIDATION_ERROR",
       "Payment currency or captured amount mismatch — contact support if debited."
     );
+  }
+
+  if (gatewayPayment.status === "authorized") {
+    return { verified: false, alreadyProcessed: false, pendingCapture: true, redirectUrl };
   }
 
   const rpcRes = await applyRazorpayPaymentVerifiedRpc(svc, {

@@ -171,4 +171,63 @@ describe("Razorpay Dismissal & Uncaptured Verify Protection", () => {
     await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
     expect(pushMock).not.toHaveBeenCalled();
   });
+
+  it("handles HTTP 202 pendingCapture calmly as authorized awaiting bank confirmation without onError", async () => {
+    const errorSpy = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            verified: false,
+            pendingCapture: true,
+            redirectUrl: "/orders/ord-202",
+          }),
+          { status: 202 }
+        )
+      )
+    );
+    let handlerCb: ((p: unknown) => void) | undefined;
+    (window as unknown as { Razorpay: unknown }).Razorpay = function MockRzp(opts: {
+      handler: (p: unknown) => void;
+    }) {
+      handlerCb = opts.handler;
+      return { open: vi.fn(), on: vi.fn() };
+    };
+    const { RazorpayCheckoutButton } = await import("@/features/checkout/razorpay-checkout-button");
+    render(
+      <RazorpayCheckoutButton
+        amountPaise={42000}
+        onCreateGatewayOrder={initiateRazorpayMock.mockResolvedValueOnce({
+          ok: true,
+          data: {
+            paymentId: "pay-202",
+            targetType: "order",
+            targetId: "ord-202",
+            referenceNumber: "ORD-202",
+            razorpayOrderId: "order_Auth202",
+            amountPaise: 42000,
+            currency: "INR",
+            keyId: "rzp_test_ui",
+            prefill: { name: "Asha" },
+          },
+        })}
+        onError={errorSpy}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Pay/i }));
+    await waitFor(() => expect(handlerCb).toBeDefined());
+    await act(async () => {
+      handlerCb?.({
+        razorpay_order_id: "order_Auth202",
+        razorpay_payment_id: "pay_Auth202",
+        razorpay_signature: "sig_1234567890abcdef",
+      });
+    });
+    expect(
+      await screen.findByText(/Payment authorized — confirming with bank/i)
+    ).toBeInTheDocument();
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
 });

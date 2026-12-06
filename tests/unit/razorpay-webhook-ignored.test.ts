@@ -57,4 +57,51 @@ describe("Razorpay Webhook Non-Captured Payment Guard", () => {
     expect(res).toEqual({ statusCode: 200, body: { ok: true, ignored: true } });
     expect(rpcMock).not.toHaveBeenCalled();
   });
+
+  it("treats active in-flight webhook within 60s lease as duplicate without re-running settlement", async () => {
+    const db = {
+      from: vi.fn(() => ({
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: {
+                  id: "wh-live",
+                  provider: "razorpay",
+                  event_id: "evt_inflight",
+                  status: "received",
+                  attempt_count: 1,
+                  updated_at: new Date().toISOString(),
+                },
+                error: null,
+              }),
+            }),
+          }),
+        }),
+      })),
+      rpc: rpcMock,
+    } as unknown as TypedSupabaseClient;
+
+    const rawBody = JSON.stringify({
+      event: "payment.captured",
+      payload: {
+        payment: {
+          entity: {
+            id: "pay_1",
+            order_id: "order_1",
+            status: "captured",
+            amount: 50_000,
+            currency: "INR",
+          },
+        },
+      },
+    });
+    const sig = createHmac("sha256", "whsec_guard").update(rawBody, "utf8").digest("hex");
+    const res = await handleRazorpayWebhook(
+      { rawBody, signatureHeader: sig, eventIdHeader: "evt_inflight" },
+      db
+    );
+    expect(res).toEqual({ statusCode: 200, body: { ok: true, duplicate: true } });
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
 });

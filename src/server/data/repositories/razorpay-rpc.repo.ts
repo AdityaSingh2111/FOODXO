@@ -86,7 +86,7 @@ export async function applyRazorpayRefundProcessedRpc(
   return applyRefundProcessedSchema.parse(data);
 }
 
-/** Lists pending Razorpay payments created between `minAgeMinutes` and `maxAgeHours` ago. */
+/** Lists pending Razorpay payments in bounded order + subscription slices to avoid starvation. */
 export async function listStalePendingRazorpayPayments(
   client: TypedSupabaseClient,
   input: {
@@ -100,18 +100,39 @@ export async function listStalePendingRazorpayPayments(
   const maxMs = (input.maxAgeHours ?? 24) * 3_600_000;
   const maxCreatedIso = new Date(nowMs - minMs).toISOString();
   const minCreatedIso = new Date(nowMs - maxMs).toISOString();
+  const totalLimit = Math.min(25, Math.max(1, input.limit ?? 25));
+  const orderSliceLimit = Math.max(1, Math.ceil(totalLimit * 0.6));
 
-  const { data, error } = await client
+  const { data: orderRows, error: ordErr } = await client
     .from("payments")
     .select("*")
     .eq("payment_method", "razorpay")
     .in("status", ["initiated", "submitted"])
     .not("razorpay_order_id", "is", null)
+    .not("order_id", "is", null)
     .gte("created_at", minCreatedIso)
     .lte("created_at", maxCreatedIso)
     .order("created_at", { ascending: true })
-    .limit(Math.min(25, Math.max(1, input.limit ?? 25)));
+    .limit(orderSliceLimit);
 
-  if (error) throw mapPostgresError(error, "Unable to list pending Razorpay payments.");
-  return data ?? [];
+  if (ordErr) throw mapPostgresError(ordErr, "Unable to list pending Razorpay order payments.");
+  const orders = orderRows ?? [];
+  const remainingSlots = totalLimit - orders.length;
+  if (remainingSlots <= 0) return orders;
+
+  const { data: subRows, error: subErr } = await client
+    .from("payments")
+    .select("*")
+    .eq("payment_method", "razorpay")
+    .in("status", ["initiated", "submitted"])
+    .not("razorpay_order_id", "is", null)
+    .not("subscription_id", "is", null)
+    .gte("created_at", minCreatedIso)
+    .lte("created_at", maxCreatedIso)
+    .order("created_at", { ascending: false })
+    .limit(remainingSlots);
+
+  if (subErr)
+    throw mapPostgresError(subErr, "Unable to list pending Razorpay subscription payments.");
+  return [...orders, ...(subRows ?? [])];
 }

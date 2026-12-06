@@ -39,7 +39,7 @@ export async function listUnifiedAdminRefundQueue(
   const { data: rows, error } = await client
     .from("refunds")
     .select(
-      "*, orders(id, order_number, status, kitchen_id), payments(id, payment_method, submitted_utr, razorpay_payment_id, amount_paise)"
+      "*, orders(id, order_number, status, kitchen_id, grand_total_paise), payments(id, payment_method, submitted_utr, razorpay_payment_id, amount_paise)"
     )
     .or("status.in.(requested,approved),provider_refund_status.in.(pending,failed)")
     .order("created_at", { ascending: true })
@@ -50,18 +50,30 @@ export async function listUnifiedAdminRefundQueue(
   if (refundRows.length === 0) return [];
 
   const paymentIds = [...new Set(refundRows.map((r) => r.payment_id))];
+  const orderIds = [...new Set(refundRows.flatMap((r) => (r.order_id ? [r.order_id] : [])))];
   const subIds = [
     ...new Set(refundRows.flatMap((r) => (r.subscription_id ? [r.subscription_id] : []))),
   ];
 
-  const [sibRes, subsRes] = await Promise.all([
+  const [sibRes, subsRes, revRes] = await Promise.all([
     client
       .from("refunds")
       .select("id, payment_id, amount_paise, status")
       .in("payment_id", paymentIds)
       .neq("status", "rejected"),
     subIds.length > 0
-      ? client.from("tiffin_subscriptions").select("id, subscription_number").in("id", subIds)
+      ? client
+          .from("tiffin_subscriptions")
+          .select("id, subscription_number, total_paise")
+          .in("id", subIds)
+      : Promise.resolve({ data: [], error: null }),
+    orderIds.length > 0
+      ? client
+          .from("wallet_transactions")
+          .select("order_id, amount_paise")
+          .in("order_id", orderIds)
+          .eq("direction", "credit")
+          .eq("source_type", "order_reversal")
       : Promise.resolve({ data: [], error: null }),
   ]);
 
@@ -69,14 +81,20 @@ export async function listUnifiedAdminRefundQueue(
     throw mapPostgresError(sibRes.error, "Unable to compute refunded balance capacity.");
   if (subsRes.error)
     throw mapPostgresError(subsRes.error, "Unable to load subscription refund labels.");
+  if (revRes.error) throw mapPostgresError(revRes.error, "Unable to load wallet reversal amounts.");
 
   const usedByPayment = new Map<string, number>();
   for (const s of sibRes.data ?? []) {
     usedByPayment.set(s.payment_id, (usedByPayment.get(s.payment_id) ?? 0) + s.amount_paise);
   }
-  const subNumById = new Map<string, string>();
+  const subInfoById = new Map<string, { readonly number: string; readonly totalPaise: number }>();
   for (const sub of subsRes.data ?? []) {
-    subNumById.set(sub.id, sub.subscription_number);
+    subInfoById.set(sub.id, { number: sub.subscription_number, totalPaise: sub.total_paise });
+  }
+  const reversedByOrder = new Map<string, number>();
+  for (const rev of revRes.data ?? []) {
+    if (!rev.order_id) continue;
+    reversedByOrder.set(rev.order_id, (reversedByOrder.get(rev.order_id) ?? 0) + rev.amount_paise);
   }
 
   return refundRows.flatMap((row) => {
@@ -84,12 +102,24 @@ export async function listUnifiedAdminRefundQueue(
     const targetId = isSub ? row.subscription_id : row.order_id;
     if (!targetId) return [];
 
-    const paidAmountPaise = row.payments?.amount_paise ?? row.amount_paise;
+    const cashPaid = row.payments?.amount_paise ?? row.amount_paise;
+    const subInfo = isSub ? subInfoById.get(targetId) : undefined;
+    const orderTotal =
+      row.orders &&
+      "grand_total_paise" in row.orders &&
+      typeof row.orders.grand_total_paise === "number"
+        ? row.orders.grand_total_paise
+        : cashPaid;
+    const grossCeiling = isSub
+      ? Math.max(cashPaid, subInfo?.totalPaise ?? cashPaid)
+      : Math.max(cashPaid, orderTotal);
+    const reversedPaise = !isSub ? (reversedByOrder.get(targetId) ?? 0) : 0;
+    const paidAmountPaise = Math.max(0, grossCeiling - reversedPaise);
     const totalUsedIncludingThis = usedByPayment.get(row.payment_id) ?? row.amount_paise;
     const alreadyRefundedPaise = Math.max(0, totalUsedIncludingThis - row.amount_paise);
     const refundableRemainingPaise = Math.max(0, paidAmountPaise - totalUsedIncludingThis);
     const targetNumber = isSub
-      ? (subNumById.get(targetId) ?? targetId.slice(0, 8))
+      ? (subInfo?.number ?? targetId.slice(0, 8))
       : (row.orders?.order_number ?? targetId.slice(0, 8));
 
     return [

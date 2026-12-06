@@ -4,7 +4,6 @@ import "server-only";
 
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
-import { evaluateRefundCapacity } from "@/lib/domain/policy.engine";
 import { AppError } from "@/lib/errors/app-error";
 import { formatInrFromPaise } from "@/lib/utils/money";
 import {
@@ -13,48 +12,17 @@ import {
 } from "@/server/data/repositories";
 import { scheduleAfterTask } from "@/server/domains/notifications/after-flush";
 import { tryDispatchNotification } from "@/server/domains/notifications/notification-bus.service";
+import { resolvePaidTotalForClawback } from "@/server/domains/payments/refund-capacity.helper";
 import {
   recordClawbackIfSettled,
   type RefundOutcomeSummary,
 } from "@/server/domains/payments/refund-execution.helpers";
 
-import type { RefundDestination } from "@/lib/domain/wallet.types";
 import type { Tables } from "@/server/data/database.types";
 import type { RefundExecutionContext } from "@/server/data/repositories";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
-/** Validates remaining refund capacity for either Original Payment Source or Instant Wallet Credits. */
-export function assertRefundExecutionCapacity(input: {
-  readonly ctx: RefundExecutionContext;
-  readonly existingRow: Tables<"refunds"> | null;
-  readonly amountPaise: number;
-  readonly destination: RefundDestination;
-}): void {
-  const { ctx, existingRow, amountPaise, destination } = input;
-  const others = ctx.existingRefunds.filter((r) => r.id !== existingRow?.id);
-  const maxCombined = Math.max(ctx.payment.amount_paise, ctx.totalOrderOrSubPaise);
-
-  if (destination === "wallet_credits") {
-    const cap = evaluateRefundCapacity(
-      maxCombined,
-      others.map((r) => ({ status: r.status, amountPaise: r.amount_paise })),
-      amountPaise
-    );
-    if (!cap.ok) throw new AppError(cap.error.code, cap.error.message, cap.error.details);
-    return;
-  }
-
-  const cashCap = evaluateRefundCapacity(
-    ctx.payment.amount_paise,
-    others
-      .filter((r) => (r.refund_destination ?? "original_source") === "original_source")
-      .map((r) => ({ status: r.status, amountPaise: r.amount_paise })),
-    amountPaise
-  );
-  if (!cashCap.ok) {
-    throw new AppError(cashCap.error.code, cashCap.error.message, cashCap.error.details);
-  }
-}
+export { assertRefundExecutionCapacity } from "@/server/domains/payments/refund-capacity.helper";
 
 /**
  * Settles an order or subscription refund instantaneously into non-expiring customer wallet
@@ -96,7 +64,7 @@ export async function executeInstantWalletRefundBranch(input: {
     actorId: adminId,
   });
 
-  const paidTotalPaise = Math.max(ctx.payment.amount_paise, ctx.totalOrderOrSubPaise);
+  const paidTotalPaise = resolvePaidTotalForClawback(ctx);
   const clawbackRecorded = await recordClawbackIfSettled(svc, {
     targetType: ctx.targetType,
     targetId: ctx.targetId,

@@ -2,67 +2,26 @@
 // Focused helper routines for Manual UPI refund branching, gateway row approval, and clawbacks.
 import "server-only";
 
-import { computeKitchenClawbackSharePaise } from "@/lib/domain/settlement.engine";
 import { AppError } from "@/lib/errors/app-error";
 import {
   createAndApproveRefundRow,
   getRefundTargetContext,
-  getSettledPayoutLink,
   manageManualRefund,
-  tryAttachOpenBatchClawback,
 } from "@/server/data/repositories";
 import { notifyRefundTransition } from "@/server/domains/payments/payment-notifications";
+import {
+  recordClawbackIfSettled,
+  type RefundOutcomeSummary,
+} from "@/server/domains/payments/refund-capacity.helper";
 
 import type { Tables } from "@/server/data/database.types";
 import type { RefundExecutionContext } from "@/server/data/repositories";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
-export interface RefundOutcomeSummary {
-  readonly refundId: string;
-  readonly targetType: "order" | "subscription";
-  readonly targetId: string;
-  readonly rail: "razorpay" | "manual_upi" | "wallet_credits";
-  readonly status: Tables<"refunds">["status"];
-  readonly providerRefundId: string | null;
-  readonly providerRefundStatus: string | null;
-  readonly amountPaise: number;
-  readonly clawbackRecorded: boolean;
-}
-
-/** Records a proportional post-payout refund clawback adjustment when an order/subscription was settled. */
-export async function recordClawbackIfSettled(
-  svc: TypedSupabaseClient,
-  input: {
-    readonly targetType: "order" | "subscription";
-    readonly targetId: string;
-    readonly referenceLabel: string;
-    readonly paidTotalPaise: number;
-    readonly refundId: string;
-    readonly refundAmountPaise: number;
-    readonly adminId: string;
-  }
-): Promise<boolean> {
-  const settled = await getSettledPayoutLink(svc, {
-    targetType: input.targetType,
-    targetId: input.targetId,
-  });
-  if (!settled) return false;
-
-  const clawbackPaise = computeKitchenClawbackSharePaise({
-    refundAmountPaise: input.refundAmountPaise,
-    paidTotalPaise: input.paidTotalPaise,
-    settledKitchenNetPaise: settled.settledKitchenNetPaise,
-  });
-  if (clawbackPaise <= 0) return false;
-
-  return tryAttachOpenBatchClawback(svc, {
-    kitchenId: settled.kitchenId,
-    adminId: input.adminId,
-    refundId: input.refundId,
-    referenceLabel: input.referenceLabel,
-    clawbackPaise,
-  });
-}
+export {
+  recordClawbackIfSettled,
+  type RefundOutcomeSummary,
+} from "@/server/domains/payments/refund-capacity.helper";
 
 function buildOutcome(
   targetType: "order" | "subscription",
@@ -162,7 +121,7 @@ export async function executeManualUpiRefundBranch(input: {
     targetType: "order",
     targetId: ctx.targetId,
     referenceLabel: ctx.referenceNumber,
-    paidTotalPaise: ctx.payment.amount_paise,
+    paidTotalPaise: Math.max(ctx.payment.amount_paise, ctx.totalOrderOrSubPaise),
     refundId,
     refundAmountPaise: amountPaise,
     adminId: input.adminId,

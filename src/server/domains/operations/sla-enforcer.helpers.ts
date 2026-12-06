@@ -12,6 +12,7 @@ import {
   createRequestedRefundRowRepo,
   getRefundTargetContext,
   insertAuditLog,
+  listActiveAdminUserIds,
   updateRefundGatewayTracking,
 } from "@/server/data/repositories";
 import {
@@ -105,17 +106,29 @@ export async function routeSlaTimeoutRefund(
   const reasonNote = "Auto-cancelled: kitchen did not accept within 15 minutes";
 
   if (ctx.payment.payment_method === "razorpay" && ctx.payment.razorpay_payment_id) {
-    const refundRow = await createAndApproveRefundRow(svc, {
-      targetType: "order",
-      targetId: order.id,
-      paymentId: ctx.payment.id,
-      amountPaise: ctx.payment.amount_paise,
-      reasonCode: "chef_rejected",
-      reasonNote,
-      idempotencyKey,
-      adminId: order.customer_id,
-      adminNotes: "Automated Razorpay refund initiated by Chef SLA timeout enforcer",
-    });
+    const activeAdmins = await listActiveAdminUserIds(svc).catch(() => []);
+    const slaAdminId = activeAdmins.find((id) => id !== order.customer_id);
+
+    const refundRow = slaAdminId
+      ? await createAndApproveRefundRow(svc, {
+          targetType: "order",
+          targetId: order.id,
+          paymentId: ctx.payment.id,
+          amountPaise: ctx.payment.amount_paise,
+          reasonCode: "chef_rejected",
+          reasonNote,
+          idempotencyKey,
+          adminId: slaAdminId,
+          adminNotes: "Automated Razorpay refund initiated by Chef SLA timeout enforcer",
+        })
+      : await createRequestedRefundRowRepo(svc, {
+          orderId: order.id,
+          paymentId: ctx.payment.id,
+          amountPaise: ctx.payment.amount_paise,
+          requestedBy: order.customer_id,
+          reasonNote,
+          idempotencyKey,
+        });
 
     try {
       const gw = await createRazorpayRefund({
@@ -128,7 +141,7 @@ export async function routeSlaTimeoutRefund(
       await updateRefundGatewayTracking(svc, {
         refundId: refundRow.id,
         providerRefundId: gw.id,
-        providerRefundStatus: gw.status,
+        providerRefundStatus: "pending",
         failureReason: null,
       });
 

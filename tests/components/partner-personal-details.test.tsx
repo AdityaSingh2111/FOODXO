@@ -45,9 +45,28 @@ describe("Partner Onboarding Step 1 Private Chef Personal Details", () => {
     vi.clearAllMocks();
   });
 
-  afterEach(cleanup);
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    cleanup();
+  });
 
   it("renders private details section, validates 18+ DOB & mobile inline, and passes Step 4 review with 0 axe violations", async () => {
+    const createUrlSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:kyc-mock-2");
+    const revokeUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+        const slot = (init?.body as FormData | undefined)?.get("documentType");
+        const key =
+          slot === "identity_proof"
+            ? "kyc/user-chef-002/identity_proof/gov-id.jpg"
+            : "kyc/user-chef-002/fssai_certificate/fssai.pdf";
+        return new Response(JSON.stringify({ ok: true, objectKey: key }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      })
+    );
     submitAppMock.mockResolvedValue({
       ok: true,
       data: { application_id: "app-27a", status: "submitted" },
@@ -117,6 +136,17 @@ describe("Partner Onboarding Step 1 Private Chef Personal Details", () => {
 
     for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
     fireEvent.click(screen.getByRole("button", { name: "Continue to KYC Upload" }));
+
+    fireEvent.change(document.getElementById("kyc-upload-fssai_certificate") as HTMLInputElement, {
+      target: { files: [new File(["%PDF-1.7"], "fssai.pdf", { type: "application/pdf" })] },
+    });
+    fireEvent.change(document.getElementById("kyc-upload-identity_proof") as HTMLInputElement, {
+      target: { files: [new File(["jpgdata"], "gov-id.jpg", { type: "image/jpeg" })] },
+    });
+    await waitFor(() => {
+      expect(screen.getAllByText("Uploaded").length).toBeGreaterThanOrEqual(2);
+    });
+
     fireEvent.click(screen.getByRole("button", { name: "Review Application" }));
 
     expect(screen.getByText("Private · Admin verification only")).toBeInTheDocument();
@@ -139,5 +169,7 @@ describe("Partner Onboarding Step 1 Private Chef Personal Details", () => {
       );
       expect(onSubmitted).toHaveBeenCalledTimes(1);
     });
+    createUrlSpy.mockRestore();
+    revokeUrlSpy.mockRestore();
   }, 15000);
 });

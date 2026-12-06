@@ -4,7 +4,10 @@ import "server-only";
 
 import { cancelSubscriptionAdminSchema } from "@/lib/validation";
 import { authorize } from "@/server/auth/authorize";
-import { getRefundTargetContext } from "@/server/data/repositories";
+import {
+  createRequestedSubscriptionRefundRow,
+  getRefundTargetContext,
+} from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
 import { cancelSubscriptionWithRefund } from "@/server/domains/operations/admin-ops.service";
@@ -48,8 +51,28 @@ export async function cancelSubscriptionWithAutoRefund(
   const isRazorpay = Boolean(
     ctx && ctx.payment.payment_method === "razorpay" && ctx.payment.razorpay_payment_id
   );
-  if (!ctx || (destination !== "wallet_credits" && !isRazorpay)) {
+  if (!ctx) {
     return cancelled;
+  }
+
+  if (destination !== "wallet_credits" && !isRazorpay) {
+    const queued = await createRequestedSubscriptionRefundRow(svc, {
+      subscriptionId: cancelled.subscription_id,
+      paymentId: ctx.payment.id,
+      amountPaise: cancelled.refund_paise,
+      requestedBy: ctx.customerId,
+      reasonCode: "customer_cancelled",
+      reasonNote: `Pro-rata subscription cancellation (${cancelled.subscription_number})`,
+      idempotencyKey: `sub-cancel-upi-${cancelled.subscription_id}`,
+    });
+    return {
+      ...cancelled,
+      gatewayRefund: {
+        refundId: queued.id,
+        providerRefundId: null,
+        status: queued.status,
+      },
+    };
   }
 
   const gatewayOutcome = await executeAdminRefund(

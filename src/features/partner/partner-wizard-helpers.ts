@@ -1,5 +1,6 @@
 // src/features/partner/partner-wizard-helpers.ts
 // Pure Step 1 validation helpers, initial state builders, and field error types for ChefOnboardingWizard.
+import { validateFssaiStructure } from "@/lib/domain/fssai";
 import {
   CHEF_APPLICATION_STATUSES,
   chefDobSchema,
@@ -92,8 +93,9 @@ export function validatePartnerStep1(fields: PartnerStep1Fields): PartnerStep1Fi
   if (fields.addressLine.trim().length < 5) {
     errors.addressLine = "Enter your complete street address.";
   }
-  if (!/^\d{14}$/.test(fields.fssaiNumber.trim())) {
-    errors.fssaiNumber = "Enter a valid 14-digit FSSAI registration number.";
+  const fssaiRes = validateFssaiStructure(fields.fssaiNumber);
+  if (!fssaiRes.valid) {
+    errors.fssaiNumber = fssaiRes.reason ?? "Enter a valid 14-digit FSSAI registration number.";
   }
   if (fields.cuisineSummary.trim().length < 5) {
     errors.cuisineSummary = "Describe your specialty home dishes (at least 5 characters).";

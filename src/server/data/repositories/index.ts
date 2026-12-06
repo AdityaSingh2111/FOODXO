@@ -131,17 +131,11 @@ export type {
   VerifyManualUpiPaymentResult,
 } from "./payments.repo";
 
-export {
-  listPendingManualRefunds,
-  listPendingManualRefundsWithOrders,
-  listRefundsByOrderId,
-  manageManualRefund,
-} from "./refunds.repo";
-export type {
-  ManageManualRefundInput,
-  ManageManualRefundResult,
-  PendingManualRefundWithOrder,
-} from "./refunds.repo";
+export * from "./refunds.repo";
+export * from "./refunds-claim.repo";
+export * from "./refunds-clawback.repo";
+export * from "./refunds-context.repo";
+export * from "./refunds-gateway.repo";
 
 export {
   createTiffinSubscriptionRpc,
@@ -229,6 +223,7 @@ export * from "./payouts-queries.repo";
 export * from "./payouts.repo";
 export * from "./razorpay-rpc.repo";
 export * from "./razorpay.repo";
+export * from "./refunds-claim.repo";
 export * from "./refunds-clawback.repo";
 export * from "./refunds-context.repo";
 export * from "./refunds-gateway.repo";

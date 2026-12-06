@@ -17,6 +17,7 @@ import {
   upsertAndSubmitChefApplicationRpc,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
+import { assertOwnedKycKeys } from "@/server/domains/kitchens/chef-verification.helpers";
 import { notifyChefApplicationSubmitted } from "@/server/domains/kitchens/partner-notifications";
 
 import type {
@@ -138,6 +139,7 @@ export async function submitCurrentUserChefApplication(
   const actor = await authorize({ client: db });
   const parsed = chefApplicationSchema.parse(input);
   const { fssaiCertKey, govIdKey, kitchenPhotoKey, publishKitchenPhoto } = parsed.kycDocKeys;
+  assertOwnedKycKeys(actor.userId, [fssaiCertKey, govIdKey, kitchenPhotoKey]);
 
   const result = await upsertAndSubmitChefApplicationRpc(db, {
     kitchenName: parsed.kitchenName,

@@ -4,6 +4,8 @@ import "server-only";
 
 import { createHash, createHmac } from "node:crypto";
 
+import { AppError } from "@/lib/errors/app-error";
+
 import { assertSafeObjectKey, resolveR2Credentials } from "./r2.adapter";
 
 const R2_ACCOUNT_ID_REGEX = /^[a-zA-Z0-9_-]{8,64}$/;
@@ -35,6 +37,9 @@ export function tryCreateR2PresignedGetUrl(
   expiresInSeconds = 180
 ): string | null {
   const safeKey = assertSafeObjectKey(objectKey);
+  if (!safeKey.startsWith("kyc/")) {
+    throw new AppError("FORBIDDEN", "Private read URLs are restricted to kyc/ object keys.");
+  }
   if (!isR2StorageConfigured()) {
     return null;
   }
@@ -46,6 +51,7 @@ export function tryCreateR2PresignedGetUrl(
     return null;
   }
 
+  const clampedTtl = Math.min(300, Math.max(30, Math.trunc(expiresInSeconds)));
   const now = new Date();
   const iso = now.toISOString();
   const amzDate = `${iso.slice(0, 4)}${iso.slice(5, 7)}${iso.slice(8, 10)}T${iso.slice(11, 13)}${iso.slice(14, 16)}${iso.slice(17, 19)}Z`;
@@ -58,8 +64,9 @@ export function tryCreateR2PresignedGetUrl(
     ["X-Amz-Algorithm", "AWS4-HMAC-SHA256"],
     ["X-Amz-Credential", `${credentials.accessKeyId}/${credentialScope}`],
     ["X-Amz-Date", amzDate],
-    ["X-Amz-Expires", String(expiresInSeconds)],
+    ["X-Amz-Expires", String(clampedTtl)],
     ["X-Amz-SignedHeaders", "host"],
+    ["response-content-disposition", "attachment"],
   ];
   const queryParams = [...rawParams].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 

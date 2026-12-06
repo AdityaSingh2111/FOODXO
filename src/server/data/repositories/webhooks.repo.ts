@@ -12,9 +12,18 @@ export interface ClaimWebhookEventResult {
   readonly alreadyProcessed: boolean;
 }
 
+const STALE_WEBHOOK_LEASE_MS = 60_000;
+
+function isStaleReceivedLease(row: Tables<"webhook_events">, nowMs = Date.now()): boolean {
+  const touchedIso = row.updated_at ?? row.created_at;
+  if (!touchedIso) return false;
+  const touchedMs = Date.parse(touchedIso);
+  return !Number.isNaN(touchedMs) && nowMs - touchedMs >= STALE_WEBHOOK_LEASE_MS;
+}
+
 /**
- * Inserts or reads an existing `webhook_events` entry by `(provider, event_id)`,
- * returning `alreadyProcessed: true` when already finalized `'processed'` or `'ignored'`.
+ * Inserts or atomically CAS-claims an existing `webhook_events` entry by `(provider, event_id)`,
+ * returning `alreadyProcessed: true` when already finalized, actively claimed within lease, or CAS-lost.
  */
 export async function claimOrReadWebhookEvent(
   client: TypedSupabaseClient,
@@ -36,21 +45,30 @@ export async function claimOrReadWebhookEvent(
 
   if (existing) {
     const finalized = existing.status === "processed" || existing.status === "ignored";
-    if (!finalized) {
-      const { data: updated, error: updErr } = await client
-        .from("webhook_events")
-        .update({
-          attempt_count: existing.attempt_count + 1,
-          status: "received",
-          error_message: null,
-        })
-        .eq("id", existing.id)
-        .select("*")
-        .single();
-      if (updErr) throw mapPostgresError(updErr, "Unable to increment webhook attempt.");
-      return { row: updated, alreadyProcessed: false };
+    const inActiveLease = existing.status === "received" && !isStaleReceivedLease(existing);
+    if (finalized || inActiveLease) {
+      return { row: existing, alreadyProcessed: true };
     }
-    return { row: existing, alreadyProcessed: true };
+
+    const { data: updated, error: updErr } = await client
+      .from("webhook_events")
+      .update({
+        attempt_count: existing.attempt_count + 1,
+        status: "received",
+        error_message: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", existing.id)
+      .eq("status", existing.status)
+      .eq("attempt_count", existing.attempt_count)
+      .select("*")
+      .maybeSingle();
+
+    if (updErr) throw mapPostgresError(updErr, "Unable to claim webhook retry attempt.");
+    if (!updated) {
+      return { row: existing, alreadyProcessed: true };
+    }
+    return { row: updated, alreadyProcessed: false };
   }
 
   const { data: inserted, error: insErr } = await client
@@ -78,7 +96,10 @@ export async function claimOrReadWebhookEvent(
       if (raced) {
         return {
           row: raced,
-          alreadyProcessed: raced.status === "processed" || raced.status === "ignored",
+          alreadyProcessed:
+            raced.status === "processed" ||
+            raced.status === "ignored" ||
+            (raced.status === "received" && !isStaleReceivedLease(raced)),
         };
       }
     }

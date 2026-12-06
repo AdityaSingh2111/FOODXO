@@ -86,22 +86,28 @@ function createWebhookMockDb(opts: { amountMismatch?: boolean } = {}) {
             },
           }),
         }),
-        update: (patch: Record<string, unknown>) => ({
-          eq: (_c: string, id: string) => ({
+        update: (patch: Record<string, unknown>) => {
+          const filters: Array<[string, unknown]> = [];
+          const runMatch = () => {
+            const target = webhooks.find((w) =>
+              filters.every(([k, v]) => (w as unknown as Record<string, unknown>)[k] === v)
+            );
+            if (target) Object.assign(target, patch);
+            return target ?? null;
+          };
+          const chain = {
+            eq: (col: string, val: unknown) => (filters.push([col, val]), chain),
             select: () => ({
-              single: async () => {
-                const target = webhooks.find((w) => w.id === id);
-                if (target) Object.assign(target, patch);
-                return { data: target, error: null };
-              },
+              single: async () => ({ data: runMatch(), error: null }),
+              maybeSingle: async () => ({ data: runMatch(), error: null }),
             }),
-            then: (cb: (r: { error: null }) => unknown) => {
-              const target = webhooks.find((w) => w.id === id);
-              if (target) Object.assign(target, patch);
-              return Promise.resolve(cb({ error: null }));
-            },
-          }),
-        }),
+            then: (cb: (r: { error: null }) => unknown) => (
+              runMatch(),
+              Promise.resolve(cb({ error: null }))
+            ),
+          };
+          return chain;
+        },
       };
     }),
     rpc: vi.fn(async (fn: string) => {
@@ -155,6 +161,23 @@ function postSignedWebhook(body: string, eventId: string) {
   );
 }
 
+const paymentPayload = (
+  event: string,
+  id: string,
+  amount: number,
+  created_at?: number,
+  fee?: number
+) =>
+  JSON.stringify({
+    event,
+    ...(created_at ? { created_at } : {}),
+    payload: {
+      payment: {
+        entity: { id, order_id: "order_Rzp1", amount, currency: "INR", ...(fee ? { fee } : {}) },
+      },
+    },
+  });
+
 describe("Razorpay Webhooks (Raw Body, Signature & Idempotency)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -187,30 +210,8 @@ describe("Razorpay Webhooks (Raw Body, Signature & Idempotency)", () => {
     const db = createWebhookMockDb();
     createServiceRoleClientMock.mockReturnValue(db.client);
 
-    const capturedPayload = JSON.stringify({
-      event: "payment.captured",
-      created_at: 17000001,
-      payload: {
-        payment: {
-          entity: {
-            id: "pay_Rzp1",
-            order_id: "order_Rzp1",
-            amount: 42000,
-            currency: "INR",
-            fee: 990,
-          },
-        },
-      },
-    });
-    const orderPaidPayload = JSON.stringify({
-      event: "order.paid",
-      created_at: 17000002,
-      payload: {
-        payment: {
-          entity: { id: "pay_Rzp1", order_id: "order_Rzp1", amount: 42000, currency: "INR" },
-        },
-      },
-    });
+    const capturedPayload = paymentPayload("payment.captured", "pay_Rzp1", 42000, 17000001, 990);
+    const orderPaidPayload = paymentPayload("order.paid", "pay_Rzp1", 42000, 17000002);
 
     const first = await postSignedWebhook(capturedPayload, "evt_cap_1");
     expect(first.status).toBe(200);
@@ -231,14 +232,7 @@ describe("Razorpay Webhooks (Raw Body, Signature & Idempotency)", () => {
     const db = createWebhookMockDb({ amountMismatch: true });
     createServiceRoleClientMock.mockReturnValue(db.client);
 
-    const tamperedPayload = JSON.stringify({
-      event: "payment.captured",
-      payload: {
-        payment: {
-          entity: { id: "pay_BadAmt", order_id: "order_Rzp2", amount: 100, currency: "INR" },
-        },
-      },
-    });
+    const tamperedPayload = paymentPayload("payment.captured", "pay_BadAmt", 100);
     const res = await postSignedWebhook(tamperedPayload, "evt_bad_amt");
     expect(res.status).toBe(500);
     expect(db.webhooks[0]?.status).toBe("failed");

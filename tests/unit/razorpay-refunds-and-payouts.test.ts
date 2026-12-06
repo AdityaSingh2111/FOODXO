@@ -13,6 +13,9 @@ const {
   getContextMock,
   getSettledLinkMock,
   attachClawbackMock,
+  claimGatewayMock,
+  reloadRefundMock,
+  updateGatewayMock,
 } = vi.hoisted(() => ({
   authorizeMock: vi.fn(),
   manageManualRefundMock: vi.fn(),
@@ -23,6 +26,9 @@ const {
   getContextMock: vi.fn(),
   getSettledLinkMock: vi.fn(),
   attachClawbackMock: vi.fn().mockResolvedValue(true),
+  claimGatewayMock: vi.fn(),
+  reloadRefundMock: vi.fn(),
+  updateGatewayMock: vi.fn().mockResolvedValue({}),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -41,14 +47,17 @@ vi.mock("@/server/domains/payments/razorpay-notifications", () => ({
 }));
 vi.mock("@/server/data/repositories", () => ({
   applyRazorpayRefundProcessedRpc: applyRefundRpcMock,
+  claimGatewayRefundAttempt: claimGatewayMock,
   createAndApproveRefundRow: vi.fn(),
+  getOrderWalletReversedPaise: vi.fn().mockResolvedValue(0),
   getRefundTargetContext: getContextMock,
   getSettledPayoutLink: getSettledLinkMock,
   insertAuditLog: insertAuditLogMock,
   listUnifiedAdminRefundQueue: vi.fn().mockResolvedValue([]),
   manageManualRefund: manageManualRefundMock,
+  reloadRefundById: reloadRefundMock,
   tryAttachOpenBatchClawback: attachClawbackMock,
-  updateRefundGatewayTracking: vi.fn().mockResolvedValue({}),
+  updateRefundGatewayTracking: updateGatewayMock,
 }));
 
 import { executeAdminRefund } from "@/server/domains/payments/razorpay-refund.service";
@@ -105,6 +114,13 @@ describe("Razorpay Automated Refunds & Post-Payout Clawbacks", () => {
       kitchenId: KITCHEN_ID,
       settledKitchenNetPaise: 42500,
     });
+    claimGatewayMock.mockImplementation(async (_svc: unknown, id: string) => ({
+      id,
+      status: "approved",
+      amount_paise: 25000,
+      provider_refund_id: null,
+      provider_refund_status: "initiating",
+    }));
     applyRefundRpcMock.mockResolvedValue({
       applied: true,
       refundId: REFUND_ID,
@@ -147,6 +163,10 @@ describe("Razorpay Automated Refunds & Post-Payout Clawbacks", () => {
       expect.objectContaining({ refundId: REFUND_ID, clawbackPaise: 21250 })
     );
     expect(notifyProcessedMock).toHaveBeenCalledTimes(1);
+    expect(updateGatewayMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ providerRefundId: "rfnd_Live123", providerRefundStatus: "pending" })
+    );
     expect(insertAuditLogMock).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ action: "admin.refund.executed" })

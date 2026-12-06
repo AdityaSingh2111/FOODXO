@@ -77,6 +77,7 @@ export function buildKitchenPayoutComputedState(params: {
     readonly subscription_number: string;
     readonly total_paise: number;
     readonly start_date: string;
+    readonly status?: string | undefined;
   }[];
   readonly verifiedOrderIds: ReadonlySet<string>;
   readonly verifiedSubIds: ReadonlySet<string>;
@@ -114,21 +115,36 @@ export function buildKitchenPayoutComputedState(params: {
       createdAt: o.created_at,
     }));
 
+  const unsettledSubRefundById = new Map<string, number>();
+  for (const r of params.subRefunds) {
+    if (!r.subscription_id || params.settledSubMap.has(r.subscription_id)) continue;
+    unsettledSubRefundById.set(
+      r.subscription_id,
+      (unsettledSubRefundById.get(r.subscription_id) ?? 0) + r.amount_paise
+    );
+  }
+
   const eligibleSubs: UnsettledSubscriptionCandidate[] = params.candidateSubs
     .filter((s) => {
       if (!params.verifiedSubIds.has(s.id) || params.settledSubMap.has(s.id)) return false;
       if (!periodWindow) return true;
       return s.start_date >= periodWindow.periodStart && s.start_date <= periodWindow.periodEnd;
     })
-    .map((s) => {
-      const fee = Math.round((s.total_paise * kitchen.commission_bps) / 10_000);
-      return {
-        id: s.id,
-        subscriptionNumber: s.subscription_number,
-        totalPaise: s.total_paise,
-        startDate: s.start_date,
-        kitchenNetPaise: Math.max(0, s.total_paise - fee),
-      };
+    .flatMap((s) => {
+      const refundedBeforeSettle =
+        s.status === "cancelled" ? (unsettledSubRefundById.get(s.id) ?? 0) : 0;
+      const effectiveTotalPaise = Math.max(0, s.total_paise - refundedBeforeSettle);
+      if (effectiveTotalPaise === 0) return [];
+      const fee = Math.round((effectiveTotalPaise * kitchen.commission_bps) / 10_000);
+      return [
+        {
+          id: s.id,
+          subscriptionNumber: s.subscription_number,
+          totalPaise: effectiveTotalPaise,
+          startDate: s.start_date,
+          kitchenNetPaise: Math.max(0, effectiveTotalPaise - fee),
+        },
+      ];
     });
 
   const orderMap = new Map(params.candidateOrders.map((o) => [o.id, o]));

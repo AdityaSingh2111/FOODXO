@@ -20,6 +20,10 @@ import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
 import { getPaymentRuntimeFlags } from "@/server/domains/operations/operations.service";
 import {
+  assertPaymentWindowActive,
+  resolveCheckoutPrefill,
+} from "@/server/domains/payments/razorpay-checkout.helpers";
+import {
   createRazorpayOrder,
   isRazorpayConfigured,
 } from "@/server/integrations/payments/razorpay.adapter";
@@ -109,6 +113,7 @@ export async function createGatewayOrderForExistingOrder(
   if (existingPayment.status === "verified" || existingPayment.status === "submitted") {
     throw new AppError("CONFLICT", "Payment is already verified or pending UTR review.");
   }
+  assertPaymentWindowActive(existingPayment.expires_at);
 
   const netPayablePaise = Math.max(0, order.grand_total_paise - (order.wallet_applied_paise ?? 0));
   if (netPayablePaise <= 0) {
@@ -132,21 +137,16 @@ export async function createGatewayOrderForExistingOrder(
     paymentId: existingPayment.id,
     razorpayOrderId,
   });
-
-  const userRes = await db.auth.getUser().catch(() => null);
   return {
     paymentId: updated.id,
     targetType: "order",
     targetId: order.id,
     referenceNumber: order.order_number,
-    razorpayOrderId,
+    razorpayOrderId: updated.razorpay_order_id ?? razorpayOrderId,
     amountPaise: netPayablePaise,
     currency: "INR",
     keyId: availability.keyId,
-    prefill: {
-      name: actor.fullName ?? "Customer",
-      ...(userRes?.data.user?.email ? { email: userRes.data.user.email } : {}),
-    },
+    prefill: await resolveCheckoutPrefill(db, actor.fullName),
   };
 }
 
@@ -223,20 +223,16 @@ export async function createGatewayOrderForSubscription(
     amountPaise: sub.total_paise,
     razorpayOrderId,
   });
-
-  const userRes = await db.auth.getUser().catch(() => null);
+  assertPaymentWindowActive(payment.expires_at);
   return {
     paymentId: payment.id,
     targetType: "subscription",
     targetId: sub.id,
     referenceNumber: sub.subscription_number,
-    razorpayOrderId,
+    razorpayOrderId: payment.razorpay_order_id ?? razorpayOrderId,
     amountPaise: sub.total_paise,
     currency: "INR",
     keyId: availability.keyId,
-    prefill: {
-      name: actor.fullName ?? "Customer",
-      ...(userRes?.data.user?.email ? { email: userRes.data.user.email } : {}),
-    },
+    prefill: await resolveCheckoutPrefill(db, actor.fullName),
   };
 }

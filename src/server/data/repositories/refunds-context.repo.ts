@@ -14,8 +14,28 @@ export interface RefundExecutionContext {
   readonly customerId: string;
   readonly kitchenId: string;
   readonly totalOrderOrSubPaise: number;
+  readonly walletReversedPaise?: number | undefined;
   readonly payment: Tables<"payments">;
   readonly existingRefunds: readonly Tables<"refunds">[];
+}
+
+/** Computes total integer paise already credited back to wallet via `order_reversal` for an order. */
+export async function getOrderWalletReversedPaise(
+  client: TypedSupabaseClient,
+  orderId: string
+): Promise<number> {
+  const { data, error } = await client
+    .from("wallet_transactions")
+    .select("amount_paise")
+    .eq("order_id", orderId)
+    .eq("direction", "credit")
+    .eq("source_type", "order_reversal");
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to inspect order wallet reversals.");
+  }
+
+  return (data ?? []).reduce((sum, row) => sum + Math.max(0, row.amount_paise), 0);
 }
 
 /** Resolves verified payment + existing refunds context for an order or subscription target. */
@@ -76,11 +96,14 @@ export async function getRefundTargetContext(
   if (payErr) throw mapPostgresError(payErr, "Unable to load verified payment for refund.");
   if (!pay) return null;
 
-  const { data: refs, error: refErr } = await svc
-    .from("refunds")
-    .select("*")
-    .eq("payment_id", pay.id)
-    .order("created_at", { ascending: false });
+  const [{ data: refs, error: refErr }, walletReversedPaise] = await Promise.all([
+    svc
+      .from("refunds")
+      .select("*")
+      .eq("payment_id", pay.id)
+      .order("created_at", { ascending: false }),
+    isOrder ? getOrderWalletReversedPaise(svc, header.id) : Promise.resolve(0),
+  ]);
   if (refErr) throw mapPostgresError(refErr, "Unable to load existing refunds.");
 
   return {
@@ -90,6 +113,7 @@ export async function getRefundTargetContext(
     customerId: header.customerId,
     kitchenId: header.kitchenId,
     totalOrderOrSubPaise: header.totalPaise,
+    walletReversedPaise,
     payment: pay,
     existingRefunds: refs ?? [],
   };

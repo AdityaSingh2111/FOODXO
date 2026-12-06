@@ -17,5 +17,20 @@ export async function runOrderWalletReversalIfApplicable(input: {
     return;
   }
   const svc = createServiceRoleClient();
-  await releaseOrderWalletRpc(svc, input.orderId).catch(() => undefined);
+  try {
+    await releaseOrderWalletRpc(svc, input.orderId);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message.slice(0, 300) : "Unknown error";
+    if (typeof process !== "undefined" && typeof process.stderr?.write === "function") {
+      process.stderr.write(
+        `${JSON.stringify({
+          level: "error",
+          event: "order_wallet_reversal_failed",
+          orderId: input.orderId,
+          toStatus: input.toStatus,
+          error: message,
+        })}\n`
+      );
+    }
+  }
 }

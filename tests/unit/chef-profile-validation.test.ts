@@ -5,7 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { chefDobSchema, chefPrivatePhoneSchema, getChefDobBounds } from "@/lib/validation";
+import { validateFssaiStructure } from "@/lib/domain/fssai";
+import {
+  chefApplicationSchema,
+  chefDobSchema,
+  chefPrivatePhoneSchema,
+  getChefDobBounds,
+  kycDocKeysSchema,
+} from "@/lib/validation";
 
 const KITCHEN_ID = "22222222-2222-4222-8222-222222222222";
 const FORBIDDEN_PII_KEYS = [
@@ -99,5 +106,73 @@ describe("Chef Private PII Validation & Public Isolation", () => {
     for (const key of FORBIDDEN_PII_KEYS) {
       expect(Object.prototype.hasOwnProperty.call(entry, key)).toBe(false);
     }
+  });
+
+  it("validates 14-digit FSSAI structure, rejects fake patterns, and requires KYC keys on submit", () => {
+    expect(validateFssaiStructure("13326011000421").valid).toBe(true);
+    expect(validateFssaiStructure("10022011000421").valid).toBe(true);
+    expect(validateFssaiStructure("21524001000999").valid).toBe(true);
+    for (const fake of [
+      "00000000000000",
+      "11111111111111",
+      "33326011000421",
+      "20026011000421",
+      "14926011000421",
+      "13399011000421",
+      "13302011000421",
+      "13326011000000",
+    ]) {
+      expect(validateFssaiStructure(fake).valid).toBe(false);
+    }
+
+    expect(
+      kycDocKeysSchema.safeParse({ fssaiCertKey: "kyc/user_123456/fssai_certificate/a.pdf" })
+        .success
+    ).toBe(true);
+    expect(
+      kycDocKeysSchema.safeParse({ fssaiCertKey: "kyc/short/fssai_certificate/a.pdf" }).success
+    ).toBe(false);
+    expect(
+      kycDocKeysSchema.safeParse({ fssaiCertKey: "kyc/user_123456/bad_slot/a.pdf" }).success
+    ).toBe(false);
+    expect(
+      kycDocKeysSchema.safeParse({ fssaiCertKey: "kyc/user_123456/fssai_cert/..a.pdf" }).success
+    ).toBe(false);
+
+    const baseApp = {
+      kitchenName: "Sunita Rasoi",
+      localityId: KITCHEN_ID,
+      addressLine: "42 Park Lane",
+      latitude: 28.61,
+      longitude: 77.2,
+      deliveryRadiusKm: 5,
+      fssaiNumber: "13326011000421",
+      cuisineSummary: "Home tiffins and dal",
+      isPureVeg: true,
+      legalFullName: "Sunita Devi",
+      gender: "female",
+      dateOfBirth: "1988-04-12",
+      privatePhone: "9876543210",
+      guidelinesChecklist: {
+        kitchenHygiene: true,
+        fssaiCompliance: true,
+        leakProofPackaging: true,
+        slotReadiness: true,
+        freshCookedOnly: true,
+      },
+      kycDocKeys: {},
+    };
+    expect(chefApplicationSchema.safeParse({ ...baseApp, submit: false }).success).toBe(true);
+    expect(chefApplicationSchema.safeParse({ ...baseApp, submit: true }).success).toBe(false);
+    expect(
+      chefApplicationSchema.safeParse({
+        ...baseApp,
+        kycDocKeys: {
+          fssaiCertKey: "kyc/user_123456/fssai_certificate/fssai.pdf",
+          govIdKey: "kyc/user_123456/identity_proof/id.jpg",
+        },
+        submit: true,
+      }).success
+    ).toBe(true);
   });
 });

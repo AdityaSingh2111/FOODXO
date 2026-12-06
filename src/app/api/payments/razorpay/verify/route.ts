@@ -40,7 +40,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
     return NextResponse.json(
       { ok: true, ...result },
-      { status: 200, headers: { "Cache-Control": "no-store" } }
+      { status: result.pendingCapture ? 202 : 200, headers: { "Cache-Control": "no-store" } }
     );
   } catch (error: unknown) {
     if (error instanceof z.ZodError) {

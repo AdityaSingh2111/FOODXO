@@ -15,6 +15,7 @@ import {
 import { authorize } from "@/server/auth/authorize";
 import {
   getOrderByIdWithItems,
+  getOrderWalletReversedPaise,
   getPaymentByOrderId,
   listPendingManualRefunds,
   listPendingManualRefundsWithOrders,
@@ -24,6 +25,7 @@ import {
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { getAuthorizedOrderDetail } from "@/server/domains/orders/orders.service";
 import { notifyRefundTransition } from "@/server/domains/payments/payment-notifications";
+import { computeNetCombinedRefundCeilingPaise } from "@/server/domains/payments/refund-capacity.helper";
 
 import type { Tables } from "@/server/data/database.types";
 import type {
@@ -55,9 +57,10 @@ export async function requestCustomerManualRefund(
     throw new AppError("FORBIDDEN", "Only the order owner or an aal2 admin may request a refund.");
   }
 
-  const [payment, existingRefunds] = await Promise.all([
+  const [payment, existingRefunds, walletReversedPaise] = await Promise.all([
     getPaymentByOrderId(db, parsed.orderId),
     listRefundsByOrderId(db, parsed.orderId),
+    getOrderWalletReversedPaise(db, parsed.orderId),
   ]);
 
   if (!payment || payment.id !== parsed.paymentId) {
@@ -71,8 +74,14 @@ export async function requestCustomerManualRefund(
     );
   }
 
+  const netRefundableCeiling = computeNetCombinedRefundCeilingPaise({
+    paymentAmountPaise: payment.amount_paise,
+    totalOrderOrSubPaise: order.grand_total_paise ?? payment.amount_paise,
+    walletReversedPaise,
+  });
+
   const capacity = evaluateRefundCapacity(
-    payment.amount_paise,
+    netRefundableCeiling,
     existingRefunds.map((refund) => ({
       status: refund.status,
       amountPaise: refund.amount_paise,

@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { AppError } from "@/lib/errors/app-error";
+import { tryCreateR2PresignedGetUrl } from "@/server/adapters/storage/r2-read.adapter";
 import {
   DISH_PHOTO_ALLOWED_MIME_TYPES,
   KYC_DOCUMENT_ALLOWED_MIME_TYPES,
@@ -128,42 +129,46 @@ describe("Cloudflare R2 SigV4 Presigner", () => {
   });
 
   it("rejects disallowed MIME types, oversized uploads, invalid expiry, and path traversal keys", () => {
-    expect(() =>
-      assertAllowedUploadSpec({
-        contentType: "image/svg+xml",
-        fileSizeBytes: 1024,
-        allowedMimeTypes: DISH_PHOTO_ALLOWED_MIME_TYPES,
-        maxSizeBytes: MAX_DISH_PHOTO_BYTES,
-      })
-    ).toThrowError(AppError);
-
-    expect(() =>
-      assertAllowedUploadSpec({
-        contentType: "text/html",
-        fileSizeBytes: 512,
-        allowedMimeTypes: KYC_DOCUMENT_ALLOWED_MIME_TYPES,
-        maxSizeBytes: MAX_KYC_DOCUMENT_BYTES,
-      })
-    ).toThrowError(AppError);
-
-    expect(() =>
-      assertAllowedUploadSpec({
-        contentType: "image/jpeg",
-        fileSizeBytes: MAX_DISH_PHOTO_BYTES + 1,
-        allowedMimeTypes: DISH_PHOTO_ALLOWED_MIME_TYPES,
-        maxSizeBytes: MAX_DISH_PHOTO_BYTES,
-      })
-    ).toThrowError(AppError);
-
-    expect(() =>
-      assertAllowedUploadSpec({
-        contentType: "application/pdf",
-        fileSizeBytes: MAX_KYC_DOCUMENT_BYTES + 1,
-        allowedMimeTypes: KYC_DOCUMENT_ALLOWED_MIME_TYPES,
-        maxSizeBytes: MAX_KYC_DOCUMENT_BYTES,
-      })
-    ).toThrowError(AppError);
-
+    for (const [spec, shouldThrow] of [
+      [
+        {
+          contentType: "image/svg+xml",
+          fileSizeBytes: 1024,
+          allowedMimeTypes: DISH_PHOTO_ALLOWED_MIME_TYPES,
+          maxSizeBytes: MAX_DISH_PHOTO_BYTES,
+        },
+        true,
+      ],
+      [
+        {
+          contentType: "text/html",
+          fileSizeBytes: 512,
+          allowedMimeTypes: KYC_DOCUMENT_ALLOWED_MIME_TYPES,
+          maxSizeBytes: MAX_KYC_DOCUMENT_BYTES,
+        },
+        true,
+      ],
+      [
+        {
+          contentType: "image/jpeg",
+          fileSizeBytes: MAX_DISH_PHOTO_BYTES + 1,
+          allowedMimeTypes: DISH_PHOTO_ALLOWED_MIME_TYPES,
+          maxSizeBytes: MAX_DISH_PHOTO_BYTES,
+        },
+        true,
+      ],
+      [
+        {
+          contentType: "application/pdf",
+          fileSizeBytes: MAX_KYC_DOCUMENT_BYTES + 1,
+          allowedMimeTypes: KYC_DOCUMENT_ALLOWED_MIME_TYPES,
+          maxSizeBytes: MAX_KYC_DOCUMENT_BYTES,
+        },
+        true,
+      ],
+    ] as const) {
+      if (shouldThrow) expect(() => assertAllowedUploadSpec(spec)).toThrowError(AppError);
+    }
     for (const badKey of [
       "../etc/passwd",
       "kitchens/../../secrets.jpg",
@@ -173,42 +178,42 @@ describe("Cloudflare R2 SigV4 Presigner", () => {
       "kitchens/file.jpg?inject=1",
       "kitchens/control\u0000char.png",
       "single-segment.png",
-    ]) {
+    ])
       expect(() => assertSafeObjectKey(badKey)).toThrowError(AppError);
+    for (const exp of [30, 600]) {
+      expect(() =>
+        createR2PresignedPutUrl({
+          objectKey: "kitchens/11111111-1111-4111-8111-111111111111/dishes/item.png",
+          contentType: "image/png",
+          fileSizeBytes: 2048,
+          expiresInSeconds: exp,
+          credentials: TEST_CREDENTIALS,
+        })
+      ).toThrowError(AppError);
     }
-
-    expect(() =>
-      createR2PresignedPutUrl({
-        objectKey: "kitchens/11111111-1111-4111-8111-111111111111/dishes/item.png",
-        contentType: "image/png",
-        fileSizeBytes: 2048,
-        expiresInSeconds: 30,
-        credentials: TEST_CREDENTIALS,
-      })
-    ).toThrowError(AppError);
-
-    expect(() =>
-      createR2PresignedPutUrl({
-        objectKey: "kitchens/11111111-1111-4111-8111-111111111111/dishes/item.png",
-        contentType: "image/png",
-        fileSizeBytes: 2048,
-        expiresInSeconds: 600,
-        credentials: TEST_CREDENTIALS,
-      })
-    ).toThrowError(AppError);
   });
 
-  it("generates scoped UUID object keys without trusting caller filenames", () => {
+  it("generates scoped keys and hardens presigned GET to kyc/, clamped TTL, and attachment", () => {
     const kitchenId = "11111111-1111-4111-8111-111111111111";
-    const dishKey = buildDishPhotoObjectKey(kitchenId, "image/png");
-    expect(dishKey).toMatch(
+    expect(buildDishPhotoObjectKey(kitchenId, "image/png")).toMatch(
       /^kitchens\/11111111-1111-4111-8111-111111111111\/dishes\/[0-9a-f-]{36}\.png$/
     );
-
     const kycKey = buildChefDocumentObjectKey(kitchenId, "fssai_certificate", "application/pdf");
     expect(kycKey).toMatch(
       /^kyc\/11111111-1111-4111-8111-111111111111\/fssai_certificate\/[0-9a-f-]{36}\.pdf$/
     );
+
+    vi.stubEnv("R2_ACCOUNT_ID", TEST_CREDENTIALS.accountId);
+    vi.stubEnv("R2_ACCESS_KEY_ID", TEST_CREDENTIALS.accessKeyId);
+    vi.stubEnv("R2_SECRET_ACCESS_KEY", TEST_CREDENTIALS.secretAccessKey);
+    vi.stubEnv("R2_BUCKET_NAME", TEST_CREDENTIALS.bucketName);
+    expect(() => tryCreateR2PresignedGetUrl("kitchens/111/dishes/a.png")).toThrowError(AppError);
+    const getLow = new URL(tryCreateR2PresignedGetUrl(kycKey, 5)!);
+    const getHigh = new URL(tryCreateR2PresignedGetUrl(kycKey, 999)!);
+    expect(getLow.searchParams.get("X-Amz-Expires")).toBe("30");
+    expect(getLow.searchParams.get("response-content-disposition")).toBe("attachment");
+    expect(getHigh.searchParams.get("X-Amz-Expires")).toBe("300");
+    vi.unstubAllEnvs();
   });
 });
 

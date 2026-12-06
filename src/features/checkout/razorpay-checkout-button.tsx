@@ -67,6 +67,7 @@ export function RazorpayCheckoutButton({
       const body = (await response.json().catch(() => null)) as {
         readonly ok?: boolean;
         readonly verified?: boolean;
+        readonly pendingCapture?: boolean;
         readonly redirectUrl?: string;
         readonly error?: string;
       } | null;
@@ -76,6 +77,13 @@ export function RazorpayCheckoutButton({
         toast.success("Payment confirmed!");
         router.push(body.redirectUrl ?? fallbackUrl);
         router.refresh();
+        return;
+      }
+
+      if ((response.status === 202 || body?.pendingCapture) && response.ok && body?.ok) {
+        const pendingMsg = "Payment authorized — confirming with bank";
+        setStatusMessage(pendingMsg);
+        toast.info(pendingMsg);
         return;
       }
 

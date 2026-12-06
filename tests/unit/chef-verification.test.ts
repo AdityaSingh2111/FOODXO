@@ -44,6 +44,11 @@ describe("Staged Chef Verification & Cover Photo Approval Enforcement", () => {
       updated_at: "2026-12-01T00:00:00.000Z",
     });
 
+    const notifyVerifMock = vi.fn().mockResolvedValue(undefined);
+    vi.doMock("@/server/domains/kitchens/partner-notifications", () => ({
+      notifyVerificationRequestReviewed: vi.fn().mockResolvedValue(undefined),
+      notifyVerificationRequestSubmitted: notifyVerifMock,
+    }));
     vi.doMock("@/server/auth/authorize", () => ({
       authorize: vi.fn().mockResolvedValue({
         userId: USER_ID,
@@ -80,6 +85,7 @@ describe("Staged Chef Verification & Cover Photo Approval Enforcement", () => {
     );
     expect(staged.status).toBe("pending");
     expect(upsertPendingMock).toHaveBeenCalledTimes(1);
+    expect(notifyVerifMock).toHaveBeenCalledTimes(1);
   });
 
   it("enforces aal2 admin review: approves with cover promotion, or rejects leaving live state untouched", async () => {
@@ -101,6 +107,11 @@ describe("Staged Chef Verification & Cover Photo Approval Enforcement", () => {
       aal: "aal2",
     });
 
+    const notifyVerifMock = vi.fn().mockResolvedValue(undefined);
+    vi.doMock("@/server/domains/kitchens/partner-notifications", () => ({
+      notifyVerificationRequestReviewed: vi.fn().mockResolvedValue(undefined),
+      notifyVerificationRequestSubmitted: notifyVerifMock,
+    }));
     vi.doMock("@/server/auth/authorize", () => ({ authorize: authorizeMock }));
     vi.doMock("@/server/adapters/storage/kitchen-cover-storage", () => ({
       promotePrivateKycPhotoToPublicCover: promoteMock,
@@ -174,6 +185,11 @@ describe("Staged Chef Verification & Cover Photo Approval Enforcement", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
 
     const submitMock = vi.fn().mockResolvedValue({ id: REQ_ID, status: "pending" });
+    const notifyVerifMock = vi.fn().mockResolvedValue(undefined);
+    vi.doMock("@/server/domains/kitchens/partner-notifications", () => ({
+      notifyVerificationRequestReviewed: vi.fn().mockResolvedValue(undefined),
+      notifyVerificationRequestSubmitted: notifyVerifMock,
+    }));
     vi.doMock("@/server/auth/authorize", () => ({
       authorize: vi.fn().mockResolvedValue({
         userId: USER_ID,

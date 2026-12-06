@@ -46,9 +46,9 @@ export async function fetchKitchenPayoutStateRepo(
       .order("created_at", { ascending: true }),
     svc
       .from("tiffin_subscriptions")
-      .select("id, subscription_number, total_paise, start_date")
+      .select("id, subscription_number, total_paise, start_date, status")
       .eq("kitchen_id", kitchen.id)
-      .in("status", ["active", "completed"])
+      .in("status", ["active", "completed", "cancelled"])
       .order("created_at", { ascending: true }),
     svc
       .from("kitchen_payouts")

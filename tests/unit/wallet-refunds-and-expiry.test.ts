@@ -167,4 +167,49 @@ describe("Voluntary Instant Wallet Refunds & AAL2 Goodwill Credits", () => {
       expect.anything()
     );
   });
+
+  it("subtracts prior walletReversedPaise from net wallet refund ceiling cleanly", async () => {
+    vi.doMock("@/server/auth/authorize", () => ({
+      authorize: vi.fn().mockResolvedValue({ userId: "admin-1", roles: ["admin"], aal: "aal2" }),
+    }));
+    vi.doMock("@/server/security/rate-limit", () => ({ enforceActionRateLimit: vi.fn() }));
+    vi.doMock("@/server/data/supabase/server", () => ({
+      createServerSupabaseClient: vi.fn(() => ({})),
+    }));
+    vi.doMock("@/server/data/supabase/service", () => ({
+      createServiceRoleClient: vi.fn(() => ({})),
+    }));
+    vi.doMock("@/server/data/repositories", () => ({
+      getRefundTargetContext: vi.fn().mockResolvedValue({
+        targetType: "order",
+        targetId: "22222222-2222-4222-8222-222222222222",
+        referenceNumber: "ORD-203",
+        customerId: "cust-1",
+        kitchenId: "kit-1",
+        totalOrderOrSubPaise: 40_000,
+        walletReversedPaise: 20_000,
+        payment: {
+          id: "pay-3",
+          amount_paise: 20_000,
+          payment_method: "razorpay",
+          razorpay_payment_id: "pay_rzp_3",
+          status: "verified",
+        },
+        existingRefunds: [],
+      }),
+      listUnifiedAdminRefundQueue: vi.fn(),
+    }));
+    const { executeAdminRefund } =
+      await import("@/server/domains/payments/razorpay-refund.service");
+    await expect(
+      executeAdminRefund({
+        targetType: "order",
+        targetId: "22222222-2222-4222-8222-222222222222",
+        amountPaise: 25_000,
+        destination: "wallet_credits",
+        reasonCode: "other",
+        reasonNote: "Exceeds remaining after reversal",
+      })
+    ).rejects.toMatchObject({ code: "REFUND_EXCEEDS_CAPTURED" });
+  });
 });

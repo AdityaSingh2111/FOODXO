@@ -158,7 +158,38 @@ describe("Prompt 26-A & 31-A PartnerKycStep Server Relay, Retry & Storage Fallba
 
     const { container } = render(
       <ChefOnboardingWizard
-        initialApplication={null}
+        initialApplication={{
+          id: "app-26a-draft",
+          kitchenName: "Meera Rasoi",
+          localityId: LOCALITIES[0].id,
+          localityName: LOCALITIES[0].name,
+          addressLine: "18B Garden Lane",
+          latitude: 28.6139,
+          longitude: 77.209,
+          deliveryRadiusKm: 5,
+          fssaiNumber: "13326011000421",
+          cuisineSummary: "Homestyle tiffins and dal",
+          isPureVeg: false,
+          legalFullName: "Meera Sharma",
+          gender: "female",
+          dateOfBirth: "1990-02-14",
+          privatePhone: "9876543210",
+          guidelinesChecklist: {
+            kitchenHygiene: false,
+            fssaiCompliance: false,
+            leakProofPackaging: false,
+            slotReadiness: false,
+            freshCookedOnly: false,
+          },
+          kycDocKeys: {
+            fssaiCertKey: "kyc/user-meera-01/fssai_certificate/fssai.pdf",
+            govIdKey: "kyc/user-meera-01/identity_proof/id.jpg",
+          },
+          status: "draft",
+          adminNote: null,
+          createdKitchenId: null,
+          updatedAt: "2026-12-01T00:00:00.000Z",
+        }}
         storageAvailable={false}
         localities={LOCALITIES}
         onSubmitted={onSubmitted}

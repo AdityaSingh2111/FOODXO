@@ -2,6 +2,7 @@
 // Shared Zod validation schemas for self-serve chef partner onboarding, guidelines, KYC uploads, and batch prep delivery.
 import { z } from "zod";
 
+import { validateFssaiStructure } from "@/lib/domain/fssai";
 import {
   chefDobSchema,
   chefGenderSchema,
@@ -89,10 +90,19 @@ export const guidelinesChecklistSchema = z.object({
 
 export type GuidelinesChecklist = z.infer<typeof guidelinesChecklistSchema>;
 
+const PARTNER_KYC_OBJECT_KEY_REGEX =
+  /^kyc\/[a-zA-Z0-9_-]{8,128}\/(?:fssai_certificate|identity_proof|fssai_cert|gov_id|kitchen_photo)\/[\w.-]{1,160}$/;
+
+const partnerKycObjectKeySchema = z
+  .string()
+  .trim()
+  .regex(PARTNER_KYC_OBJECT_KEY_REGEX, "Invalid private KYC document key format.")
+  .refine((val) => !val.includes(".."), "Invalid private KYC document key.");
+
 export const kycDocKeysSchema = z.object({
-  fssaiCertKey: z.string().trim().min(3).max(500).optional(),
-  govIdKey: z.string().trim().min(3).max(500).optional(),
-  kitchenPhotoKey: z.string().trim().min(3).max(500).optional(),
+  fssaiCertKey: partnerKycObjectKeySchema.optional(),
+  govIdKey: partnerKycObjectKeySchema.optional(),
+  kitchenPhotoKey: partnerKycObjectKeySchema.optional(),
   publishKitchenPhoto: z.boolean().optional(),
 });
 
@@ -134,7 +144,15 @@ export const chefApplicationSchema = z
     fssaiNumber: z
       .string()
       .trim()
-      .regex(/^\d{14}$/, "Enter a valid 14-digit FSSAI registration number."),
+      .superRefine((val, ctx) => {
+        const res = validateFssaiStructure(val);
+        if (!res.valid) {
+          ctx.addIssue({
+            code: "custom",
+            message: res.reason ?? "Enter a valid 14-digit FSSAI registration number.",
+          });
+        }
+      }),
     cuisineSummary: z.string().trim().min(5, "Describe your menu specialty.").max(400),
     isPureVeg: z.boolean().default(false),
     legalFullName: chefLegalNameSchema,
@@ -156,6 +174,20 @@ export const chefApplicationSchema = z
             "All hygiene, FSSAI, and packaging guidelines must be accepted before submitting.",
         });
       }
+    }
+    if (!val.kycDocKeys.fssaiCertKey) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["kycDocKeys", "fssaiCertKey"],
+        message: "Upload your FSSAI registration certificate before submitting.",
+      });
+    }
+    if (!val.kycDocKeys.govIdKey) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["kycDocKeys", "govIdKey"],
+        message: "Upload your government photo ID before submitting.",
+      });
     }
   });
 

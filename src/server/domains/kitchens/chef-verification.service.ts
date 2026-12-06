@@ -121,11 +121,6 @@ export async function submitChefVerificationUpdate(
     userId: actor.userId,
     kitchenDisplayName: kitchen.display_name,
   });
-  await notifyVerificationRequestSubmitted({
-    requestId: saved.id,
-    userId: actor.userId,
-    kitchenDisplayName: kitchen.display_name,
-  });
   return mapVerificationRequestRow(saved);
 }
 

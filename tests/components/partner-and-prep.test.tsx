@@ -47,17 +47,14 @@ import { KycStatusTracker } from "@/features/partner/kyc-status-tracker";
 import { PartnerApplyClient } from "@/features/partner/partner-apply-client";
 import { EMPTY_GUIDELINES_CHECKLIST } from "@/features/partner/types";
 
-import type { DailyPrepSheetView } from "@/features/chef/daily-prep-sheet";
+import {
+  DEMO_LOCALITIES as LOCALITIES,
+  SAMPLE_PREP_FIXTURE as SAMPLE_PREP,
+  attachPartnerWizardKycDocs,
+} from "./helpers/partner-kyc-upload-mock";
+
 import type { ChefApplicationView } from "@/features/partner/types";
 
-const LOCALITIES = [
-  {
-    id: "11111111-1111-4111-8111-111111111111",
-    name: "Central Sector Demo",
-    city: "New Delhi",
-    slug: "central-sector-demo",
-  },
-] as const;
 const BASE_APP: ChefApplicationView = {
   id: "app-1",
   kitchenName: "Sunita Rasoi",
@@ -76,48 +73,6 @@ const BASE_APP: ChefApplicationView = {
   adminNote: null,
   createdKitchenId: null,
   updatedAt: "2026-11-30T00:00:00.000Z",
-};
-const emptySlot = (slot: "breakfast" | "lunch" | "dinner") => ({
-  slot,
-  kpis: { totalToCook: 0, tiffinSubscribers: 0, singlePreOrders: 0, skippedToday: 0 },
-  aggregatedItems: [],
-  subscriberMeals: [],
-  singleOrders: [],
-});
-const makeSubMeal = (
-  mealDayId: string,
-  subscriptionNumber: string,
-  status: "scheduled" | "skipped"
-) => ({
-  mealDayId,
-  subscriptionNumber,
-  planName: "Weekly 6-Meal Lunch Tiffin",
-  dietaryType: "veg",
-  mealSlot: "lunch",
-  status,
-  customerName: "Aarav Customer",
-  areaLabel: "Home — 12B Enclave (110016)",
-  canMarkDelivered: status === "scheduled",
-});
-const SAMPLE_PREP: DailyPrepSheetView = {
-  kitchenName: "Tiffin Ghar Kitchen",
-  serviceDate: "2026-11-30",
-  todayIst: "2026-11-30",
-  tomorrowIst: "2026-12-01",
-  breakfast: emptySlot("breakfast"),
-  lunch: {
-    slot: "lunch",
-    kpis: { totalToCook: 3, tiffinSubscribers: 2, singlePreOrders: 1, skippedToday: 1 },
-    aggregatedItems: [
-      { key: "tiffin:weekly", kind: "tiffin", label: "Weekly 6-Meal Lunch Tiffin", quantity: 2 },
-    ],
-    subscriberMeals: [
-      makeSubMeal("meal-1", "SUB-DEMO-TODAY-001", "scheduled"),
-      makeSubMeal("meal-2", "SUB-DEMO-TODAY-SKIP-001", "skipped"),
-    ],
-    singleOrders: [],
-  },
-  dinner: emptySlot("dinner"),
 };
 
 describe("Prompt 15-C Partner Onboarding & Daily Prep UI + Accessibility", () => {
@@ -156,6 +111,7 @@ describe("Prompt 15-C Partner Onboarding & Daily Prep UI + Accessibility", () =>
     expect(nextToKyc).toBeEnabled();
     expect(await axe(container)).toHaveNoViolations();
     fireEvent.click(nextToKyc);
+    const cleanupMocks = await attachPartnerWizardKycDocs("user-chef-001");
     fireEvent.click(screen.getByRole("button", { name: "Review Application" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Submit Application" }));
@@ -164,6 +120,7 @@ describe("Prompt 15-C Partner Onboarding & Daily Prep UI + Accessibility", () =>
       expect(m.submitApp).toHaveBeenCalledTimes(1);
       expect(onSubmitted).toHaveBeenCalledTimes(1);
     });
+    cleanupMocks();
   }, 15000);
 
   it("renders KycStatusTracker across submitted, changes_requested, and approved states with 0 axe violations", async () => {
