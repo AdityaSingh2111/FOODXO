@@ -48,6 +48,12 @@ describe("Prompt 24-C Sprint 3 Storefront Cover, Filters & Dish Detail Sheet", (
     expect(screen.queryByText(/Homestyle North Indian meals/)).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
 
+    fireEvent.error(screen.getByRole("img", { name: "Tiffin Ghar homestyle kitchen" }));
+    expect(screen.getByTestId("food-image-fallback")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("img", { name: "Tiffin Ghar homestyle kitchen" })
+    ).not.toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: /Kitchen info & FSSAI/i }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("Homestyle North Indian meals.");

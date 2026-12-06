@@ -3,11 +3,10 @@
 "use client";
 
 import { Pencil, Plus, Utensils } from "lucide-react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { DietaryMark, MoneyDisplay } from "@/components/patterns";
+import { DietaryMark, FoodImageWithFallback, MoneyDisplay } from "@/components/patterns";
 import {
   Badge,
   Button,
@@ -23,7 +22,15 @@ import {
 import { resolveDishPhotoUrl } from "@/config/meal-photos";
 import { ChefMenuModal } from "@/features/chef/chef-menu-modal";
 
+import type { CulinaryArtworkVariant } from "@/components/patterns";
 import type { ChefMenuItemView } from "@/features/chef/chef-menu-modal";
+import type { DietaryType } from "@/lib/validation/catalog.schema";
+
+const ARTWORK_BY_DIET = {
+  veg: "dish-veg",
+  egg: "dish-egg",
+  non_veg: "dish-non-veg",
+} as const satisfies Record<DietaryType, CulinaryArtworkVariant>;
 
 export interface ChefMenuManagerProps {
   readonly initialItems: readonly ChefMenuItemView[];
@@ -107,13 +114,12 @@ export function ChefMenuManager({ initialItems }: ChefMenuManagerProps) {
                   </div>
                   <div className="flex items-start gap-3">
                     <div className="border-border-subtle bg-surface-muted relative size-14 shrink-0 overflow-hidden rounded-[var(--radius-md)] border">
-                      <Image
-                        unoptimized
-                        fill
+                      <FoodImageWithFallback
                         src={resolveDishPhotoUrl(item.photoUrl, item.id)}
                         alt={item.name}
                         sizes="56px"
-                        className="object-cover"
+                        fallbackVariant={ARTWORK_BY_DIET[item.dietaryType]}
+                        fallbackClassName="p-1.5"
                       />
                     </div>
                     <div className="min-w-0 flex-1 space-y-1">

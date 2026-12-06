@@ -2,7 +2,7 @@
 // tests/components/food-first-discovery.test.tsx
 // Component interaction and vitest-axe WCAG checks for Prompt 19-B food-first discovery UI.
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
@@ -89,6 +89,12 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
       expect(link).toHaveClass("min-h-[var(--control-hit-size)]");
       expect(link.querySelector(".rounded-full.h-16.w-16")).not.toBeNull();
     }
+    const firstTileImg = container.querySelector("img");
+    expect(firstTileImg).not.toBeNull();
+    if (firstTileImg) {
+      fireEvent.error(firstTileImg);
+    }
+    expect(screen.getByTestId("food-image-fallback")).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
 

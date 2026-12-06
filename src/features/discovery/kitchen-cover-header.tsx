@@ -1,10 +1,9 @@
 // src/features/discovery/kitchen-cover-header.tsx
 // Compact storefront culinary cover photo overlay and single-line summary strip with KitchenInfoSheet trigger.
 import { ArrowLeft, ShieldCheck, Star } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 
-import { VerifiedChefBadge } from "@/components/patterns";
+import { FoodImageWithFallback, VerifiedChefBadge } from "@/components/patterns";
 import { LinkPendingSpinner } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { FavoriteKitchenButton } from "@/features/discovery/favorite-kitchen-button";
@@ -59,16 +58,15 @@ export function KitchenCoverHeader({
   return (
     <div className="space-y-2 sm:space-y-3">
       <div className="relative h-32 overflow-hidden rounded-[var(--card-radius)] bg-stone-950 shadow-[var(--shadow-sm)] sm:h-48">
-        <Image
-          unoptimized
+        <FoodImageWithFallback
           priority
           fetchPriority="high"
-          fill
           decoding="sync"
           src={coverPhotoUrl}
           alt={`${kitchenName} homestyle kitchen`}
           sizes="(max-width: 1024px) 100vw, 1280px"
-          className="object-cover"
+          fallbackVariant="kitchen-banner"
+          fallbackClassName="from-primary-subtle via-surface-muted to-surface bg-gradient-to-br px-6 py-3"
         />
         <div
           aria-hidden="true"

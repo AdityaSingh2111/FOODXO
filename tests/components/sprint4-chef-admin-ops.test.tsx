@@ -103,7 +103,10 @@ describe("Prompt 24-D Sprint 4 Kitchen-First Chef & Scannable Admin Ops", () => 
       "href",
       "/chef/prep"
     );
-    expect(screen.getByRole("img", { name: "Rajma Bowl" })).toBeInTheDocument();
+    const dishImg = screen.getByRole("img", { name: "Rajma Bowl" });
+    expect(dishImg).toBeInTheDocument();
+    fireEvent.error(dishImg);
+    expect(screen.getByTestId("food-image-fallback")).toBeInTheDocument();
 
     expect(resolveDefaultPrepSlot(new Date("2026-12-01T03:30:00.000Z"))).toBe("breakfast"); // 09:00 IST
     expect(resolveDefaultPrepSlot(new Date("2026-12-01T07:30:00.000Z"))).toBe("lunch"); // 13:00 IST

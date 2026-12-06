@@ -1,8 +1,8 @@
 // src/features/discovery/craving-chips-rail.tsx
 // Zomato-style photographic circular craving rail linking directly into filtered /kitchens discovery.
-import Image from "next/image";
 import Link from "next/link";
 
+import { FoodImageWithFallback } from "@/components/patterns";
 import { CURATED_MEAL_PHOTOS } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
 
@@ -74,13 +74,12 @@ export function CravingChipsRail() {
             className="focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] min-w-[72px] shrink-0 snap-start flex-col items-center gap-1.5 rounded-[var(--radius-md)] py-1 text-center transition-transform duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-95 motion-reduce:transform-none motion-reduce:active:scale-100"
           >
             <span className="bg-surface-muted ring-border-subtle/70 relative h-16 w-16 overflow-hidden rounded-full shadow-sm ring-1">
-              <Image
-                unoptimized
-                fill
+              <FoodImageWithFallback
                 src={tile.photo}
                 alt=""
                 sizes="64px"
-                className="object-cover"
+                fallbackVariant="dish-veg"
+                fallbackClassName="p-2"
               />
             </span>
             <span className="text-text-primary text-xs leading-tight font-medium whitespace-nowrap">

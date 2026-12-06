@@ -9,6 +9,9 @@ export type { CutoffCountdownBannerProps } from "./cutoff-countdown-banner";
 export { DietaryMark } from "./dietary-mark";
 export type { DietaryMarkProps, DietaryMarkSize } from "./dietary-mark";
 
+export { FoodImageWithFallback } from "./food-image-with-fallback";
+export type { FoodImageWithFallbackProps } from "./food-image-with-fallback";
+
 export { MoneyDisplay } from "./money-display";
 export type { MoneyDisplayProps, MoneyDisplaySize, MoneyDisplayTone } from "./money-display";
 
