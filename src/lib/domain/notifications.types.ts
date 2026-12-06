@@ -50,6 +50,8 @@ export interface DispatchNotificationInput {
   readonly sendEmail?: boolean | undefined;
   readonly emailTemplateKey?: string | undefined;
   readonly emailPayload?: Readonly<Record<string, unknown>> | undefined;
+  /** Optional explicit `notification_outbox.idempotency_key` overriding `email:<dedupeKey>`. */
+  readonly emailIdempotencyKey?: string | undefined;
   readonly skipOutboxFlush?: boolean | undefined;
 }
 

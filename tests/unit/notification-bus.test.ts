@@ -164,6 +164,30 @@ describe("Notification domain & event bus", () => {
     expect(outboxUpserts[0]?.idempotency_key).toBe("email:order:1:placed");
   });
 
+  it("uses explicit emailIdempotencyKey for outbox deduplication when provided", async () => {
+    const { client, notifUpserts, outboxUpserts } = createBusMockClient();
+    afterThrowsRef.current = true;
+
+    const result = await dispatchNotification(
+      {
+        userId: USER_ID,
+        category: "payment",
+        title: "Payment verified — ORD-1",
+        body: "Confirmed.",
+        actionUrl: "/orders/ord-1",
+        dedupeKey: "payment-verify:cust:pay-1:verified",
+        emailIdempotencyKey: "notify-verify-cust:pay-1",
+        sendEmail: true,
+        emailTemplateKey: "customer_order_payment_verified",
+      },
+      { serviceClient: client }
+    );
+
+    expect(result).toEqual({ inAppWritten: true, emailQueued: true });
+    expect(notifUpserts[0]?.row.dedupe_key).toBe("payment-verify:cust:pay-1:verified");
+    expect(outboxUpserts[0]?.idempotency_key).toBe("notify-verify-cust:pay-1");
+  });
+
   it("respects marketing_opt_in and category/channel preferences cleanly", async () => {
     const blockedMock = createBusMockClient({ prefs: { marketing_opt_in: false } });
     const blocked = await dispatchNotification(

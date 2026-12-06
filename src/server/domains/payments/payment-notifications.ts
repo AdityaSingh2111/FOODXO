@@ -85,6 +85,10 @@ export async function notifyManualUpiVerified(
             : `Your UTR submission for ${order.order_number} could not be verified.`,
         actionUrl: routes.customer.orderDetail(order.id),
         dedupeKey: `payment-verify:cust:${result.payment_id}:${result.payment_status}`,
+        // Align outbox idempotency key with rpc_verify_manual_upi_payment to prevent duplicate emails.
+        emailIdempotencyKey: approved
+          ? `notify-verify-cust:${result.payment_id}`
+          : `notify-reject-cust:${result.payment_id}`,
         metadata: {
           order_id: order.id,
           order_number: order.order_number,

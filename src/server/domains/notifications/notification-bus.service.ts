@@ -54,8 +54,9 @@ function mapNotificationRow(row: NotificationSummaryRow): NotificationItemView {
   };
 }
 
-function normalizeOutboxKey(dedupeKey: string): string {
-  const base = `email:${dedupeKey.trim()}`;
+function normalizeOutboxKey(dedupeKey: string, explicitKey?: string): string {
+  const custom = explicitKey?.trim();
+  const base = custom && custom.length > 0 ? custom : `email:${dedupeKey.trim()}`;
   return base.length >= 8 ? base.slice(0, 160) : base.padEnd(8, "0");
 }
 
@@ -146,7 +147,7 @@ export async function dispatchNotification(
     await enqueueEmailOutboxJob(db, {
       recipientUserId: input.userId,
       templateKey: input.emailTemplateKey,
-      idempotencyKey: normalizeOutboxKey(input.dedupeKey),
+      idempotencyKey: normalizeOutboxKey(input.dedupeKey, input.emailIdempotencyKey),
       payload: {
         ...(input.emailPayload ?? input.metadata ?? {}),
         title: input.title.trim().slice(0, 160),
