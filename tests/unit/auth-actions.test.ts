@@ -462,4 +462,42 @@ describe("auth.actions", () => {
       expect(captchaErr.error.message).toMatch(/security check/i);
     }
   });
+
+  it("maps Supabase HIBP leaked/pwned password rejections to clear user-facing copy", async () => {
+    signUpMock.mockResolvedValueOnce({
+      data: { user: null, session: null },
+      error: {
+        status: 422,
+        code: "weak_password",
+        reasons: ["pwned"],
+        message: "Password is known to be weak and easy to guess, please choose a different one.",
+      },
+    });
+    const signupLeaked = await signUpWithEmailAction({
+      fullName: "Meera Nair",
+      email: "meera@example.com",
+      password: "password1234",
+    });
+    expect(signupLeaked.ok).toBe(false);
+    if (!signupLeaked.ok) {
+      expect(signupLeaked.error.code).toBe("VALIDATION_ERROR");
+      expect(signupLeaked.error.message).toMatch(/data breach|easy to guess/i);
+    }
+
+    getUserMock.mockResolvedValueOnce({ data: { user: { id: "u-1" } }, error: null });
+    updateUserMock.mockResolvedValueOnce({
+      error: {
+        status: 422,
+        code: "weak_password",
+        reasons: ["pwned"],
+        message: "Password is known to be weak and easy to guess.",
+      },
+    });
+    const updateLeaked = await updatePasswordAction({ password: "password1234" });
+    expect(updateLeaked.ok).toBe(false);
+    if (!updateLeaked.ok) {
+      expect(updateLeaked.error.code).toBe("VALIDATION_ERROR");
+      expect(updateLeaked.error.message).toMatch(/data breach|easy to guess/i);
+    }
+  });
 });

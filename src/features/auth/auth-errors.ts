@@ -5,6 +5,7 @@ export {
   isAuthCaptchaError,
   isAuthRateLimitError,
   isEmailNotConfirmedError,
+  isLeakedPasswordError,
   mapAuthCallbackErrorMessage,
   mapAuthErrorMessage,
   readAuthErrorShape,

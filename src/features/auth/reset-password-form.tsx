@@ -24,7 +24,13 @@ import { updatePasswordAction } from "@/server/actions/auth.actions";
 type ResetFieldErrors = Partial<Record<"password" | "confirmPassword", string | undefined>>;
 
 /** Renders the set-new-password card for verified recovery sessions or expired-link guidance. */
-export function ResetPasswordForm({ hasSession }: { readonly hasSession: boolean }) {
+export function ResetPasswordForm({
+  hasSession,
+  userEmail,
+}: {
+  readonly hasSession: boolean;
+  readonly userEmail?: string | null | undefined;
+}) {
   const router = useRouter();
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
@@ -98,6 +104,19 @@ export function ResetPasswordForm({ hasSession }: { readonly hasSession: boolean
         </CardHeader>
 
         <form noValidate onSubmit={handleSubmit}>
+          {userEmail ? (
+            // Read-only hidden username field enables browser & PWA password managers to offer updating the saved credential.
+            <input
+              type="email"
+              name="username"
+              autoComplete="username"
+              value={userEmail}
+              readOnly
+              tabIndex={-1}
+              aria-hidden="true"
+              className="sr-only"
+            />
+          ) : null}
           <CardContent className="space-y-4">
             <AuthFormErrorAlert message={formError} />
 

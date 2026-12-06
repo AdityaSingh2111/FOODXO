@@ -11,6 +11,7 @@ import {
   isAuthCaptchaError,
   isAuthRateLimitError,
   isEmailNotConfirmedError,
+  isLeakedPasswordError,
   mapAuthErrorMessage,
   readAuthErrorShape,
 } from "@/lib/auth/auth-errors";
@@ -473,6 +474,13 @@ export async function updatePasswordAction(
 
     const { error } = await supabase.auth.updateUser({ password: parsed.password });
     if (error) {
+      const shape = readAuthErrorShape(error);
+      if (isLeakedPasswordError(shape)) {
+        throw new AppError(
+          "VALIDATION_ERROR",
+          "This password has appeared in a known data breach or is too easy to guess. Choose a stronger, unique password."
+        );
+      }
       throw new AppError(
         "VALIDATION_ERROR",
         error.message || "Unable to update password. Choose a stronger password."

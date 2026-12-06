@@ -146,10 +146,17 @@ export async function verifyEmailOtpAndCheckAal(
 }
 
 /**
+ * Returns the live verified user (`auth.getUser()`, never claims-only) or `null` when unauthenticated.
+ */
+export async function getVerifiedSessionUser(): Promise<SessionUserSummary | null> {
+  return getVerifiedRequestUser();
+}
+
+/**
  * Verifies an active authenticated user via live `auth.getUser()` (never claims-only).
  */
 export async function hasVerifiedSessionUser(): Promise<boolean> {
-  const user = await getVerifiedRequestUser();
+  const user = await getVerifiedSessionUser();
   return Boolean(user);
 }
 

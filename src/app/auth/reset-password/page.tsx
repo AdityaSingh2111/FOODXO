@@ -4,7 +4,7 @@ import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { ResetPasswordForm } from "@/features/auth/reset-password-form";
 import { buildPageMetadata } from "@/lib/seo/metadata";
-import { hasVerifiedSessionUser } from "@/server/auth/session";
+import { getVerifiedSessionUser } from "@/server/auth/session";
 
 import type { Metadata } from "next";
 
@@ -19,6 +19,8 @@ export const metadata: Metadata = buildPageMetadata({
 
 /** Auth password update route (`noindex, nofollow`). */
 export default async function ResetPasswordPage() {
-  const hasSession = await hasVerifiedSessionUser();
-  return <ResetPasswordForm hasSession={hasSession} />;
+  const verifiedUser = await getVerifiedSessionUser();
+  return (
+    <ResetPasswordForm hasSession={Boolean(verifiedUser)} userEmail={verifiedUser?.email ?? null} />
+  );
 }

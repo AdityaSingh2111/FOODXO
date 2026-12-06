@@ -49,9 +49,11 @@ vi.mock("@/server/actions/auth.actions", () => ({
   signInWithPasswordAction: signInWithPasswordActionMock,
   signUpWithEmailAction: signUpWithEmailActionMock,
   resendVerificationEmailAction: resendVerificationEmailActionMock,
+  updatePasswordAction: vi.fn().mockResolvedValue({ ok: true, data: { updated: true } }),
 }));
 
 import { LoginForm } from "@/features/auth/login-form";
+import { ResetPasswordForm } from "@/features/auth/reset-password-form";
 import { SignupForm } from "@/features/auth/signup-form";
 
 describe("Authentication Login & Signup Forms", () => {
@@ -253,6 +255,19 @@ describe("Authentication Login & Signup Forms", () => {
           nextPath: "/orders/99",
         });
       });
+    });
+  });
+
+  describe("ResetPasswordForm", () => {
+    it("includes hidden username autocomplete field for password managers and passes axe", async () => {
+      const { container } = render(<ResetPasswordForm hasSession userEmail="meera@example.com" />);
+
+      const usernameInput = container.querySelector('input[name="username"]');
+      expect(usernameInput).not.toBeNull();
+      expect(usernameInput).toHaveAttribute("autocomplete", "username");
+      expect(usernameInput).toHaveAttribute("value", "meera@example.com");
+      expect(usernameInput).toHaveAttribute("aria-hidden", "true");
+      expect(await axe(container)).toHaveNoViolations();
     });
   });
 });

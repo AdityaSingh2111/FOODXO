@@ -7,9 +7,10 @@ export interface AuthErrorShape {
   readonly code?: string | undefined;
   readonly message?: string | undefined;
   readonly status?: number | undefined;
+  readonly reasons?: readonly string[] | undefined;
 }
 
-/** Extracts normalized lowercase `code`, `message`, and HTTP `status` from an unknown error. */
+/** Extracts normalized lowercase `code`, `message`, `reasons`, and HTTP `status` from an unknown error. */
 export function readAuthErrorShape(error: unknown): AuthErrorShape {
   if (typeof error !== "object" || error === null) {
     return typeof error === "string" ? { message: error } : {};
@@ -19,7 +20,11 @@ export function readAuthErrorShape(error: unknown): AuthErrorShape {
   const message =
     "message" in error && typeof error.message === "string" ? error.message : undefined;
   const status = "status" in error && typeof error.status === "number" ? error.status : undefined;
-  return { code, message, status };
+  const reasons =
+    "reasons" in error && Array.isArray(error.reasons)
+      ? error.reasons.filter((item): item is string => typeof item === "string")
+      : undefined;
+  return { code, message, status, reasons };
 }
 
 function isOfflineOrNetworkError(message: string): boolean {
@@ -57,6 +62,15 @@ export function isAuthCaptchaError(shape: AuthErrorShape): boolean {
   return (
     code === "captcha_failed" ||
     /captcha.*(fail|invalid|verif|missing|required|timeout)|timeout-or-duplicate/i.test(message)
+  );
+}
+
+/** Returns `true` when Supabase rejected a password due to breach/leaked-password checks. */
+export function isLeakedPasswordError(shape: AuthErrorShape): boolean {
+  const message = shape.message ?? "";
+  return (
+    Boolean(shape.reasons?.some((reason) => reason.toLowerCase() === "pwned")) ||
+    /known to be weak|easy to guess|pwned|data breach|compromised/i.test(message)
   );
 }
 
@@ -108,8 +122,11 @@ export function mapAuthErrorMessage(error: unknown, flow: AuthErrorFlow): string
     ) {
       return "An account with this email already exists. Try signing in instead.";
     }
+    if (isLeakedPasswordError(shape)) {
+      return "This password has appeared in a known data breach or is too easy to guess. Choose a stronger, unique password.";
+    }
     if (code === "weak_password" || /password.*at least|weak password/i.test(message)) {
-      return "Password must be at least 8 characters. Choose a stronger password and try again.";
+      return "Password must be at least 8 characters. Choose a stronger, unique password and try again.";
     }
     if (
       code === "email_address_invalid" ||
