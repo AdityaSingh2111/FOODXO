@@ -21,7 +21,11 @@ vi.mock("@/lib/supabase/browser", () => ({
 }));
 vi.mock("@/server/actions/auth.actions", () => ({
   signOutAction: vi.fn(),
-  verifyAuthAttemptAction: vi.fn().mockResolvedValue({ ok: true, data: { allowed: true } }),
+  signInWithPasswordAction: vi.fn().mockResolvedValue({ ok: true, data: { requiresMfa: false } }),
+  signUpWithEmailAction: vi
+    .fn()
+    .mockResolvedValue({ ok: true, data: { status: "confirmation_required" } }),
+  resendVerificationEmailAction: vi.fn().mockResolvedValue({ ok: true, data: { sent: true } }),
 }));
 vi.mock("@/server/actions/partner.actions", () => ({
   submitChefApplicationAction: vi.fn(),

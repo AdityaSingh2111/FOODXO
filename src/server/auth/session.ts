@@ -15,9 +15,30 @@ import {
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 
 import type { UserRole } from "@/server/auth/authorize";
+import type { EmailOtpType } from "@supabase/supabase-js";
 
 export type PkceExchangeOutcome =
   { readonly ok: true; readonly requiresMfa: boolean } | { readonly ok: false };
+
+async function finalizeVerifiedCallbackSession(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>
+): Promise<PkceExchangeOutcome> {
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    return { ok: false };
+  }
+
+  try {
+    await ensureOAuthProfileAndCustomerRole(userData.user.id, userData.user.user_metadata);
+  } catch {
+    return { ok: false };
+  }
+
+  const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const requiresMfa = aalData?.nextLevel === "aal2" && aalData.currentLevel !== "aal2";
+
+  return { ok: true, requiresMfa };
+}
 
 export type ServerMfaStatus =
   | { readonly authenticated: false }
@@ -100,21 +121,36 @@ export async function exchangePkceCodeAndCheckAal(code: string): Promise<PkceExc
     return { ok: false };
   }
 
-  const { data: userData, error: userError } = await supabase.auth.getUser();
-  if (userError || !userData.user) {
+  return finalizeVerifiedCallbackSession(supabase);
+}
+
+/**
+ * Verifies a cross-device / in-app-browser email `token_hash` + `type` OTP link via
+ * `supabase.auth.verifyOtp()`, provisions customer profile/role, and evaluates AAL2 MFA step-up.
+ */
+export async function verifyEmailOtpAndCheckAal(
+  tokenHash: string,
+  type: EmailOtpType
+): Promise<PkceExchangeOutcome> {
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.auth.verifyOtp({
+    token_hash: tokenHash,
+    type,
+  });
+
+  if (error) {
     return { ok: false };
   }
 
-  try {
-    await ensureOAuthProfileAndCustomerRole(userData.user.id, userData.user.user_metadata);
-  } catch {
-    return { ok: false };
-  }
+  return finalizeVerifiedCallbackSession(supabase);
+}
 
-  const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  const requiresMfa = aalData?.nextLevel === "aal2" && aalData.currentLevel !== "aal2";
-
-  return { ok: true, requiresMfa };
+/**
+ * Verifies an active authenticated user via live `auth.getUser()` (never claims-only).
+ */
+export async function hasVerifiedSessionUser(): Promise<boolean> {
+  const user = await getVerifiedRequestUser();
+  return Boolean(user);
 }
 
 /**

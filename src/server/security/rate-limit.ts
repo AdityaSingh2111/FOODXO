@@ -26,6 +26,7 @@ interface MemoryBucket {
 const MAX_MEMORY_BUCKETS = 2000;
 const UPSTASH_TIMEOUT_MS = 1500;
 const memoryStore = new Map<string, MemoryBucket>();
+let warnedProductionMemoryFallback = false;
 
 /** Clears the local in-memory rate-limit store (strictly for deterministic unit tests). */
 export function resetInMemoryRateLimitStore(): void {
@@ -178,6 +179,11 @@ export async function checkRateLimit(input: RateLimitInput): Promise<RateLimitRe
 
   if (upstashUrl && upstashToken) {
     return checkUpstashRateLimit(upstashUrl, upstashToken, normalized, Math.floor(nowMs / 1000));
+  }
+
+  if (process.env.VERCEL_ENV === "production" && !warnedProductionMemoryFallback) {
+    warnedProductionMemoryFallback = true;
+    logRateLimitWarning("rate_limit_upstash_unconfigured_in_production");
   }
 
   return checkInMemoryRateLimit(normalized, nowMs);

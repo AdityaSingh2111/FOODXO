@@ -10,18 +10,16 @@ const {
   pushMock,
   refreshMock,
   backMock,
-  signInWithPasswordMock,
-  signUpMock,
-  getAalMock,
-  verifyAuthAttemptActionMock,
+  signInWithPasswordActionMock,
+  signUpWithEmailActionMock,
+  resendVerificationEmailActionMock,
 } = vi.hoisted(() => ({
   pushMock: vi.fn(),
   refreshMock: vi.fn(),
   backMock: vi.fn(),
-  signInWithPasswordMock: vi.fn(),
-  signUpMock: vi.fn(),
-  getAalMock: vi.fn(),
-  verifyAuthAttemptActionMock: vi.fn(),
+  signInWithPasswordActionMock: vi.fn(),
+  signUpWithEmailActionMock: vi.fn(),
+  resendVerificationEmailActionMock: vi.fn(),
 }));
 
 vi.mock("next/link", () => ({
@@ -43,18 +41,14 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/lib/supabase/browser", () => ({
-  createBrowserSupabaseClient: () => ({
-    auth: {
-      signInWithPassword: signInWithPasswordMock,
-      signUp: signUpMock,
-      mfa: { getAuthenticatorAssuranceLevel: getAalMock },
-    },
-  }),
+  createBrowserSupabaseClient: () => ({ auth: {} }),
 }));
 
 vi.mock("@/server/actions/auth.actions", () => ({
   signOutAction: vi.fn(),
-  verifyAuthAttemptAction: verifyAuthAttemptActionMock,
+  signInWithPasswordAction: signInWithPasswordActionMock,
+  signUpWithEmailAction: signUpWithEmailActionMock,
+  resendVerificationEmailAction: resendVerificationEmailActionMock,
 }));
 
 import { LoginForm } from "@/features/auth/login-form";
@@ -63,7 +57,7 @@ import { SignupForm } from "@/features/auth/signup-form";
 describe("Authentication Login & Signup Forms", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    verifyAuthAttemptActionMock.mockResolvedValue({ ok: true, data: { allowed: true } });
+    resendVerificationEmailActionMock.mockResolvedValue({ ok: true, data: { sent: true } });
     Object.defineProperty(window.navigator, "onLine", {
       configurable: true,
       value: true,
@@ -85,12 +79,12 @@ describe("Authentication Login & Signup Forms", () => {
       expect(await screen.findByText("Enter a valid email address.")).toBeInTheDocument();
       expect(screen.getByText("Password is required.")).toBeInTheDocument();
       expect(screen.getByLabelText("Email address")).toHaveFocus();
-      expect(signInWithPasswordMock).not.toHaveBeenCalled();
+      expect(signInWithPasswordActionMock).not.toHaveBeenCalled();
       expect(await axe(container)).toHaveNoViolations();
     });
 
-    it("maps raw Supabase credential, unconfirmed, and callback errors to friendly messages", async () => {
-      render(<LoginForm callbackError="auth_callback_failed" />);
+    it("surfaces server credential, unconfirmed resend recovery, and callback errors cleanly", async () => {
+      render(<LoginForm callbackError="auth_callback_failed" nextPath="/checkout" />);
 
       expect(
         screen.getByText(
@@ -107,18 +101,26 @@ describe("Authentication Login & Signup Forms", () => {
         target: { value: "wrong-password" },
       });
 
-      signInWithPasswordMock.mockResolvedValueOnce({
-        data: { user: null },
-        error: { code: "invalid_credentials", message: "Invalid login credentials" },
+      signInWithPasswordActionMock.mockResolvedValueOnce({
+        ok: false,
+        error: {
+          code: "UNAUTHORIZED",
+          message: "Incorrect email or password. Check your details and try again.",
+        },
       });
       fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
       expect(
         await screen.findByText("Incorrect email or password. Check your details and try again.")
       ).toBeInTheDocument();
 
-      signInWithPasswordMock.mockResolvedValueOnce({
-        data: { user: null },
-        error: { code: "email_not_confirmed", message: "Email not confirmed" },
+      signInWithPasswordActionMock.mockResolvedValueOnce({
+        ok: false,
+        error: {
+          code: "FORBIDDEN",
+          message:
+            "Verify your email before signing in. Check your inbox for the confirmation link.",
+          details: { reason: "email_not_confirmed" },
+        },
       });
       fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
       expect(
@@ -126,14 +128,21 @@ describe("Authentication Login & Signup Forms", () => {
           "Verify your email before signing in. Check your inbox for the confirmation link."
         )
       ).toBeInTheDocument();
+
+      const resendBtn = screen.getByRole("button", { name: "Resend verification email" });
+      fireEvent.click(resendBtn);
+      await waitFor(() => {
+        expect(resendVerificationEmailActionMock).toHaveBeenCalledWith({
+          email: "diner@example.com",
+          nextPath: "/checkout",
+        });
+      });
     });
 
-    it("routes AAL1 accounts with AAL2 requirement to /auth/mfa and honors preferBackFallback", async () => {
-      signInWithPasswordMock.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
-      getAalMock.mockResolvedValue({
-        data: { currentLevel: "aal1", nextLevel: "aal2", currentAuthenticationMethods: [] },
-        error: null,
-      });
+    it("routes AAL1 accounts with AAL2 requirement to /auth/mfa, refreshes on normal login, and honors preferBackFallback", async () => {
+      signInWithPasswordActionMock
+        .mockResolvedValueOnce({ ok: true, data: { requiresMfa: true } })
+        .mockResolvedValueOnce({ ok: true, data: { requiresMfa: false } });
 
       const { unmount } = render(<LoginForm nextPath="/admin/payments" />);
       fireEvent.change(screen.getByLabelText("Email address"), {
@@ -145,14 +154,30 @@ describe("Authentication Login & Signup Forms", () => {
       fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
       await waitFor(() => {
-        expect(verifyAuthAttemptActionMock).toHaveBeenCalledWith({
-          flow: "login",
+        expect(signInWithPasswordActionMock).toHaveBeenCalledWith({
           email: "admin@example.com",
+          password: "super-secret-pass",
         });
         expect(pushMock).toHaveBeenCalledWith("/auth/mfa?next=%2Fadmin%2Fpayments");
       });
       expect(refreshMock).toHaveBeenCalled();
       unmount();
+
+      vi.clearAllMocks();
+      const normalLogin = render(<LoginForm nextPath="/orders" />);
+      fireEvent.change(screen.getByLabelText("Email address"), {
+        target: { value: "diner@example.com" },
+      });
+      fireEvent.change(screen.getByLabelText("Password"), {
+        target: { value: "super-secret-pass" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+      await waitFor(() => {
+        expect(pushMock).toHaveBeenCalledWith("/orders");
+        expect(refreshMock).toHaveBeenCalled();
+      });
+      normalLogin.unmount();
 
       Object.defineProperty(window.history, "length", { configurable: true, value: 3 });
       Object.defineProperty(document, "referrer", {
@@ -166,15 +191,18 @@ describe("Authentication Login & Signup Forms", () => {
   });
 
   describe("SignupForm", () => {
-    it("validates fields, runs pre-flight guard, maps duplicate signup errors, and passes PKCE emailRedirectTo", async () => {
-      signUpMock
+    it("validates fields, runs atomic signup action with nextPath, maps errors, and supports resend with nextPath", async () => {
+      signUpWithEmailActionMock
         .mockResolvedValueOnce({
-          data: { user: null, session: null },
-          error: { code: "user_already_exists", message: "User already registered" },
+          ok: false,
+          error: {
+            code: "CONFLICT",
+            message: "An account with this email already exists. Try signing in instead.",
+          },
         })
         .mockResolvedValueOnce({
-          data: { user: { id: "u2" }, session: null },
-          error: null,
+          ok: true,
+          data: { status: "confirmation_required" },
         });
 
       const { container } = render(<SignupForm nextPath="/orders/99" />);
@@ -209,17 +237,22 @@ describe("Authentication Login & Signup Forms", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Create account" }));
       await waitFor(() => {
-        expect(signUpMock).toHaveBeenLastCalledWith({
+        expect(signUpWithEmailActionMock).toHaveBeenLastCalledWith({
+          fullName: "Meera Nair",
           email: "meera@example.com",
           password: "strong-password-1",
-          options: {
-            data: { full_name: "Meera Nair" },
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=%2Forders%2F99`,
-          },
+          nextPath: "/orders/99",
         });
       });
 
       expect(await screen.findByText("Check your email")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
+      await waitFor(() => {
+        expect(resendVerificationEmailActionMock).toHaveBeenCalledWith({
+          email: "meera@example.com",
+          nextPath: "/orders/99",
+        });
+      });
     });
   });
 });

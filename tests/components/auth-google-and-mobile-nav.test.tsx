@@ -50,7 +50,8 @@ vi.mock("@/lib/supabase/browser", () => ({
 }));
 vi.mock("@/server/actions/auth.actions", () => ({
   signOutAction: signOutMock,
-  verifyAuthAttemptAction: verifyAuthMock,
+  signInWithPasswordAction: verifyAuthMock,
+  resendVerificationEmailAction: vi.fn(),
 }));
 
 import { GoogleOAuthButton } from "@/features/auth/google-oauth-button";

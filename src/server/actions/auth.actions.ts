@@ -1,16 +1,29 @@
 // src/server/actions/auth.actions.ts
-// Server Actions for auth rate/Turnstile pre-flight, password reset, verification resend, and sign-out.
+// Server Actions for atomic password sign-in, email signup, password reset, verification resend, and sign-out.
 "use server";
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { getCanonicalSiteUrl } from "@/config/brand";
 import { routes } from "@/config/routes";
+import { newPasswordSchema, signupFormSchema } from "@/features/auth/auth-schemas";
+import {
+  isAuthRateLimitError,
+  isEmailNotConfirmedError,
+  mapAuthErrorMessage,
+  readAuthErrorShape,
+} from "@/lib/auth/auth-errors";
+import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 import { AppError } from "@/lib/errors/app-error";
 import { runServerAction } from "@/server/actions/action-result";
+import {
+  enforceAuthRateLimits,
+  handleAuthEmailProviderError,
+  logAuthEmailFailure,
+  recordPasswordUpdatedSideEffects,
+  resolveSafeCallbackOrigin,
+} from "@/server/auth/auth-action-helpers";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
-import { enforceActionRateLimit } from "@/server/security/rate-limit";
 import {
   extractClientIpFromHeaders,
   hashRateLimitIdentifier,
@@ -26,6 +39,20 @@ const authGuardInputSchema = z.object({
   turnstileToken: z.string().optional(),
 });
 
+const signInInputSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address."),
+  password: z
+    .string()
+    .min(1, "Password is required.")
+    .max(128, "Password cannot exceed 128 characters."),
+  turnstileToken: z.string().optional(),
+});
+
+const signUpInputSchema = signupFormSchema.extend({
+  nextPath: z.string().optional(),
+  turnstileToken: z.string().optional(),
+});
+
 const resetRequestInputSchema = z.object({
   email: z.string().trim().email("Enter a valid email address."),
   turnstileToken: z.string().optional(),
@@ -33,45 +60,18 @@ const resetRequestInputSchema = z.object({
 
 const resendVerificationInputSchema = z.object({
   email: z.string().trim().email("Enter a valid email address."),
+  nextPath: z.string().optional(),
 });
 
 const updatePasswordInputSchema = z.object({
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters.")
-    .max(128, "Password cannot exceed 128 characters."),
+  password: newPasswordSchema,
 });
 
 const AUTH_LIMIT = 10;
-const AUTH_WINDOW_SECONDS = 900;
-
-function resolveSafeCallbackOrigin(
-  reqHeaders: { readonly get: (name: string) => string | null } | null
-): string {
-  const canonical = getCanonicalSiteUrl();
-  const hostHeader = (reqHeaders?.get("x-forwarded-host") ?? reqHeaders?.get("host") ?? "")
-    .split(",")[0]
-    ?.trim()
-    .toLowerCase();
-
-  if (hostHeader) {
-    const isLocal =
-      hostHeader.startsWith("localhost:") ||
-      hostHeader === "localhost" ||
-      hostHeader.startsWith("127.0.0.1:") ||
-      hostHeader === "127.0.0.1";
-    const canonicalHost = new URL(canonical).host.toLowerCase();
-    if (isLocal || hostHeader === canonicalHost) {
-      const proto = isLocal ? "http" : "https";
-      return `${proto}://${hostHeader}`;
-    }
-  }
-  return canonical;
-}
 
 /**
- * Enforces sliding-window Upstash IP/account rate limiting (10 req / 15 min) and server-side
- * Cloudflare Turnstile `siteverify` validation before auth mutations proceed.
+ * Enforces sliding-window Upstash IP/account rate limiting and server-side Cloudflare Turnstile
+ * `siteverify` validation before auth mutations proceed.
  */
 export async function verifyAuthAttemptAction(
   input: unknown
@@ -82,18 +82,17 @@ export async function verifyAuthAttemptAction(
     const clientIp = extractClientIpFromHeaders(reqHeaders);
     const emailHash = hashRateLimitIdentifier(parsed.email);
 
-    await enforceActionRateLimit(
-      { key: `auth:ip:${clientIp}`, limit: AUTH_LIMIT, windowSeconds: AUTH_WINDOW_SECONDS },
-      "Too many sign-in or signup attempts from this network. Please wait 15 minutes and try again."
-    );
-    await enforceActionRateLimit(
-      {
-        key: `auth:${parsed.flow}:${emailHash}`,
-        limit: AUTH_LIMIT,
-        windowSeconds: AUTH_WINDOW_SECONDS,
-      },
-      "Too many attempts for this account. Please wait 15 minutes and try again."
-    );
+    await enforceAuthRateLimits({
+      ipKeyPrefix: "auth:ip",
+      emailKeyPrefix: `auth:${parsed.flow}`,
+      clientIp,
+      emailHash,
+      ipLimit: AUTH_LIMIT,
+      emailLimit: AUTH_LIMIT,
+      ipMessage:
+        "Too many sign-in or signup attempts from this network. Please wait 15 minutes and try again.",
+      emailMessage: "Too many attempts for this account. Please wait 15 minutes and try again.",
+    });
 
     await verifyTurnstileToken({
       token: parsed.turnstileToken,
@@ -106,8 +105,169 @@ export async function verifyAuthAttemptAction(
 }
 
 /**
- * Sends a password recovery email via Supabase Auth with Turnstile verification,
- * Upstash rate limiting, and non-enumerating success semantics.
+ * Authenticates email/password credentials server-side with atomic rate limits, Turnstile check,
+ * live `profiles.is_active` enforcement, and AAL2 MFA step-up detection.
+ */
+export async function signInWithPasswordAction(
+  input: unknown
+): Promise<AppResult<{ readonly requiresMfa: boolean }>> {
+  return runServerAction(async () => {
+    const parsed = signInInputSchema.parse(input);
+    const reqHeaders = await readRequestHeadersSafe();
+    const clientIp = extractClientIpFromHeaders(reqHeaders);
+    const emailHash = hashRateLimitIdentifier(parsed.email);
+
+    await enforceAuthRateLimits({
+      ipKeyPrefix: "auth:ip",
+      emailKeyPrefix: "auth:login",
+      clientIp,
+      emailHash,
+      ipLimit: AUTH_LIMIT,
+      emailLimit: AUTH_LIMIT,
+      ipMessage:
+        "Too many sign-in attempts from this network. Please wait 15 minutes and try again.",
+      emailMessage: "Too many attempts for this account. Please wait 15 minutes and try again.",
+    });
+
+    await verifyTurnstileToken({
+      token: parsed.turnstileToken,
+      remoteIp: clientIp,
+      expectedAction: "login",
+    });
+
+    const supabase = await createServerSupabaseClient();
+    const { data, error: signInError } = await supabase.auth.signInWithPassword({
+      email: parsed.email,
+      password: parsed.password,
+    });
+
+    if (signInError) {
+      const friendlyMessage = mapAuthErrorMessage(signInError, "login");
+      if (isEmailNotConfirmedError(signInError)) {
+        throw new AppError("FORBIDDEN", friendlyMessage, { reason: "email_not_confirmed" });
+      }
+      if (isAuthRateLimitError(readAuthErrorShape(signInError))) {
+        throw new AppError("RATE_LIMITED", friendlyMessage);
+      }
+      throw new AppError("UNAUTHORIZED", friendlyMessage);
+    }
+
+    if (data.user && typeof supabase.from === "function") {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("is_active")
+        .eq("id", data.user.id)
+        .maybeSingle();
+
+      if (profile && profile.is_active === false) {
+        await supabase.auth.signOut().catch(() => undefined);
+        throw new AppError(
+          "FORBIDDEN",
+          "This account is currently restricted. Contact support for help."
+        );
+      }
+    }
+
+    const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    const requiresMfa = aalData?.nextLevel === "aal2" && aalData.currentLevel !== "aal2";
+
+    return { requiresMfa };
+  });
+}
+
+/**
+ * Registers a new email/password account server-side with atomic Turnstile & rate limits,
+ * sanitized PKCE callback URL, and structured provider error diagnostics.
+ */
+export async function signUpWithEmailAction(
+  input: unknown
+): Promise<AppResult<{ readonly status: "signed_in" | "confirmation_required" }>> {
+  return runServerAction(async () => {
+    const parsed = signUpInputSchema.parse(input);
+    const reqHeaders = await readRequestHeadersSafe();
+    const clientIp = extractClientIpFromHeaders(reqHeaders);
+    const emailHash = hashRateLimitIdentifier(parsed.email);
+
+    await enforceAuthRateLimits({
+      ipKeyPrefix: "auth:ip",
+      emailKeyPrefix: "auth:signup",
+      clientIp,
+      emailHash,
+      ipLimit: AUTH_LIMIT,
+      emailLimit: AUTH_LIMIT,
+      ipMessage:
+        "Too many signup attempts from this network. Please wait 15 minutes and try again.",
+      emailMessage: "Too many attempts for this account. Please wait 15 minutes and try again.",
+    });
+
+    await verifyTurnstileToken({
+      token: parsed.turnstileToken,
+      remoteIp: clientIp,
+      expectedAction: "signup",
+    });
+
+    const origin = resolveSafeCallbackOrigin(reqHeaders);
+    const safeNext = sanitizeRedirectPath(parsed.nextPath, routes.public.home);
+    const emailRedirectTo = `${origin}${routes.auth.callback}?next=${encodeURIComponent(safeNext)}`;
+    const supabase = await createServerSupabaseClient();
+
+    let signUpResult: Awaited<ReturnType<typeof supabase.auth.signUp>>;
+    try {
+      signUpResult = await supabase.auth.signUp({
+        email: parsed.email,
+        password: parsed.password,
+        options: { data: { full_name: parsed.fullName }, emailRedirectTo },
+      });
+    } catch (caught: unknown) {
+      logAuthEmailFailure({
+        action: "signup",
+        emailHash,
+        message: caught instanceof Error ? caught.message : "Unknown signup transport failure",
+      });
+      throw new AppError(
+        "INTERNAL_ERROR",
+        "Unable to create your account right now. Please try again."
+      );
+    }
+
+    const { data, error: signUpError } = signUpResult;
+    if (signUpError) {
+      const shape = readAuthErrorShape(signUpError);
+      if (
+        (shape.status !== undefined && shape.status >= 500) ||
+        shape.code === "unexpected_failure"
+      ) {
+        logAuthEmailFailure({
+          action: "signup",
+          emailHash,
+          status: shape.status,
+          code: shape.code,
+          message: shape.message ?? "Signup email delivery failure",
+        });
+      }
+
+      const friendlyMessage = mapAuthErrorMessage(signUpError, "signup");
+      if (isAuthRateLimitError(shape)) {
+        throw new AppError("RATE_LIMITED", friendlyMessage);
+      }
+      if (shape.code === "user_already_exists" || shape.code === "email_exists") {
+        throw new AppError("CONFLICT", friendlyMessage);
+      }
+      if (shape.code === "weak_password" || shape.code === "email_address_invalid") {
+        throw new AppError("VALIDATION_ERROR", friendlyMessage);
+      }
+      throw new AppError("INTERNAL_ERROR", friendlyMessage);
+    }
+
+    return {
+      status: data.session ? "signed_in" : "confirmation_required",
+    } as const;
+  });
+}
+
+/**
+ * Sends a password recovery email via Supabase Auth with Turnstile verification, Upstash rate
+ * limiting, structured delivery diagnostics, and non-enumerating unknown-account semantics.
  */
 export async function requestPasswordResetAction(
   input: unknown
@@ -118,14 +278,17 @@ export async function requestPasswordResetAction(
     const clientIp = extractClientIpFromHeaders(reqHeaders);
     const emailHash = hashRateLimitIdentifier(parsed.email);
 
-    await enforceActionRateLimit(
-      { key: `auth:ip:${clientIp}`, limit: AUTH_LIMIT, windowSeconds: AUTH_WINDOW_SECONDS },
-      "Too many password reset attempts from this network. Please wait 15 minutes."
-    );
-    await enforceActionRateLimit(
-      { key: `auth:password_reset:${emailHash}`, limit: 5, windowSeconds: AUTH_WINDOW_SECONDS },
-      "Too many reset requests for this email. Please wait 15 minutes and check your inbox."
-    );
+    await enforceAuthRateLimits({
+      ipKeyPrefix: "auth:ip",
+      emailKeyPrefix: "auth:password_reset",
+      clientIp,
+      emailHash,
+      ipLimit: AUTH_LIMIT,
+      emailLimit: 5,
+      ipMessage: "Too many password reset attempts from this network. Please wait 15 minutes.",
+      emailMessage:
+        "Too many reset requests for this email. Please wait 15 minutes and check your inbox.",
+    });
 
     await verifyTurnstileToken({
       token: parsed.turnstileToken,
@@ -136,13 +299,34 @@ export async function requestPasswordResetAction(
     const origin = resolveSafeCallbackOrigin(reqHeaders);
     const redirectTo = `${origin}${routes.auth.callback}?next=${encodeURIComponent(routes.auth.resetPassword)}`;
     const supabase = await createServerSupabaseClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(parsed.email, { redirectTo });
 
-    if (error && (error.status === 429 || error.code === "over_email_send_rate_limit")) {
+    let resetError: unknown = null;
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(parsed.email, { redirectTo });
+      resetError = error;
+    } catch (caught: unknown) {
+      logAuthEmailFailure({
+        action: "password_reset",
+        emailHash,
+        message: caught instanceof Error ? caught.message : "Unknown reset transport failure",
+      });
       throw new AppError(
-        "RATE_LIMITED",
-        "Please wait a moment before requesting another password reset email."
+        "INTERNAL_ERROR",
+        "Unable to reach the password reset email service right now. Please try again shortly."
       );
+    }
+
+    if (resetError) {
+      handleAuthEmailProviderError({
+        action: "password_reset",
+        emailHash,
+        error: resetError,
+        rateLimitMessage: "Please wait a moment before requesting another password reset email.",
+        unavailableMessage:
+          "Password reset via email is currently unavailable. Please contact support or try again later.",
+        deliveryErrorMessage:
+          "Unable to send password reset email right now due to a delivery error. Please try again shortly.",
+      });
     }
 
     return { sent: true } as const;
@@ -150,7 +334,8 @@ export async function requestPasswordResetAction(
 }
 
 /**
- * Re-sends a signup confirmation email with Upstash rate limiting.
+ * Re-sends a signup confirmation email with Upstash rate limiting, preserving safe `nextPath`
+ * redirects and surfacing real Supabase SMTP/provider delivery failures.
  */
 export async function resendVerificationEmailAction(
   input: unknown
@@ -161,33 +346,58 @@ export async function resendVerificationEmailAction(
     const clientIp = extractClientIpFromHeaders(reqHeaders);
     const emailHash = hashRateLimitIdentifier(parsed.email);
 
-    await enforceActionRateLimit(
-      { key: `auth:resend_verify:ip:${clientIp}`, limit: 5, windowSeconds: AUTH_WINDOW_SECONDS },
-      "Too many verification requests from this network. Please wait 15 minutes."
-    );
-    await enforceActionRateLimit(
-      {
-        key: `auth:resend_verify:email:${emailHash}`,
-        limit: 3,
-        windowSeconds: AUTH_WINDOW_SECONDS,
-      },
-      "Verification email was recently sent. Please check your inbox or wait 15 minutes."
-    );
-
-    const origin = resolveSafeCallbackOrigin(reqHeaders);
-    const emailRedirectTo = `${origin}${routes.auth.callback}`;
-    const supabase = await createServerSupabaseClient();
-    const { error } = await supabase.auth.resend({
-      type: "signup",
-      email: parsed.email,
-      options: { emailRedirectTo },
+    await enforceAuthRateLimits({
+      ipKeyPrefix: "auth:resend_verify:ip",
+      emailKeyPrefix: "auth:resend_verify:email",
+      clientIp,
+      emailHash,
+      ipLimit: 5,
+      emailLimit: 3,
+      ipMessage: "Too many verification requests from this network. Please wait 15 minutes.",
+      emailMessage:
+        "Verification email was recently sent. Please check your inbox or wait 15 minutes.",
     });
 
-    if (error && (error.status === 429 || error.code === "over_email_send_rate_limit")) {
+    const origin = resolveSafeCallbackOrigin(reqHeaders);
+    const safeNext = sanitizeRedirectPath(parsed.nextPath, routes.public.home);
+    const emailRedirectTo =
+      safeNext !== routes.public.home
+        ? `${origin}${routes.auth.callback}?next=${encodeURIComponent(safeNext)}`
+        : `${origin}${routes.auth.callback}`;
+
+    const supabase = await createServerSupabaseClient();
+
+    let resendError: unknown = null;
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: parsed.email,
+        options: { emailRedirectTo },
+      });
+      resendError = error;
+    } catch (caught: unknown) {
+      logAuthEmailFailure({
+        action: "resend_verification",
+        emailHash,
+        message: caught instanceof Error ? caught.message : "Unknown transport failure",
+      });
       throw new AppError(
-        "RATE_LIMITED",
-        "Please wait a moment before requesting another verification email."
+        "INTERNAL_ERROR",
+        "Unable to reach the email verification service right now. Please try again shortly."
       );
+    }
+
+    if (resendError) {
+      handleAuthEmailProviderError({
+        action: "resend_verification",
+        emailHash,
+        error: resendError,
+        rateLimitMessage: "Please wait a moment before requesting another verification email.",
+        unavailableMessage:
+          "Email verification is currently unavailable. Please contact support or try again later.",
+        deliveryErrorMessage:
+          "Unable to send verification email right now due to a delivery error. Please try again shortly.",
+      });
     }
 
     return { sent: true } as const;
@@ -195,13 +405,16 @@ export async function resendVerificationEmailAction(
 }
 
 /**
- * Updates the password for an authenticated recovery session (`/auth/reset-password`).
+ * Updates the password for an authenticated recovery session (`/auth/reset-password`), enforcing
+ * AAL2 when a verified TOTP factor exists, revoking other sessions, and sending a security alert.
  */
 export async function updatePasswordAction(
   input: unknown
 ): Promise<AppResult<{ readonly updated: true }>> {
   return runServerAction(async () => {
     const parsed = updatePasswordInputSchema.parse(input);
+    const reqHeaders = await readRequestHeadersSafe();
+    const clientIp = extractClientIpFromHeaders(reqHeaders);
     const supabase = await createServerSupabaseClient();
     const {
       data: { user },
@@ -215,6 +428,23 @@ export async function updatePasswordAction(
       );
     }
 
+    if (typeof supabase.auth.mfa?.listFactors === "function") {
+      const [{ data: factorsData }, { data: aalData }] = await Promise.all([
+        supabase.auth.mfa.listFactors(),
+        supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+      ]);
+      const hasVerifiedTotp = Boolean(
+        factorsData?.totp?.some((f) => f.status === "verified") ||
+        factorsData?.all?.some((f) => f.factor_type === "totp" && f.status === "verified")
+      );
+      if (hasVerifiedTotp && aalData?.currentLevel !== "aal2") {
+        throw new AppError(
+          "MFA_REQUIRED",
+          "Complete two-factor verification before updating your password."
+        );
+      }
+    }
+
     const { error } = await supabase.auth.updateUser({ password: parsed.password });
     if (error) {
       throw new AppError(
@@ -222,6 +452,13 @@ export async function updatePasswordAction(
         error.message || "Unable to update password. Choose a stronger password."
       );
     }
+
+    await supabase.auth.signOut({ scope: "others" }).catch(() => undefined);
+    await recordPasswordUpdatedSideEffects({
+      userId: user.id,
+      email: user.email,
+      clientIp,
+    });
 
     return { updated: true } as const;
   });

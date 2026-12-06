@@ -37,9 +37,11 @@ export function SignupFieldError({ id, message }: { id: string; message?: string
 export function SignupConfirmationView({
   confirmationEmail,
   loginHref,
+  nextPath,
 }: {
   readonly confirmationEmail: string;
   readonly loginHref: string;
+  readonly nextPath?: string | undefined;
 }) {
   const [isResending, setIsResending] = useState(false);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
@@ -56,7 +58,10 @@ export function SignupConfirmationView({
     setResendError(null);
     setIsResending(true);
     try {
-      const res = await resendVerificationEmailAction({ email: confirmationEmail });
+      const res = await resendVerificationEmailAction({
+        email: confirmationEmail,
+        ...(nextPath ? { nextPath } : {}),
+      });
       if (!res.ok) {
         setResendError(res.error.message);
         return;
@@ -83,8 +88,8 @@ export function SignupConfirmationView({
         <CardContent className="text-text-secondary space-y-4 text-sm">
           <AuthFormErrorAlert message={resendError} />
           <p>
-            Open the verification link in your inbox (or spam folder) to activate your account and
-            sign in automatically.
+            Open the verification link in your inbox (or spam folder) to activate your account. If
+            an account already exists for this email, sign in or reset your password instead.
           </p>
           <div className="space-y-2.5">
             <Button

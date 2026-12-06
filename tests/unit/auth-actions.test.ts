@@ -8,10 +8,16 @@ vi.mock("server-only", () => ({}));
 const {
   redirectMock,
   signOutMock,
+  signInWithPasswordMock,
+  signUpMock,
   resetPasswordForEmailMock,
   resendMock,
   getUserMock,
   updateUserMock,
+  listFactorsMock,
+  getAalMock,
+  profileMaybeSingleMock,
+  extractIpMock,
   createServerSupabaseClientMock,
   enforceRateLimitMock,
   verifyTurnstileMock,
@@ -20,10 +26,16 @@ const {
     throw new Error(`NEXT_REDIRECT:${url}`);
   }),
   signOutMock: vi.fn(),
+  signInWithPasswordMock: vi.fn(),
+  signUpMock: vi.fn(),
   resetPasswordForEmailMock: vi.fn(),
   resendMock: vi.fn(),
   getUserMock: vi.fn(),
   updateUserMock: vi.fn(),
+  listFactorsMock: vi.fn(),
+  getAalMock: vi.fn(),
+  profileMaybeSingleMock: vi.fn(),
+  extractIpMock: vi.fn(() => "127.0.0.1"),
   createServerSupabaseClientMock: vi.fn(),
   enforceRateLimitMock: vi.fn(),
   verifyTurnstileMock: vi.fn(),
@@ -47,30 +59,53 @@ vi.mock("@/server/security/turnstile", () => ({
 
 vi.mock("@/server/security/request-meta", () => ({
   readRequestHeadersSafe: vi.fn(async () => new Headers({ host: "localhost:3000" })),
-  extractClientIpFromHeaders: vi.fn(() => "127.0.0.1"),
+  extractClientIpFromHeaders: extractIpMock,
   hashRateLimitIdentifier: vi.fn((v: string) => `hash:${v}`),
 }));
 
 import {
   requestPasswordResetAction,
   resendVerificationEmailAction,
+  signInWithPasswordAction,
   signOutAction,
+  signUpWithEmailAction,
   updatePasswordAction,
 } from "@/server/actions/auth.actions";
 
 describe("auth.actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    extractIpMock.mockReturnValue("127.0.0.1");
     enforceRateLimitMock.mockResolvedValue(undefined);
     verifyTurnstileMock.mockResolvedValue(undefined);
+    listFactorsMock.mockResolvedValue({ data: { totp: [], all: [] }, error: null });
+    getAalMock.mockResolvedValue({
+      data: { currentLevel: "aal1", nextLevel: "aal1" },
+      error: null,
+    });
+    profileMaybeSingleMock.mockResolvedValue({ data: { is_active: true }, error: null });
+    signOutMock.mockResolvedValue({ error: null });
     createServerSupabaseClientMock.mockResolvedValue({
       auth: {
         signOut: signOutMock,
+        signInWithPassword: signInWithPasswordMock,
+        signUp: signUpMock,
         resetPasswordForEmail: resetPasswordForEmailMock,
         resend: resendMock,
         getUser: getUserMock,
         updateUser: updateUserMock,
+        mfa: {
+          listFactors: listFactorsMock,
+          getAuthenticatorAssuranceLevel: getAalMock,
+        },
       },
+      from: vi.fn(() => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: profileMaybeSingleMock,
+          }),
+        }),
+      })),
     });
   });
 
@@ -116,15 +151,227 @@ describe("auth.actions", () => {
     });
   });
 
-  it("updatePasswordAction requires active session and updates password", async () => {
+  it("resendVerificationEmailAction logs and surfaces Supabase SMTP/provider delivery errors", async () => {
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      resendMock.mockResolvedValueOnce({
+        error: {
+          status: 500,
+          code: "unexpected_failure",
+          message: "Error sending confirmation email: SMTP 535 Authentication failed",
+        },
+      });
+
+      const smtpRes = await resendVerificationEmailAction({ email: "diner@example.com" });
+
+      expect(smtpRes.ok).toBe(false);
+      if (!smtpRes.ok) {
+        expect(smtpRes.error.code).toBe("INTERNAL_ERROR");
+        expect(smtpRes.error.message).toMatch(/delivery error/i);
+      }
+      expect(stderrSpy).toHaveBeenCalledTimes(1);
+      const loggedLine = String(stderrSpy.mock.calls[0]?.[0] ?? "");
+      expect(loggedLine).toContain("auth_email_delivery_failed");
+      expect(loggedLine).toContain("unexpected_failure");
+      expect(loggedLine).toContain("SMTP 535 Authentication failed");
+      expect(loggedLine).toContain('"emailHash":"hash:diner@example.com"');
+      expect(loggedLine).not.toContain('"email"');
+
+      resendMock.mockResolvedValueOnce({
+        error: {
+          status: 429,
+          code: "over_email_send_rate_limit",
+          message: "Email rate limit exceeded",
+        },
+      });
+      const rateRes = await resendVerificationEmailAction({ email: "diner@example.com" });
+      expect(rateRes.ok).toBe(false);
+      if (!rateRes.ok) {
+        expect(rateRes.error.code).toBe("RATE_LIMITED");
+      }
+
+      resendMock.mockResolvedValueOnce({
+        error: {
+          status: 422,
+          code: "email_provider_disabled",
+          message: "Email signups are disabled",
+        },
+      });
+      const disabledRes = await resendVerificationEmailAction({ email: "diner@example.com" });
+      expect(disabledRes.ok).toBe(false);
+      if (!disabledRes.ok) {
+        expect(disabledRes.error.code).toBe("INTERNAL_ERROR");
+        expect(disabledRes.error.message).toMatch(/currently unavailable/i);
+      }
+
+      resendMock.mockRejectedValueOnce(new Error("connect ECONNREFUSED 127.0.0.1:54321"));
+      const transportRes = await resendVerificationEmailAction({ email: "diner@example.com" });
+      expect(transportRes.ok).toBe(false);
+      if (!transportRes.ok) {
+        expect(transportRes.error.code).toBe("INTERNAL_ERROR");
+      }
+
+      resendMock.mockResolvedValueOnce({
+        error: {
+          status: 400,
+          code: "user_not_found",
+          message: "User not found",
+        },
+      });
+      const unknownRes = await resendVerificationEmailAction({ email: "ghost@example.com" });
+      expect(unknownRes).toEqual({ ok: true, data: { sent: true } });
+    } finally {
+      stderrSpy.mockRestore();
+    }
+  });
+
+  it("updatePasswordAction requires active session, enforces AAL2 when enrolled, revokes other sessions, and rejects spaces-only", async () => {
+    const spacesRes = await updatePasswordAction({ password: "        " });
+    expect(spacesRes.ok).toBe(false);
+
     getUserMock.mockResolvedValueOnce({ data: { user: null }, error: null });
     const unauth = await updatePasswordAction({ password: "NewStrongPassword1!" });
     expect(unauth.ok).toBe(false);
+
+    getUserMock.mockResolvedValueOnce({ data: { user: { id: "u-mfa" } }, error: null });
+    listFactorsMock.mockResolvedValueOnce({
+      data: { totp: [{ id: "f-1", status: "verified" }], all: [] },
+      error: null,
+    });
+    getAalMock.mockResolvedValueOnce({
+      data: { currentLevel: "aal1", nextLevel: "aal2" },
+      error: null,
+    });
+    const mfaRequired = await updatePasswordAction({ password: "NewStrongPassword1!" });
+    expect(mfaRequired.ok).toBe(false);
+    if (!mfaRequired.ok) {
+      expect(mfaRequired.error.code).toBe("MFA_REQUIRED");
+    }
 
     getUserMock.mockResolvedValueOnce({ data: { user: { id: "u-1" } }, error: null });
     updateUserMock.mockResolvedValueOnce({ error: null });
     const ok = await updatePasswordAction({ password: "NewStrongPassword1!" });
     expect(ok).toEqual({ ok: true, data: { updated: true } });
     expect(updateUserMock).toHaveBeenCalledWith({ password: "NewStrongPassword1!" });
+    expect(signOutMock).toHaveBeenCalledWith({ scope: "others" });
+  });
+
+  it("signInWithPasswordAction enforces Turnstile, rate limits, active profile check, and unconfirmed details", async () => {
+    signInWithPasswordMock.mockResolvedValueOnce({
+      data: { user: null },
+      error: { code: "email_not_confirmed", message: "Email not confirmed" },
+    });
+    const unconfirmed = await signInWithPasswordAction({
+      email: "diner@example.com",
+      password: "Password1!",
+      turnstileToken: "cf-tok",
+    });
+    expect(unconfirmed.ok).toBe(false);
+    if (!unconfirmed.ok) {
+      expect(unconfirmed.error.code).toBe("FORBIDDEN");
+      expect(unconfirmed.error.details).toEqual({ reason: "email_not_confirmed" });
+    }
+
+    signInWithPasswordMock.mockResolvedValueOnce({
+      data: { user: { id: "u-disabled" } },
+      error: null,
+    });
+    profileMaybeSingleMock.mockResolvedValueOnce({ data: { is_active: false }, error: null });
+    const disabled = await signInWithPasswordAction({
+      email: "banned@example.com",
+      password: "Password1!",
+    });
+    expect(disabled.ok).toBe(false);
+    if (!disabled.ok) {
+      expect(disabled.error.code).toBe("FORBIDDEN");
+    }
+    expect(signOutMock).toHaveBeenCalled();
+
+    extractIpMock.mockReturnValueOnce("unknown");
+    signInWithPasswordMock.mockResolvedValueOnce({
+      data: { user: { id: "u-admin" } },
+      error: null,
+    });
+    getAalMock.mockResolvedValueOnce({
+      data: { currentLevel: "aal1", nextLevel: "aal2" },
+      error: null,
+    });
+    const mfaLogin = await signInWithPasswordAction({
+      email: "admin@example.com",
+      password: "Password1!",
+    });
+    expect(mfaLogin).toEqual({ ok: true, data: { requiresMfa: true } });
+    // Only the per-email-hash bucket runs when client IP is "unknown".
+    expect(enforceRateLimitMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ key: "auth:login:hash:admin@example.com" }),
+      expect.any(String)
+    );
+  });
+
+  it("signUpWithEmailAction enforces atomic Turnstile/rate-limit, rejects whitespace passwords, and propagates nextPath", async () => {
+    const spacesRes = await signUpWithEmailAction({
+      fullName: "Meera Nair",
+      email: "meera@example.com",
+      password: "        ",
+    });
+    expect(spacesRes.ok).toBe(false);
+
+    signUpMock.mockResolvedValueOnce({
+      data: { user: { id: "u-new" }, session: null },
+      error: null,
+    });
+    const res = await signUpWithEmailAction({
+      fullName: "Meera Nair",
+      email: "meera@example.com",
+      password: "strong-password-1",
+      nextPath: "/orders/99",
+      turnstileToken: "cf-signup",
+    });
+    expect(res).toEqual({ ok: true, data: { status: "confirmation_required" } });
+    expect(signUpMock).toHaveBeenCalledWith({
+      email: "meera@example.com",
+      password: "strong-password-1",
+      options: {
+        data: { full_name: "Meera Nair" },
+        emailRedirectTo: "http://localhost:3000/auth/callback?next=%2Forders%2F99",
+      },
+    });
+  });
+
+  it("requestPasswordResetAction logs and surfaces provider errors while preserving user_not_found non-enumeration", async () => {
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      resetPasswordForEmailMock.mockResolvedValueOnce({
+        error: { status: 500, code: "unexpected_failure", message: "SMTP connection refused" },
+      });
+      const smtpErr = await requestPasswordResetAction({ email: "diner@example.com" });
+      expect(smtpErr.ok).toBe(false);
+      if (!smtpErr.ok) {
+        expect(smtpErr.error.code).toBe("INTERNAL_ERROR");
+      }
+      expect(stderrSpy).toHaveBeenCalledTimes(1);
+
+      resetPasswordForEmailMock.mockResolvedValueOnce({
+        error: { status: 400, code: "user_not_found", message: "User not found" },
+      });
+      const unknown = await requestPasswordResetAction({ email: "nobody@example.com" });
+      expect(unknown).toEqual({ ok: true, data: { sent: true } });
+    } finally {
+      stderrSpy.mockRestore();
+    }
+  });
+
+  it("resendVerificationEmailAction preserves sanitized nextPath in emailRedirectTo", async () => {
+    resendMock.mockResolvedValueOnce({ error: null });
+    const res = await resendVerificationEmailAction({
+      email: "new@example.com",
+      nextPath: "/checkout",
+    });
+    expect(res).toEqual({ ok: true, data: { sent: true } });
+    expect(resendMock).toHaveBeenCalledWith({
+      type: "signup",
+      email: "new@example.com",
+      options: { emailRedirectTo: "http://localhost:3000/auth/callback?next=%2Fcheckout" },
+    });
   });
 });

@@ -18,8 +18,7 @@ import { extractAuthFieldErrors, signupFormSchema } from "@/features/auth/auth-s
 import { SignupConfirmationView, SignupFormInputs } from "@/features/auth/signup-fields";
 import { PolicyConsentLinks } from "@/features/policies/policy-consent-links";
 import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
-import { verifyAuthAttemptAction } from "@/server/actions/auth.actions";
+import { signUpWithEmailAction } from "@/server/actions/auth.actions";
 
 import type { SignupFieldErrors, SignupFieldName } from "@/features/auth/signup-fields";
 
@@ -94,37 +93,22 @@ export function SignupForm({ nextPath }: SignupFormProps) {
     setIsSubmitting(true);
 
     try {
-      const guard = await verifyAuthAttemptAction({
-        flow: "signup",
-        email: parsed.data.email,
-        ...(turnstileToken ? { turnstileToken } : {}),
-      });
-      if (!guard.ok) {
-        setFormError(guard.error.message);
-        setTurnstileResetKey((k) => k + 1);
-        setTurnstileToken("");
-        return;
-      }
-
-      const supabase = createBrowserSupabaseClient();
-      const callbackPath = `${routes.auth.callback}?next=${encodeURIComponent(safeNext)}`;
-      const emailRedirectTo =
-        typeof window !== "undefined" ? `${window.location.origin}${callbackPath}` : callbackPath;
-
-      const { data, error: signUpError } = await supabase.auth.signUp({
+      const res = await signUpWithEmailAction({
+        fullName: parsed.data.fullName,
         email: parsed.data.email,
         password: parsed.data.password,
-        options: { data: { full_name: parsed.data.fullName }, emailRedirectTo },
+        nextPath: safeNext,
+        ...(turnstileToken ? { turnstileToken } : {}),
       });
 
-      if (signUpError) {
-        setFormError(mapAuthErrorMessage(signUpError, "signup"));
+      if (!res.ok) {
+        setFormError(res.error.message);
         setTurnstileResetKey((k) => k + 1);
         setTurnstileToken("");
         return;
       }
 
-      if (data.session) {
+      if (res.data.status === "signed_in") {
         toast.success("Account created successfully.");
         router.push(safeNext);
         router.refresh();
@@ -141,7 +125,13 @@ export function SignupForm({ nextPath }: SignupFormProps) {
   }
 
   if (confirmationEmail) {
-    return <SignupConfirmationView confirmationEmail={confirmationEmail} loginHref={loginHref} />;
+    return (
+      <SignupConfirmationView
+        confirmationEmail={confirmationEmail}
+        loginHref={loginHref}
+        nextPath={safeNext}
+      />
+    );
   }
 
   return (

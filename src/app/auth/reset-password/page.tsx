@@ -4,9 +4,11 @@ import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { ResetPasswordForm } from "@/features/auth/reset-password-form";
 import { buildPageMetadata } from "@/lib/seo/metadata";
-import { getOptionalSessionUser } from "@/server/auth/session";
+import { hasVerifiedSessionUser } from "@/server/auth/session";
 
 import type { Metadata } from "next";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Choose a new password",
@@ -17,6 +19,6 @@ export const metadata: Metadata = buildPageMetadata({
 
 /** Auth password update route (`noindex, nofollow`). */
 export default async function ResetPasswordPage() {
-  const session = await getOptionalSessionUser();
-  return <ResetPasswordForm hasSession={Boolean(session)} />;
+  const hasSession = await hasVerifiedSessionUser();
+  return <ResetPasswordForm hasSession={hasSession} />;
 }

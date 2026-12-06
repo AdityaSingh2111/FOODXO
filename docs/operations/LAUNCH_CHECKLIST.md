@@ -17,6 +17,11 @@
   - `CRON_SECRET` generated with at least 32 random bytes (`openssl rand -hex 32`) and configured in both Vercel Environment Variables and Scheduler headers.
   - Cloudflare R2 credentials (`CLOUDFLARE_R2_ACCOUNT_ID` / `R2_ACCOUNT_ID`, `CLOUDFLARE_R2_ACCESS_KEY_ID` / `R2_ACCESS_KEY_ID`, `CLOUDFLARE_R2_SECRET_ACCESS_KEY` / `R2_SECRET_ACCESS_KEY`, `CLOUDFLARE_R2_BUCKET_NAME` / `R2_BUCKET_NAME`) scoped to object `PUT`/`GET` on the target bucket only.
   - Resend (`RESEND_API_KEY`, `RESEND_FROM_EMAIL` verified SPF/DKIM domain) and Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_ADMIN_CHAT_ID`, `TELEGRAM_CHEF_GROUP_CHAT_ID`) configured and smoke-tested.
+- [ ] **Supabase Auth Production Security & Email (Dashboard)**:
+  - **Authentication → Emails (Custom SMTP)** enabled with verified Resend (`smtp.resend.com`) or Brevo SMTP credentials and matching `no-reply@` sender on verified SPF/DKIM/DMARC domain; confirm **Rate Limits → Emails sent** is raised above default built-in limits.
+  - **Authentication → URL Configuration**: **Site URL** set to canonical production origin and **Redirect URLs** include `/auth/callback` for production (`https://foodxo.in/auth/callback`, `www` if used) and preview origins.
+  - **Authentication → Email Templates**: Confirm Signup & Reset Password templates use `/auth/callback?token_hash={{ .TokenHash }}&type=signup` / `type=recovery&next=/auth/reset-password` (avoids cross-device/in-app browser PKCE failures).
+  - **Authentication → Bot Protection & Password Security**: Enable Cloudflare Turnstile CAPTCHA and Leaked Password Protection (HaveIBeenPwned) in Supabase Auth settings.
 
 ---
 

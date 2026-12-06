@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Button,
@@ -25,8 +25,10 @@ import { mapAuthCallbackErrorMessage, mapAuthErrorMessage } from "@/features/aut
 import { extractAuthFieldErrors, loginFormSchema } from "@/features/auth/auth-schemas";
 import { PasswordInput } from "@/features/auth/password-input";
 import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
-import { verifyAuthAttemptAction } from "@/server/actions/auth.actions";
+import {
+  resendVerificationEmailAction,
+  signInWithPasswordAction,
+} from "@/server/actions/auth.actions";
 
 export interface LoginFormProps {
   /** Candidate relative destination URL supplied via query parameters. */
@@ -58,6 +60,15 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const [isResendingConfirmation, setIsResendingConfirmation] = useState(false);
+  const [resendCooldownSeconds, setResendCooldownSeconds] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldownSeconds <= 0) return;
+    const timer = setTimeout(() => setResendCooldownSeconds((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldownSeconds]);
 
   function validateFieldOnBlur(field: "email" | "password", value: string) {
     if (!value && !fieldErrors[field]) return;
@@ -68,10 +79,32 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
     }));
   }
 
+  async function handleResendUnconfirmed() {
+    if (!unconfirmedEmail || isResendingConfirmation || resendCooldownSeconds > 0) return;
+    setIsResendingConfirmation(true);
+    try {
+      const res = await resendVerificationEmailAction({
+        email: unconfirmedEmail,
+        nextPath: safeNext,
+      });
+      if (!res.ok) {
+        setFormError(res.error.message);
+        return;
+      }
+      setResendCooldownSeconds(60);
+      toast.success("Verification email resent. Check your inbox.");
+    } catch {
+      setFormError("Unable to resend verification email right now. Please try again.");
+    } finally {
+      setIsResendingConfirmation(false);
+    }
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSubmitting) return;
     setFormError(null);
+    setUnconfirmedEmail(null);
 
     const parsed = loginFormSchema.safeParse({ email, password });
     if (!parsed.success) {
@@ -86,33 +119,23 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
     setIsSubmitting(true);
 
     try {
-      const guard = await verifyAuthAttemptAction({
-        flow: "login",
-        email: parsed.data.email,
-        ...(turnstileToken ? { turnstileToken } : {}),
-      });
-      if (!guard.ok) {
-        setFormError(guard.error.message);
-        setTurnstileResetKey((k) => k + 1);
-        setTurnstileToken("");
-        return;
-      }
-
-      const supabase = createBrowserSupabaseClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      const res = await signInWithPasswordAction({
         email: parsed.data.email,
         password: parsed.data.password,
+        ...(turnstileToken ? { turnstileToken } : {}),
       });
 
-      if (signInError) {
-        setFormError(mapAuthErrorMessage(signInError, "login"));
+      if (!res.ok) {
+        setFormError(res.error.message);
+        if (res.error.details?.reason === "email_not_confirmed") {
+          setUnconfirmedEmail(parsed.data.email);
+        }
         setTurnstileResetKey((k) => k + 1);
         setTurnstileToken("");
         return;
       }
 
-      const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (aalData?.nextLevel === "aal2" && aalData.currentLevel !== "aal2") {
+      if (res.data.requiresMfa) {
         toast.info("Enter your authenticator code to finish signing in.");
         router.push(`${routes.auth.mfaChallenge}?next=${encodeURIComponent(safeNext)}`);
         router.refresh();
@@ -121,6 +144,7 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
 
       toast.success("Signed in successfully.");
       router.push(safeNext);
+      router.refresh();
     } catch (caughtError: unknown) {
       setFormError(mapAuthErrorMessage(caughtError, "login"));
     } finally {
@@ -142,6 +166,22 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
           <CardContent className="space-y-4 pt-4">
             <AuthFormErrorAlert message={formError} />
 
+            {unconfirmedEmail ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                className="w-full"
+                isLoading={isResendingConfirmation}
+                disabled={resendCooldownSeconds > 0}
+                onClick={handleResendUnconfirmed}
+              >
+                {resendCooldownSeconds > 0
+                  ? `Resend available in ${String(resendCooldownSeconds)}s`
+                  : "Resend verification email"}
+              </Button>
+            ) : null}
+
             <div className="space-y-1.5">
               <label htmlFor="login-email" className="text-text-primary block text-sm font-medium">
                 Email address
@@ -160,6 +200,7 @@ export function LoginForm({ nextPath, callbackError, preferBackFallback }: Login
                 onChange={(event) => {
                   setEmail(event.target.value);
                   if (formError) setFormError(null);
+                  if (unconfirmedEmail) setUnconfirmedEmail(null);
                   if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
                 }}
                 onBlur={() => validateFieldOnBlur("email", email)}

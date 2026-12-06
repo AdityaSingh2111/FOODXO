@@ -4,10 +4,14 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const exchangePkceMock = vi.hoisted(() => vi.fn());
+const { exchangePkceMock, verifyOtpMock } = vi.hoisted(() => ({
+  exchangePkceMock: vi.fn(),
+  verifyOtpMock: vi.fn(),
+}));
 
 vi.mock("@/server/auth/session", () => ({
   exchangePkceCodeAndCheckAal: exchangePkceMock,
+  verifyEmailOtpAndCheckAal: verifyOtpMock,
 }));
 
 import { GET } from "@/app/auth/callback/route";
@@ -63,6 +67,24 @@ describe("GET /auth/callback safe redirect & OAuth handling", () => {
     const resAdmin = await GET(reqAdmin);
     expect(resAdmin.headers.get("location")).toBe(
       "http://localhost:3000/auth/mfa?next=%2Fadmin%2Fpayments"
+    );
+  });
+
+  it("verifies cross-device token_hash + type OTP callbacks and rejects invalid OTP types", async () => {
+    verifyOtpMock.mockResolvedValueOnce({ ok: true, requiresMfa: false });
+    const reqRecovery = new NextRequest(
+      "http://localhost:3000/auth/callback?token_hash=hash-123&type=recovery&next=%2Fauth%2Freset-password"
+    );
+    const resRecovery = await GET(reqRecovery);
+    expect(verifyOtpMock).toHaveBeenCalledWith("hash-123", "recovery");
+    expect(resRecovery.headers.get("location")).toBe("http://localhost:3000/auth/reset-password");
+
+    const reqInvalidType = new NextRequest(
+      "http://localhost:3000/auth/callback?token_hash=hash-123&type=unknown_type"
+    );
+    const resInvalidType = await GET(reqInvalidType);
+    expect(resInvalidType.headers.get("location")).toBe(
+      "http://localhost:3000/auth/login?error=auth_callback_failed"
     );
   });
 });

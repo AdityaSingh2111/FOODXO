@@ -110,9 +110,13 @@ export function ResetPasswordForm({ hasSession }: { readonly hasSession: boolean
                 id="new-password"
                 name="password"
                 autoComplete="new-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={password}
                 onChange={(event) => {
                   setPassword(event.target.value);
+                  if (formError) setFormError(null);
                   if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: undefined }));
                 }}
                 error={Boolean(fieldErrors.password)}
@@ -138,9 +142,13 @@ export function ResetPasswordForm({ hasSession }: { readonly hasSession: boolean
                 id="confirm-password"
                 name="confirmPassword"
                 autoComplete="new-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={confirmPassword}
                 onChange={(event) => {
                   setConfirmPassword(event.target.value);
+                  if (formError) setFormError(null);
                   if (fieldErrors.confirmPassword) {
                     setFieldErrors((p) => ({ ...p, confirmPassword: undefined }));
                   }

@@ -23,7 +23,12 @@ vi.mock("@/server/data/supabase/service", () => ({
   createServiceRoleClient: createServiceRoleClientMock,
 }));
 
-import { exchangePkceCodeAndCheckAal, getOptionalNavigationSession } from "@/server/auth/session";
+import {
+  exchangePkceCodeAndCheckAal,
+  getOptionalNavigationSession,
+  hasVerifiedSessionUser,
+  verifyEmailOtpAndCheckAal,
+} from "@/server/auth/session";
 
 function makeServerSupabaseMock(options: {
   readonly user: {
@@ -54,6 +59,7 @@ function makeServerSupabaseMock(options: {
         error: options.user ? null : { message: "No session" },
       }),
       exchangeCodeForSession: vi.fn().mockResolvedValue({ error: null }),
+      verifyOtp: vi.fn().mockResolvedValue({ error: null }),
       mfa: {
         getAuthenticatorAssuranceLevel: vi.fn().mockResolvedValue({
           data: { currentLevel: "aal1", nextLevel: "aal1" },
@@ -237,5 +243,24 @@ describe("getOptionalNavigationSession & OAuth profile name resolution", () => {
     const outcome2 = await exchangePkceCodeAndCheckAal("pkce-code-2");
     expect(outcome2).toEqual({ ok: true, requiresMfa: false });
     expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it("verifies cross-device token_hash OTP links and checks live getUser() session", async () => {
+    createServerClientMock.mockResolvedValue(
+      makeServerSupabaseMock({
+        user: {
+          id: "otp-user-1",
+          email: "otp@example.com",
+          user_metadata: { full_name: "Asha" },
+        },
+      })
+    );
+    createServiceRoleClientMock.mockReturnValue(
+      makeServiceRoleMock({ id: "otp-user-1", full_name: "Asha" }, vi.fn())
+    );
+
+    const outcome = await verifyEmailOtpAndCheckAal("token-hash-abc", "recovery");
+    expect(outcome).toEqual({ ok: true, requiresMfa: false });
+    expect(await hasVerifiedSessionUser()).toBe(true);
   });
 });

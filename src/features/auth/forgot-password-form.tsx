@@ -3,7 +3,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Button,
@@ -32,6 +32,13 @@ export function ForgotPasswordForm() {
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [resendCooldownSeconds, setResendCooldownSeconds] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldownSeconds <= 0) return;
+    const timer = setTimeout(() => setResendCooldownSeconds((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldownSeconds]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,6 +66,7 @@ export function ForgotPasswordForm() {
         return;
       }
       setSentToEmail(parsed.data.email);
+      setResendCooldownSeconds(60);
       toast.success("If an account exists, a password reset link has been sent.");
     } catch {
       setFormError("Unable to send reset link right now. Please try again.");
@@ -81,9 +89,27 @@ export function ForgotPasswordForm() {
           </CardHeader>
           <CardContent className="text-text-secondary space-y-4 text-sm">
             <p>Open the link in your inbox (or spam folder) to choose a new password.</p>
-            <Button asChild size="lg" className="w-full">
-              <Link href={routes.auth.login}>Return to sign in</Link>
-            </Button>
+            <div className="space-y-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className="w-full"
+                disabled={resendCooldownSeconds > 0}
+                onClick={() => {
+                  setSentToEmail(null);
+                  setTurnstileToken("");
+                  setTurnstileResetKey((k) => k + 1);
+                }}
+              >
+                {resendCooldownSeconds > 0
+                  ? `Try again in ${String(resendCooldownSeconds)}s`
+                  : "Send reset link again"}
+              </Button>
+              <Button asChild size="lg" className="w-full">
+                <Link href={routes.auth.login}>Return to sign in</Link>
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </AuthCardFrame>

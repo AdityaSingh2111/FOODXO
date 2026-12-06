@@ -12,6 +12,13 @@ export const loginFormSchema = z.object({
 
 export type LoginFormValues = z.infer<typeof loginFormSchema>;
 
+/** Shared new-password schema enforcing length bounds and rejecting whitespace-only strings. */
+export const newPasswordSchema = z
+  .string()
+  .min(8, "Password must be at least 8 characters.")
+  .max(128, "Password cannot exceed 128 characters.")
+  .refine((val) => /\S/.test(val), "Password cannot be only spaces.");
+
 /**
  * Registration form payload validation schema.
  */
@@ -22,10 +29,7 @@ export const signupFormSchema = z.object({
     .min(2, "Full name must be at least 2 characters.")
     .max(100, "Full name cannot exceed 100 characters."),
   email: z.string().trim().email("Enter a valid email address."),
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters.")
-    .max(128, "Password cannot exceed 128 characters."),
+  password: newPasswordSchema,
 });
 
 export type SignupFormValues = z.infer<typeof signupFormSchema>;
@@ -42,10 +46,7 @@ export const forgotPasswordSchema = z.object({
  */
 export const resetPasswordSchema = z
   .object({
-    password: z
-      .string()
-      .min(8, "Password must be at least 8 characters.")
-      .max(128, "Password cannot exceed 128 characters."),
+    password: newPasswordSchema,
     confirmPassword: z.string().min(1, "Confirm your new password."),
   })
   .refine((values) => values.password === values.confirmPassword, {
