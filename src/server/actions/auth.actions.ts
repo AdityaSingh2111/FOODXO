@@ -26,6 +26,7 @@ import {
   resolveSafeCallbackOrigin,
 } from "@/server/auth/auth-action-helpers";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
+import { assertPasswordNotBreached } from "@/server/security/pwned-password";
 import {
   extractClientIpFromHeaders,
   hashRateLimitIdentifier,
@@ -213,6 +214,8 @@ export async function signUpWithEmailAction(
       remoteIp: clientIp,
       expectedAction: "signup",
     });
+
+    await assertPasswordNotBreached(parsed.password);
 
     const origin = resolveSafeCallbackOrigin(reqHeaders);
     const safeNext = sanitizeRedirectPath(parsed.nextPath, routes.public.home);
@@ -471,6 +474,8 @@ export async function updatePasswordAction(
         );
       }
     }
+
+    await assertPasswordNotBreached(parsed.password);
 
     const { error } = await supabase.auth.updateUser({ password: parsed.password });
     if (error) {

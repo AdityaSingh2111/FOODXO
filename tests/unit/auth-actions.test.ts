@@ -22,6 +22,7 @@ const {
   enforceRateLimitMock,
   verifyTurnstileMock,
   resolveAuthCaptchaTokenMock,
+  assertPasswordNotBreachedMock,
 } = vi.hoisted(() => ({
   redirectMock: vi.fn((url: string): never => {
     throw new Error(`NEXT_REDIRECT:${url}`);
@@ -41,6 +42,7 @@ const {
   enforceRateLimitMock: vi.fn(),
   verifyTurnstileMock: vi.fn(),
   resolveAuthCaptchaTokenMock: vi.fn(),
+  assertPasswordNotBreachedMock: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -58,6 +60,10 @@ vi.mock("@/server/security/rate-limit", () => ({
 vi.mock("@/server/security/turnstile", () => ({
   verifyTurnstileToken: verifyTurnstileMock,
   resolveAuthCaptchaToken: resolveAuthCaptchaTokenMock,
+}));
+
+vi.mock("@/server/security/pwned-password", () => ({
+  assertPasswordNotBreached: assertPasswordNotBreachedMock,
 }));
 
 vi.mock("@/server/security/request-meta", () => ({
@@ -82,6 +88,7 @@ describe("auth.actions", () => {
     enforceRateLimitMock.mockResolvedValue(undefined);
     verifyTurnstileMock.mockResolvedValue(undefined);
     resolveAuthCaptchaTokenMock.mockResolvedValue(undefined);
+    assertPasswordNotBreachedMock.mockResolvedValue(undefined);
     listFactorsMock.mockResolvedValue({ data: { totp: [], all: [] }, error: null });
     getAalMock.mockResolvedValue({
       data: { currentLevel: "aal1", nextLevel: "aal1" },
@@ -499,5 +506,41 @@ describe("auth.actions", () => {
       expect(updateLeaked.error.code).toBe("VALIDATION_ERROR");
       expect(updateLeaked.error.message).toMatch(/data breach|easy to guess/i);
     }
+  });
+
+  it("blocks HIBP-breached passwords before calling Supabase signUp or updateUser", async () => {
+    const { AppError } = await import("@/lib/errors/app-error");
+    assertPasswordNotBreachedMock.mockRejectedValueOnce(
+      new AppError(
+        "VALIDATION_ERROR",
+        "This password has appeared in a known data breach or is too easy to guess. Choose a stronger, unique password."
+      )
+    );
+
+    const signUpBlocked = await signUpWithEmailAction({
+      fullName: "Meera Nair",
+      email: "meera@example.com",
+      password: "password1234",
+    });
+    expect(signUpBlocked.ok).toBe(false);
+    if (!signUpBlocked.ok) {
+      expect(signUpBlocked.error.code).toBe("VALIDATION_ERROR");
+      expect(signUpBlocked.error.message).toMatch(/data breach/i);
+    }
+    expect(signUpMock).not.toHaveBeenCalled();
+
+    getUserMock.mockResolvedValueOnce({ data: { user: { id: "u-1" } }, error: null });
+    assertPasswordNotBreachedMock.mockRejectedValueOnce(
+      new AppError(
+        "VALIDATION_ERROR",
+        "This password has appeared in a known data breach or is too easy to guess. Choose a stronger, unique password."
+      )
+    );
+    const updateBlocked = await updatePasswordAction({ password: "password1234" });
+    expect(updateBlocked.ok).toBe(false);
+    if (!updateBlocked.ok) {
+      expect(updateBlocked.error.code).toBe("VALIDATION_ERROR");
+    }
+    expect(updateUserMock).not.toHaveBeenCalled();
   });
 });
