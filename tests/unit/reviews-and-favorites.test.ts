@@ -42,6 +42,7 @@ vi.mock("@/server/cache/catalog-cache", () => ({
   revalidatePublicKitchens: revalidatePublicKitchensMock,
 }));
 vi.mock("@/server/domains/notifications/notification-bus.service", () => ({
+  dispatchToActiveAdmins: vi.fn().mockResolvedValue(1),
   tryDispatchNotification: dispatchNotifMock,
 }));
 vi.mock("@/server/data/supabase/server", () => ({

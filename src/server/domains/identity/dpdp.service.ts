@@ -2,6 +2,7 @@
 // DPDP Act 2023 personal-data JSON export and verified self-serve account deletion workflows.
 import "server-only";
 
+import { routes } from "@/config/routes";
 import { AppError } from "@/lib/errors/app-error";
 import { accountDeletionRequestSchema } from "@/lib/validation";
 import { authorize } from "@/server/auth/authorize";
@@ -13,6 +14,7 @@ import {
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
+import { tryDispatchAdminAlert } from "@/server/domains/notifications/notification-bus.service";
 import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
 import type { Json } from "@/server/data/database.types";
@@ -108,6 +110,21 @@ export async function requestCallerAccountDeletion(
     auditClient
   );
 
+  await tryDispatchAdminAlert(
+    {
+      category: "admin",
+      severity: "action_required",
+      title: "DPDP account deletion requested",
+      body: safeReason
+        ? `User ${actor.userId.slice(0, 8)} requested DPDP account deletion: ${safeReason}`
+        : `User ${actor.userId.slice(0, 8)} requested DPDP account deletion. Review statutory fulfillment timeline.`,
+      actionUrl: routes.admin.dashboard,
+      dedupeKey: `dpdp-delete:admin:${actor.userId}:${requestedAt.slice(0, 10)}`,
+      metadata: { user_id: actor.userId, has_reason: Boolean(safeReason) },
+    },
+    auditClient ? { serviceClient: auditClient } : undefined
+  );
+
   return { deletionRequestedAt: requestedAt };
 }
 
@@ -125,5 +142,17 @@ export async function cancelCallerAccountDeletion(
   await writeAuditBestEffort(
     { actorId: actor.userId, action: "user.dpdp.deletion_cancelled" },
     auditClient
+  );
+  await tryDispatchAdminAlert(
+    {
+      category: "admin",
+      severity: "info",
+      title: "DPDP account deletion cancelled",
+      body: `User ${actor.userId.slice(0, 8)} cancelled their pending account deletion request.`,
+      actionUrl: routes.admin.dashboard,
+      dedupeKey: `dpdp-delete-cancel:admin:${actor.userId}:${new Date().toISOString().slice(0, 10)}`,
+      metadata: { user_id: actor.userId },
+    },
+    auditClient ? { serviceClient: auditClient } : undefined
   );
 }

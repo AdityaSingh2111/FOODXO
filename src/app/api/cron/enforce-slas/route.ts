@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 
 import { AppError } from "@/lib/errors/app-error";
+import { runOpsAlertsAndDigestCron } from "@/server/domains/operations/ops-alerts-cron.service";
 import { enforceChefOrderSlas } from "@/server/domains/operations/sla-enforcer.service";
 import { assertCronAuthorized } from "@/server/security/cron-auth";
 
@@ -13,7 +14,10 @@ async function handleEnforceSlasCron(request: Request): Promise<NextResponse> {
   const startedAt = Date.now();
   try {
     assertCronAuthorized(request);
-    const summary = await enforceChefOrderSlas();
+    const [summary] = await Promise.all([
+      enforceChefOrderSlas(),
+      runOpsAlertsAndDigestCron().catch(() => undefined),
+    ]);
 
     return NextResponse.json(
       {

@@ -165,6 +165,33 @@ export async function getOpsRuntimeFlags(client?: TypedSupabaseClient): Promise<
   };
 }
 
+/** Reads centralised ops alert thresholds and daily digest toggles from `runtime_configs`. */
+export async function getOpsAlertRuntimeFlags(client?: TypedSupabaseClient): Promise<{
+  readonly lowRatingAlertThreshold: number;
+  readonly utrVerificationSlaMinutes: number;
+  readonly demandMilestoneThreshold: number;
+  readonly dailyDigestEnabled: boolean;
+}> {
+  const db = client ?? (await createServerSupabaseClient());
+  const rows = await getAllRuntimeConfigs(db).catch(() => getPublicRuntimeConfigs(db));
+
+  return {
+    lowRatingAlertThreshold: Math.min(
+      5,
+      Math.max(0, readRuntimeIntConfig(rows, "ops.lowRatingAlertThreshold", 2))
+    ),
+    utrVerificationSlaMinutes: Math.max(
+      1,
+      readRuntimeIntConfig(rows, "ops.utrVerificationSlaMinutes", 10)
+    ),
+    demandMilestoneThreshold: Math.max(
+      1,
+      readRuntimeIntConfig(rows, "ops.demandMilestoneThreshold", 10)
+    ),
+    dailyDigestEnabled: readPublicBooleanConfig(rows, "ops.dailyDigestEnabled", true),
+  };
+}
+
 /** Reads centralised growth promo, referral reward, and opt-in nudge defaults cleanly. */
 export async function getGrowthRuntimeFlags(client?: TypedSupabaseClient): Promise<{
   readonly referralRewardPaise: number;

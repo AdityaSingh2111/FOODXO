@@ -2,8 +2,11 @@
 // Central notification event bus: preference gating, in-app persistence, outbox email queueing, and inbox APIs.
 import "server-only";
 
+import { getServerEnv } from "@/config/env.server";
 import { sanitizeInternalActionUrl } from "@/lib/domain/notifications.types";
 import { uuidSchema } from "@/lib/validation";
+import { sendTelegramMessage } from "@/server/adapters/notifications/telegram.adapter";
+import { buildTelegramMessage } from "@/server/adapters/notifications/templates";
 import { authorize } from "@/server/auth/authorize";
 import {
   countUserUnreadNotifications,
@@ -25,10 +28,13 @@ import {
 } from "@/server/domains/notifications/notification-bus.helpers";
 
 import type {
+  AdminAlertInput,
+  AdminAlertSeverity,
   DispatchNotificationInput,
   NotificationInboxSummary,
   NotificationItemView,
 } from "@/lib/domain/notifications.types";
+import type { Json } from "@/server/data/database.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
 export interface DispatchNotificationResult {
@@ -139,11 +145,60 @@ export async function tryDispatchNotification(
   }
 }
 
+function sendAdminOpsTelegramBestEffort(input: {
+  readonly title: string;
+  readonly body: string;
+  readonly actionUrl?: string | null | undefined;
+  readonly severity: AdminAlertSeverity;
+  readonly metadata?: Readonly<Record<string, unknown>> | undefined;
+}): void {
+  const chatId = getServerEnv().TELEGRAM_ADMIN_CHAT_ID?.trim();
+  if (!chatId) return;
+
+  const safeActionUrl = sanitizeInternalActionUrl(input.actionUrl);
+  const telegramPayload: Record<string, unknown> = {
+    ...(input.metadata ?? {}),
+    severity: input.severity,
+    title: input.title.trim().slice(0, 160),
+    body: input.body.trim().slice(0, 600),
+    ...(safeActionUrl ? { action_url: safeActionUrl } : {}),
+  };
+
+  void sendTelegramMessage({
+    chatId,
+    text: buildTelegramMessage("admin_ops_alert", telegramPayload as NonNullable<Json>),
+  }).catch(() => undefined);
+}
+
 /** Fans out an operational alert cleanly to every active non-revoked admin profile. */
 export async function dispatchToActiveAdmins(
-  input: Omit<DispatchNotificationInput, "userId">,
+  input: AdminAlertInput,
   options?: DispatchOptions
 ): Promise<number> {
+  const severity: AdminAlertSeverity = input.severity ?? "info";
+  const shouldSendEmail =
+    input.sendEmail !== undefined
+      ? input.sendEmail
+      : severity === "action_required" || severity === "critical";
+  const shouldSendTelegram =
+    input.sendTelegram !== undefined ? input.sendTelegram : severity === "critical";
+  const emailTemplateKey =
+    input.emailTemplateKey ?? (shouldSendEmail ? "admin_ops_alert" : undefined);
+  const mandatoryTransactional =
+    input.mandatoryTransactional !== undefined
+      ? input.mandatoryTransactional
+      : severity === "critical";
+
+  if (shouldSendTelegram) {
+    sendAdminOpsTelegramBestEffort({
+      title: input.title,
+      body: input.body,
+      actionUrl: input.actionUrl,
+      severity,
+      metadata: input.metadata,
+    });
+  }
+
   try {
     const db = options?.serviceClient ?? createServiceRoleClient();
     const adminIds = await listActiveAdminUserIds(db);
@@ -151,11 +206,27 @@ export async function dispatchToActiveAdmins(
 
     let anyQueuedEmail = false;
     for (const adminId of adminIds) {
+      const mergedMeta: Readonly<Record<string, unknown>> = {
+        ...(input.metadata ?? {}),
+        ...(input.severity ? { severity: input.severity } : {}),
+      };
       const res = await tryDispatchNotification(
         {
           ...input,
           userId: adminId,
           dedupeKey: `${input.dedupeKey}:${adminId}`.slice(0, 160),
+          metadata: mergedMeta,
+          sendEmail: shouldSendEmail,
+          ...(emailTemplateKey ? { emailTemplateKey } : {}),
+          ...(shouldSendEmail
+            ? {
+                emailPayload: {
+                  ...(input.emailPayload ?? mergedMeta),
+                  severity,
+                },
+              }
+            : {}),
+          mandatoryTransactional,
           skipOutboxFlush: true,
         },
         { serviceClient: db }
@@ -167,6 +238,18 @@ export async function dispatchToActiveAdmins(
       scheduleOutboxFlush(db);
     }
     return adminIds.length;
+  } catch {
+    return 0;
+  }
+}
+
+/** Non-blocking wrapper fanning out an operational admin alert with severity-based channels. */
+export async function tryDispatchAdminAlert(
+  input: AdminAlertInput,
+  options?: DispatchOptions
+): Promise<number> {
+  try {
+    return await dispatchToActiveAdmins(input, options);
   } catch {
     return 0;
   }

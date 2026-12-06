@@ -2,10 +2,13 @@
 // Shared net-ceiling refund capacity evaluators and settled-payout clawback helpers.
 import "server-only";
 
+import { routes } from "@/config/routes";
 import { evaluateRefundCapacity } from "@/lib/domain/policy.engine";
 import { computeKitchenClawbackSharePaise } from "@/lib/domain/settlement.engine";
 import { AppError } from "@/lib/errors/app-error";
+import { formatInrFromPaise } from "@/lib/utils/money";
 import { getSettledPayoutLink, tryAttachOpenBatchClawback } from "@/server/data/repositories";
+import { dispatchToActiveAdmins } from "@/server/domains/notifications/notification-bus.service";
 
 import type { RefundDestination } from "@/lib/domain/wallet.types";
 import type { Tables } from "@/server/data/database.types";
@@ -110,11 +113,32 @@ export async function recordClawbackIfSettled(
   });
   if (clawbackPaise <= 0) return false;
 
-  return tryAttachOpenBatchClawback(svc, {
+  const attached = await tryAttachOpenBatchClawback(svc, {
     kitchenId: settled.kitchenId,
     adminId: input.adminId,
     refundId: input.refundId,
     referenceLabel: input.referenceLabel,
     clawbackPaise,
   });
+
+  if (attached) {
+    await dispatchToActiveAdmins(
+      {
+        category: "refund",
+        severity: "action_required",
+        title: `Post-payout clawback recorded — ${input.referenceLabel}`,
+        body: `${formatInrFromPaise(clawbackPaise)} clawback attached after settlement for ${input.referenceLabel}. Verify upcoming payout adjustment.`,
+        actionUrl: routes.admin.payouts,
+        dedupeKey: `clawback:admin:${input.refundId}`,
+        metadata: {
+          refund_id: input.refundId,
+          kitchen_id: settled.kitchenId,
+          clawback_paise: clawbackPaise,
+        },
+      },
+      { serviceClient: svc }
+    );
+  }
+
+  return attached;
 }

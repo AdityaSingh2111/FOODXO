@@ -74,11 +74,17 @@ export async function enforceChefOrderSlas(options?: {
         if (!cancelRes.cancelled) continue;
 
         autoCancelled += 1;
-        const railOutcome = await routeSlaTimeoutRefund(svc, order);
-        if (railOutcome === "razorpay") razorpayRefundsInitiated += 1;
-        if (railOutcome === "manual_upi") manualRefundsQueued += 1;
+        const refundRes = await routeSlaTimeoutRefund(svc, order);
+        if (refundRes.railOutcome === "razorpay") razorpayRefundsInitiated += 1;
+        if (refundRes.railOutcome === "manual_upi") manualRefundsQueued += 1;
 
-        await notifySlaAutoCancellation({ svc, order, railOutcome, timeoutMins });
+        await notifySlaAutoCancellation({
+          svc,
+          order,
+          railOutcome: refundRes.railOutcome,
+          gatewayFailed: refundRes.gatewayFailed,
+          timeoutMins,
+        });
         continue;
       }
 

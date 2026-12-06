@@ -111,6 +111,26 @@ export function resolveAccountEmailTemplateFields(
         ctaHref: `${siteUrl}${routes.chef.payouts}`,
       };
     }
+    case "admin_ops_alert": {
+      const severity = readStr(data, "severity") ?? "action_required";
+      const prefix =
+        severity === "critical"
+          ? "[CRITICAL]"
+          : severity === "info"
+            ? "[Ops Info]"
+            : "[Action Required]";
+      const title = readStr(data, "title") ?? "Admin Operations Alert";
+      return {
+        ...defaultFields,
+        rawSubject: `${prefix} ${title}`,
+        headline: title,
+        detail: readStr(data, "body") ?? "Review this operational alert in the Admin Portal.",
+        ctaLabel: "Open Admin Portal",
+        ctaHref: readStr(data, "action_url")
+          ? defaultFields.ctaHref
+          : `${siteUrl}${routes.admin.dashboard}`,
+      };
+    }
     default:
       return null;
   }

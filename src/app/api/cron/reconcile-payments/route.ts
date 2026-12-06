@@ -2,8 +2,10 @@
 // Protected 15-minute cron route reconciling pending Razorpay payments via Orders API.
 import { NextResponse } from "next/server";
 
+import { routes } from "@/config/routes";
 import { AppError } from "@/lib/errors/app-error";
 import { dispatchPendingNotifications } from "@/server/adapters/notifications/dispatcher";
+import { tryDispatchAdminAlert } from "@/server/domains/notifications/notification-bus.service";
 import { reconcileStaleRazorpayPayments } from "@/server/domains/payments/payment-reconciler.service";
 import { assertCronAuthorized } from "@/server/security/cron-auth";
 
@@ -15,6 +17,24 @@ async function handleReconcileCron(request: Request): Promise<NextResponse> {
   try {
     assertCronAuthorized(request);
     const summary = await reconcileStaleRazorpayPayments();
+    if (summary.reconciled > 0 || summary.failed > 0) {
+      try {
+        const hourBucket = new Date().toISOString().slice(0, 13);
+        await tryDispatchAdminAlert({
+          category: "payment",
+          severity: summary.failed > 0 ? "critical" : "action_required",
+          title:
+            summary.failed > 0
+              ? `Razorpay reconciler errors (${String(summary.failed)})`
+              : `Razorpay reconciler recovered ${String(summary.reconciled)} payment(s)`,
+          body: `Checked ${String(summary.checked)} stale payment(s): ${String(summary.reconciled)} reconciled via API fallback, ${String(summary.failed)} failed. Check webhook delivery health.`,
+          actionUrl: routes.admin.payments,
+          dedupeKey: `rzp-reconcile:${hourBucket}:${summary.failed > 0 ? "err" : "rec"}`,
+        });
+      } catch {
+        // Non-blocking: alerting failure must never fail payment reconciliation cron.
+      }
+    }
     if (summary.reconciled > 0) {
       await dispatchPendingNotifications(25).catch(() => undefined);
     }

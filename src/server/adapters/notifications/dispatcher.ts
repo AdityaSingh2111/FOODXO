@@ -10,6 +10,7 @@ import {
 } from "@/server/data/repositories";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
 
+import { notifyDeadLetterOutboxFailure } from "./dead-letter-alert";
 import { deliverSingleNotification } from "./outbox-delivery";
 
 import type { UserEmailLookupCache } from "./outbox-delivery";
@@ -62,6 +63,7 @@ async function processOutboxRow(
   const errorMessage = result.error ?? "Notification delivery failed.";
   if (result.permanent === true || row.attempts >= MAX_OUTBOX_ATTEMPTS) {
     await markOutboxNotificationFailed(db, row.id, errorMessage);
+    await notifyDeadLetterOutboxFailure(db, row, errorMessage).catch(() => undefined);
     return "failed";
   }
 

@@ -73,6 +73,7 @@ export async function executeOrderSlaEscalation(
     dispatchToActiveAdmins(
       {
         category: "admin",
+        severity: "action_required",
         title: `Chef SLA warning — ${order.order_number}`,
         body: `${kitchenName} has not accepted order ${order.order_number} after ${escalationMins} minutes.`,
         actionUrl: routes.admin.refunds,
@@ -89,18 +90,23 @@ export async function executeOrderSlaEscalation(
   return true;
 }
 
+export interface SlaTimeoutRefundResult {
+  readonly railOutcome: "razorpay" | "manual_upi" | "skipped";
+  readonly gatewayFailed?: boolean | undefined;
+}
+
 /** Routes a timed-out order's verified payment to automated Razorpay refund or Manual UPI queue. */
 export async function routeSlaTimeoutRefund(
   svc: TypedSupabaseClient,
   order: OverduePlacedOrderRow
-): Promise<"razorpay" | "manual_upi" | "skipped"> {
+): Promise<SlaTimeoutRefundResult> {
   const ctx = await getRefundTargetContext(svc, { targetType: "order", targetId: order.id });
   if (!ctx || ctx.payment.payment_method === "wallet_credits" || ctx.payment.amount_paise <= 0) {
-    return "skipped";
+    return { railOutcome: "skipped" };
   }
 
   const hasNonRejectedRefund = ctx.existingRefunds.some((r) => r.status !== "rejected");
-  if (hasNonRejectedRefund) return "skipped";
+  if (hasNonRejectedRefund) return { railOutcome: "skipped" };
 
   const idempotencyKey = `sla-cancel:${order.id}`;
   const reasonNote = "Auto-cancelled: kitchen did not accept within 15 minutes";
@@ -130,6 +136,7 @@ export async function routeSlaTimeoutRefund(
           idempotencyKey,
         });
 
+    let gatewayFailed = false;
     try {
       const gw = await createRazorpayRefund({
         razorpayPaymentId: ctx.payment.razorpay_payment_id,
@@ -154,6 +161,7 @@ export async function routeSlaTimeoutRefund(
         });
       }
     } catch (error: unknown) {
+      gatewayFailed = true;
       const msg = error instanceof Error ? error.message.slice(0, 300) : "Gateway refund error";
       await updateRefundGatewayTracking(svc, {
         refundId: refundRow.id,
@@ -162,7 +170,7 @@ export async function routeSlaTimeoutRefund(
       }).catch(() => undefined);
     }
 
-    return "razorpay";
+    return { railOutcome: "razorpay", gatewayFailed };
   }
 
   await createRequestedRefundRowRepo(svc, {
@@ -174,7 +182,7 @@ export async function routeSlaTimeoutRefund(
     idempotencyKey,
   });
 
-  return "manual_upi";
+  return { railOutcome: "manual_upi" };
 }
 
 /** Dispatches post-cancellation notifications across Customer, Kitchen Chef, Admins, and Telegram. */
@@ -182,11 +190,20 @@ export async function notifySlaAutoCancellation(input: {
   readonly svc: TypedSupabaseClient;
   readonly order: OverduePlacedOrderRow;
   readonly railOutcome: "razorpay" | "manual_upi" | "skipped";
+  readonly gatewayFailed?: boolean | undefined;
   readonly timeoutMins: number;
 }): Promise<void> {
-  const { svc, order, railOutcome, timeoutMins } = input;
+  const { svc, order, railOutcome, gatewayFailed, timeoutMins } = input;
   const kitchenName = order.kitchens?.display_name ?? "Kitchen";
   const ownerId = order.kitchens?.owner_profile_id;
+  const adminSeverity =
+    gatewayFailed === true ? "critical" : railOutcome === "manual_upi" ? "action_required" : "info";
+  const adminBody =
+    gatewayFailed === true
+      ? `CRITICAL: Automated Razorpay refund FAILED for timed-out order ${order.order_number}. Manual retry required in Admin Refunds.`
+      : railOutcome === "manual_upi"
+        ? `Priority Manual UPI refund queued for timed-out order ${order.order_number}.`
+        : `Automated Razorpay refund triggered for timed-out order ${order.order_number}.`;
 
   await Promise.allSettled([
     tryDispatchNotification(
@@ -225,18 +242,21 @@ export async function notifySlaAutoCancellation(input: {
     dispatchToActiveAdmins(
       {
         category: "refund",
-        title: `Auto-cancelled (${timeoutMins}m SLA) — ${order.order_number}`,
-        body:
-          railOutcome === "manual_upi"
-            ? `Priority Manual UPI refund queued for timed-out order ${order.order_number}.`
-            : `Automated Razorpay refund triggered for timed-out order ${order.order_number}.`,
+        severity: adminSeverity,
+        title:
+          gatewayFailed === true
+            ? `SLA refund failed — ${order.order_number}`
+            : `Auto-cancelled (${timeoutMins}m SLA) — ${order.order_number}`,
+        body: adminBody,
         actionUrl: routes.admin.refunds,
         dedupeKey: `sla-cancel:admin:${order.id}`,
       },
       { serviceClient: svc }
     ),
     sendOptionalOpsTelegram(
-      `Auto-cancelled (${timeoutMins}m SLA): Order ${order.order_number} at ${kitchenName}. Refund rail: ${railOutcome}.`
+      gatewayFailed === true
+        ? `CRITICAL: SLA Auto-cancel (${timeoutMins}m) Order ${order.order_number} (${kitchenName}) — Razorpay refund API FAILED. Check Admin Refunds.`
+        : `Auto-cancelled (${timeoutMins}m SLA): Order ${order.order_number} at ${kitchenName}. Refund rail: ${railOutcome}.`
     ),
   ]);
 }

@@ -4,15 +4,20 @@ import "server-only";
 
 import { z } from "zod";
 
+import { routes } from "@/config/routes";
 import { AppError } from "@/lib/errors/app-error";
 import { coordinatesSchema, submitLocationWaitlistSchema } from "@/lib/validation/location.schema";
 import { authorize } from "@/server/auth/authorize";
 import {
+  countDemandWaitlistForArea,
   hasLocationDemandWaitlistRequest,
   insertLocationDemandWaitlist,
   listNearbyActiveKitchens as listNearbyActiveKitchensRepo,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
+import { createServiceRoleClient } from "@/server/data/supabase/service";
+import { tryDispatchAdminAlert } from "@/server/domains/notifications/notification-bus.service";
+import { getOpsAlertRuntimeFlags } from "@/server/domains/operations/operations.service";
 
 import type { NearbyActiveKitchenRow } from "@/server/data/repositories";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
@@ -70,7 +75,7 @@ export async function submitLocationDemandWaitlist(
     );
   }
 
-  return insertLocationDemandWaitlist(db, {
+  const created = await insertLocationDemandWaitlist(db, {
     userId,
     contactEmail: normalizedEmail,
     latitude: parsed.latitude,
@@ -78,6 +83,44 @@ export async function submitLocationDemandWaitlist(
     areaLabel: parsed.areaLabel,
     postalCode: parsed.postalCode?.trim() || null,
   });
+
+  try {
+    const svc = createServiceRoleClient();
+    const cleanPin = parsed.postalCode?.trim() || null;
+    const [count, flags] = await Promise.all([
+      countDemandWaitlistForArea(svc, { areaLabel: created.areaLabel, postalCode: cleanPin }),
+      getOpsAlertRuntimeFlags(svc).catch(() => ({ demandMilestoneThreshold: 10 })),
+    ]);
+    const base = flags.demandMilestoneThreshold;
+    const milestones = new Set([base, base * 2, base * 5, base * 10]);
+    if (milestones.has(count)) {
+      const zoneLabel = cleanPin ? `${created.areaLabel} (${cleanPin})` : created.areaLabel;
+      const keySegment = (cleanPin ?? created.areaLabel)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .slice(0, 48);
+      await tryDispatchAdminAlert(
+        {
+          category: "admin",
+          severity: "info",
+          title: `Demand milestone: ${String(count)} requests in ${zoneLabel}`,
+          body: `${String(count)} unserved customer requests logged for ${zoneLabel}. Consider onboarding a home kitchen nearby.`,
+          actionUrl: routes.admin.demand,
+          dedupeKey: `demand-milestone:${keySegment}:${String(count)}`,
+          metadata: {
+            area_label: created.areaLabel,
+            postal_code: cleanPin,
+            request_count: count,
+          },
+        },
+        { serviceClient: svc }
+      );
+    }
+  } catch {
+    // Non-blocking: demand milestone alerting must never fail waitlist capture.
+  }
+
+  return created;
 }
 
 /**

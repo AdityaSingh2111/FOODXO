@@ -17,6 +17,7 @@ import { scheduleAfterTask } from "@/server/domains/notifications/after-flush";
 import {
   notifyRazorpayPaymentConfirmed,
   notifyRazorpayRefundProcessed,
+  notifyWebhookProcessingFailed,
 } from "@/server/domains/payments/razorpay-notifications";
 import {
   deriveDeterministicWebhookEventId,
@@ -207,7 +208,7 @@ export async function handleRazorpayWebhook(
 
       await markWebhookEventStatus(svc, { webhookId: claimed.row.id, status: "processed" });
 
-      if (rpcRes.applied && rpcRes.status === "processed") {
+      if (rpcRes.applied && (rpcRes.status === "processed" || rpcRes.status === "failed")) {
         scheduleAfterTask(async () => {
           await notifyRazorpayRefundProcessed(rpcRes, svc);
         });
@@ -226,6 +227,18 @@ export async function handleRazorpayWebhook(
       status: "failed",
       errorMessage: safeMsg,
     }).catch(() => undefined);
+
+    scheduleAfterTask(async () => {
+      await notifyWebhookProcessingFailed(
+        {
+          webhookId: claimed.row.id,
+          eventType: envelope.event,
+          externalEventId,
+          errorMessage: safeMsg,
+        },
+        svc
+      );
+    });
 
     return { statusCode: 500, body: { ok: false, error: safeMsg } };
   }

@@ -19,7 +19,10 @@ import {
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
 import { getChefOwnKitchen } from "@/server/domains/kitchens/kitchens.service";
-import { tryDispatchNotification } from "@/server/domains/notifications/notification-bus.service";
+import {
+  dispatchToActiveAdmins,
+  tryDispatchNotification,
+} from "@/server/domains/notifications/notification-bus.service";
 import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
 import type {
@@ -104,8 +107,8 @@ export async function scheduleChefVacation(
       ? formatIstServiceDate(parsed.startDate)
       : `${formatIstServiceDate(parsed.startDate)} – ${formatIstServiceDate(parsed.endDate)}`;
 
-  await Promise.allSettled(
-    result.impactedSubscriptions.map((sub) =>
+  await Promise.allSettled([
+    ...result.impactedSubscriptions.map((sub) =>
       tryDispatchNotification(
         {
           userId: sub.customerId,
@@ -126,8 +129,28 @@ export async function scheduleChefVacation(
         },
         { serviceClient: svc }
       )
-    )
-  );
+    ),
+    ...(result.impactedSubscriptions.length > 0
+      ? [
+          dispatchToActiveAdmins(
+            {
+              category: "partner",
+              severity: "info",
+              title: `Chef leave scheduled — ${kitchen.display_name}`,
+              body: `${kitchen.display_name} scheduled leave (${rangeLabel}), auto-extending ${String(result.impactedSubscriptions.length)} active tiffin subscription(s).`,
+              actionUrl: routes.admin.partners,
+              dedupeKey: `chef-vacation:admin:${result.vacation.id}`,
+              metadata: {
+                kitchen_id: kitchen.id,
+                vacation_id: result.vacation.id,
+                impacted_count: result.impactedSubscriptions.length,
+              },
+            },
+            { serviceClient: svc }
+          ),
+        ]
+      : []),
+  ]);
 
   revalidatePublicKitchens(kitchen.slug);
 

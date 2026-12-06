@@ -42,6 +42,7 @@ export async function notifySubscriptionUtrSubmitted(
       dispatchToActiveAdmins(
         {
           category: "subscription",
+          severity: "action_required",
           title: `Tiffin payment verification — ${result.subscription_number}`,
           body: `Verify tiffin subscription UTR ending ${result.upi_utr.slice(-4)} in Admin Payments.`,
           actionUrl: routes.admin.payments,

@@ -119,3 +119,24 @@ export async function hasLocationDemandWaitlistRequest(
 
   return Boolean(data);
 }
+
+/**
+ * Counts recorded waitlist pings for a postal code or area label (requires service-role client).
+ */
+export async function countDemandWaitlistForArea(
+  client: TypedSupabaseClient,
+  input: { readonly areaLabel: string; readonly postalCode?: string | null | undefined }
+): Promise<number> {
+  const cleanPin = input.postalCode?.trim();
+  let query = client.from("location_demand_waitlist").select("id", { count: "exact", head: true });
+  if (cleanPin) {
+    query = query.eq("postal_code", cleanPin);
+  } else {
+    query = query.ilike("area_label", input.areaLabel.trim());
+  }
+  const { count, error } = await query;
+  if (error) {
+    throw mapPostgresError(error, "Unable to count area demand requests.");
+  }
+  return count ?? 0;
+}

@@ -28,7 +28,11 @@ import {
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
-import { tryDispatchNotification } from "@/server/domains/notifications/notification-bus.service";
+import {
+  dispatchToActiveAdmins,
+  tryDispatchNotification,
+} from "@/server/domains/notifications/notification-bus.service";
+import { getOpsAlertRuntimeFlags } from "@/server/domains/operations/operations.service";
 import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
 import type { PublicKitchenReviewView } from "@/lib/domain/growth.types";
@@ -102,6 +106,26 @@ export async function submitOrderReview(
         actionUrl: slug ? routes.public.kitchen(slug) : routes.chef.orders,
         dedupeKey: `review:new:${created.id}`,
         metadata: { review_id: created.id, rating: parsed.rating },
+      },
+      { serviceClient: svc }
+    );
+  }
+
+  const alertFlags = await getOpsAlertRuntimeFlags(svc).catch(() => ({
+    lowRatingAlertThreshold: 2,
+  }));
+  if (parsed.rating <= alertFlags.lowRatingAlertThreshold) {
+    await dispatchToActiveAdmins(
+      {
+        category: "admin",
+        severity: "action_required",
+        title: `Low ${String(parsed.rating)}-star review — ${order.order_number}`,
+        body: parsed.comment
+          ? `${owner?.displayName ?? "Kitchen"} received a ${String(parsed.rating)}/5 rating: "${parsed.comment.slice(0, 140)}"`
+          : `${owner?.displayName ?? "Kitchen"} received a ${String(parsed.rating)}/5 rating on order ${order.order_number}.`,
+        actionUrl: slug ? routes.public.kitchen(slug) : routes.admin.dashboard,
+        dedupeKey: `review:low:admin:${created.id}`,
+        metadata: { review_id: created.id, order_id: order.id, rating: parsed.rating },
       },
       { serviceClient: svc }
     );

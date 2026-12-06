@@ -33,6 +33,7 @@ export async function notifyChefApplicationSubmitted(params: {
       dispatchToActiveAdmins(
         {
           category: "partner",
+          severity: "action_required",
           title: `New chef partner application — ${params.kitchenName}`,
           body: `Review "${params.kitchenName}" KYC details in Admin Partners.`,
           actionUrl: routes.admin.partners,
@@ -69,6 +70,7 @@ export async function notifyVerificationRequestSubmitted(params: {
       dispatchToActiveAdmins(
         {
           category: "partner",
+          severity: "action_required",
           title: `Chef verification request — ${params.kitchenDisplayName}`,
           body: `Review verification documents submitted by ${params.kitchenDisplayName}.`,
           actionUrl: routes.admin.partners,

@@ -10,7 +10,10 @@ import {
   getSubscriptionDetailById,
 } from "@/server/data/repositories";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
-import { tryDispatchNotification } from "@/server/domains/notifications/notification-bus.service";
+import {
+  dispatchToActiveAdmins,
+  tryDispatchNotification,
+} from "@/server/domains/notifications/notification-bus.service";
 
 import type {
   ApplyRazorpayPaymentVerifiedResult,
@@ -146,6 +149,7 @@ export async function notifyRazorpayRefundProcessed(
         : routes.customer.orderDetail(result.targetId);
 
     const isProcessed = result.status === "processed";
+    const isFailed = result.status === "failed";
     let targetMeta: Record<string, string> = {};
     if (result.targetType === "order") {
       const ord = await getOrderByIdWithItems(svc, result.targetId).catch(() => null);
@@ -167,10 +171,14 @@ export async function notifyRazorpayRefundProcessed(
         category: "payment",
         title: isProcessed
           ? `Refund processed — ${amountLabel}`
-          : `Refund initiated — ${amountLabel}`,
+          : isFailed
+            ? `Refund requires manual review — ${amountLabel}`
+            : `Refund initiated — ${amountLabel}`,
         body: isProcessed
           ? `${amountLabel} has been settled back to your original payment method.`
-          : `${amountLabel} refund has been submitted to Razorpay and will credit shortly.`,
+          : isFailed
+            ? `Automated ${amountLabel} refund could not settle via Razorpay. Our operations team has been alerted to complete it manually.`
+            : `${amountLabel} refund has been submitted to Razorpay and will credit shortly.`,
         actionUrl,
         dedupeKey: `rzp-refund:${result.status}:cust:${result.refundId}`,
         metadata: {
@@ -178,9 +186,63 @@ export async function notifyRazorpayRefundProcessed(
           amount_paise: result.amountPaise ?? 0,
           ...targetMeta,
         },
-        sendEmail: isProcessed,
-        emailTemplateKey: "customer_refund_processed",
-        mandatoryTransactional: isProcessed,
+        sendEmail: isProcessed || isFailed,
+        emailTemplateKey: isFailed ? "customer_refund_rejected" : "customer_refund_processed",
+        mandatoryTransactional: isProcessed || isFailed,
+      },
+      { serviceClient: svc }
+    );
+
+    if (isFailed) {
+      const refLabel =
+        targetMeta.order_number ?? targetMeta.subscription_number ?? result.targetId.slice(0, 8);
+      await dispatchToActiveAdmins(
+        {
+          category: "refund",
+          severity: "critical",
+          title: `Razorpay refund failed — ${refLabel}`,
+          body: `${amountLabel} automated refund (${result.refundId}) failed at Razorpay. Review and re-issue in Admin Refunds.`,
+          actionUrl: routes.admin.refunds,
+          dedupeKey: `rzp-refund:fail:admin:${result.refundId}`,
+          metadata: {
+            refund_id: result.refundId,
+            amount_paise: result.amountPaise ?? 0,
+            ...targetMeta,
+          },
+        },
+        { serviceClient: svc }
+      );
+    }
+  } catch {
+    // Non-blocking.
+  }
+}
+
+/** Dispatches critical admin alert when a signed Razorpay webhook fails processing and dead-letters. */
+export async function notifyWebhookProcessingFailed(
+  input: {
+    readonly webhookId: string;
+    readonly eventType: string;
+    readonly externalEventId: string;
+    readonly errorMessage: string;
+  },
+  serviceClient?: TypedSupabaseClient
+): Promise<void> {
+  try {
+    const svc = serviceClient ?? createServiceRoleClient();
+    await dispatchToActiveAdmins(
+      {
+        category: "admin",
+        severity: "critical",
+        title: `Razorpay webhook failed — ${input.eventType}`,
+        body: `Webhook ${input.externalEventId} failed processing: ${input.errorMessage.slice(0, 200)}`,
+        actionUrl: routes.admin.dashboard,
+        dedupeKey: `webhook-fail:admin:${input.webhookId}`,
+        metadata: {
+          webhook_id: input.webhookId,
+          event_type: input.eventType,
+          external_event_id: input.externalEventId,
+        },
       },
       { serviceClient: svc }
     );

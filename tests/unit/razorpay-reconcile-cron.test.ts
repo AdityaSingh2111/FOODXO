@@ -39,6 +39,8 @@ vi.mock("@/server/domains/notifications/after-flush", () => ({
   scheduleAfterTask: scheduleAfterTaskMock,
 }));
 vi.mock("@/server/domains/notifications/notification-bus.service", () => ({
+  dispatchToActiveAdmins: vi.fn().mockResolvedValue(1),
+  tryDispatchAdminAlert: vi.fn().mockResolvedValue(1),
   tryDispatchNotification: dispatchNotificationMock,
 }));
 vi.mock("@/server/data/repositories/kitchens.repo", () => ({

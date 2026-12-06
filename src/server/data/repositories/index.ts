@@ -50,6 +50,7 @@ export type {
 } from "./localities.repo";
 
 export {
+  countDemandWaitlistForArea,
   hasLocationDemandWaitlistRequest,
   insertLocationDemandWaitlist,
   listNearbyActiveKitchens,
@@ -238,4 +239,5 @@ export * from "./favorites-cart.repo";
 export * from "./promos.repo";
 export * from "./referrals.repo";
 export * from "./growth-nudges.repo";
+export * from "./ops-alerts.repo";
 export * from "./wallet.repo";

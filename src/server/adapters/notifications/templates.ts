@@ -80,6 +80,15 @@ export function buildTelegramMessage(templateKey: string, payload: NonNullable<J
       return `${header} Manual UPI Verification Needed\nOrder: ${orderRef}${amountLine}`;
     case "admin_manual_refund_requested":
       return `${header} Manual Refund Requested\nOrder: ${orderRef}${amountLine}`;
+    case "admin_ops_alert": {
+      const severity = readString(data, "severity")?.toUpperCase() ?? "OPS";
+      const title = readString(data, "title") ?? "Admin Operations Alert";
+      const body = readString(data, "body") ?? "";
+      const actionUrl = readString(data, "action_url");
+      return [`${header} [${severity}] ${title}`, body, actionUrl ? `Path: ${actionUrl}` : ""]
+        .filter((line) => line.length > 0)
+        .join("\n");
+    }
     default:
       return `${header} Admin Alert (${templateKey})\nRef: ${orderRef}${amountLine}`;
   }

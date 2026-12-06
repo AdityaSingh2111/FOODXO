@@ -105,6 +105,7 @@ export async function createSupportTicket(
   await dispatchToActiveAdmins(
     {
       category: "admin",
+      severity: "action_required",
       title: `New support ticket — ${ticket.ticket_number}`,
       body: `[${ticket.priority.toUpperCase()}] ${ticket.subject}`,
       actionUrl: routes.admin.support,
@@ -185,6 +186,7 @@ export async function replySupportTicket(
     await dispatchToActiveAdmins(
       {
         category: "admin",
+        severity: "action_required",
         title: `Customer replied on ${ticket.ticket_number}`,
         body: parsed.body.slice(0, 200),
         actionUrl: routes.admin.support,

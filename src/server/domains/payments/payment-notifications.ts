@@ -42,6 +42,7 @@ export async function notifyManualUtrSubmitted(
       dispatchToActiveAdmins(
         {
           category: "payment",
+          severity: "action_required",
           title: `Manual UPI check needed — ${orderRef}`,
           body: `Verify UTR ending ${result.submitted_utr.slice(-4)} in Admin Payments.`,
           actionUrl: routes.admin.payments,
@@ -161,6 +162,7 @@ export async function notifyRefundTransition(params: {
         dispatchToActiveAdmins(
           {
             category: "refund",
+            severity: "action_required",
             title: `Refund review needed — ${orderRef}`,
             body: `Review refund request for order ${orderRef} in Admin Refunds.`,
             actionUrl: routes.admin.refunds,

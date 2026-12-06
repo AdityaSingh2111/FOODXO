@@ -14,6 +14,10 @@ export const NOTIFICATION_CATEGORIES = [
 
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
+export const ADMIN_ALERT_SEVERITIES = ["info", "action_required", "critical"] as const;
+
+export type AdminAlertSeverity = (typeof ADMIN_ALERT_SEVERITIES)[number];
+
 export interface NotificationItemView {
   readonly id: string;
   readonly category: NotificationCategory;
@@ -55,6 +59,11 @@ export interface DispatchNotificationInput {
   readonly skipOutboxFlush?: boolean | undefined;
   /** Bypasses optional order/subscription preference suppression for mandatory financial/legal receipts. */
   readonly mandatoryTransactional?: boolean | undefined;
+}
+
+export interface AdminAlertInput extends Omit<DispatchNotificationInput, "userId"> {
+  readonly severity?: AdminAlertSeverity | undefined;
+  readonly sendTelegram?: boolean | undefined;
 }
 
 /**
