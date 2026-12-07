@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { BrandSocialLinks } from "@/components/brand/brand-social-links";
 import { PendingActionLink } from "@/components/ui/pending-action-link";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
@@ -71,9 +72,11 @@ export function BrandFooter({ compact = false, hasBottomNav = true, className }:
     >
       <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between lg:gap-12">
-          <p className="text-text-secondary max-w-sm text-sm leading-relaxed">
-            {brandConfig.description}
-          </p>
+          <div className="flex max-w-sm flex-col gap-3">
+            <BrandLogo variant="wordmark" size="md" showTagline />
+            <p className="text-text-secondary text-sm leading-relaxed">{brandConfig.description}</p>
+            <BrandSocialLinks className="pt-1" />
+          </div>
 
           <nav
             aria-label="Footer navigation"
@@ -82,11 +85,11 @@ export function BrandFooter({ compact = false, hasBottomNav = true, className }:
             <div>
               <p
                 id="footer-order-heading"
-                className="font-display text-text-primary text-xs font-semibold tracking-wider uppercase"
+                className="font-display text-text-tertiary text-xs font-bold tracking-widest uppercase"
               >
                 Order
               </p>
-              <ul aria-labelledby="footer-order-heading" className="mt-1.5 flex flex-col text-sm">
+              <ul aria-labelledby="footer-order-heading" className="mt-2.5 flex flex-col text-sm">
                 {ORDER_LINKS.map((item) => (
                   <li key={item.href}>
                     <Link href={item.href} className={FOOTER_LINK_CLASS}>
@@ -103,13 +106,13 @@ export function BrandFooter({ compact = false, hasBottomNav = true, className }:
             <div className="sm:col-span-2 lg:col-span-1">
               <p
                 id="footer-help-heading"
-                className="font-display text-text-primary text-xs font-semibold tracking-wider uppercase"
+                className="font-display text-text-tertiary text-xs font-bold tracking-widest uppercase"
               >
                 Help &amp; Legal
               </p>
               <ul
                 aria-labelledby="footer-help-heading"
-                className="mt-1.5 flex flex-col text-sm sm:grid sm:grid-cols-2 sm:gap-x-8"
+                className="mt-2.5 flex flex-col text-sm sm:grid sm:grid-cols-2 sm:gap-x-8"
               >
                 {HELP_LEGAL_LINKS.map((item) => (
                   <li key={item.href}>
@@ -132,20 +135,18 @@ export function BrandFooter({ compact = false, hasBottomNav = true, className }:
           </nav>
         </div>
 
-        <div className="border-border-subtle mt-8 flex flex-col gap-3 border-t pt-6 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex flex-col items-start">
-            <Link
-              href={routes.public.home}
-              aria-label={`${brandConfig.name} home`}
-              className="font-display text-text-tertiary hover:text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center rounded-[var(--radius-md)] text-2xl font-extrabold tracking-tight transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 sm:text-3xl"
-            >
-              {brandConfig.name}
-            </Link>
-            <p className="text-text-tertiary text-sm">{brandConfig.supportingMessage}</p>
-          </div>
+        <div className="border-border-subtle mt-8 flex flex-col gap-2 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-text-tertiary text-xs">
+            © {new Date().getFullYear()} {brandConfig.name} · {brandConfig.supportingMessage}
+          </p>
 
           <div className="text-text-tertiary flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <span>{brandConfig.communications.supportLabel}</span>
+            <Link
+              href={routes.public.support}
+              className="text-text-secondary hover:text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              {brandConfig.communications.supportLabel}
+            </Link>
             {supportEmail ? (
               <>
                 <span aria-hidden="true">·</span>

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
+import { BrandSocialLinks } from "@/components/brand/brand-social-links";
 import {
   Badge,
   BottomSheet,
@@ -194,6 +195,7 @@ export function MobileAccountSheet({
               </SubmitButton>
             </form>
           ) : null}
+          <BrandSocialLinks className="border-border-subtle mt-2 border-t pt-2" />
         </nav>
       </BottomSheetContent>
     </BottomSheet>

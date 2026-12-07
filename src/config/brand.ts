@@ -24,6 +24,7 @@ export interface BrandSocialLinks {
   readonly instagram?: string | undefined;
   readonly x?: string | undefined;
   readonly facebook?: string | undefined;
+  readonly pinterest?: string | undefined;
 }
 
 export interface BrandOpenGraphImage {
@@ -196,7 +197,12 @@ export const brandConfig: BrandConfig = {
     get canonicalUrl(): string {
       return getCanonicalSiteUrl();
     },
-    socials: {},
+    socials: {
+      instagram: process.env.NEXT_PUBLIC_SOCIAL_INSTAGRAM_URL?.trim() || undefined,
+      facebook: process.env.NEXT_PUBLIC_SOCIAL_FACEBOOK_URL?.trim() || undefined,
+      pinterest: process.env.NEXT_PUBLIC_SOCIAL_PINTEREST_URL?.trim() || undefined,
+      x: process.env.NEXT_PUBLIC_SOCIAL_X_URL?.trim() || undefined,
+    },
   },
   seo: {
     defaultTitle: `${brandName} — ${brandTagline}`,
