@@ -85,6 +85,7 @@ export function generateMetadata(): Metadata {
     },
     other: {
       "apple-mobile-web-app-capable": "yes",
+      "p:domain_verify": "9fc8073759bcce1b3641e65f983b0837",
     },
   };
 }
