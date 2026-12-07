@@ -1,5 +1,5 @@
 // src/features/policies/privacy-policy-view.tsx
-// Plain-English Privacy Policy explaining data collection, location cookies, security, and Grievance Officer contact.
+// Plain-English Privacy Policy explaining data collection, location cookies, security, DPDP tools, and Grievance Officer contact.
 import { Lock } from "lucide-react";
 import Link from "next/link";
 
@@ -21,7 +21,7 @@ export function PrivacyPolicyView() {
       badgeLabel={`${brandConfig.name} Privacy`}
       headingId="privacy-policy-heading"
       title="Privacy Policy"
-      summary={`How ${brandConfig.name} collects, uses, and protects your account, delivery address, location, and payment verification information.`}
+      summary={`How ${brandConfig.name} collects, uses, and protects your account, delivery address, location, wallet, and payment verification information.`}
       icon={<Lock aria-hidden="true" className="size-3.5" />}
     >
       <PolicySectionCard title="1. Information We Collect">
@@ -38,10 +38,13 @@ export function PrivacyPolicyView() {
             used to deliver single-meal orders and tiffin subscriptions.
           </li>
           <li>
-            <strong className="text-text-primary">Orders, tiffins &amp; UPI references:</strong>{" "}
-            Ordered dishes, meal slot preferences, skip schedules, refund notes, and the 12-digit
-            UPI UTR reference you submit for verification. We never collect or store bank passwords,
-            UPI PINs, or card numbers.
+            <strong className="text-text-primary">
+              Orders, tiffins, wallet &amp; payment references:
+            </strong>{" "}
+            Ordered dishes, meal slot preferences, skip schedules, {brandConfig.name} Credits wallet
+            and referral records, refund notes, Razorpay payment/order identifiers, and any 12-digit
+            UPI UTR reference submitted during manual UPI fallback. We never collect or store bank
+            passwords, UPI PINs, or raw card numbers.
           </li>
           <li>
             <strong className="text-text-primary">Home Chef partner compliance records:</strong>{" "}
@@ -52,7 +55,7 @@ export function PrivacyPolicyView() {
         </ul>
       </PolicySectionCard>
 
-      <PolicySectionCard title="2. Location, Cookies &amp; Browser Storage">
+      <PolicySectionCard title="2. Location, Cookies, Push &amp; Browser Storage">
         <ul className="list-disc space-y-2 pl-5">
           <li>
             <strong className="text-text-primary">Essential authentication cookies:</strong>{" "}
@@ -74,10 +77,17 @@ export function PrivacyPolicyView() {
             kitchens.
           </li>
           <li>
-            <strong className="text-text-primary">Cart draft &amp; offline shell:</strong> Active
-            meal cart items stay in browser{" "}
-            <code className="text-text-primary">sessionStorage</code>. Our Progressive Web App
-            caches only static brand assets and the{" "}
+            <strong className="text-text-primary">
+              Cart draft, push alerts &amp; offline shell:
+            </strong>{" "}
+            Active meal cart items stay in browser{" "}
+            <code className="text-text-primary">sessionStorage</code>. If you opt in to browser Web
+            Push notifications in{" "}
+            <Link href={routes.customer.settings} className="text-text-link font-medium underline">
+              Settings
+            </Link>
+            , your push subscription endpoint is stored solely for order and kitchen alerts. Our
+            Progressive Web App caches only static brand/splash assets and the{" "}
             <code className="text-text-primary">/offline</code> fallback — never checkout, order, or
             account data.
           </li>
@@ -88,8 +98,9 @@ export function PrivacyPolicyView() {
         <p>
           We use your data strictly to operate {brandConfig.name}: routing orders and daily tiffin
           schedules to the fulfilling partner kitchen (sharing only required recipient delivery
-          details), verifying manual UPI payments, processing manual refunds, maintaining immutable
-          financial and security audit logs, and sending transactional order or operational updates.
+          details), processing payments and refunds via Razorpay Standard Checkout, Manual UPI
+          verification, or {brandConfig.name} Credits Wallet, maintaining immutable financial and
+          security audit logs, and sending transactional order or operational updates.
         </p>
         <p>
           We do <strong>not</strong> sell your personal information or embed third-party advertising
@@ -97,7 +108,7 @@ export function PrivacyPolicyView() {
         </p>
       </PolicySectionCard>
 
-      <PolicySectionCard title="4. Security Controls &amp; Your Choices">
+      <PolicySectionCard title="4. Security Controls &amp; Your Choices (DPDP)">
         <p>
           Database tables enforce Row Level Security (RLS) so customers, partner chefs, and
           administrators access only records authorised for their role. Chef KYC and FSSAI documents
@@ -105,11 +116,22 @@ export function PrivacyPolicyView() {
           public URLs.
         </p>
         <p>
-          You can update or delete saved delivery addresses anytime, clear location or Pure Veg
-          preferences from the header, or sign out to invalidate your refresh session (short-lived
-          access tokens expire within 15 minutes).
+          You can update or delete saved delivery addresses anytime, manage notification preferences
+          and self-serve DPDP data export or account deletion in{" "}
+          <Link href={routes.customer.settings} className="text-text-link font-medium underline">
+            Settings
+          </Link>{" "}
+          (statutory financial/audit records remain retained where required by law), clear location
+          or Pure Veg preferences from the header, or sign out to invalidate your refresh session
+          (short-lived access tokens expire within 15 minutes).
         </p>
         <div className="flex flex-wrap gap-2 pt-1">
+          <Link
+            href={routes.customer.settings}
+            className="border-border-subtle bg-bg text-text-primary hover:bg-surface-muted focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center rounded-[var(--badge-radius)] border px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            Privacy &amp; Data Settings
+          </Link>
           <Link
             href={routes.customer.addresses}
             className="border-border-subtle bg-bg text-text-primary hover:bg-surface-muted focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center rounded-[var(--badge-radius)] border px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"

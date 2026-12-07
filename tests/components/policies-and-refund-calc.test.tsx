@@ -72,6 +72,7 @@ describe("Governance Policy Views, BrandFooter & SubscriptionRefundCalculator", 
     const termsRender = render(<TermsPolicyView />);
     expect(screen.getByRole("heading", { level: 1, name: "Terms of Service" })).toBeInTheDocument();
     expect(screen.getByText("8:00 PM IST prior day")).toBeInTheDocument();
+    expect(screen.getByText(/Razorpay Standard Checkout/i)).toBeInTheDocument();
     expect(await axe(termsRender.container)).toHaveNoViolations();
     termsRender.unmount();
 
@@ -81,6 +82,10 @@ describe("Governance Policy Views, BrandFooter & SubscriptionRefundCalculator", 
       "aria-current",
       "page"
     );
+    expect(screen.getByRole("link", { name: /Privacy & Data Settings/i })).toHaveAttribute(
+      "href",
+      "/settings"
+    );
     expect(await axe(privacyRender.container)).toHaveNoViolations();
     privacyRender.unmount();
 
@@ -88,7 +93,9 @@ describe("Governance Policy Views, BrandFooter & SubscriptionRefundCalculator", 
     expect(
       screen.getByRole("heading", { level: 1, name: "Refund & Cancellation Policy" })
     ).toBeInTheDocument();
-    expect(screen.getByText(/3–5 business days/)).toBeInTheDocument();
+    expect(screen.getAllByText(/3–5 business days/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Automated Razorpay Refund/i)).toBeInTheDocument();
+    expect(screen.getByText(/Credits Wallet/i)).toBeInTheDocument();
     expect(await axe(refundRender.container)).toHaveNoViolations();
     refundRender.unmount();
 

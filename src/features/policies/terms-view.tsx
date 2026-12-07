@@ -1,5 +1,5 @@
 // src/features/policies/terms-view.tsx
-// Plain-English Terms of Service covering 7-day everyday vs Mon-Sat plans, IST cut-offs, Pure Veg, and delivery SLA.
+// Plain-English Terms of Service covering 7-day everyday vs Mon-Sat plans, IST cut-offs, Pure Veg, wallet/referrals, and delivery SLA.
 import { Scale } from "lucide-react";
 
 import { brandConfig } from "@/config/brand";
@@ -88,6 +88,21 @@ export function TermsPolicyView() {
           <strong>{GOVERNANCE_POLICY_CONSTANTS.fssaiDigitCount}-digit FSSAI registration</strong>,
           accept daily hygiene and leak-proof packaging standards, and maintain accurate slot
           capacities without unannounced substitutions.
+        </p>
+      </PolicySectionCard>
+
+      <PolicySectionCard title={`5. Payments, ${brandConfig.name} Credits Wallet & Referrals`}>
+        <p>
+          Orders and tiffins are payable via <strong>Razorpay Standard Checkout</strong> or Manual
+          UPI fallback when enabled; payment confirmation is always verified server-side before
+          kitchen preparation begins.
+        </p>
+        <p>
+          Refunds settled into your <strong>{brandConfig.name} Credits Wallet</strong> never expire,
+          whereas promotional or goodwill credits carry an explicit expiry date and are applied
+          first at checkout. Referral codes may be claimed only by eligible new customers prior to
+          their first paid order (self-referrals are not permitted), and rewards unlock once the
+          qualifying order is delivered.
         </p>
       </PolicySectionCard>
     </PolicyPageLayout>

@@ -42,7 +42,7 @@ export function RefundPolicyView() {
       badgeLabel={`${brandConfig.name} Refund Protection`}
       headingId="refund-policy-heading"
       title="Refund & Cancellation Policy"
-      summary="Transparent rules for single-meal pre-orders, upfront tiffin subscription cancellations, kitchen failures, and manual UPI refund timelines."
+      summary={`Transparent rules for single-meal pre-orders, upfront tiffin subscription cancellations, kitchen failures, and ${brandConfig.name} Credits, Razorpay, or UPI refunds.`}
       icon={<RotateCcw aria-hidden="true" className="size-3.5" />}
     >
       <PolicySectionCard title="1. Tiffin Subscription Cancellations & Pro-Rata Math">
@@ -87,22 +87,41 @@ export function RefundPolicyView() {
       <PolicySectionCard title="2. Single-Meal Pre-Order Cancellations">
         <p>
           Orders not yet confirmed or rejected by a kitchen before its slot cut-off qualify for full
-          manual refund review (capped cleanly to verified payment totals).
+          refund review (capped cleanly to verified payment totals).
         </p>
         <p>
-          Once an order reaches preparation (`preparing` or `ready_for_pickup`), customer
+          Once a kitchen starts preparing your meal or marks it ready for pickup, customer
           cancellations cannot be granted automatically because meals are cooked to order.
         </p>
       </PolicySectionCard>
 
-      <PolicySectionCard title="3. Manual UPI Refund Timeline">
+      <PolicySectionCard title="3. Refund Methods & Timelines">
         <p>
-          All refunds are reviewed and disbursed manually by verified {brandConfig.name} operations
-          administrators (minimum {formatInrFromPaise(0)} to original verified payment ceiling) via
-          UPI or bank transfer within{" "}
-          <strong>{GOVERNANCE_POLICY_CONSTANTS.upiRefundSlaBusinessDays}</strong> with a recorded
-          bank reference ID.
+          All refunds are reviewed and authorised by verified {brandConfig.name} operations
+          administrators (between {formatInrFromPaise(0)} and the original verified payment ceiling)
+          and settled via one of three rails:
         </p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <strong className="text-text-primary">
+              Instant {brandConfig.name} Credits Wallet:
+            </strong>{" "}
+            Credited immediately to your wallet for future orders (refund credits never expire).
+          </li>
+          <li>
+            <strong className="text-text-primary">Automated Razorpay Refund:</strong> Orders or
+            subscriptions paid via Razorpay Standard Checkout are refunded directly to the original
+            payment source, typically reflecting within{" "}
+            <strong>{GOVERNANCE_POLICY_CONSTANTS.upiRefundSlaBusinessDays}</strong> depending on
+            your bank or card issuer.
+          </li>
+          <li>
+            <strong className="text-text-primary">Manual UPI / Bank Transfer:</strong> For Manual
+            UPI fallback payments, refunds are disbursed via UPI or bank transfer within{" "}
+            <strong>{GOVERNANCE_POLICY_CONSTANTS.upiRefundSlaBusinessDays}</strong> with a recorded
+            bank reference ID.
+          </li>
+        </ul>
       </PolicySectionCard>
     </PolicyPageLayout>
   );
