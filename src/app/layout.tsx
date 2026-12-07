@@ -12,6 +12,7 @@ import { AppLaunchSplash } from "@/features/pwa/app-launch-splash";
 import { ChunkErrorRecovery } from "@/features/pwa/chunk-error-recovery";
 import { PwaInstallBanner } from "@/features/pwa/pwa-install-banner";
 import { PwaRegister } from "@/features/pwa/pwa-register";
+import { buildPwaSplashBootScript } from "@/lib/pwa/pwa-splash-boot";
 
 import "./globals.css";
 
@@ -122,8 +123,17 @@ export default function RootLayout({ children }: RootLayoutProps) {
     // Skip Supabase origin preconnect if client env is unconfigured during isolated static builds.
   }
 
+  const pwaSplashBootScript = buildPwaSplashBootScript();
+
   return (
-    <html lang="en" className={`${plusJakartaSans.variable} ${inter.variable}`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${plusJakartaSans.variable} ${inter.variable}`}
+    >
+      <head>
+        <script id="pwa-splash-boot" dangerouslySetInnerHTML={{ __html: pwaSplashBootScript }} />
+      </head>
       <body
         suppressHydrationWarning
         className="bg-bg text-text-primary min-h-screen font-sans antialiased"

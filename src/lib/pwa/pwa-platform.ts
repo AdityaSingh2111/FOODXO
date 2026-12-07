@@ -36,6 +36,18 @@ export const PWA_SESSION_VIEWS_STORAGE_KEY = `${BRAND_SLUG}.pwa.session_views`;
 export const PWA_SESSION_START_STORAGE_KEY = `${BRAND_SLUG}.pwa.session_started_at`;
 export const PWA_SESSION_LAST_PATH_STORAGE_KEY = `${BRAND_SLUG}.pwa.last_path`;
 export const PWA_STORE_CHANGE_EVENT = `${BRAND_SLUG}:pwa-install-change`;
+export const PWA_LAUNCH_SPLASH_STORAGE_KEY = "marketplace_launch_splash_seen_v1";
+export const PWA_BOOT_SPLASH_ATTR = "data-pwa-splash";
+export const PWA_BOOT_SPLASH_START_ATTR = "data-pwa-splash-start";
+
+export const PWA_DISPLAY_MODE_QUERIES = [
+  "(display-mode: standalone)",
+  "(display-mode: minimal-ui)",
+  "(display-mode: fullscreen)",
+  "(display-mode: window-controls-overlay)",
+] as const;
+
+export const PWA_BOOT_SKIP_PATH_PREFIXES = ["/auth/callback"] as const;
 
 export const PWA_DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 export const PWA_ENGAGEMENT_DELAY_MS = 25_000;

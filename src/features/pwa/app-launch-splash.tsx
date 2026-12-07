@@ -1,30 +1,32 @@
 // src/features/pwa/app-launch-splash.tsx
-// Frame-0 SSR Bold Terracotta launch reveal with poised morph-out, standalone awareness,
-// reduced-motion support, and pure-CSS failsafe dismissal.
+// Frame-0 PWA terracotta launch reveal with seamless static-to-animated handoff,
+// session-once deduplication, reduced-motion support, and pure-CSS failsafe dismissal.
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { brandConfig } from "@/config/brand";
-import { readIsPwaStandalone } from "@/lib/pwa/pwa-engagement";
+import { readIsPwaStandalone, subscribePwaDisplayMode } from "@/lib/pwa/pwa-engagement";
+import {
+  PWA_BOOT_SKIP_PATH_PREFIXES,
+  PWA_BOOT_SPLASH_ATTR,
+  PWA_BOOT_SPLASH_START_ATTR,
+  PWA_LAUNCH_SPLASH_STORAGE_KEY,
+  writePwaStorageItem,
+} from "@/lib/pwa/pwa-platform";
 import { cn } from "@/lib/utils/cn";
 
-export const LAUNCH_SPLASH_STORAGE_KEY = "marketplace_launch_splash_seen_v1";
+export const LAUNCH_SPLASH_STORAGE_KEY = PWA_LAUNCH_SPLASH_STORAGE_KEY;
 export const SPLASH_HOLD_MS = 420;
 export const SPLASH_MORPH_MS = 420;
 export const SPLASH_FAST_EXIT_MS = 180;
 export const SPLASH_HARD_CAP_MS = 1100;
 
 const SPLASH_REDUCED_HOLD_MS = 100;
+const SPLASH_MIN_VISIBLE_HOLD_MS = 220;
+const SPLASH_MIN_HARD_CAP_MS = 380;
 
-function subscribeStandalone(callback: () => void): () => void {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return () => {};
-  }
-  const mediaQuery = window.matchMedia("(display-mode: standalone)");
-  mediaQuery.addEventListener("change", callback);
-  return () => mediaQuery.removeEventListener("change", callback);
-}
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 function prefersReducedMotion(): boolean {
   return (
@@ -32,6 +34,48 @@ function prefersReducedMotion(): boolean {
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
+}
+
+function isBootSkippedPathname(): boolean {
+  if (typeof window === "undefined") return false;
+  const pathname = window.location?.pathname ?? "";
+  return PWA_BOOT_SKIP_PATH_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+function readHasBootCurtain(): boolean {
+  if (typeof document === "undefined") return false;
+  return document.documentElement.getAttribute(PWA_BOOT_SPLASH_ATTR) === "booting";
+}
+
+function readHasSeenSplashInSession(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.sessionStorage?.getItem(LAUNCH_SPLASH_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function clearBootCurtainAttributes(): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.removeAttribute(PWA_BOOT_SPLASH_ATTR);
+  document.documentElement.removeAttribute(PWA_BOOT_SPLASH_START_ATTR);
+}
+
+function readBootElapsedMs(bootStartMs: number | null): number {
+  if (bootStartMs === null || !Number.isFinite(bootStartMs)) {
+    return 0;
+  }
+  return Math.max(0, Date.now() - bootStartMs);
+}
+
+function readShouldShowStandaloneSplash(): boolean {
+  if (!readIsPwaStandalone() || isBootSkippedPathname()) {
+    return false;
+  }
+  return readHasBootCurtain() || !readHasSeenSplashInSession();
 }
 
 function SplashEmblemMark({ className }: { readonly className?: string }) {
@@ -55,33 +99,68 @@ function SplashEmblemMark({ className }: { readonly className?: string }) {
 
 /**
  * Renders the Bold Terracotta splash reveal strictly for standalone installed PWA launches,
- * keeping SSR and regular web visits at 0ms delay so food content paints immediately.
+ * handing off seamlessly from the Frame-0 boot curtain and keeping regular web visits at 0ms delay.
  */
 export function AppLaunchSplash() {
-  const isStandalone = useSyncExternalStore(subscribeStandalone, readIsPwaStandalone, () => false);
+  const isStandalone = useSyncExternalStore(
+    subscribePwaDisplayMode,
+    readIsPwaStandalone,
+    () => false
+  );
+  // Capture session eligibility once on mount so marking sessionStorage at exit does not unmount mid-fade.
+  const [sessionEligible] = useState<boolean>(() => readShouldShowStandaloneSplash());
+  const isActive = isStandalone && (sessionEligible || readHasBootCurtain());
   const [phase, setPhase] = useState<"visible" | "fading" | "done">("visible");
   const [exitMode, setExitMode] = useState<"poised" | "fast">("poised");
+  const bootStartRef = useRef<number | null>(null);
+
+  useIsomorphicLayoutEffect(() => {
+    if (typeof document === "undefined") {
+      return;
+    }
+    if (bootStartRef.current === null) {
+      const rawStart = document.documentElement.getAttribute(PWA_BOOT_SPLASH_START_ATTR);
+      if (rawStart) {
+        const parsed = Number(rawStart);
+        bootStartRef.current = Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+      }
+    }
+    // Clear the pre-hydration curtain only once React's identical Frame-0 splash has committed.
+    clearBootCurtainAttributes();
+  }, [isActive]);
 
   useEffect(() => {
-    if (!isStandalone) {
+    if (!isActive) {
       return;
     }
 
     const reducedMotion = prefersReducedMotion();
+    const bootElapsedMs = readBootElapsedMs(bootStartRef.current);
+    const hardCapMs =
+      bootStartRef.current !== null
+        ? Math.max(SPLASH_MIN_HARD_CAP_MS, SPLASH_HARD_CAP_MS - bootElapsedMs)
+        : SPLASH_HARD_CAP_MS;
+
     let rafId: number | null = null;
     let holdTimer: number | null = null;
     let doneTimer: number | null = null;
     const hardCapTimer = window.setTimeout(() => {
+      writePwaStorageItem("session", LAUNCH_SPLASH_STORAGE_KEY, "1");
       setPhase("done");
-    }, SPLASH_HARD_CAP_MS);
+    }, hardCapMs);
 
     const startExitSequence = () => {
-      const holdMs = reducedMotion ? SPLASH_REDUCED_HOLD_MS : SPLASH_HOLD_MS;
+      const holdMs = reducedMotion
+        ? SPLASH_REDUCED_HOLD_MS
+        : bootStartRef.current !== null
+          ? Math.max(SPLASH_MIN_VISIBLE_HOLD_MS, SPLASH_HOLD_MS - bootElapsedMs)
+          : SPLASH_HOLD_MS;
       const exitMs = reducedMotion ? SPLASH_FAST_EXIT_MS : SPLASH_MORPH_MS;
       if (reducedMotion) {
         setExitMode("fast");
       }
       holdTimer = window.setTimeout(() => {
+        writePwaStorageItem("session", LAUNCH_SPLASH_STORAGE_KEY, "1");
         setPhase("fading");
         doneTimer = window.setTimeout(() => {
           setPhase("done");
@@ -107,9 +186,9 @@ export function AppLaunchSplash() {
         window.clearTimeout(doneTimer);
       }
     };
-  }, [isStandalone]);
+  }, [isActive]);
 
-  if (!isStandalone || phase === "done") {
+  if (!isActive || phase === "done") {
     return null;
   }
 
@@ -121,8 +200,6 @@ export function AppLaunchSplash() {
       aria-hidden="true"
       style={{
         backgroundColor: brandConfig.theme.themeColor,
-        backgroundImage:
-          "radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 64%)",
       }}
       className={cn(
         "bg-primary splash-failsafe pointer-events-none fixed inset-0 z-[var(--z-tooltip)] flex items-center justify-center px-6 text-white will-change-[opacity,transform] select-none",
@@ -136,6 +213,15 @@ export function AppLaunchSplash() {
           : "scale-100 opacity-100"
       )}
     >
+      <div
+        aria-hidden="true"
+        className="splash-glow-enter pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 64%)",
+        }}
+      />
+
       <div className="relative flex flex-col items-center">
         <div className="relative flex size-28 items-center justify-center">
           <span
@@ -155,7 +241,7 @@ export function AppLaunchSplash() {
         </span>
       </div>
 
-      <div className="absolute inset-x-0 bottom-0 px-6 pb-[max(2rem,env(safe-area-inset-bottom))]">
+      <div className="splash-tagline-enter absolute inset-x-0 bottom-0 px-6 pb-[max(2rem,env(safe-area-inset-bottom))]">
         <p className="text-center text-xs font-semibold tracking-[0.2em] text-white/80 uppercase">
           {brandConfig.tagline}
         </p>

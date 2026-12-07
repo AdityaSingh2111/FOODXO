@@ -3,6 +3,7 @@
 "use client";
 
 import {
+  PWA_DISPLAY_MODE_QUERIES,
   PWA_ENGAGEMENT_DELAY_MS,
   PWA_ENGAGEMENT_MIN_VIEWS,
   PWA_SESSION_LAST_PATH_STORAGE_KEY,
@@ -26,10 +27,35 @@ export function readIsPwaStandalone(): boolean {
   if (typeof window === "undefined") return false;
   const mediaMatch =
     typeof window.matchMedia === "function" &&
-    window.matchMedia("(display-mode: standalone)").matches;
+    PWA_DISPLAY_MODE_QUERIES.some((query) => window.matchMedia(query).matches);
   // Safari exposes non-standard navigator.standalone boolean on iOS home-screen launches.
   const navStandalone = (window.navigator as NavigatorWithStandalone).standalone === true;
-  return mediaMatch || navStandalone;
+  // Android Trusted Web Activities launch with an android-app:// referrer.
+  const twaReferrer =
+    typeof document !== "undefined" &&
+    typeof document.referrer === "string" &&
+    document.referrer.startsWith("android-app://");
+  return mediaMatch || navStandalone || twaReferrer;
+}
+
+/** Subscribes to PWA display-mode media query changes across standalone/minimal-ui/fullscreen modes. */
+export function subscribePwaDisplayMode(callback: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const mediaQueries = PWA_DISPLAY_MODE_QUERIES.map((query) => window.matchMedia(query)).filter(
+    (mql): mql is MediaQueryList => Boolean(mql) && typeof mql.addEventListener === "function"
+  );
+  for (const mql of mediaQueries) {
+    mql.addEventListener("change", callback);
+  }
+  return () => {
+    for (const mql of mediaQueries) {
+      if (typeof mql.removeEventListener === "function") {
+        mql.removeEventListener("change", callback);
+      }
+    }
+  };
 }
 
 /** Returns true once the visitor has viewed >= 2 routes or stayed >= 25s in the active session. */

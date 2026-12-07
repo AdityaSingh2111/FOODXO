@@ -53,6 +53,7 @@ function isStaticAssetPath(pathname) {
   return (
     pathname.startsWith("/assets/brand/") ||
     pathname.startsWith("/icons/") ||
+    pathname.startsWith("/splash/") ||
     pathname.startsWith("/images/meals/") ||
     pathname === "/manifest.webmanifest" ||
     pathname === "/apple-touch-icon.png" ||

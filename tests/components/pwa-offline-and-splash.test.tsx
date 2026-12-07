@@ -19,18 +19,26 @@ import OfflinePage from "@/app/offline/page";
 import { brandConfig } from "@/config/brand";
 import {
   AppLaunchSplash,
+  LAUNCH_SPLASH_STORAGE_KEY,
   SPLASH_HARD_CAP_MS,
   SPLASH_HOLD_MS,
   SPLASH_MORPH_MS,
 } from "@/features/pwa/app-launch-splash";
 import { OfflineRetryButton } from "@/features/pwa/offline-retry-button";
+import { PWA_BOOT_SPLASH_ATTR, PWA_BOOT_SPLASH_START_ATTR } from "@/lib/pwa/pwa-platform";
 
 function mockMatchMedia(opts: {
   readonly standalone?: boolean;
+  readonly displayModeQuery?: string;
   readonly navStandalone?: boolean;
   readonly reducedMotion?: boolean;
 }) {
-  const { standalone = false, navStandalone = false, reducedMotion = false } = opts;
+  const {
+    standalone = false,
+    displayModeQuery = "(display-mode: standalone)",
+    navStandalone = false,
+    reducedMotion = false,
+  } = opts;
   Object.defineProperty(window.navigator, "standalone", {
     configurable: true,
     value: navStandalone,
@@ -40,7 +48,7 @@ function mockMatchMedia(opts: {
     writable: true,
     value: vi.fn((query: string) => ({
       matches:
-        (query === "(display-mode: standalone)" && standalone) ||
+        (query === displayModeQuery && standalone) ||
         (query === "(prefers-reduced-motion: reduce)" && reducedMotion),
       media: query,
       onchange: null,
@@ -56,6 +64,8 @@ describe("Offline Fallback & Standalone-Only PWA Launch Splash", () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     window.sessionStorage.clear();
+    document.documentElement.removeAttribute(PWA_BOOT_SPLASH_ATTR);
+    document.documentElement.removeAttribute(PWA_BOOT_SPLASH_START_ATTR);
   });
 
   it("renders OfflinePage and OfflineRetryButton cleanly with zero axe violations", async () => {
@@ -112,6 +122,7 @@ describe("Offline Fallback & Standalone-Only PWA Launch Splash", () => {
     unmount();
 
     vi.useFakeTimers();
+    window.sessionStorage.clear();
     const secondMount = render(<AppLaunchSplash />);
 
     act(() => vi.advanceTimersByTime(300));
@@ -124,10 +135,31 @@ describe("Offline Fallback & Standalone-Only PWA Launch Splash", () => {
 
     act(() => vi.advanceTimersByTime(SPLASH_MORPH_MS + 20));
     expect(screen.queryByTestId("app-launch-splash")).toBeNull();
+    expect(window.sessionStorage.getItem(LAUNCH_SPLASH_STORAGE_KEY)).toBe("1");
     secondMount.unmount();
+
+    // Repeat navigation/reload in the same standalone session skips the splash with 0ms delay.
+    const repeatVisit = render(<AppLaunchSplash />);
+    expect(screen.queryByTestId("app-launch-splash")).toBeNull();
+    repeatVisit.unmount();
+
+    // Auth OAuth/magic-link callbacks skip the splash even before sessionStorage is written.
+    window.sessionStorage.clear();
+    const originalLocation = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...originalLocation, pathname: "/auth/callback" },
+    });
+    const authCallbackVisit = render(<AppLaunchSplash />);
+    expect(screen.queryByTestId("app-launch-splash")).toBeNull();
+    authCallbackVisit.unmount();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: originalLocation,
+    });
   });
 
-  it("supports iOS navigator.standalone, reduced-motion fast exit, and 1100ms hard cap", () => {
+  it("supports iOS navigator.standalone, desktop/minimal-ui display modes, boot-curtain handoff, reduced motion, and 1100ms hard cap", () => {
     mockMatchMedia({ standalone: false, navStandalone: true, reducedMotion: true });
     vi.useFakeTimers();
 
@@ -141,11 +173,33 @@ describe("Offline Fallback & Standalone-Only PWA Launch Splash", () => {
     expect(screen.queryByTestId("app-launch-splash")).toBeNull();
     iosStandalone.unmount();
 
+    // Frame-0 boot curtain attributes are cleared atomically on mount and elapsed boot time shortens remaining hold.
+    window.sessionStorage.clear();
+    mockMatchMedia({
+      standalone: true,
+      displayModeQuery: "(display-mode: window-controls-overlay)",
+      reducedMotion: false,
+    });
+    const bootNow = Date.now();
+    document.documentElement.setAttribute(PWA_BOOT_SPLASH_ATTR, "booting");
+    document.documentElement.setAttribute(PWA_BOOT_SPLASH_START_ATTR, String(bootNow - 200));
+
+    const desktopPwa = render(<AppLaunchSplash />);
+    expect(document.documentElement.hasAttribute(PWA_BOOT_SPLASH_ATTR)).toBe(false);
+    expect(document.documentElement.hasAttribute(PWA_BOOT_SPLASH_START_ATTR)).toBe(false);
+    expect(screen.getByTestId("app-launch-splash")).toHaveAttribute("data-state", "visible");
+    act(() => vi.advanceTimersByTime(16 + 220 + 10));
+    expect(screen.getByTestId("app-launch-splash")).toHaveAttribute("data-state", "fading");
+    desktopPwa.unmount();
+
+    window.sessionStorage.clear();
+    mockMatchMedia({ standalone: false, navStandalone: true, reducedMotion: true });
     vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 1);
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
     const stalledVisit = render(<AppLaunchSplash />);
     act(() => vi.advanceTimersByTime(SPLASH_HARD_CAP_MS + 10));
     expect(screen.queryByTestId("app-launch-splash")).toBeNull();
+    expect(window.sessionStorage.getItem(LAUNCH_SPLASH_STORAGE_KEY)).toBe("1");
     stalledVisit.unmount();
   });
 });

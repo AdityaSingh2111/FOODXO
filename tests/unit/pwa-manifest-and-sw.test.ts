@@ -11,6 +11,12 @@ import { describe, expect, it, vi } from "vitest";
 import manifest from "@/app/manifest";
 import { brandConfig } from "@/config/brand";
 import { appleStartupImages } from "@/config/pwa-splash-images";
+import {
+  PWA_BOOT_SPLASH_ATTR,
+  PWA_BOOT_SPLASH_START_ATTR,
+  PWA_LAUNCH_SPLASH_STORAGE_KEY,
+} from "@/lib/pwa/pwa-platform";
+import { buildPwaSplashBootScript } from "@/lib/pwa/pwa-splash-boot";
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -92,19 +98,33 @@ describe("PWA Manifest & Icons", () => {
     });
   });
 
-  it("exposes iOS apple-touch-startup-image entries whose generated PNG files exist with exact portrait dimensions", () => {
-    expect(appleStartupImages.length).toBeGreaterThanOrEqual(15);
+  it("exposes portrait and landscape iOS apple-touch-startup-image entries whose generated PNG files exist with exact dimensions", () => {
+    expect(appleStartupImages.length).toBeGreaterThanOrEqual(40);
+
+    const portraitCount = appleStartupImages.filter((e) =>
+      e.media.includes("orientation: portrait")
+    ).length;
+    const landscapeCount = appleStartupImages.filter((e) =>
+      e.media.includes("orientation: landscape")
+    ).length;
+    expect(portraitCount).toBeGreaterThanOrEqual(20);
+    expect(landscapeCount).toBe(portraitCount);
 
     for (const entry of appleStartupImages) {
       expect(entry.url).toMatch(/^\/splash\/apple-splash-(\d+)x(\d+)\.png$/);
       expect(entry.media).toMatch(
-        /device-width:\s*\d+px.*device-height:\s*\d+px.*-webkit-device-pixel-ratio:\s*[23].*orientation:\s*portrait/
+        /device-width:\s*\d+px.*device-height:\s*\d+px.*-webkit-device-pixel-ratio:\s*[23].*orientation:\s*(portrait|landscape)/
       );
 
       const match = /^\/splash\/apple-splash-(\d+)x(\d+)\.png$/.exec(entry.url);
       expect(match).not.toBeNull();
       const expectedWidth = Number(match?.[1]);
       const expectedHeight = Number(match?.[2]);
+      if (entry.media.includes("orientation: portrait")) {
+        expect(expectedHeight).toBeGreaterThan(expectedWidth);
+      } else {
+        expect(expectedWidth).toBeGreaterThan(expectedHeight);
+      }
 
       const diskPath = path.resolve("public", entry.url.slice(1));
       expect(fs.existsSync(diskPath), `Missing iOS splash asset: ${diskPath}`).toBe(true);
@@ -113,6 +133,81 @@ describe("PWA Manifest & Icons", () => {
         height: expectedHeight,
       });
     }
+  });
+
+  it("activates Frame-0 boot curtain strictly for unseen standalone PWA launches via buildPwaSplashBootScript", () => {
+    const bootScript = buildPwaSplashBootScript();
+
+    function runBootScenario(opts: {
+      readonly pathname?: string;
+      readonly referrer?: string;
+      readonly navStandalone?: boolean;
+      readonly matchingDisplayMode?: string | null;
+      readonly seenInSession?: boolean;
+    }) {
+      const attrs = new Map<string, string>();
+      const sessionMap = new Map<string, string>();
+      if (opts.seenInSession) {
+        sessionMap.set(PWA_LAUNCH_SPLASH_STORAGE_KEY, "1");
+      }
+
+      const sandboxWindow = {
+        navigator: { standalone: opts.navStandalone ?? false },
+        location: { pathname: opts.pathname ?? "/" },
+        matchMedia: (query: string) => ({
+          matches: query === opts.matchingDisplayMode,
+        }),
+        sessionStorage: {
+          getItem: (key: string) => sessionMap.get(key) ?? null,
+        },
+      };
+
+      vm.runInNewContext(bootScript, {
+        window: sandboxWindow,
+        document: {
+          referrer: opts.referrer ?? "",
+          documentElement: {
+            setAttribute: (k: string, v: string) => attrs.set(k, v),
+          },
+        },
+        Date,
+      });
+
+      return attrs;
+    }
+
+    expect(runBootScenario({}).has(PWA_BOOT_SPLASH_ATTR)).toBe(false);
+    expect(
+      runBootScenario({ matchingDisplayMode: "(display-mode: standalone)" }).get(
+        PWA_BOOT_SPLASH_ATTR
+      )
+    ).toBe("booting");
+    expect(
+      runBootScenario({ matchingDisplayMode: "(display-mode: standalone)" }).has(
+        PWA_BOOT_SPLASH_START_ATTR
+      )
+    ).toBe(true);
+    expect(
+      runBootScenario({ matchingDisplayMode: "(display-mode: window-controls-overlay)" }).get(
+        PWA_BOOT_SPLASH_ATTR
+      )
+    ).toBe("booting");
+    expect(runBootScenario({ navStandalone: true }).get(PWA_BOOT_SPLASH_ATTR)).toBe("booting");
+    expect(
+      runBootScenario({ referrer: "android-app://in.foodxo.twa" }).get(PWA_BOOT_SPLASH_ATTR)
+    ).toBe("booting");
+    expect(
+      runBootScenario({
+        matchingDisplayMode: "(display-mode: standalone)",
+        seenInSession: true,
+      }).has(PWA_BOOT_SPLASH_ATTR)
+    ).toBe(false);
+    expect(
+      runBootScenario({
+        pathname: "/auth/callback",
+        matchingDisplayMode: "(display-mode: standalone)",
+      }).has(PWA_BOOT_SPLASH_ATTR)
+    ).toBe(false);
   });
 });
 
@@ -127,6 +222,7 @@ describe("Auth-Safe Service Worker (public/sw.js)", () => {
     const listeners = new Map<string, (event: unknown) => void>();
     const offlineFallbackResponse = new Response("<html>Offline</html>", { status: 200 });
     const staticCachedResponse = new Response("console.log('asset')", { status: 200 });
+    const splashCachedResponse = new Response("png-bytes", { status: 200 });
     const fetchMock = vi.fn().mockRejectedValue(new Error("Network offline"));
 
     const sandboxSelf = {
@@ -147,6 +243,7 @@ describe("Auth-Safe Service Worker (public/sw.js)", () => {
         const key = typeof req === "string" ? req : req.url;
         if (key === "/offline") return offlineFallbackResponse;
         if (key.includes("/_next/static/")) return staticCachedResponse;
+        if (key.includes("/splash/")) return splashCachedResponse;
         return undefined;
       }),
       keys: vi.fn().mockResolvedValue([]),
@@ -199,12 +296,18 @@ describe("Auth-Safe Service Worker (public/sw.js)", () => {
       expect(invokeFetch(testCase)).toBeNull();
     }
 
-    // Versioned static asset IS served via cache-first response promise.
+    // Versioned static asset & iOS startup splash assets are served via cache-first response promise.
     const staticPromise = invokeFetch({
       url: "https://app.example.test/_next/static/chunks/main.js",
     });
     expect(staticPromise).not.toBeNull();
     expect(await staticPromise).toBe(staticCachedResponse);
+
+    const splashPromise = invokeFetch({
+      url: "https://app.example.test/splash/apple-splash-1170x2532.png",
+    });
+    expect(splashPromise).not.toBeNull();
+    expect(await splashPromise).toBe(splashCachedResponse);
 
     // Public navigation when offline falls back to /offline cached shell.
     const navPromise = invokeFetch({

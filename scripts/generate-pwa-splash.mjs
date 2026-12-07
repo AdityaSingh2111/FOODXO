@@ -8,31 +8,35 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 
-const TERRACOTTA_RGB = [184, 57, 30];
+const DEFAULT_THEME_RGB = [184, 57, 30];
 const WHITE_RGB = [255, 255, 255];
 
-/** Portrait iPhone & iPad startup image dimensions matching src/config/pwa-splash-images.ts. */
-const SPLASH_DIMENSIONS = [
-  { width: 750, height: 1334, dpr: 2 },
-  { width: 1242, height: 2208, dpr: 3 },
-  { width: 1125, height: 2436, dpr: 3 },
-  { width: 828, height: 1792, dpr: 2 },
-  { width: 1242, height: 2688, dpr: 3 },
-  { width: 1170, height: 2532, dpr: 3 },
-  { width: 1284, height: 2778, dpr: 3 },
-  { width: 1179, height: 2556, dpr: 3 },
-  { width: 1290, height: 2796, dpr: 3 },
-  { width: 1206, height: 2622, dpr: 3 },
-  { width: 1320, height: 2868, dpr: 3 },
-  { width: 1488, height: 2266, dpr: 2 },
-  { width: 1536, height: 2048, dpr: 2 },
-  { width: 1620, height: 2160, dpr: 2 },
-  { width: 1640, height: 2360, dpr: 2 },
-  { width: 1668, height: 2388, dpr: 2 },
-  { width: 1668, height: 2420, dpr: 2 },
-  { width: 2048, height: 2732, dpr: 2 },
-  { width: 2064, height: 2752, dpr: 2 },
-];
+function resolveBrandThemeRgb(projectRoot) {
+  const brandPath = path.join(projectRoot, "src", "config", "brand.ts");
+  if (!fs.existsSync(brandPath)) {
+    return DEFAULT_THEME_RGB;
+  }
+  const source = fs.readFileSync(brandPath, "utf8");
+  const match = /themeColor:\s*"#([0-9a-fA-F]{6})"/.exec(source);
+  if (!match) {
+    return DEFAULT_THEME_RGB;
+  }
+  const hex = match[1];
+  return [
+    Number.parseInt(hex.slice(0, 2), 16),
+    Number.parseInt(hex.slice(2, 4), 16),
+    Number.parseInt(hex.slice(4, 6), 16),
+  ];
+}
+
+function loadSplashDimensions(projectRoot) {
+  const devicesPath = path.join(projectRoot, "src", "config", "pwa-splash-devices.json");
+  const devices = JSON.parse(fs.readFileSync(devicesPath, "utf8"));
+  return devices.flatMap((spec) => [
+    { width: spec.width, height: spec.height, dpr: spec.dpr },
+    { width: spec.height, height: spec.width, dpr: spec.dpr },
+  ]);
+}
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -92,8 +96,8 @@ function sdEmblemBowl(ux, uy) {
   return Math.min(steam1, steam2, steam3, rim, bowl, base);
 }
 
-function renderSplashPng(width, height, dpr) {
-  const [bgR, bgG, bgB] = TERRACOTTA_RGB;
+function renderSplashPng(width, height, dpr, themeRgb) {
+  const [bgR, bgG, bgB] = themeRgb;
   const [fgR, fgG, fgB] = WHITE_RGB;
 
   const stride = width * 3 + 1;
@@ -182,10 +186,13 @@ function main() {
   const outDir = path.join(projectRoot, "public", "splash");
   fs.mkdirSync(outDir, { recursive: true });
 
-  for (const spec of SPLASH_DIMENSIONS) {
+  const themeRgb = resolveBrandThemeRgb(projectRoot);
+  const splashDimensions = loadSplashDimensions(projectRoot);
+
+  for (const spec of splashDimensions) {
     const fileName = `apple-splash-${spec.width}x${spec.height}.png`;
     const filePath = path.join(outDir, fileName);
-    const pngBuffer = renderSplashPng(spec.width, spec.height, spec.dpr);
+    const pngBuffer = renderSplashPng(spec.width, spec.height, spec.dpr, themeRgb);
     fs.writeFileSync(filePath, pngBuffer);
     process.stdout.write(`Generated ${fileName} (${pngBuffer.length} bytes)\n`);
   }

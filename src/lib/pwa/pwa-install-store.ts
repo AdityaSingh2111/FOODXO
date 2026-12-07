@@ -9,6 +9,7 @@ import {
   readIsPwaStandalone,
   resetPwaEngagementMemory,
   startPwaEngagementTimer,
+  subscribePwaDisplayMode,
   trackPwaRouteVisit,
 } from "@/lib/pwa/pwa-engagement";
 import {
@@ -110,15 +111,11 @@ function subscribePwaInstall(onStoreChange: () => void): () => void {
   };
   window.addEventListener(PWA_STORE_CHANGE_EVENT, onStoreChange);
   window.addEventListener("storage", handleStorage);
-  const media =
-    typeof window.matchMedia === "function"
-      ? window.matchMedia("(display-mode: standalone)")
-      : null;
-  media?.addEventListener("change", onStoreChange);
+  const unsubscribeDisplayMode = subscribePwaDisplayMode(onStoreChange);
   return () => {
     window.removeEventListener(PWA_STORE_CHANGE_EVENT, onStoreChange);
     window.removeEventListener("storage", handleStorage);
-    media?.removeEventListener("change", onStoreChange);
+    unsubscribeDisplayMode();
   };
 }
 
