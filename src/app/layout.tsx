@@ -46,10 +46,7 @@ export function generateMetadata(): Metadata {
 
   return {
     metadataBase: new URL(canonicalSiteUrl),
-    title: {
-      template: brandConfig.seo.titleTemplate,
-      default: brandConfig.seo.defaultTitle,
-    },
+    title: brandConfig.seo.defaultTitle,
     description: brandConfig.seo.defaultDescription,
     manifest: "/manifest.webmanifest",
     icons: {

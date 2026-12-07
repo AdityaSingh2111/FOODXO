@@ -4,6 +4,7 @@ import { ShieldCheck } from "lucide-react";
 
 import { brandConfig } from "@/config/brand";
 import { GOVERNANCE_POLICY_CONSTANTS } from "@/config/policies";
+import { FOOD_SAFETY_FAQS } from "@/lib/seo/trust-faqs";
 
 import { PolicyPageLayout, PolicySectionCard } from "./policy-layout";
 
@@ -15,6 +16,7 @@ export function FoodSafetyView() {
   return (
     <PolicyPageLayout
       activePolicy="food-safety"
+      breadcrumbLabel="Food Safety"
       badgeLabel={`${brandConfig.name} Safety & Hygiene`}
       headingId="food-safety-heading"
       title="Food Safety & Kitchen Standards"
@@ -65,6 +67,30 @@ export function FoodSafetyView() {
           suspend affected menus and issue a penalty-free refund review.
         </p>
       </PolicySectionCard>
+
+      <section
+        aria-labelledby="food-safety-faqs-heading"
+        className="border-border-subtle bg-surface space-y-3 rounded-[var(--card-radius)] border p-4 shadow-[var(--shadow-sm)] sm:p-6"
+      >
+        <h2
+          id="food-safety-faqs-heading"
+          className="font-display text-text-primary text-lg leading-snug font-semibold tracking-tight"
+        >
+          Food Safety &amp; Hygiene FAQs
+        </h2>
+        <div className="divide-border-subtle divide-y">
+          {FOOD_SAFETY_FAQS.map((faq) => (
+            <div key={faq.question} className="space-y-1 py-3 first:pt-1 last:pb-1">
+              <h3 className="font-display text-text-primary text-sm font-semibold sm:text-base">
+                {faq.question}
+              </h3>
+              <p className="text-text-secondary text-xs leading-relaxed sm:text-sm">
+                {faq.answerText}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
     </PolicyPageLayout>
   );
 }

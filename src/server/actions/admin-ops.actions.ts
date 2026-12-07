@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 
 import { routes } from "@/config/routes";
 import { runServerAction } from "@/server/actions/action-result";
+import { resolveAndRevalidateSeoSurface } from "@/server/cache/seo-revalidation";
 import { reviewChefVerificationRequest } from "@/server/domains/kitchens/chef-verification.service";
 import { reviewPartnerApplication } from "@/server/domains/operations/admin-ops.service";
 import { retryFailedOutboxItem } from "@/server/domains/operations/outbox-admin.service";
@@ -23,13 +24,17 @@ export async function reviewPartnerApplicationAction(
 ): Promise<AppResult<ReviewChefApplicationRpcResult>> {
   return runServerAction(async () => {
     const result = await reviewPartnerApplication(input);
+    if (result.status === "approved") {
+      await resolveAndRevalidateSeoSurface({
+        kitchenId: result.created_kitchen_id ?? undefined,
+        localityScope: true,
+      });
+    }
     revalidatePath(routes.admin.dashboard);
     revalidatePath(routes.admin.partners);
     revalidatePath(routes.public.partnerApply);
     revalidatePath(routes.chef.dashboard);
     revalidatePath(routes.chef.profile);
-    revalidatePath(routes.public.kitchens);
-    revalidatePath(routes.public.home);
     return result;
   });
 }
@@ -40,12 +45,13 @@ export async function reviewChefVerificationRequestAction(
 ): Promise<AppResult<ReviewVerificationRpcResult>> {
   return runServerAction(async () => {
     const result = await reviewChefVerificationRequest(input);
+    if (result.status === "approved") {
+      await resolveAndRevalidateSeoSurface({ kitchenId: result.kitchen_id });
+    }
     revalidatePath(routes.admin.dashboard);
     revalidatePath(routes.admin.partners);
     revalidatePath(routes.chef.dashboard);
     revalidatePath(routes.chef.profile);
-    revalidatePath(routes.public.home);
-    revalidatePath(routes.public.kitchens);
     return result;
   });
 }

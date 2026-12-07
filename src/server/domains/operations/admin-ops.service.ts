@@ -13,7 +13,7 @@ import {
 import { promotePrivateKycPhotoToPublicCover } from "@/server/adapters/storage/kitchen-cover-storage";
 import { isR2StorageConfigured } from "@/server/adapters/storage/r2-read.adapter";
 import { authorize } from "@/server/auth/authorize";
-import { revalidatePublicKitchens } from "@/server/cache/catalog-cache";
+import { resolveAndRevalidateSeoSurface } from "@/server/cache/seo-revalidation";
 import {
   cancelTiffinSubscriptionAdminRpc,
   getAdminChefApplicationKycMeta,
@@ -171,7 +171,11 @@ export async function reviewPartnerApplication(
     const createdSlug = await getKitchenSlugById(db, reviewResult.created_kitchen_id).catch(
       () => null
     );
-    revalidatePublicKitchens(createdSlug ?? undefined);
+    await resolveAndRevalidateSeoSurface({
+      kitchenId: reviewResult.created_kitchen_id,
+      kitchenSlug: createdSlug,
+      localityScope: true,
+    });
   }
 
   await notifyPartnerApplicationDecision({

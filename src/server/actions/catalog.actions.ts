@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 
 import { routes } from "@/config/routes";
 import { runServerAction } from "@/server/actions/action-result";
+import { resolveAndRevalidateSeoSurface } from "@/server/cache/seo-revalidation";
 import { publishChefSchedule, upsertChefMenuItem } from "@/server/domains/catalog/catalog.service";
 import {
   toggleChefAcceptingOrders,
@@ -24,9 +25,8 @@ export async function upsertMenuItemAction(
 ): Promise<AppResult<Tables<"menu_items">>> {
   return runServerAction(async () => {
     const item = await upsertChefMenuItem(input);
+    await resolveAndRevalidateSeoSurface({ kitchenId: item.kitchen_id });
     revalidatePath(routes.chef.menu);
-    revalidatePath(routes.public.home);
-    revalidatePath(routes.public.kitchens);
     return item;
   });
 }
@@ -39,9 +39,8 @@ export async function publishScheduleAction(
 ): Promise<AppResult<CreatedScheduleWithItems>> {
   return runServerAction(async () => {
     const published = await publishChefSchedule(input);
+    await resolveAndRevalidateSeoSurface({ kitchenId: published.schedule.kitchen_id });
     revalidatePath(routes.chef.schedules);
-    revalidatePath(routes.public.home);
-    revalidatePath(routes.public.kitchens);
     return published;
   });
 }
@@ -54,10 +53,11 @@ export async function toggleKitchenAcceptingOrdersAction(
 ): Promise<AppResult<Tables<"kitchens">>> {
   return runServerAction(async () => {
     const updated = await toggleChefAcceptingOrders(isAcceptingOrders);
+    await resolveAndRevalidateSeoSurface({
+      kitchenSlug: updated.slug,
+      localityId: updated.locality_id,
+    });
     revalidatePath(routes.chef.dashboard);
-    revalidatePath(routes.public.home);
-    revalidatePath(routes.public.kitchens);
-    revalidatePath(routes.public.kitchen(updated.slug));
     return updated;
   });
 }
@@ -70,10 +70,11 @@ export async function updateKitchenCoverImageAction(
 ): Promise<AppResult<Tables<"kitchens">>> {
   return runServerAction(async () => {
     const updated = await updateChefKitchenCoverImage(coverImageUrl);
+    await resolveAndRevalidateSeoSurface({
+      kitchenSlug: updated.slug,
+      localityId: updated.locality_id,
+    });
     revalidatePath(routes.chef.dashboard);
-    revalidatePath(routes.public.home);
-    revalidatePath(routes.public.kitchens);
-    revalidatePath(routes.public.kitchen(updated.slug));
     return updated;
   });
 }

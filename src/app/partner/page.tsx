@@ -1,6 +1,14 @@
 // src/app/partner/page.tsx
-// Public /partner home-chef onboarding landing page highlighting benefits, kitchen standards, and apply CTA.
-import { CalendarCheck2, CheckCircle2, ChefHat, ShieldCheck, Wallet } from "lucide-react";
+// Public /partner home-chef onboarding page highlighting recruitment benefits, FSSAI standards, FAQs, and schema.
+import {
+  CalendarCheck2,
+  CheckCircle2,
+  ChefHat,
+  ChevronRight,
+  ShieldCheck,
+  Wallet,
+} from "lucide-react";
+import Link from "next/link";
 
 import {
   Badge,
@@ -11,19 +19,22 @@ import {
   CardTitle,
   PendingActionLink,
 } from "@/components/ui";
-import { brandConfig } from "@/config/brand";
+import { brandConfig, getCanonicalSiteUrl } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { PARTNER_GUIDELINES } from "@/features/partner/types";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { buildBreadcrumbJsonLd, serializeJsonLd } from "@/lib/seo/structured-data";
+import { buildFaqPageJsonLd } from "@/lib/seo/structured-data-hubs";
+import { PARTNER_FAQS } from "@/lib/seo/trust-faqs";
 
 import type { Metadata } from "next";
 
 export const revalidate = 86400;
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Partner as a Home Chef",
-  description: `Cook fresh homestyle tiffins and daily meals on ${brandConfig.name} with predictable morning counts and transparent payouts.`,
+  title: "Home Chef Partner & Tiffin Registration",
+  description: `Sell homemade food from home with FSSAI home chef onboarding and home tiffin business registration on ${brandConfig.name}. Zero surge fees and predictable prep.`,
   canonicalPath: routes.public.partner,
 });
 
@@ -36,17 +47,24 @@ const BENEFITS = [
   {
     icon: Wallet,
     title: "Zero surge commissions",
-    body: "Transparent pricing and verified upfront UPI subscriptions keep your kitchen cashflow steady week after week.",
+    body: "Complete home tiffin business registration with transparent payouts, upfront payments, and steady recurring income.",
   },
   {
     icon: ShieldCheck,
     title: "Verified neighbourhood trust",
-    body: "Showcase your 14-digit FSSAI registration, hygiene badge, and real ratings to nearby families within 2–10 km.",
+    body: "Showcase your FSSAI home chef onboarding badge, 14-digit registration, and diner reviews within 2–10 km.",
   },
 ] as const;
 
 /** Public `/partner` onboarding showcase page linking verified cooks into `/partner/apply`. */
 export default async function PartnerLandingPage() {
+  const baseUrl = getCanonicalSiteUrl();
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", url: `${baseUrl}${routes.public.home}` },
+    { name: "Partner as a Home Chef", url: `${baseUrl}${routes.public.partner}` },
+  ]);
+  const faqJsonLd = buildFaqPageJsonLd(PARTNER_FAQS);
+
   return (
     <AuthenticatedMarketplaceShell
       sessionMode="static"
@@ -58,7 +76,30 @@ export default async function PartnerLandingPage() {
         showAccount: false,
       }}
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqJsonLd) }}
+      />
+
       <div className="space-y-5 sm:space-y-8">
+        <nav
+          aria-label="Breadcrumb"
+          className="text-text-secondary flex flex-wrap items-center gap-1 text-xs sm:text-sm"
+        >
+          <Link
+            href={routes.public.home}
+            className="hover:text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center px-1 font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            Home
+          </Link>
+          <ChevronRight aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="text-text-primary px-1 font-semibold">Partner as a Home Chef</span>
+        </nav>
+
         <section
           aria-labelledby="partner-hero-heading"
           className="border-border-subtle from-primary-subtle via-surface to-bg rounded-[var(--card-radius)] border bg-gradient-to-br p-4 sm:p-8"
@@ -73,12 +114,13 @@ export default async function PartnerLandingPage() {
               id="partner-hero-heading"
               className="font-display text-text-primary text-2xl leading-tight font-extrabold tracking-tight sm:text-4xl"
             >
-              Share your home cooking with families nearby
+              Sell homemade food from home to families nearby
             </h1>
 
             <p className="text-text-secondary text-sm leading-snug sm:text-lg sm:leading-relaxed">
-              Partner with {brandConfig.name} to serve recurring Mon–Sat tiffin subscribers and
-              scheduled single-meal orders directly from your FSSAI-registered home kitchen.
+              Complete your FSSAI home chef onboarding and home tiffin business registration on{" "}
+              {brandConfig.name} to serve recurring Mon–Sat tiffins and scheduled single meals from
+              your home kitchen.
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-0.5 sm:gap-3 sm:pt-1">
@@ -156,6 +198,30 @@ export default async function PartnerLandingPage() {
                 Start 4-Step Chef Application
               </PendingActionLink>
             </Button>
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="partner-faqs-heading"
+          className="border-border-subtle bg-surface space-y-3 rounded-[var(--card-radius)] border p-5 shadow-[var(--shadow-sm)] sm:p-6"
+        >
+          <h2
+            id="partner-faqs-heading"
+            className="font-display text-text-primary text-xl font-bold sm:text-2xl"
+          >
+            Chef Partner FAQs
+          </h2>
+          <div className="divide-border-subtle divide-y">
+            {PARTNER_FAQS.map((faq) => (
+              <div key={faq.question} className="space-y-1 py-3 first:pt-1 last:pb-1">
+                <h3 className="font-display text-text-primary text-sm font-semibold sm:text-base">
+                  {faq.question}
+                </h3>
+                <p className="text-text-secondary text-xs leading-relaxed sm:text-sm">
+                  {faq.answerText}
+                </p>
+              </div>
+            ))}
           </div>
         </section>
       </div>

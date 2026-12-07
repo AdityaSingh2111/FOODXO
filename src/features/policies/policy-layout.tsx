@@ -1,5 +1,6 @@
 // src/features/policies/policy-layout.tsx
-// Shared accessible policy layout with compact mobile hero and single-row horizontal scrollable tabs.
+// Shared accessible policy layout with optional breadcrumbs, compact mobile hero, and single-row tabs.
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 import { Badge, Card, CardContent, CardHeader } from "@/components/ui";
@@ -14,6 +15,7 @@ export interface PolicyShellSectionProps {
   readonly title: string;
   readonly summary: string;
   readonly icon: React.ReactNode;
+  readonly breadcrumbLabel?: string | undefined;
   readonly children: React.ReactNode;
 }
 
@@ -32,12 +34,29 @@ export function PolicyPageLayout({
   title,
   summary,
   icon,
+  breadcrumbLabel,
   children,
 }: PolicyShellSectionProps) {
   const supportEmail = brandConfig.contact.supportEmail;
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-3.5 sm:space-y-6">
+      {breadcrumbLabel ? (
+        <nav
+          aria-label="Breadcrumb"
+          className="text-text-secondary flex flex-wrap items-center gap-1 text-xs sm:text-sm"
+        >
+          <Link
+            href={routes.public.home}
+            className="hover:text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center px-1 font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            Home
+          </Link>
+          <ChevronRight aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="text-text-primary px-1 font-semibold">{breadcrumbLabel}</span>
+        </nav>
+      ) : null}
+
       <header
         aria-labelledby={headingId}
         className="border-border-subtle bg-surface sm:from-primary-subtle sm:via-surface sm:to-bg space-y-2 rounded-[var(--card-radius)] border p-4 sm:space-y-3 sm:bg-gradient-to-br sm:p-6"

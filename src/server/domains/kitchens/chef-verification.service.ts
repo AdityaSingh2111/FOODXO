@@ -14,7 +14,7 @@ import {
   tryCreateR2PresignedGetUrl,
 } from "@/server/adapters/storage/r2-read.adapter";
 import { authorize } from "@/server/auth/authorize";
-import { revalidatePublicKitchens } from "@/server/cache/catalog-cache";
+import { resolveAndRevalidateSeoSurface } from "@/server/cache/seo-revalidation";
 import {
   getChefPrivateProfileByUserId,
   getChefVerificationRequestById,
@@ -213,18 +213,11 @@ export async function reviewChefVerificationRequest(
     adminNotes: parsed.adminNotes,
   });
   if (parsed.decision === "approved") {
-    revalidatePublicKitchens(kitchenSlug ?? undefined);
+    await resolveAndRevalidateSeoSurface({
+      kitchenId: reqRow.kitchen_id,
+      kitchenSlug,
+    });
   }
-  safeRevalidate(
-    parsed.decision === "approved"
-      ? [
-          routes.public.home,
-          routes.public.kitchens,
-          ...(kitchenSlug ? [routes.public.kitchen(kitchenSlug)] : []),
-          routes.chef.dashboard,
-          routes.admin.partners,
-        ]
-      : [routes.chef.dashboard, routes.admin.partners]
-  );
+  safeRevalidate([routes.chef.dashboard, routes.admin.partners]);
   return result;
 }

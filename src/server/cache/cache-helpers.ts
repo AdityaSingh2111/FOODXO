@@ -34,3 +34,14 @@ export function safeRevalidateTag(tag: string): void {
     // No-op in unit tests outside Next.js request lifecycle.
   }
 }
+
+/** Triggers `revalidatePath` safely across Next runtimes and isolated unit-test environments. */
+export function safeRevalidatePath(path: string): void {
+  try {
+    if (typeof nextCache.revalidatePath === "function") {
+      nextCache.revalidatePath(path);
+    }
+  } catch {
+    // No-op in unit tests outside Next.js request lifecycle.
+  }
+}

@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 
 import { routes } from "@/config/routes";
 import { runServerAction } from "@/server/actions/action-result";
+import { revalidateSeoSurface } from "@/server/cache/seo-revalidation";
 import {
   createAdminLocality,
   toggleAdminLocalityActive,
@@ -29,11 +30,13 @@ function toAdminLocalityView(row: Tables<"localities">): AdminLocalityView {
   };
 }
 
-function revalidateLocalityPaths(): void {
+function revalidateLocalityPaths(row: Tables<"localities">): void {
+  revalidateSeoSurface({
+    locality: { city: row.city, slug: row.slug },
+    localityScope: true,
+  });
   revalidatePath(routes.admin.localities);
   revalidatePath(routes.admin.dashboard);
-  revalidatePath(routes.public.home);
-  revalidatePath(routes.public.kitchens);
   revalidatePath(routes.public.partnerApply);
   revalidatePath(routes.customer.addresses);
   revalidatePath(routes.customer.checkout);
@@ -45,7 +48,7 @@ function revalidateLocalityPaths(): void {
 export async function createLocalityAction(input: unknown): Promise<AppResult<AdminLocalityView>> {
   return runServerAction(async () => {
     const created = await createAdminLocality(input);
-    revalidateLocalityPaths();
+    revalidateLocalityPaths(created);
     return toAdminLocalityView(created);
   });
 }
@@ -56,7 +59,7 @@ export async function createLocalityAction(input: unknown): Promise<AppResult<Ad
 export async function updateLocalityAction(input: unknown): Promise<AppResult<AdminLocalityView>> {
   return runServerAction(async () => {
     const updated = await updateAdminLocality(input);
-    revalidateLocalityPaths();
+    revalidateLocalityPaths(updated);
     return toAdminLocalityView(updated);
   });
 }
@@ -69,7 +72,7 @@ export async function toggleLocalityActiveAction(
 ): Promise<AppResult<AdminLocalityView>> {
   return runServerAction(async () => {
     const updated = await toggleAdminLocalityActive(input);
-    revalidateLocalityPaths();
+    revalidateLocalityPaths(updated);
     return toAdminLocalityView(updated);
   });
 }

@@ -28,6 +28,7 @@ export const routes = {
     refundPolicy: "/refund-policy",
     foodSafety: "/food-safety",
     support: "/support",
+    sitemap: "/sitemap.xml",
     offline: "/offline",
   },
   auth: {

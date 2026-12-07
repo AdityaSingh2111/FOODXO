@@ -2,10 +2,9 @@
 // KYC ownership prefix checks and request-safe Next.js revalidation utilities.
 import "server-only";
 
-import { revalidatePath } from "next/cache";
-
 import { AppError } from "@/lib/errors/app-error";
 import { assertSafeObjectKey } from "@/server/adapters/storage/r2.adapter";
+import { safeRevalidatePath } from "@/server/cache/cache-helpers";
 
 /** Ensures every submitted KYC document object key belongs to the caller's `kyc/{userId}/` prefix. */
 export function assertOwnedKycKeys(userId: string, keys: readonly (string | undefined)[]): void {
@@ -22,10 +21,6 @@ export function assertOwnedKycKeys(userId: string, keys: readonly (string | unde
 /** Revalidates routes cleanly without crashing when invoked outside a Next.js request context. */
 export function safeRevalidate(paths: readonly string[]): void {
   for (const path of paths) {
-    try {
-      revalidatePath(path);
-    } catch {
-      // No-op when invoked in unit tests outside a Next.js request context.
-    }
+    safeRevalidatePath(path);
   }
 }

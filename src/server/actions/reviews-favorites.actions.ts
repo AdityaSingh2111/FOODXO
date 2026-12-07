@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 
 import { routes } from "@/config/routes";
 import { runServerAction } from "@/server/actions/action-result";
+import { resolveAndRevalidateSeoSurface } from "@/server/cache/seo-revalidation";
 import { toggleFavoriteKitchen } from "@/server/domains/engagement/favorites.service";
 import {
   moderateKitchenReview,
@@ -22,10 +23,9 @@ export async function submitOrderReviewAction(
 ): Promise<AppResult<Tables<"kitchen_reviews">>> {
   return runServerAction(async () => {
     const review = await submitOrderReview(input);
+    await resolveAndRevalidateSeoSurface({ kitchenId: review.kitchen_id });
     revalidatePath(routes.customer.orderDetail(review.order_id));
     revalidatePath(routes.customer.orders);
-    revalidatePath(routes.public.kitchens);
-    revalidatePath(routes.public.home);
     return review;
   });
 }
@@ -36,7 +36,7 @@ export async function replyKitchenReviewAction(
 ): Promise<AppResult<Tables<"kitchen_reviews">>> {
   return runServerAction(async () => {
     const updated = await replyToKitchenReview(input);
-    revalidatePath(routes.public.kitchens);
+    await resolveAndRevalidateSeoSurface({ kitchenId: updated.kitchen_id });
     revalidatePath(routes.chef.orders);
     return updated;
   });
@@ -48,8 +48,8 @@ export async function moderateKitchenReviewAction(
 ): Promise<AppResult<Tables<"kitchen_reviews">>> {
   return runServerAction(async () => {
     const updated = await moderateKitchenReview(input);
+    await resolveAndRevalidateSeoSurface({ kitchenId: updated.kitchen_id });
     revalidatePath(routes.admin.promos);
-    revalidatePath(routes.public.kitchens);
     return updated;
   });
 }
