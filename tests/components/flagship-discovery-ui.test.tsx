@@ -64,7 +64,6 @@ const BASE_KITCHEN = {
   id: "k-1",
   slug: "tiffin-ghar-demo",
   displayName: "Tiffin Ghar Kitchen",
-  description: "Homestyle small-batch meals prepared fresh daily.",
   isAcceptingOrders: true,
   fssaiNumber: "13326011000421",
   localityName: "Central Sector Demo",
@@ -94,11 +93,7 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
             dietaryTypes: ["veg"],
             hasTiffinPlans: true,
             lowestPerMealPaise: 11500,
-            weeklyMenuPreview: {
-              planName: "Classic Lunch Tiffin",
-              mealSlot: "lunch",
-              menu: SAMPLE_MENU,
-            },
+            hasWeeklyMenuPreview: true,
           }}
           matchedDishLabel="Dal Tadka Thali"
         />

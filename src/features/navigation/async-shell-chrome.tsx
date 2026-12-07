@@ -1,12 +1,20 @@
 // src/features/navigation/async-shell-chrome.tsx
 // Non-blocking async Server Components streaming optional session identity and active order pills.
+import { cookies } from "next/headers";
+
 import {
   ActiveOrderPillDockBridge,
   CompactMobileAuthCluster,
   HeaderAuthCluster,
 } from "@/features/navigation/header-auth-controls";
+import { hasSupabaseAuthCookie } from "@/lib/auth/supabase-cookies";
 import { getOptionalNavigationSession } from "@/server/auth/session";
 import { getOptionalCustomerActiveOrder } from "@/server/domains/orders/customer-order-tracker.service";
+
+async function readHasAuthCookie(): Promise<boolean> {
+  const cookieStore = await cookies().catch(() => null);
+  return hasSupabaseAuthCookie(cookieStore?.getAll() ?? []);
+}
 
 /** Streams resolved navigation session roles and NotificationBell into desktop/discovery headers. */
 export async function AsyncDesktopHeaderAuth({
@@ -16,7 +24,9 @@ export async function AsyncDesktopHeaderAuth({
 }) {
   let session = null;
   try {
-    session = await getOptionalNavigationSession();
+    if (await readHasAuthCookie()) {
+      session = await getOptionalNavigationSession();
+    }
   } catch {
     session = null;
   }
@@ -42,7 +52,9 @@ export async function AsyncCompactMobileAuth({
 }) {
   let session = null;
   try {
-    session = await getOptionalNavigationSession();
+    if (await readHasAuthCookie()) {
+      session = await getOptionalNavigationSession();
+    }
   } catch {
     session = null;
   }
@@ -63,7 +75,8 @@ export async function AsyncCompactMobileAuth({
 export async function AsyncActiveOrderPill({ enabled }: { readonly enabled: boolean }) {
   let activeOrder = null;
   try {
-    activeOrder = enabled ? await getOptionalCustomerActiveOrder() : null;
+    activeOrder =
+      enabled && (await readHasAuthCookie()) ? await getOptionalCustomerActiveOrder() : null;
   } catch {
     activeOrder = null;
   }

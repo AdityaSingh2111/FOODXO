@@ -44,15 +44,6 @@ function installDomMocks(): void {
   });
 }
 
-const SAMPLE_WEEKLY_MENU = {
-  mon: "Dal Tadka + Jeera Rice",
-  tue: "Rajma Chawal + Raita",
-  wed: "Chole + 3 Phulkas",
-  thu: "Palak Paneer + Roti",
-  fri: "Kadhi Pakora + Rice",
-  sat: "Special Veg Thali",
-};
-
 function resolveRenderedImageSource(img: Element): string {
   const raw = img.getAttribute("src") ?? "";
   const parsed = new URL(raw, "http://localhost");
@@ -118,7 +109,6 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
             id: "k-1",
             slug: "tiffin-ghar-demo",
             displayName: "Tiffin Ghar Kitchen",
-            description: "Slow-cooked homestyle meals prepared fresh every morning.",
             isAcceptingOrders: true,
             fssaiNumber: "13326011000421",
             localityName: "Central Sector Demo",
@@ -126,11 +116,7 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
             isPureVeg: true,
             hasTiffinPlans: true,
             lowestPerMealPaise: 11500,
-            weeklyMenuPreview: {
-              planName: "Classic Lunch Tiffin",
-              mealSlot: "lunch",
-              menu: SAMPLE_WEEKLY_MENU,
-            },
+            hasWeeklyMenuPreview: true,
           }}
         />
       </main>
@@ -173,7 +159,6 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
             id: "k-custom",
             slug: "spice-hearth-demo",
             displayName: "Spice Hearth Kitchen",
-            description: "Regional thalis prepared fresh.",
             isAcceptingOrders: true,
             fssaiNumber: "13326011000892",
             coverPhotoUrl: customUrl,

@@ -1,7 +1,5 @@
 // src/features/discovery/kitchen-card.tsx
-// Minimal Zomato-grade 3-line discovery card linking cleanly to /kitchens/[slug].
-"use client";
-
+// Server-rendered 3-line discovery card with client leaves only for photo fallback, heart toggle, and clock.
 import { ShieldCheck, Star } from "lucide-react";
 import Link from "next/link";
 
@@ -14,14 +12,13 @@ import { KitchenCardPhoto } from "@/features/discovery/kitchen-card-photo";
 import { SlotCountdownText } from "@/features/discovery/slot-countdown-badge";
 import { cn } from "@/lib/utils/cn";
 
-import type { TiffinMealSlot, TiffinServiceDays, WeeklyMenu } from "@/lib/validation";
+import type { DiscoveryKitchenSummary } from "@/lib/domain/kitchen-discovery";
 import type { DietaryType } from "@/lib/validation/catalog.schema";
 
 export interface PublicKitchenCardData {
   readonly id: string;
   readonly slug: string;
   readonly displayName: string;
-  readonly description: string;
   readonly isAcceptingOrders: boolean;
   readonly fssaiNumber: string | null;
   readonly localityName?: string | undefined;
@@ -34,19 +31,36 @@ export interface PublicKitchenCardData {
   readonly isVerifiedChef?: boolean | undefined;
   readonly dietaryTypes?: readonly DietaryType[] | undefined;
   readonly hasTiffinPlans?: boolean | undefined;
+  readonly hasWeeklyMenuPreview?: boolean | undefined;
   readonly lowestPerMealPaise?: number | null | undefined;
   readonly avgRating?: number | undefined;
   readonly reviewCount?: number | undefined;
   readonly reliabilityScore?: number | null | undefined;
-  readonly weeklyMenuPreview?:
-    | {
-        readonly planName: string;
-        readonly mealSlot: TiffinMealSlot;
-        readonly serviceDays?: TiffinServiceDays | undefined;
-        readonly menu: WeeklyMenu;
-      }
-    | null
-    | undefined;
+}
+
+/** Projects a full cached/discovery kitchen summary into strictly minimal `KitchenCard` props. */
+export function toPublicKitchenCardData(kitchen: DiscoveryKitchenSummary): PublicKitchenCardData {
+  return {
+    id: kitchen.id,
+    slug: kitchen.slug,
+    displayName: kitchen.displayName,
+    isAcceptingOrders: kitchen.isAcceptingOrders,
+    fssaiNumber: kitchen.fssaiNumber,
+    localityName: kitchen.localityName,
+    distanceKm: kitchen.distanceKm,
+    nextSlotLabel: kitchen.nextSlotLabel,
+    nextCutoffAt: kitchen.nextCutoffAt,
+    coverImageUrl: kitchen.coverImageUrl,
+    isPureVeg: kitchen.isPureVeg,
+    isVerifiedChef: kitchen.isVerifiedChef,
+    dietaryTypes: kitchen.dietaryTypes,
+    hasTiffinPlans: kitchen.hasTiffinPlans,
+    hasWeeklyMenuPreview: Boolean(kitchen.weeklyMenuPreview),
+    lowestPerMealPaise: kitchen.lowestPerMealPaise,
+    avgRating: kitchen.avgRating,
+    reviewCount: kitchen.reviewCount,
+    reliabilityScore: kitchen.reliabilityScore,
+  };
 }
 
 export interface KitchenCardProps {
@@ -84,7 +98,7 @@ export function KitchenCard({
     kitchen.isAcceptingOrders && kitchen.nextSlotLabel && kitchen.nextCutoffAt
   );
   const showMetaLine = Boolean(kitchen.localityName || formattedDistance || showCutoffCountdown);
-  const showTiffinFooter = Boolean(kitchen.hasTiffinPlans || kitchen.weeklyMenuPreview);
+  const showTiffinFooter = Boolean(kitchen.hasTiffinPlans || kitchen.hasWeeklyMenuPreview);
 
   return (
     <Card

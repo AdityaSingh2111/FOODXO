@@ -8,6 +8,8 @@ import { buildPageMetadata } from "@/lib/seo/metadata";
 
 import type { Metadata } from "next";
 
+export const revalidate = 86400;
+
 export const metadata: Metadata = buildPageMetadata({
   title: "Food Safety & FSSAI Standards",
   description: `Mandatory 14-digit FSSAI onboarding checks, Pure Veg kitchen isolation, tamper-evident packaging, and fresh batch cooking standards on ${brandConfig.name}.`,
@@ -18,6 +20,7 @@ export const metadata: Metadata = buildPageMetadata({
 export default async function FoodSafetyPage() {
   return (
     <AuthenticatedMarketplaceShell
+      sessionMode="static"
       chromeMode="editorial"
       mobileHeader={{
         title: "Food Safety",

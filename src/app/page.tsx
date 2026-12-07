@@ -1,5 +1,6 @@
 // src/app/page.tsx
-// Food-first marketplace homepage with tagged public catalog cache, single fetch, and crisp LCP hero.
+// Food-first marketplace homepage keeping LandingHero, CravingChipsRail, and TrustStrip static
+// while streaming cookie-dependent location/veg/personalization sections inside Suspense fallbacks.
 import { ChefHat, UtensilsCrossed } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -14,14 +15,14 @@ import {
   AsyncDiscoveryPersonalization,
   AsyncHomeReorderBanner,
   AsyncUnserviceableWaitlistCard,
-  ReorderBannerSkeleton,
   UnserviceableCardSkeleton,
 } from "@/features/discovery/async-discovery-personalization";
 import { CravingChipsRail } from "@/features/discovery/craving-chips-rail";
 import { DiscoveryPersonalizationProvider } from "@/features/discovery/discovery-personalization-context";
-import { KitchenCard } from "@/features/discovery/kitchen-card";
+import { KitchenCard, toPublicKitchenCardData } from "@/features/discovery/kitchen-card";
 import { LandingHero } from "@/features/discovery/landing-hero";
 import { LandingTrustStrip } from "@/features/discovery/landing-trust-strip";
+import { HomeKitchenSectionSkeleton } from "@/features/discovery/loading-skeletons";
 import { UnserviceableAreaCard } from "@/features/location/unserviceable-area-card";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { hasSupabaseAuthCookie } from "@/lib/auth/supabase-cookies";
@@ -33,7 +34,10 @@ import { buildOrganizationJsonLd, serializeJsonLd } from "@/lib/seo/structured-d
 import { getCachedActiveLocalities, getCachedPublicKitchens } from "@/server/cache/catalog-cache";
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
 
+import type { CachedPublicKitchen } from "@/lib/domain/kitchen-discovery";
 import type { Metadata } from "next";
+
+type CachedLocality = Awaited<ReturnType<typeof getCachedActiveLocalities>>[number];
 
 /** Builds canonical landing metadata from `brandConfig.seo`. */
 export function generateMetadata(): Metadata {
@@ -44,12 +48,24 @@ export function generateMetadata(): Metadata {
   });
 }
 
-/** Food-first discovery entry prioritizing compact hero, craving chips, and single-fetch live kitchens. */
-export default async function HomePage() {
-  const [resolvedLocation, localities, allKitchens, cookieStore] = await Promise.all([
+async function AsyncHomeReorderBannerGate() {
+  const cookieStore = await cookies().catch(() => null);
+  const hasAuthCookie = hasSupabaseAuthCookie(cookieStore?.getAll() ?? []);
+  if (!hasAuthCookie) {
+    return null;
+  }
+  return <AsyncHomeReorderBanner />;
+}
+
+async function AsyncHomeFeaturedKitchens({
+  localities,
+  allKitchens,
+}: {
+  readonly localities: readonly CachedLocality[];
+  readonly allKitchens: readonly CachedPublicKitchen[];
+}) {
+  const [resolvedLocation, cookieStore] = await Promise.all([
     resolveDiscoveryLocation().catch(() => null),
-    getCachedActiveLocalities().catch(() => []),
-    getCachedPublicKitchens().catch(() => []),
     cookies().catch(() => null),
   ]);
 
@@ -69,11 +85,95 @@ export default async function HomePage() {
     ? discovery.items.filter((kitchen) => kitchen.isPureVeg)
     : discovery.items;
   const featuredKitchens = filteredItems.slice(0, 6);
-  const heroKitchenCount = discovery.isUnserviceable
-    ? 0
-    : discovery.isRadiusFiltered
-      ? filteredItems.length
-      : visibleKitchens.length;
+
+  return (
+    <>
+      {hasAuthCookie ? (
+        <Suspense fallback={null}>
+          <AsyncDiscoveryPersonalization />
+        </Suspense>
+      ) : null}
+
+      <section aria-labelledby="featured-kitchens-heading" className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2
+            id="featured-kitchens-heading"
+            className="font-display text-text-primary text-lg font-bold sm:text-xl"
+          >
+            {resolvedLocation
+              ? `Open & Cooking in ${resolvedLocation.areaLabel}`
+              : "Open & Cooking Nearby"}
+          </h2>
+          {visibleKitchens.length > 0 ? (
+            <Link
+              href={routes.public.kitchens}
+              className="text-primary hover:text-primary-hover focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              See all kitchens →
+            </Link>
+          ) : null}
+        </div>
+
+        {resolvedLocation && discovery.isUnserviceable ? (
+          hasAuthCookie ? (
+            <Suspense fallback={<UnserviceableCardSkeleton />}>
+              <AsyncUnserviceableWaitlistCard
+                latitude={resolvedLocation.lat}
+                longitude={resolvedLocation.lng}
+                areaLabel={resolvedLocation.areaLabel}
+                postalCode={resolvedLocation.postalCode}
+              />
+            </Suspense>
+          ) : (
+            <UnserviceableAreaCard
+              key={buildWaitlistAreaKey(resolvedLocation.areaLabel, resolvedLocation.postalCode)}
+              latitude={resolvedLocation.lat}
+              longitude={resolvedLocation.lng}
+              areaLabel={resolvedLocation.areaLabel}
+              postalCode={resolvedLocation.postalCode}
+              userEmail={null}
+              initialRequested={false}
+            />
+          )
+        ) : featuredKitchens.length === 0 ? (
+          <EmptyState
+            icon={<UtensilsCrossed className="size-5" />}
+            title={vegModeActive ? "No Pure Veg kitchens live yet" : "No kitchens live yet"}
+            description={
+              vegModeActive
+                ? "Turn off Veg Mode in the header to see all nearby home kitchens."
+                : "Verified home kitchens in your area will appear here soon."
+            }
+          />
+        ) : (
+          <div className="-mx-4 flex snap-x snap-mandatory scrollbar-none gap-3.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-3">
+            {featuredKitchens.map((kitchen, index) => (
+              <div
+                key={kitchen.id}
+                className="w-[82vw] max-w-[320px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+              >
+                <KitchenCard
+                  kitchen={toPublicKitchenCardData(kitchen)}
+                  priority={index < 2}
+                  imageSizes="(max-width: 640px) 320px, (max-width: 1024px) 50vw, 33vw"
+                  isFavorited={false}
+                  isAuthenticated={false}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+/** Food-first discovery entry prioritizing static hero/chips shell and streamed cookie sections. */
+export default async function HomePage() {
+  const [localities, allKitchens] = await Promise.all([
+    getCachedActiveLocalities().catch(() => []),
+    getCachedPublicKitchens().catch(() => []),
+  ]);
 
   const organizationJsonLd = buildOrganizationJsonLd();
   const headerLocalities = localities.map((loc) => ({
@@ -83,102 +183,23 @@ export default async function HomePage() {
   }));
 
   return (
-    <AuthenticatedMarketplaceShell
-      chromeMode="discovery"
-      localities={headerLocalities}
-      locationLabel={resolvedLocation?.areaLabel}
-    >
+    <AuthenticatedMarketplaceShell chromeMode="discovery" localities={headerLocalities}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationJsonLd) }}
       />
       <DiscoveryPersonalizationProvider>
-        {hasAuthCookie ? (
-          <Suspense fallback={null}>
-            <AsyncDiscoveryPersonalization />
-          </Suspense>
-        ) : null}
+        <LandingHero activeKitchenCount={allKitchens.length} />
 
-        <LandingHero activeKitchenCount={heroKitchenCount} />
-
-        {hasAuthCookie ? (
-          <Suspense fallback={<ReorderBannerSkeleton />}>
-            <AsyncHomeReorderBanner />
-          </Suspense>
-        ) : null}
+        <Suspense fallback={null}>
+          <AsyncHomeReorderBannerGate />
+        </Suspense>
 
         <CravingChipsRail />
 
-        <section aria-labelledby="featured-kitchens-heading" className="space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2
-              id="featured-kitchens-heading"
-              className="font-display text-text-primary text-lg font-bold sm:text-xl"
-            >
-              {resolvedLocation
-                ? `Open & Cooking in ${resolvedLocation.areaLabel}`
-                : "Open & Cooking Nearby"}
-            </h2>
-            {visibleKitchens.length > 0 ? (
-              <Link
-                href={routes.public.kitchens}
-                className="text-primary hover:text-primary-hover focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2"
-              >
-                See all kitchens →
-              </Link>
-            ) : null}
-          </div>
-
-          {resolvedLocation && discovery.isUnserviceable ? (
-            hasAuthCookie ? (
-              <Suspense fallback={<UnserviceableCardSkeleton />}>
-                <AsyncUnserviceableWaitlistCard
-                  latitude={resolvedLocation.lat}
-                  longitude={resolvedLocation.lng}
-                  areaLabel={resolvedLocation.areaLabel}
-                  postalCode={resolvedLocation.postalCode}
-                />
-              </Suspense>
-            ) : (
-              <UnserviceableAreaCard
-                key={buildWaitlistAreaKey(resolvedLocation.areaLabel, resolvedLocation.postalCode)}
-                latitude={resolvedLocation.lat}
-                longitude={resolvedLocation.lng}
-                areaLabel={resolvedLocation.areaLabel}
-                postalCode={resolvedLocation.postalCode}
-                userEmail={null}
-                initialRequested={false}
-              />
-            )
-          ) : featuredKitchens.length === 0 ? (
-            <EmptyState
-              icon={<UtensilsCrossed className="size-5" />}
-              title={vegModeActive ? "No Pure Veg kitchens live yet" : "No kitchens live yet"}
-              description={
-                vegModeActive
-                  ? "Turn off Veg Mode in the header to see all nearby home kitchens."
-                  : "Verified home kitchens in your area will appear here soon."
-              }
-            />
-          ) : (
-            <div className="-mx-4 flex snap-x snap-mandatory scrollbar-none gap-3.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-3">
-              {featuredKitchens.map((kitchen, index) => (
-                <div
-                  key={kitchen.id}
-                  className="w-[82vw] max-w-[320px] shrink-0 snap-start sm:w-auto sm:max-w-none"
-                >
-                  <KitchenCard
-                    kitchen={kitchen}
-                    priority={index < 2}
-                    imageSizes="(max-width: 640px) 320px, (max-width: 1024px) 50vw, 33vw"
-                    isFavorited={false}
-                    isAuthenticated={false}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+        <Suspense fallback={<HomeKitchenSectionSkeleton />}>
+          <AsyncHomeFeaturedKitchens localities={localities} allKitchens={allKitchens} />
+        </Suspense>
       </DiscoveryPersonalizationProvider>
 
       <LandingTrustStrip />

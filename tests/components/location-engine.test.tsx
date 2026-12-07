@@ -179,7 +179,6 @@ describe("Prompt 15-A Location Engine Components & Accessibility", () => {
             id: "k-1",
             slug: "tiffin-ghar-demo",
             displayName: "Tiffin Ghar Kitchen",
-            description: "Fresh tiffins.",
             isAcceptingOrders: true,
             fssaiNumber: "13326011000421",
             localityName: "Central Sector Demo",

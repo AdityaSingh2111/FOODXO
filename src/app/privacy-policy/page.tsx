@@ -8,6 +8,8 @@ import { buildPageMetadata } from "@/lib/seo/metadata";
 
 import type { Metadata } from "next";
 
+export const revalidate = 86400;
+
 export const metadata: Metadata = buildPageMetadata({
   title: "Privacy Policy",
   description: `How ${brandConfig.name} collects, uses, and safeguards account details, delivery addresses, location preferences, and manual UPI references.`,
@@ -18,6 +20,7 @@ export const metadata: Metadata = buildPageMetadata({
 export default async function PrivacyPolicyPage() {
   return (
     <AuthenticatedMarketplaceShell
+      sessionMode="static"
       chromeMode="editorial"
       mobileHeader={{
         title: "Privacy Policy",

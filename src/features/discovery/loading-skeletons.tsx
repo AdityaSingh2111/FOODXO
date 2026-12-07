@@ -107,3 +107,67 @@ export function KitchenCardSkeleton() {
     </Card>
   );
 }
+
+/**
+ * Dimensions-matched fallback for homepage `<AsyncHomeFeaturedKitchens>` avoiding CLS & flashes.
+ */
+export function HomeKitchenSectionSkeleton() {
+  return (
+    <section
+      role="status"
+      aria-busy="true"
+      aria-label="Loading nearby kitchens"
+      className="space-y-3.5"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <Skeleton className="h-7 w-56" />
+        <Skeleton className="h-5 w-28" />
+      </div>
+      <div className="-mx-4 flex gap-3.5 overflow-hidden px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:px-0 lg:grid-cols-3">
+        <div className="w-[82vw] max-w-[320px] shrink-0 sm:w-auto sm:max-w-none">
+          <KitchenCardSkeleton />
+        </div>
+        <div className="w-[82vw] max-w-[320px] shrink-0 sm:w-auto sm:max-w-none">
+          <KitchenCardSkeleton />
+        </div>
+        <div className="hidden lg:block">
+          <KitchenCardSkeleton />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Dimensions-matched fallback for `/kitchens` filter controls and results grid inside Suspense.
+ */
+export function KitchenDirectoryResultsSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading matching kitchens"
+      className="space-y-4"
+    >
+      <div className="border-border-subtle flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-11 w-24 rounded-[var(--badge-radius)]" />
+          <Skeleton className="h-11 w-36 rounded-[var(--badge-radius)]" />
+        </div>
+        <Skeleton className="h-4 w-24" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <KitchenCardSkeleton />
+        <KitchenCardSkeleton />
+        <KitchenCardSkeleton />
+        <KitchenCardSkeleton />
+        <div className="hidden sm:block">
+          <KitchenCardSkeleton />
+        </div>
+        <div className="hidden lg:block">
+          <KitchenCardSkeleton />
+        </div>
+      </div>
+    </div>
+  );
+}

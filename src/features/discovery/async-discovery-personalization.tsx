@@ -7,7 +7,6 @@ import { ReorderBanner } from "@/features/orders/reorder-banner";
 import { buildWaitlistAreaKey } from "@/lib/location/location-cookie";
 import { getOptionalSessionUser } from "@/server/auth/session";
 import { listOptionalUserFavoriteKitchenIds } from "@/server/domains/engagement/favorites.service";
-import { listCurrentUserAddresses } from "@/server/domains/identity/identity.service";
 import { hasUserRequestedLocationWaitlist } from "@/server/domains/location/location.service";
 import { getLatestReorderBannerForOptionalUser } from "@/server/domains/orders/reorder.service";
 
@@ -75,63 +74,6 @@ export async function AsyncDiscoveryPersonalization() {
         favoriteKitchenIds,
         canChefReply: false,
         customerAddresses: [],
-      }}
-    />
-  );
-}
-
-/** Streams storefront-specific auth, favorites, chef-reply rights, and customer addresses. */
-export async function AsyncStorefrontPersonalization({
-  kitchenId,
-  ownerProfileId,
-}: {
-  readonly kitchenId: string;
-  readonly ownerProfileId: string;
-}) {
-  let isAuthenticated = false;
-  let favoriteKitchenIds: readonly string[] = [];
-  let canChefReply = false;
-  let customerAddresses: {
-    readonly id: string;
-    readonly localityId: string;
-    readonly label: string;
-    readonly line1: string;
-    readonly pincode: string;
-    readonly isDefault: boolean;
-  }[] = [];
-
-  try {
-    const [sessionUser, favoriteIds, addressesCandidate] = await Promise.all([
-      getOptionalSessionUser().catch(() => null),
-      listOptionalUserFavoriteKitchenIds().catch((): string[] => []),
-      listCurrentUserAddresses().catch(() => []),
-    ]);
-    const rawAddresses = sessionUser ? addressesCandidate : [];
-    isAuthenticated = sessionUser !== null;
-    favoriteKitchenIds = favoriteIds.includes(kitchenId) ? [kitchenId] : [];
-    canChefReply = Boolean(sessionUser && sessionUser.userId === ownerProfileId);
-    customerAddresses = rawAddresses.map((addr) => ({
-      id: addr.id,
-      localityId: addr.locality_id,
-      label: addr.label,
-      line1: addr.line1,
-      pincode: addr.pincode,
-      isDefault: addr.is_default,
-    }));
-  } catch {
-    isAuthenticated = false;
-    favoriteKitchenIds = [];
-    canChefReply = false;
-    customerAddresses = [];
-  }
-
-  return (
-    <DiscoveryPersonalizationHydrator
-      value={{
-        isAuthenticated,
-        favoriteKitchenIds,
-        canChefReply,
-        customerAddresses,
       }}
     />
   );

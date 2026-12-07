@@ -193,7 +193,6 @@ describe("Prompt 13-B high-conversion consumer features", () => {
             id: "kit-1",
             slug: "tiffin-ghar-demo",
             displayName: "Tiffin Ghar Kitchen",
-            description: "Fresh daily homestyle meals.",
             isAcceptingOrders: true,
             fssaiNumber: "13326011000421",
             localityName: "Central Sector Demo",

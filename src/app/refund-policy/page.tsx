@@ -8,6 +8,8 @@ import { buildPageMetadata } from "@/lib/seo/metadata";
 
 import type { Metadata } from "next";
 
+export const revalidate = 86400;
+
 export const metadata: Metadata = buildPageMetadata({
   title: "Refund & Cancellation Policy",
   description: `How ${brandConfig.name} calculates pre-start deductions, mid-plan pro-rata subscription refunds, kitchen-failure protections, and UPI refund timelines.`,
@@ -18,6 +20,7 @@ export const metadata: Metadata = buildPageMetadata({
 export default async function RefundPolicyPage() {
   return (
     <AuthenticatedMarketplaceShell
+      sessionMode="static"
       chromeMode="editorial"
       mobileHeader={{
         title: "Refund Policy",

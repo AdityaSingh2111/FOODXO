@@ -12,7 +12,7 @@ import { MobileAccountTrigger } from "@/features/navigation/mobile-account-trigg
 import { isDiscoveryCartRoute } from "@/features/navigation/mobile-bottom-nav";
 import { LazyNotificationBell } from "@/features/notifications/lazy-notification-bell";
 import { ActiveOrderPill } from "@/features/orders/active-order-pill";
-import { hasSupabaseAuthCookie } from "@/lib/auth/supabase-cookies";
+import { hasDocumentSupabaseAuthCookie } from "@/lib/auth/supabase-cookies";
 import { useOAuthCartDraftSync } from "@/lib/cart/local-cart-sync";
 import { useSessionCartSummary } from "@/lib/cart/session-cart";
 
@@ -30,22 +30,6 @@ export interface StreamedAuthClusterProps {
   readonly showNotifications: boolean;
 }
 
-function hasDocumentSupabaseAuthCookie(): boolean {
-  if (typeof document === "undefined" || !document.cookie) {
-    return false;
-  }
-  const cookies = document.cookie
-    .split(";")
-    .map((part) => part.split("=")[0]?.trim() ?? "")
-    .filter((name) => name.length > 0)
-    .map((name) => ({ name }));
-  return hasSupabaseAuthCookie(cookies);
-}
-
-/**
- * Refreshes cached RSC header props when restored from browser bfcache or after auth cookies
- * are cleared on another route (e.g., deleted/revoked user navigating Back from `/auth/login`).
- */
 function useStaleSessionRefresh(isAuthenticated: boolean): void {
   const router = useRouter();
   const hadAuthCookieRef = useRef(false);

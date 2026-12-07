@@ -63,7 +63,6 @@ const SAMPLE_KITCHEN: PublicKitchenCardData = {
   id: "kitchen-auth-1",
   slug: "annapurna-rasoi",
   displayName: "Annapurna Rasoi",
-  description: "Homestyle thalis and fresh phulkas.",
   isAcceptingOrders: true,
   fssaiNumber: "12345678901234",
   localityName: "Dwarka",

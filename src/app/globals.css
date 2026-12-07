@@ -243,3 +243,9 @@
     color: #111827 !important;
   }
 }
+
+/* Skips layout/paint work for off-screen directory cards while preserving intrinsic height. */
+.kitchen-card-offscreen {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 336px;
+}

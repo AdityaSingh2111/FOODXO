@@ -1,5 +1,6 @@
 // src/app/kitchens/page.tsx
-// Public home-kitchen directory served from tagged unstable_cache with user cookie overlays and SEO hub links.
+// Public home-kitchen directory keeping shell/SEO footer static while streaming filtered cards
+// inside Suspense, capping initial SSR render to 15 cards, and isolating off-screen paint.
 import { UtensilsCrossed } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -14,12 +15,17 @@ import {
   UnserviceableCardSkeleton,
 } from "@/features/discovery/async-discovery-personalization";
 import { DiscoveryPersonalizationProvider } from "@/features/discovery/discovery-personalization-context";
-import { KitchenCard } from "@/features/discovery/kitchen-card";
+import { KitchenCard, toPublicKitchenCardData } from "@/features/discovery/kitchen-card";
 import { KitchenDirectoryFilters } from "@/features/discovery/kitchen-directory-filters";
+import { KitchenDirectoryLoadMore } from "@/features/discovery/kitchen-directory-load-more";
 import {
+  INITIAL_DIRECTORY_RENDER_LIMIT,
+  buildDirectoryShowMoreUrl,
   buildKitchenDirectoryListing,
+  parseDirectoryRenderLimit,
   parseKitchenDirectoryQuery,
 } from "@/features/discovery/kitchen-directory-query";
+import { KitchenDirectoryResultsSkeleton } from "@/features/discovery/loading-skeletons";
 import { LocalitySeoLinksStrip } from "@/features/discovery/locality-seo-links-strip";
 import { UnserviceableAreaCard } from "@/features/location/unserviceable-area-card";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
@@ -33,7 +39,11 @@ import { listOptionalUserFavoriteKitchenIds } from "@/server/domains/engagement/
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
 
 import type { RawKitchensSearchParams } from "@/features/discovery/kitchen-directory-query";
+import type { HeaderLocalityOption } from "@/features/navigation/marketplace-header";
+import type { CachedPublicKitchen } from "@/lib/domain/kitchen-discovery";
 import type { Metadata } from "next";
+
+type CachedLocality = Awaited<ReturnType<typeof getCachedActiveLocalities>>[number];
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Home Kitchens",
@@ -45,8 +55,19 @@ interface KitchensPageProps {
   searchParams: Promise<RawKitchensSearchParams>;
 }
 
-/** Public directory of approved kitchens powered by tagged public catalog caching + user overlays. */
-export default async function KitchensDirectoryPage({ searchParams }: KitchensPageProps) {
+const EAGER_VIEWPORT_CARDS = 6;
+
+async function AsyncKitchenDirectoryContent({
+  searchParams,
+  localities,
+  headerLocalities,
+  cachedKitchens,
+}: {
+  readonly searchParams: Promise<RawKitchensSearchParams>;
+  readonly localities: readonly CachedLocality[];
+  readonly headerLocalities: readonly HeaderLocalityOption[];
+  readonly cachedKitchens: readonly CachedPublicKitchen[];
+}) {
   const resolvedSearchParams = await searchParams;
   const query = parseKitchenDirectoryQuery(resolvedSearchParams);
   const {
@@ -59,10 +80,8 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
     savedOnly,
   } = query;
 
-  const [resolvedLocation, localities, cachedKitchens, cookieStore] = await Promise.all([
+  const [resolvedLocation, cookieStore] = await Promise.all([
     resolveDiscoveryLocation(resolvedSearchParams).catch(() => null),
-    getCachedActiveLocalities().catch(() => []),
-    getCachedPublicKitchens().catch(() => []),
     cookies().catch(() => null),
   ]);
   const hasAuthCookie = hasSupabaseAuthCookie(cookieStore?.getAll() ?? []);
@@ -88,102 +107,95 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
       favoriteSet,
     });
   const normalizedQuery = searchQuery.toLowerCase();
-  const headerLocalities = localities.map((loc) => ({
-    id: loc.id,
-    slug: loc.slug,
-    name: loc.name,
-  }));
+  const visibleLimit = parseDirectoryRenderLimit(resolvedSearchParams.show);
+  const visibleKitchens = filteredKitchens.slice(0, visibleLimit);
+  const nextShowMoreUrl = buildDirectoryShowMoreUrl(
+    resolvedSearchParams,
+    visibleKitchens.length + INITIAL_DIRECTORY_RENDER_LIMIT
+  );
 
   return (
-    <AuthenticatedMarketplaceShell
-      chromeMode="discovery"
-      localities={headerLocalities}
-      activeLocalitySlug={matchedLocality?.slug}
-      locationLabel={resolvedLocation?.areaLabel}
-      initialSearchQuery={searchQuery}
+    <DiscoveryPersonalizationProvider
+      initialState={
+        savedOnly
+          ? {
+              hydrated: true,
+              isAuthenticated: savedSession !== null,
+              favoriteKitchenIds: savedFavoriteIds,
+            }
+          : undefined
+      }
     >
-      <h1 className="sr-only">Home Kitchens</h1>
+      {!savedOnly && hasAuthCookie ? (
+        <Suspense fallback={null}>
+          <AsyncDiscoveryPersonalization />
+        </Suspense>
+      ) : null}
 
-      <DiscoveryPersonalizationProvider
-        initialState={
-          savedOnly
-            ? {
-                hydrated: true,
-                isAuthenticated: savedSession !== null,
-                favoriteKitchenIds: savedFavoriteIds,
-              }
-            : undefined
-        }
-      >
-        {!savedOnly && hasAuthCookie ? (
-          <Suspense fallback={null}>
-            <AsyncDiscoveryPersonalization />
-          </Suspense>
-        ) : null}
+      <KitchenDirectoryFilters
+        localities={headerLocalities}
+        activeLocalitySlug={matchedLocality?.slug ?? null}
+        searchQuery={searchQuery}
+        acceptingOnly={acceptingOnly}
+        verifiedOnly={verifiedOnly}
+        vegOnly={vegFromUrl}
+        initialVegMode={vegModeActive}
+        slotFilter={slotFilter}
+        tiffinOnly={tiffinOnly}
+        savedOnly={savedOnly}
+        showSavedFilter={savedSession !== null}
+        sortBy={sortBy}
+        matchedCount={filteredKitchens.length}
+        activeLat={resolvedLocation?.lat ?? null}
+        activeLng={resolvedLocation?.lng ?? null}
+      />
 
-        <KitchenDirectoryFilters
-          localities={headerLocalities}
-          activeLocalitySlug={matchedLocality?.slug ?? null}
-          searchQuery={searchQuery}
-          acceptingOnly={acceptingOnly}
-          verifiedOnly={verifiedOnly}
-          vegOnly={vegFromUrl}
-          initialVegMode={vegModeActive}
-          slotFilter={slotFilter}
-          tiffinOnly={tiffinOnly}
-          savedOnly={savedOnly}
-          showSavedFilter={savedSession !== null}
-          sortBy={sortBy}
-          matchedCount={filteredKitchens.length}
-          activeLat={resolvedLocation?.lat ?? null}
-          activeLng={resolvedLocation?.lng ?? null}
-        />
-
-        <section aria-labelledby="kitchen-directory-results-heading">
-          <h2 id="kitchen-directory-results-heading" className="sr-only">
-            Matching home kitchens
-          </h2>
-          {resolvedLocation && discovery.isUnserviceable ? (
-            hasAuthCookie ? (
-              <Suspense fallback={<UnserviceableCardSkeleton />}>
-                <AsyncUnserviceableWaitlistCard
-                  latitude={resolvedLocation.lat}
-                  longitude={resolvedLocation.lng}
-                  areaLabel={resolvedLocation.areaLabel}
-                  postalCode={resolvedLocation.postalCode}
-                />
-              </Suspense>
-            ) : (
-              <UnserviceableAreaCard
-                key={buildWaitlistAreaKey(resolvedLocation.areaLabel, resolvedLocation.postalCode)}
+      <section aria-labelledby="kitchen-directory-results-heading">
+        <h2 id="kitchen-directory-results-heading" className="sr-only">
+          Matching home kitchens
+        </h2>
+        {resolvedLocation && discovery.isUnserviceable ? (
+          hasAuthCookie ? (
+            <Suspense fallback={<UnserviceableCardSkeleton />}>
+              <AsyncUnserviceableWaitlistCard
                 latitude={resolvedLocation.lat}
                 longitude={resolvedLocation.lng}
                 areaLabel={resolvedLocation.areaLabel}
                 postalCode={resolvedLocation.postalCode}
-                userEmail={null}
-                initialRequested={false}
               />
-            )
-          ) : filteredKitchens.length === 0 ? (
-            <EmptyState
-              icon={<UtensilsCrossed className="size-5" />}
-              title="No kitchens found"
-              description={
-                hasFilters
-                  ? "Try clearing a filter or searching another dish."
-                  : "Verified home kitchens in your area will appear here soon."
-              }
-              action={
-                hasFilters ? (
-                  <Button asChild variant="outline" size="md">
-                    <Link href={routes.public.kitchens}>Clear</Link>
-                  </Button>
-                ) : undefined
-              }
-            />
+            </Suspense>
           ) : (
+            <UnserviceableAreaCard
+              key={buildWaitlistAreaKey(resolvedLocation.areaLabel, resolvedLocation.postalCode)}
+              latitude={resolvedLocation.lat}
+              longitude={resolvedLocation.lng}
+              areaLabel={resolvedLocation.areaLabel}
+              postalCode={resolvedLocation.postalCode}
+              userEmail={null}
+              initialRequested={false}
+            />
+          )
+        ) : filteredKitchens.length === 0 ? (
+          <EmptyState
+            icon={<UtensilsCrossed className="size-5" />}
+            title="No kitchens found"
+            description={
+              hasFilters
+                ? "Try clearing a filter or searching another dish."
+                : "Verified home kitchens in your area will appear here soon."
+            }
+            action={
+              hasFilters ? (
+                <Button asChild variant="outline" size="md">
+                  <Link href={routes.public.kitchens}>Clear</Link>
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredKitchens.map((kitchen, index) => {
+              {visibleKitchens.map((kitchen, index) => {
                 const matchedDishLabel =
                   normalizedQuery && !kitchen.displayName.toLowerCase().includes(normalizedQuery)
                     ? (kitchen.searchableDishes.find((dish) =>
@@ -191,20 +203,59 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
                       ) ?? null)
                     : null;
                 return (
-                  <KitchenCard
+                  <div
                     key={kitchen.id}
-                    kitchen={kitchen}
-                    matchedDishLabel={matchedDishLabel}
-                    priority={index < 2}
-                    isFavorited={favoriteSet.has(kitchen.id)}
-                    isAuthenticated={savedSession !== null}
-                  />
+                    className={index >= EAGER_VIEWPORT_CARDS ? "kitchen-card-offscreen" : undefined}
+                  >
+                    <KitchenCard
+                      kitchen={toPublicKitchenCardData(kitchen)}
+                      matchedDishLabel={matchedDishLabel}
+                      priority={index < 2}
+                      isFavorited={favoriteSet.has(kitchen.id)}
+                      isAuthenticated={savedSession !== null}
+                    />
+                  </div>
                 );
               })}
             </div>
-          )}
-        </section>
-      </DiscoveryPersonalizationProvider>
+            <KitchenDirectoryLoadMore
+              shownCount={visibleKitchens.length}
+              totalCount={filteredKitchens.length}
+              batchSize={INITIAL_DIRECTORY_RENDER_LIMIT}
+              nextUrl={nextShowMoreUrl}
+            />
+          </div>
+        )}
+      </section>
+    </DiscoveryPersonalizationProvider>
+  );
+}
+
+/** Public directory of approved kitchens powered by tagged public catalog caching + Suspense cookie overlays. */
+export default async function KitchensDirectoryPage({ searchParams }: KitchensPageProps) {
+  const [localities, cachedKitchens] = await Promise.all([
+    getCachedActiveLocalities().catch(() => []),
+    getCachedPublicKitchens().catch(() => []),
+  ]);
+
+  const headerLocalities = localities.map((loc) => ({
+    id: loc.id,
+    slug: loc.slug,
+    name: loc.name,
+  }));
+
+  return (
+    <AuthenticatedMarketplaceShell chromeMode="discovery" localities={headerLocalities}>
+      <h1 className="sr-only">Home Kitchens</h1>
+
+      <Suspense fallback={<KitchenDirectoryResultsSkeleton />}>
+        <AsyncKitchenDirectoryContent
+          searchParams={searchParams}
+          localities={localities}
+          headerLocalities={headerLocalities}
+          cachedKitchens={cachedKitchens}
+        />
+      </Suspense>
 
       <LocalitySeoLinksStrip localities={localities} />
     </AuthenticatedMarketplaceShell>

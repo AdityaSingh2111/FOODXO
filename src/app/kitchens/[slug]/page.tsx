@@ -1,15 +1,14 @@
 // src/app/kitchens/[slug]/page.tsx
-// Public kitchen storefront backed by tagged unstable_cache with FoodEstablishment, Menu & Breadcrumb JSON-LD.
-import { cookies } from "next/headers";
+// Cookie-free ISR kitchen storefront backed by tagged catalog cache with client-hydrated personalization.
 import { notFound } from "next/navigation";
-import { Suspense, cache } from "react";
+import { cache } from "react";
 
 import { buildKitchenStorefrontJsonLd } from "@/app/kitchens/[slug]/kitchen-jsonld";
 import { getCanonicalSiteUrl } from "@/config/brand";
 import { runtimeFallbackDefaults } from "@/config/defaults";
 import { resolveKitchenPhotoUrl } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
-import { AsyncStorefrontPersonalization } from "@/features/discovery/async-discovery-personalization";
+import { ClientStorefrontPersonalization } from "@/features/discovery/client-storefront-personalization";
 import { DiscoveryPersonalizationProvider } from "@/features/discovery/discovery-personalization-context";
 import { KitchenCoverHeader } from "@/features/discovery/kitchen-cover-header";
 import { KitchenReviewsSection } from "@/features/discovery/kitchen-reviews-section";
@@ -17,10 +16,6 @@ import { mapKitchenSchedulesToView } from "@/features/discovery/kitchen-schedule
 import { KitchenStickySubheader } from "@/features/discovery/kitchen-sticky-subheader";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { KitchenStorefrontTabs } from "@/features/subscriptions/kitchen-storefront-tabs";
-import { readSingleQueryParam } from "@/lib/auth/safe-redirect";
-import { hasSupabaseAuthCookie } from "@/lib/auth/supabase-cookies";
-import { computeHaversineKm } from "@/lib/location/location-cookie";
-import { VEG_MODE_COOKIE_NAME, parseVegModeCookie } from "@/lib/preferences/veg-mode-cookie";
 import {
   buildKitchenMetaDescription,
   buildPageMetadata,
@@ -30,15 +25,27 @@ import { addDaysToIsoDate, getIstDateString } from "@/lib/utils/time";
 import {
   getCachedActiveLocalities,
   getCachedKitchenStorefrontBySlug,
+  getCachedPublicKitchens,
 } from "@/server/cache/catalog-cache";
-import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
 import { getEffectiveRuntimeConfig } from "@/server/domains/operations/operations.service";
 
 import type { Metadata } from "next";
 
+export const revalidate = 120;
+
 interface KitchenDetailPageProps {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ tab?: string | string[] | undefined }>;
+  searchParams?: Promise<{ tab?: string | string[] | undefined }> | undefined;
+}
+
+/** Pre-renders active public kitchen storefronts safely when database credentials are present. */
+export async function generateStaticParams(): Promise<{ readonly slug: string }[]> {
+  try {
+    const kitchens = await getCachedPublicKitchens();
+    return kitchens.map((k) => ({ slug: k.slug }));
+  } catch {
+    return [];
+  }
 }
 
 function getIstDateIso(daysAhead: number): string {
@@ -91,26 +98,18 @@ export async function generateMetadata({
   }
 }
 
-/** Kitchen storefront and meal ordering route combining tagged catalog caching with streamed personalization. */
-export default async function KitchenDetailPage({ params, searchParams }: KitchenDetailPageProps) {
-  const [{ slug }, resolvedSearchParams] = await Promise.all([params, searchParams]);
-  const initialTab: "single-meals" | "tiffin-plans" =
-    readSingleQueryParam(resolvedSearchParams.tab) === "plans" ? "tiffin-plans" : "single-meals";
+/** Kitchen storefront and meal ordering route served via ISR with client-hydrated user context. */
+export default async function KitchenDetailPage({ params }: KitchenDetailPageProps) {
+  const { slug } = await params;
 
-  const [storefront, cookieStore, resolvedLocation, localities, effectiveConfig] =
-    await Promise.all([
-      getStorefront(slug).catch(() => null),
-      cookies().catch(() => null),
-      resolveDiscoveryLocation().catch(() => null),
-      getLocalities().catch(() => []),
-      getEffectiveRuntimeConfig().catch(() => runtimeFallbackDefaults),
-    ]);
+  const [storefront, localities, effectiveConfig] = await Promise.all([
+    getStorefront(slug).catch(() => null),
+    getLocalities().catch(() => []),
+    getEffectiveRuntimeConfig().catch(() => runtimeFallbackDefaults),
+  ]);
   if (!storefront) notFound();
 
   const { kitchen, schedules: schedulesRaw, tiffinPlans, recentReviews = [] } = storefront;
-  const vegModeActive = parseVegModeCookie(cookieStore?.get(VEG_MODE_COOKIE_NAME)?.value);
-  const hasAuthCookie = hasSupabaseAuthCookie(cookieStore?.getAll() ?? []);
-
   const locality = localities.find((loc) => loc.id === kitchen.locality_id);
   const baseUrl = getCanonicalSiteUrl();
   const schedules = mapKitchenSchedulesToView(schedulesRaw);
@@ -134,18 +133,10 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
     firstDishPhotoUrl ?? kitchen.cover_image_url ?? null,
     kitchen.slug
   );
-  const distanceKm =
-    resolvedLocation && kitchen.latitude !== null && kitchen.longitude !== null
-      ? computeHaversineKm(
-          resolvedLocation.lat,
-          resolvedLocation.lng,
-          kitchen.latitude,
-          kitchen.longitude
-        )
-      : null;
 
   return (
     <AuthenticatedMarketplaceShell
+      sessionMode="static"
       chromeMode="transactional"
       mobileHeader={false}
       hasStickyActionBar
@@ -168,14 +159,7 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
       />
 
       <DiscoveryPersonalizationProvider>
-        {hasAuthCookie ? (
-          <Suspense fallback={null}>
-            <AsyncStorefrontPersonalization
-              kitchenId={kitchen.id}
-              ownerProfileId={kitchen.owner_profile_id}
-            />
-          </Suspense>
-        ) : null}
+        <ClientStorefrontPersonalization kitchenId={kitchen.id} />
 
         <div className="space-y-2.5 sm:space-y-5">
           <KitchenCoverHeader
@@ -190,7 +174,8 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
             isVerifiedChef={Boolean(kitchen.is_verified_chef)}
             fssaiNumber={kitchen.fssai_number}
             localityName={locality?.name}
-            distanceKm={distanceKm}
+            kitchenLat={kitchen.latitude}
+            kitchenLng={kitchen.longitude}
             avgRating={Number(kitchen.avg_rating ?? 0)}
             reviewCount={Number(kitchen.review_count ?? 0)}
             reliabilityScore={
@@ -207,7 +192,7 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
             kitchenName={kitchen.display_name}
             isAcceptingOrders={kitchen.is_accepting_orders}
             isPureVegKitchen={kitchen.is_pure_veg}
-            globalVegMode={vegModeActive}
+            globalVegMode={false}
             schedules={schedules}
             minOrderPaise={effectiveConfig.minOrderPaise}
             freeDeliveryThresholdPaise={effectiveConfig.freeDeliveryThresholdPaise}
@@ -219,7 +204,6 @@ export default async function KitchenDetailPage({ params, searchParams }: Kitche
             maxStartDate={getIstDateIso(60)}
             kitchenPhotoUrl={kitchen.cover_image_url}
             isVerifiedChef={Boolean(kitchen.is_verified_chef)}
-            initialTab={initialTab}
           />
 
           <KitchenReviewsSection

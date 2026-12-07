@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { Badge, Button, EmptyState } from "@/components/ui";
 import { routes } from "@/config/routes";
-import { KitchenCard } from "@/features/discovery/kitchen-card";
+import { KitchenCard, toPublicKitchenCardData } from "@/features/discovery/kitchen-card";
 import { LocalitySeoLinksStrip } from "@/features/discovery/locality-seo-links-strip";
 
 import type { DiscoveryKitchenSummary } from "@/lib/domain/kitchen-discovery";
@@ -140,7 +140,11 @@ export function SeoHubView({
         {kitchens.length > 0 ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {kitchens.map((kitchen, index) => (
-              <KitchenCard key={kitchen.id} kitchen={kitchen} priority={index < 2} />
+              <KitchenCard
+                key={kitchen.id}
+                kitchen={toPublicKitchenCardData(kitchen)}
+                priority={index < 2}
+              />
             ))}
           </div>
         ) : (
@@ -171,7 +175,7 @@ export function SeoHubView({
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {secondaryKitchens.map((kitchen) => (
-              <KitchenCard key={kitchen.id} kitchen={kitchen} />
+              <KitchenCard key={kitchen.id} kitchen={toPublicKitchenCardData(kitchen)} />
             ))}
           </div>
         </section>

@@ -19,6 +19,8 @@ import { buildPageMetadata } from "@/lib/seo/metadata";
 
 import type { Metadata } from "next";
 
+export const revalidate = 86400;
+
 export const metadata: Metadata = buildPageMetadata({
   title: "Partner as a Home Chef",
   description: `Cook fresh homestyle tiffins and daily meals on ${brandConfig.name} with predictable morning counts and transparent payouts.`,
@@ -47,6 +49,7 @@ const BENEFITS = [
 export default async function PartnerLandingPage() {
   return (
     <AuthenticatedMarketplaceShell
+      sessionMode="static"
       chromeMode="editorial"
       mobileHeader={{
         title: "Partner Chef",

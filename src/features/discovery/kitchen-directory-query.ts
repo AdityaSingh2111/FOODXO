@@ -1,5 +1,6 @@
 // src/features/discovery/kitchen-directory-query.ts
 // Pure searchParams parser translating /kitchens query strings into typed directory filter options.
+import { routes } from "@/config/routes";
 import { readSingleQueryParam } from "@/lib/auth/safe-redirect";
 import {
   filterAndSortDiscoveryKitchens,
@@ -23,6 +24,57 @@ export interface RawKitchensSearchParams {
   readonly tiffin?: string | string[] | undefined;
   readonly saved?: string | string[] | undefined;
   readonly sort?: string | string[] | undefined;
+  readonly show?: string | string[] | undefined;
+}
+
+export const INITIAL_DIRECTORY_RENDER_LIMIT = 15;
+export const MAX_DIRECTORY_RENDER_LIMIT = 50;
+
+/** Clamps progressive directory `?show=` batch limit cleanly between 15 and 50 cards. */
+export function parseDirectoryRenderLimit(
+  rawShow: string | string[] | undefined,
+  initialLimit = INITIAL_DIRECTORY_RENDER_LIMIT,
+  maxLimit = MAX_DIRECTORY_RENDER_LIMIT
+): number {
+  const single = readSingleQueryParam(rawShow);
+  if (!single) return initialLimit;
+  const parsed = Number(single);
+  if (!Number.isFinite(parsed) || parsed <= initialLimit) {
+    return initialLimit;
+  }
+  return Math.min(maxLimit, Math.trunc(parsed));
+}
+
+const DIRECTORY_PRESERVED_KEYS = [
+  "locality",
+  "q",
+  "accepting",
+  "verified",
+  "veg",
+  "lat",
+  "lng",
+  "browse",
+  "diet",
+  "slot",
+  "tiffin",
+  "saved",
+  "sort",
+] as const satisfies ReadonlyArray<Exclude<keyof RawKitchensSearchParams, "show">>;
+
+/** Builds a `/kitchens` URL preserving active search params while bumping `?show=`. */
+export function buildDirectoryShowMoreUrl(
+  resolved: RawKitchensSearchParams,
+  nextLimit: number
+): string {
+  const qs = new URLSearchParams();
+  for (const key of DIRECTORY_PRESERVED_KEYS) {
+    const single = readSingleQueryParam(resolved[key]);
+    if (single !== undefined && single.length > 0) {
+      qs.set(key, single);
+    }
+  }
+  qs.set("show", String(nextLimit));
+  return `${routes.public.kitchens}?${qs.toString()}`;
 }
 
 export interface ParsedKitchenDirectoryQuery {

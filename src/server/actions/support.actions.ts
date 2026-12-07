@@ -8,13 +8,19 @@ import { routes } from "@/config/routes";
 import { runServerAction } from "@/server/actions/action-result";
 import {
   createSupportTicket,
+  getAuthorizedSupportDeskData,
   replySupportTicket,
   updateSupportTicketStatus,
 } from "@/server/domains/operations/support.service";
 
-import type { SupportTicketView } from "@/lib/domain/support.types";
+import type { SupportDeskContextView, SupportTicketView } from "@/lib/domain/support.types";
 import type { AppResult } from "@/lib/errors/app-error";
 import type { Tables } from "@/server/data/database.types";
+
+/** Loads the authenticated caller's order/tiffin options and live support tickets. */
+export async function getAuthorizedSupportDeskAction(): Promise<AppResult<SupportDeskContextView>> {
+  return runServerAction(() => getAuthorizedSupportDeskData());
+}
 
 /** Creates a support ticket linked to an optional order/subscription and alerts Ops admins. */
 export async function createSupportTicketAction(

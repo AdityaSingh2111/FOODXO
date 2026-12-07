@@ -1,13 +1,13 @@
 // src/features/discovery/kitchen-cover-header.tsx
 // Compact storefront culinary cover photo overlay and single-line summary strip with KitchenInfoSheet trigger.
-import { ArrowLeft, ShieldCheck, Star } from "lucide-react";
+import { ArrowLeft, Star } from "lucide-react";
 import Link from "next/link";
 
 import { FoodImageWithFallback, VerifiedChefBadge } from "@/components/patterns";
 import { LinkPendingSpinner } from "@/components/ui";
 import { routes } from "@/config/routes";
 import { FavoriteKitchenButton } from "@/features/discovery/favorite-kitchen-button";
-import { KitchenInfoSheet } from "@/features/discovery/kitchen-info-sheet";
+import { KitchenCoverMetaStrip } from "@/features/discovery/kitchen-cover-meta-strip";
 import { ShareKitchenButton } from "@/features/discovery/share-kitchen-button";
 
 export interface KitchenCoverHeaderProps {
@@ -23,6 +23,8 @@ export interface KitchenCoverHeaderProps {
   readonly fssaiNumber: string | null;
   readonly localityName?: string | undefined;
   readonly distanceKm?: number | null | undefined;
+  readonly kitchenLat?: number | null | undefined;
+  readonly kitchenLng?: number | null | undefined;
   readonly avgRating?: number | undefined;
   readonly reviewCount?: number | undefined;
   readonly reliabilityScore?: number | null | undefined;
@@ -48,6 +50,8 @@ export function KitchenCoverHeader({
   fssaiNumber,
   localityName,
   distanceKm = null,
+  kitchenLat = null,
+  kitchenLng = null,
   avgRating = 0,
   reviewCount = 0,
   reliabilityScore = null,
@@ -140,38 +144,19 @@ export function KitchenCoverHeader({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-          <p className="text-text-secondary tabular-nums-currency flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs font-medium sm:text-sm">
-            {localityName ? <span>{localityName}</span> : null}
-            {localityName && distanceKm !== null ? <span aria-hidden="true">·</span> : null}
-            {distanceKm !== null ? <span>{distanceKm.toFixed(1)} km</span> : null}
-            {(localityName || distanceKm !== null) && isPureVeg ? (
-              <span aria-hidden="true">·</span>
-            ) : null}
-            {isPureVeg ? <span className="text-success font-semibold">Pure Veg</span> : null}
-            {(localityName || distanceKm !== null || isPureVeg) && fssaiNumber ? (
-              <span aria-hidden="true">·</span>
-            ) : null}
-            {fssaiNumber ? (
-              <span className="text-success inline-flex items-center gap-1 font-semibold">
-                <ShieldCheck aria-hidden="true" className="size-3.5" />
-                <span>FSSAI Verified</span>
-              </span>
-            ) : null}
-          </p>
-
-          <KitchenInfoSheet
-            kitchenName={kitchenName}
-            description={description}
-            isAcceptingOrders={isAcceptingOrders}
-            isPureVeg={isPureVeg}
-            isVerifiedChef={isVerifiedChef}
-            fssaiNumber={fssaiNumber}
-            localityName={localityName}
-            distanceKm={distanceKm}
-            kitchenPhotoUrl={kitchenPhotoUrl}
-          />
-        </div>
+        <KitchenCoverMetaStrip
+          kitchenName={kitchenName}
+          description={description}
+          isAcceptingOrders={isAcceptingOrders}
+          isPureVeg={isPureVeg}
+          isVerifiedChef={isVerifiedChef}
+          fssaiNumber={fssaiNumber}
+          localityName={localityName}
+          distanceKm={distanceKm}
+          kitchenLat={kitchenLat}
+          kitchenLng={kitchenLng}
+          kitchenPhotoUrl={kitchenPhotoUrl}
+        />
       </header>
     </div>
   );

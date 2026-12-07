@@ -8,6 +8,8 @@ import { buildPageMetadata } from "@/lib/seo/metadata";
 
 import type { Metadata } from "next";
 
+export const revalidate = 86400;
+
 export const metadata: Metadata = buildPageMetadata({
   title: "Terms of Service",
   description: `${brandConfig.name} tiffin service cadences, IST slot cut-offs, rollover windows, Pure Veg guarantees, and partner kitchen terms.`,
@@ -18,6 +20,7 @@ export const metadata: Metadata = buildPageMetadata({
 export default async function TermsPage() {
   return (
     <AuthenticatedMarketplaceShell
+      sessionMode="static"
       chromeMode="editorial"
       mobileHeader={{
         title: "Terms of Service",

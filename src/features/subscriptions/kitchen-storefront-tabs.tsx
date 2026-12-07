@@ -2,8 +2,12 @@
 // Kitchen storefront tab switcher pairing daily Single Meals ordering with recurring Tiffin Plans.
 "use client";
 
+import { useEffect, useState } from "react";
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui";
+import { useOptionalDiscoveryPersonalization } from "@/features/discovery/discovery-personalization-context";
 import { ScheduleCartBuilder } from "@/features/discovery/schedule-cart-builder";
+import { useVegMode } from "@/lib/preferences/veg-mode";
 
 import { KitchenTiffinPlans } from "./kitchen-tiffin-plans";
 import { KitchenWorkspaceTrustCard } from "./kitchen-workspace-trust-card";
@@ -59,8 +63,40 @@ export function KitchenStorefrontTabs({
   isVerifiedChef = false,
   initialTab,
 }: KitchenStorefrontTabsProps) {
+  const [activeTab, setActiveTab] = useState<"single-meals" | "tiffin-plans">(
+    initialTab ?? "single-meals"
+  );
+  const storeVegMode = useVegMode(globalVegMode);
+  const effectiveVegMode = globalVegMode || storeVegMode;
+  const personalization = useOptionalDiscoveryPersonalization();
+  const effectiveAddresses = personalization?.hydrated
+    ? personalization.customerAddresses
+    : addresses;
+  const effectiveAuthenticated = isAuthenticated || Boolean(personalization?.isAuthenticated);
+
+  useEffect(() => {
+    if (initialTab || typeof window === "undefined") {
+      return;
+    }
+    const syncFromUrl = () => {
+      const tabParam = new URLSearchParams(window.location.search).get("tab");
+      if (tabParam === "plans") {
+        setActiveTab("tiffin-plans");
+      }
+    };
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
+  }, [initialTab]);
+
   return (
-    <Tabs defaultValue={initialTab ?? "single-meals"} className="space-y-2 sm:space-y-4">
+    <Tabs
+      value={activeTab}
+      onValueChange={(next) =>
+        setActiveTab(next === "tiffin-plans" ? "tiffin-plans" : "single-meals")
+      }
+      className="space-y-2 sm:space-y-4"
+    >
       <TabsList className="border-border-subtle h-auto w-full justify-start gap-6 rounded-none border-0 border-b bg-transparent p-0">
         <TabsTrigger value="single-meals" className={UNDERLINE_TAB_TRIGGER_CLASS}>
           Single Meals
@@ -77,7 +113,7 @@ export function KitchenStorefrontTabs({
           kitchenName={kitchenName}
           isAcceptingOrders={isAcceptingOrders}
           isPureVegKitchen={isPureVegKitchen}
-          globalVegMode={globalVegMode}
+          globalVegMode={effectiveVegMode}
           schedules={schedules}
           minOrderPaise={minOrderPaise}
           freeDeliveryThresholdPaise={freeDeliveryThresholdPaise}
@@ -94,9 +130,9 @@ export function KitchenStorefrontTabs({
           kitchenName={kitchenName}
           kitchenSlug={kitchenSlug}
           plans={tiffinPlans}
-          addresses={addresses}
+          addresses={effectiveAddresses}
           kitchenLocalityId={kitchenLocalityId}
-          isAuthenticated={isAuthenticated}
+          isAuthenticated={effectiveAuthenticated}
           defaultStartDate={defaultStartDate}
           maxStartDate={maxStartDate}
         />

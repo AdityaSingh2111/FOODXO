@@ -49,7 +49,6 @@ describe("Storefront Editorial Landing & Upgraded Cards", () => {
               id: "k-1",
               slug: "tiffin-ghar-demo",
               displayName: "Tiffin Ghar Kitchen",
-              description: "Homestyle small-batch meals prepared fresh daily.",
               isAcceptingOrders: true,
               fssaiNumber: "13326011000421",
               localityName: "Central Sector Demo",

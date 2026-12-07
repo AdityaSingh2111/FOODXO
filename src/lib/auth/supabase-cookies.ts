@@ -77,3 +77,19 @@ export function isEligiblePublicProxyRoute(pathname: string): boolean {
   }
   return PUBLIC_PROXY_PREFIXES.some((prefix) => normalized.startsWith(prefix));
 }
+
+/**
+ * Client-safe inspection of `document.cookie` names (never reads values) to avoid
+ * session hydration network requests for anonymous visitors on Static/ISR pages.
+ */
+export function hasDocumentSupabaseAuthCookie(customCookieNames: readonly string[] = []): boolean {
+  if (typeof document === "undefined" || !document.cookie) {
+    return false;
+  }
+  const cookieNames = document.cookie
+    .split(";")
+    .map((part) => part.split("=")[0]?.trim() ?? "")
+    .filter((name) => name.length > 0)
+    .map((name) => ({ name }));
+  return hasSupabaseAuthCookie(cookieNames, customCookieNames);
+}
