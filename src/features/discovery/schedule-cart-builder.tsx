@@ -3,6 +3,7 @@
 "use client";
 
 import { ShoppingBag } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState } from "react";
 
 import { EmptyState, Tabs, TabsContent, toast } from "@/components/ui";
@@ -36,6 +37,11 @@ import { isBeforeCutoff } from "@/lib/utils/time";
 import type { ScheduleMenuItemView } from "@/features/discovery/schedule-dish-card";
 import type { ScheduleSlotSummary } from "@/features/discovery/schedule-slot-section";
 import type { DietaryType } from "@/lib/validation/catalog.schema";
+
+const DishDetailSheet = dynamic(
+  () => import("@/features/discovery/dish-detail-sheet").then((mod) => mod.DishDetailSheet),
+  { ssr: false, loading: () => null }
+);
 
 export type { ScheduleMenuItemView };
 export type KitchenScheduleView = ScheduleSlotSummary;
@@ -74,6 +80,12 @@ export function ScheduleCartBuilder({
   const [preferredScheduleId, setPreferredScheduleId] = useState<string | null>(
     schedules[0]?.id ?? null
   );
+  const [inspectedDish, setInspectedDish] = useState<{
+    readonly schedule: KitchenScheduleView;
+    readonly item: ScheduleMenuItemView;
+    readonly resolvedPhotoUrl: string;
+    readonly slotDisabled: boolean;
+  } | null>(null);
 
   const { activeScheduleId, selectedQuantities } = resolveActiveKitchenCartState(
     sessionCart,
@@ -217,6 +229,14 @@ export function ScheduleCartBuilder({
                         }
                         onResetDietaryFilter={() => setSelectedDietaryTypes([])}
                         onAdjustQuantity={(item, delta) => updateQuantity(schedule, item, delta)}
+                        onInspectDish={(item, resolvedPhotoUrl) =>
+                          setInspectedDish({
+                            schedule,
+                            item,
+                            resolvedPhotoUrl,
+                            slotDisabled: !isOpen || !isAcceptingOrders,
+                          })
+                        }
                       />
                     );
                   })
@@ -236,6 +256,28 @@ export function ScheduleCartBuilder({
       ) : (
         <ScheduleStickyBar {...bagProps} />
       )}
+
+      {inspectedDish ? (
+        <DishDetailSheet
+          item={inspectedDish.item}
+          resolvedPhotoUrl={inspectedDish.resolvedPhotoUrl}
+          open
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) {
+              setInspectedDish(null);
+            }
+          }}
+          quantity={
+            activeScheduleId === inspectedDish.schedule.id
+              ? (selectedQuantities[inspectedDish.item.menuScheduleItemId] ?? 0)
+              : 0
+          }
+          slotDisabled={inspectedDish.slotDisabled}
+          onAdjustQuantity={(delta) =>
+            updateQuantity(inspectedDish.schedule, inspectedDish.item, delta)
+          }
+        />
+      ) : null}
     </div>
   );
 }

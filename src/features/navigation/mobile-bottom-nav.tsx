@@ -6,7 +6,7 @@ import { CalendarDays, Home, Receipt, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { LinkPendingPulse } from "@/components/ui";
+import { LinkPendingPulse } from "@/components/ui/link-pending-indicator";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/utils/cn";
 

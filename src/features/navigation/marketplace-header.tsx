@@ -7,7 +7,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { routes } from "@/config/routes";
-import { LocationPickerSheet } from "@/features/location/location-picker-sheet";
 import { HeaderDesktopNav } from "@/features/navigation/header-desktop-nav";
 import { HeaderLogoAndLocation } from "@/features/navigation/header-logo-location";
 import { HeaderRightControls } from "@/features/navigation/header-right-controls";
@@ -24,6 +23,11 @@ import type { MarketplaceAccountRole } from "@/features/navigation/header-accoun
 
 const GlobalCartDrawer = dynamic(
   () => import("@/features/cart/global-cart-drawer").then((mod) => mod.GlobalCartDrawer),
+  { ssr: false, loading: () => null }
+);
+
+const LocationPickerSheet = dynamic(
+  () => import("@/features/location/location-picker-sheet").then((mod) => mod.LocationPickerSheet),
   { ssr: false, loading: () => null }
 );
 
@@ -101,6 +105,7 @@ export function MarketplaceHeader(props: MarketplaceHeaderProps) {
 
   const [selectedLocality, setSelectedLocality] = useState(activeLocalitySlug ?? "all");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [hasOpenedPicker, setHasOpenedPicker] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [hasOpenedCart, setHasOpenedCart] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -167,7 +172,10 @@ export function MarketplaceHeader(props: MarketplaceHeaderProps) {
                 locationPillLabel={locationPillLabel}
                 pickerOpen={pickerOpen}
                 collapsed={shouldCollapseRow1}
-                onOpenPicker={() => setPickerOpen(true)}
+                onOpenPicker={() => {
+                  setHasOpenedPicker(true);
+                  setPickerOpen(true);
+                }}
               />
 
               <HeaderRightControls
@@ -207,13 +215,15 @@ export function MarketplaceHeader(props: MarketplaceHeaderProps) {
           <HeaderDesktopNav pathname={pathname} />
         </div>
 
-        <LocationPickerSheet
-          open={pickerOpen}
-          onOpenChange={setPickerOpen}
-          localities={localities}
-          activeLocalitySlug={effectiveLocality}
-          onLocalityChange={handleLocalitySelection}
-        />
+        {pickerOpen || hasOpenedPicker ? (
+          <LocationPickerSheet
+            open={pickerOpen}
+            onOpenChange={setPickerOpen}
+            localities={localities}
+            activeLocalitySlug={effectiveLocality}
+            onLocalityChange={handleLocalitySelection}
+          />
+        ) : null}
 
         {cartOpen || hasOpenedCart ? (
           <GlobalCartDrawer

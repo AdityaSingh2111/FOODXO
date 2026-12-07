@@ -40,6 +40,9 @@ export interface ScheduleSlotSectionProps {
   readonly onResetDietaryFilter: () => void;
   /** Adjusts dish quantity by +1 or -1. */
   readonly onAdjustQuantity: (item: ScheduleMenuItemView, delta: number) => void;
+  /** Optional hoisted dish-detail modal trigger shared across the storefront. */
+  readonly onInspectDish?:
+    ((item: ScheduleMenuItemView, resolvedPhotoUrl: string) => void) | undefined;
 }
 
 /**
@@ -54,6 +57,7 @@ export function ScheduleSlotSection({
   selectedQuantities,
   onResetDietaryFilter,
   onAdjustQuantity,
+  onInspectDish,
 }: ScheduleSlotSectionProps) {
   const scheduleLabel = formatScheduleLabel(schedule);
   const deliveryWindow = formatIstTimeRange(
@@ -133,6 +137,7 @@ export function ScheduleSlotSection({
               quantity={selectedQuantities?.[item.menuScheduleItemId] ?? 0}
               slotDisabled={slotDisabled}
               onAdjustQuantity={(delta) => onAdjustQuantity(item, delta)}
+              onInspectDish={onInspectDish}
             />
           ))}
         </div>

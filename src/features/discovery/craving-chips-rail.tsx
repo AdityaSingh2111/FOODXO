@@ -2,7 +2,7 @@
 // Zomato-style photographic circular craving rail linking directly into filtered /kitchens discovery.
 import Link from "next/link";
 
-import { FoodImageWithFallback } from "@/components/patterns";
+import { FoodImageWithFallback } from "@/components/patterns/food-image-with-fallback";
 import { CURATED_MEAL_PHOTOS } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { PendingActionLink } from "@/components/ui";
+import { PendingActionLink } from "@/components/ui/pending-action-link";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { InstallAppTrigger } from "@/features/pwa/install-app-trigger";

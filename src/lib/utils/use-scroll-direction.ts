@@ -25,6 +25,10 @@ function readClampedScrollY(): number {
     return 0;
   }
   const rawY = Math.max(0, window.scrollY);
+  // Skip layout-metric reads near top of page where overscroll clamping cannot apply.
+  if (rawY < HEADER_COLLAPSE_MIN_Y) {
+    return rawY;
+  }
   const docEl = document.documentElement;
   // Clamp against maxScrollY in real layouts so mobile bottom rubber-band rebounds do not look like upward scrolls,
   // while leaving mocked window.scrollY intact in jsdom environments where scrollHeight is 0.

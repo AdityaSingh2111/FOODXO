@@ -5,10 +5,10 @@
 import { useMemo } from "react";
 
 import { HeaderAccountMenu } from "@/features/navigation/header-account-menu";
-import { HeaderUiProvider } from "@/features/navigation/header-auth-controls";
 import { HeaderCartButton } from "@/features/navigation/header-cart-button";
+import { HeaderUiProvider } from "@/features/navigation/header-ui-context";
 import { MobileAccountTrigger } from "@/features/navigation/mobile-account-trigger";
-import { NotificationBell } from "@/features/notifications/notification-bell";
+import { LazyNotificationBell } from "@/features/notifications/lazy-notification-bell";
 
 import type { MarketplaceAccountRole } from "@/features/navigation/header-account-menu";
 
@@ -73,7 +73,7 @@ export function HeaderRightControls({
   return (
     <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 lg:order-6">
       {isAuthenticated && userId && showNotifications ? (
-        <NotificationBell userId={userId} collapsed={collapsed} />
+        <LazyNotificationBell userId={userId} collapsed={collapsed} />
       ) : null}
 
       <MobileAccountTrigger

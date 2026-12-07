@@ -7,7 +7,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { buttonVariants } from "@/components/ui";
+import { buttonVariants } from "@/components/ui/button";
+import { isOptimizableImageSrc } from "@/lib/media/image-optimization";
 import { cn } from "@/lib/utils/cn";
 import { usePrefersReducedMotion } from "@/lib/utils/viewport";
 
@@ -135,10 +136,10 @@ export function HeroSlideshow({
             {src ? (
               <Image
                 key={src}
-                unoptimized
+                unoptimized={!isOptimizableImageSrc(src)}
                 fill
                 priority={isFirst}
-                loading="eager"
+                loading={isFirst ? "eager" : "lazy"}
                 fetchPriority={isFirst ? "high" : "low"}
                 decoding={isFirst ? "sync" : "async"}
                 src={src}

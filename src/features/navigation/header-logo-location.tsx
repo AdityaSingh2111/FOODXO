@@ -6,7 +6,7 @@ import { ChevronDown, MapPin } from "lucide-react";
 import Link from "next/link";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { LinkPendingSpinner } from "@/components/ui";
+import { LinkPendingSpinner } from "@/components/ui/link-pending-indicator";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 

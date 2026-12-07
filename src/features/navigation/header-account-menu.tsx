@@ -20,7 +20,9 @@ import {
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { Badge, Button, SubmitButton } from "@/components/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { routes } from "@/config/routes";
 import {
   formatAccountInitials,

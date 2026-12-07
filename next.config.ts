@@ -41,6 +41,12 @@ function buildImageRemotePatterns(): NonNullable<
     }
   }
 
+  if (process.env.NODE_ENV !== "production") {
+    for (const devHost of ["127.0.0.1", "localhost"]) {
+      patterns.push({ protocol: "http", hostname: devHost, port: "54321", pathname: "/**" });
+    }
+  }
+
   return patterns;
 }
 
@@ -183,10 +189,22 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  poweredByHeader: false,
   allowedDevOrigins: ["192.168.0.103", "localhost", "127.0.0.1"],
   // Opt-in polling for containerized bind mounts (e.g. Docker Desktop on Windows) where inotify events drop.
   ...(watchPollIntervalMs ? { watchOptions: { pollIntervalMs: watchPollIntervalMs } } : {}),
+  experimental: {
+    optimizePackageImports: ["lucide-react"],
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
+  },
   images: {
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 86400,
+    imageSizes: [32, 48, 64, 96, 128, 256, 384],
+    deviceSizes: [360, 480, 640, 768, 1024, 1280, 1536],
     remotePatterns: buildImageRemotePatterns(),
   },
   async headers() {

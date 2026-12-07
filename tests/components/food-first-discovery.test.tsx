@@ -53,6 +53,15 @@ const SAMPLE_WEEKLY_MENU = {
   sat: "Special Veg Thali",
 };
 
+function resolveRenderedImageSource(img: Element): string {
+  const raw = img.getAttribute("src") ?? "";
+  const parsed = new URL(raw, "http://localhost");
+  if (parsed.pathname === "/_next/image") {
+    return parsed.searchParams.get("url") ?? raw;
+  }
+  return raw;
+}
+
 describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -91,6 +100,7 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
     }
     const firstTileImg = container.querySelector("img");
     expect(firstTileImg).not.toBeNull();
+    expect(firstTileImg).toHaveAttribute("sizes", "64px");
     if (firstTileImg) {
       fireEvent.error(firstTileImg);
     }
@@ -141,7 +151,8 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
     );
     expect(screen.getByText("Weekly Tiffins available →")).toBeInTheDocument();
     const fallbackImg = screen.getByRole("img", { name: "Tiffin Ghar Kitchen homestyle kitchen" });
-    expect(fallbackImg.getAttribute("src")).toMatch(/\/images\/meals\/.+\.jpg$/);
+    expect(fallbackImg.getAttribute("src")).toContain("/_next/image");
+    expect(resolveRenderedImageSource(fallbackImg)).toMatch(/\/images\/meals\/.+\.jpg$/);
     expect(await axe(container)).toHaveNoViolations();
   });
 
@@ -228,13 +239,13 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
     );
     expect(screen.queryByRole("link", { name: "Partner as a Home Chef" })).toBeNull();
     expect(screen.queryByText("Today's Meal Slots")).toBeNull();
-    expect(
-      screen
-        .getByRole("img", {
-          name: "Overhead spread of warm Indian home-cooked dishes, dal, paneer, and phulkas",
-        })
-        .getAttribute("src")
-    ).toBe(`${PUBLIC_MEDIA_CDN_ORIGIN}/hero/hero-thali.webp`);
+    const heroImg = screen.getByRole("img", {
+      name: "Overhead spread of warm Indian home-cooked dishes, dal, paneer, and phulkas",
+    });
+    expect(heroImg.getAttribute("src")).toContain("/_next/image");
+    expect(resolveRenderedImageSource(heroImg)).toBe(
+      `${PUBLIC_MEDIA_CDN_ORIGIN}/hero/hero-thali.webp`
+    );
     expect(await axe(container)).toHaveNoViolations();
 
     rerender(

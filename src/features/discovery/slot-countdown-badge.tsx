@@ -3,10 +3,10 @@
 "use client";
 
 import { Clock } from "lucide-react";
-import { useEffect, useState } from "react";
 
-import { Badge } from "@/components/ui";
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils/cn";
+import { useSharedClockMs } from "@/lib/utils/shared-clock";
 
 export interface SlotCountdownBadgeProps {
   /** Schedule slot identifier (`"breakfast" | "lunch" | "snacks" | "dinner"`). */
@@ -79,19 +79,9 @@ function useSlotCountdownDisplay(
   nowIso?: string
 ): SlotCountdownDisplay {
   const fixedNowMs = nowIso ? Date.parse(nowIso) : null;
-  const [mountedNowMs, setMountedNowMs] = useState<number | null>(null);
+  const sharedNowMs = useSharedClockMs(REFRESH_MS, fixedNowMs === null);
 
-  useEffect(() => {
-    if (fixedNowMs !== null) {
-      return;
-    }
-    const updateNow = () => setMountedNowMs(Date.now());
-    updateNow();
-    const timer = window.setInterval(updateNow, REFRESH_MS);
-    return () => window.clearInterval(timer);
-  }, [fixedNowMs]);
-
-  const effectiveNow = fixedNowMs ?? mountedNowMs;
+  const effectiveNow = fixedNowMs ?? sharedNowMs;
   const slotTitle = titleCaseSlot(mealSlot);
   return effectiveNow === null
     ? { variant: "success", label: `Open for ${slotTitle}` }

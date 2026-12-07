@@ -1,6 +1,6 @@
 // src/app/kitchens/[slug]/loading.tsx
 // Kitchen storefront App Router loading boundary matching horizontal dish rows and 65/35 bag split.
-import { Skeleton } from "@/components/ui";
+import { Skeleton } from "@/components/ui/skeleton";
 import { MarketplaceLoadingShell } from "@/features/discovery/loading-skeletons";
 
 function DishRowSkeleton() {

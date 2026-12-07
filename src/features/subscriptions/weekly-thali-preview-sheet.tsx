@@ -9,6 +9,7 @@ import { useState } from "react";
 import { Badge, Button, ResponsiveModal } from "@/components/ui";
 import { resolveDishPhotoUrl } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
+import { isOptimizableImageSrc } from "@/lib/media/image-optimization";
 import { formatInrFromPaise } from "@/lib/utils/money";
 import { getIstWeekdayKey } from "@/lib/utils/time";
 
@@ -104,10 +105,10 @@ export function WeeklyThaliPreviewSheet({
       {!imageFailed ? (
         <div className="border-border-subtle bg-surface-muted relative mb-3 aspect-[16/9] max-h-36 w-full overflow-hidden rounded-[var(--card-radius)] border">
           <Image
-            unoptimized
+            unoptimized={!isOptimizableImageSrc(resolvedPhotoUrl)}
             fill
-            loading="eager"
-            decoding="sync"
+            loading="lazy"
+            decoding="async"
             src={resolvedPhotoUrl}
             alt={`${slotLabel} thali preview from ${kitchenName}`}
             sizes="(max-width: 640px) 100vw, 480px"

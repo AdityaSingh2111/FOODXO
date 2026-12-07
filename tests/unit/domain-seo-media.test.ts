@@ -15,6 +15,7 @@ vi.mock("next/font/google", () => ({
 
 import { brandConfig, getCanonicalSiteUrl } from "@/config/brand";
 import { normalizeCanonicalSiteUrl, sanitizePublicHttpsImageUrl } from "@/lib/config/site-url";
+import { isOptimizableImageSrc } from "@/lib/media/image-optimization";
 import { buildPageMetadata, pickSafePublicImageUrl } from "@/lib/seo/metadata";
 import { resolveValidatedPublicCoverUrl } from "@/server/adapters/storage/kitchen-cover-storage";
 import { buildPublicR2ObjectUrl } from "@/server/adapters/storage/r2.adapter";
@@ -73,8 +74,10 @@ describe("Custom Media CDN (media.foodxo.in) & R2 / CSP / Image Config", () => {
     expect(resolveValidatedPublicCoverUrl(coverKey, "http://media.foodxo.in")).toBeNull();
   });
 
-  it("allows media.foodxo.in in next.config remotePatterns and img-src CSP without loosening script-src", async () => {
+  it("allows media.foodxo.in, Unsplash, R2 & Supabase in next.config remotePatterns and img-src CSP without loosening script-src", async () => {
     const { default: nextConfig } = await import("../../next.config");
+    expect(nextConfig.images?.formats).toEqual(["image/avif", "image/webp"]);
+    expect(nextConfig.images?.imageSizes).toEqual([32, 48, 64, 96, 128, 256, 384]);
     expect(nextConfig.images?.remotePatterns ?? []).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -82,8 +85,33 @@ describe("Custom Media CDN (media.foodxo.in) & R2 / CSP / Image Config", () => {
           hostname: "media.foodxo.in",
           pathname: "/**",
         }),
+        expect.objectContaining({ protocol: "https", hostname: "*.r2.dev", pathname: "/**" }),
+        expect.objectContaining({
+          protocol: "https",
+          hostname: "*.r2.cloudflarestorage.com",
+          pathname: "/**",
+        }),
+        expect.objectContaining({
+          protocol: "https",
+          hostname: "images.unsplash.com",
+          pathname: "/**",
+        }),
+        expect.objectContaining({ protocol: "https", hostname: "*.supabase.co", pathname: "/**" }),
       ])
     );
+
+    expect(isOptimizableImageSrc("/images/meals/veg-thali.jpg")).toBe(true);
+    expect(isOptimizableImageSrc("https://media.foodxo.in/hero/hero-thali.webp")).toBe(true);
+    expect(isOptimizableImageSrc("https://images.unsplash.com/photo-1546833999-b9f581a1996d")).toBe(
+      true
+    );
+    expect(
+      isOptimizableImageSrc("https://demo.supabase.co/storage/v1/object/public/food/a.webp")
+    ).toBe(true);
+    expect(isOptimizableImageSrc("https://pub-123.r2.dev/dishes/a.webp")).toBe(true);
+    expect(isOptimizableImageSrc("/assets/brand/logo.svg")).toBe(false);
+    expect(isOptimizableImageSrc("data:image/svg+xml;utf8,<svg></svg>")).toBe(false);
+    expect(isOptimizableImageSrc("https://unlisted.example.test/cover.jpg")).toBe(false);
 
     const headerSets = await nextConfig.headers?.();
     const rootHeaders = headerSets?.find((entry) => entry.source === "/(.*)")?.headers ?? [];

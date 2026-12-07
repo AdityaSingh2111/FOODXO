@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 
-import { LinkPendingSpinner } from "@/components/ui";
+import { LinkPendingSpinner } from "@/components/ui/link-pending-indicator";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/utils/cn";
 

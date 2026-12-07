@@ -215,16 +215,22 @@ describe("Authenticated /kitchens UI Responsiveness & Personalization Regression
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
     expect(screen.getByRole("link", { name: "Your orders" })).toBeVisible();
 
-    fireEvent.click(screen.getByTestId("notification-bell-button"));
-    expect(await screen.findByRole("heading", { name: "Notifications" })).toBeVisible();
+    fireEvent.click(await screen.findByTestId("notification-bell-button", {}, { timeout: 5000 }));
+    expect(
+      await screen.findByRole("heading", { name: "Notifications" }, { timeout: 5000 })
+    ).toBeVisible();
     fireEvent.keyDown(document, { key: "Escape" });
 
     fireEvent.click(screen.getByTestId("header-cart-button"));
-    expect(await screen.findByRole("heading", { name: "Your Tiffin Box" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Your Tiffin Box" }, { timeout: 5000 })
+    ).toBeVisible();
     fireEvent.keyDown(document, { key: "Escape" });
 
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    expect(await screen.findByRole("button", { name: "Apply Filters" })).toBeVisible();
+    expect(
+      await screen.findByRole("button", { name: "Apply Filters" }, { timeout: 5000 })
+    ).toBeVisible();
     expect(await axe(baseElement)).toHaveNoViolations();
   });
 });

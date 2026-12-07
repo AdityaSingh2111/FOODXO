@@ -3,13 +3,14 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { routes } from "@/config/routes";
 import { HeaderAccountMenu } from "@/features/navigation/header-account-menu";
+import { HeaderUiProvider, useHeaderUi } from "@/features/navigation/header-ui-context";
 import { MobileAccountTrigger } from "@/features/navigation/mobile-account-trigger";
 import { isDiscoveryCartRoute } from "@/features/navigation/mobile-bottom-nav";
-import { NotificationBell } from "@/features/notifications/notification-bell";
+import { LazyNotificationBell } from "@/features/notifications/lazy-notification-bell";
 import { ActiveOrderPill } from "@/features/orders/active-order-pill";
 import { hasSupabaseAuthCookie } from "@/lib/auth/supabase-cookies";
 import { useOAuthCartDraftSync } from "@/lib/cart/local-cart-sync";
@@ -18,20 +19,7 @@ import { useSessionCartSummary } from "@/lib/cart/session-cart";
 import type { MarketplaceAccountRole } from "@/features/navigation/header-account-menu";
 import type { ActiveOrderPillData } from "@/features/orders/active-order-pill";
 
-interface HeaderUiState {
-  readonly collapsed: boolean;
-  readonly accountOpen: boolean;
-  readonly onAccountOpenChange: (open: boolean) => void;
-}
-
-const HeaderUiContext = createContext<HeaderUiState>({
-  collapsed: false,
-  accountOpen: false,
-  onAccountOpenChange: () => {},
-});
-
-/** Exposes reactive scroll-collapse and mobile-sheet open state to streamed auth clusters. */
-export const HeaderUiProvider = HeaderUiContext.Provider;
+export { HeaderUiProvider };
 
 export interface StreamedAuthClusterProps {
   readonly isAuthenticated: boolean;
@@ -104,13 +92,13 @@ export function HeaderAuthCluster({
 }: StreamedAuthClusterProps) {
   useOAuthCartDraftSync(isAuthenticated);
   useStaleSessionRefresh(isAuthenticated);
-  const { collapsed, accountOpen, onAccountOpenChange } = useContext(HeaderUiContext);
+  const { collapsed, accountOpen, onAccountOpenChange } = useHeaderUi();
 
   return (
     <>
       {isAuthenticated && userId && showNotifications ? (
         <div className="order-1">
-          <NotificationBell userId={userId} collapsed={collapsed} />
+          <LazyNotificationBell userId={userId} collapsed={collapsed} />
         </div>
       ) : null}
 
@@ -154,7 +142,9 @@ export function CompactMobileAuthCluster({
 
   return (
     <>
-      {isAuthenticated && userId && showNotifications ? <NotificationBell userId={userId} /> : null}
+      {isAuthenticated && userId && showNotifications ? (
+        <LazyNotificationBell userId={userId} />
+      ) : null}
       {showAccount ? (
         <MobileAccountTrigger
           open={accountOpen}

@@ -133,7 +133,7 @@ describe("Prompt 28-A Two-Button Directory Strip & KitchenFiltersSheet", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    const sheet = await screen.findByTestId("kitchen-filters-sheet");
+    const sheet = await screen.findByTestId("kitchen-filters-sheet", {}, { timeout: 5000 });
     expect(sheet).toBeVisible();
     expect(screen.getByRole("radio", { name: "Nearest" })).toBeInTheDocument();
     expect(

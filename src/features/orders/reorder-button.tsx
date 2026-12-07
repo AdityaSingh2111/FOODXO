@@ -6,7 +6,8 @@ import { RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, toast } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { routes } from "@/config/routes";
 import { saveReorderIntent } from "@/lib/cart/session-cart";
 

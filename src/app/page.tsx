@@ -5,7 +5,9 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { Button, EmptyState, PendingActionLink } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PendingActionLink } from "@/components/ui/pending-action-link";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import {
@@ -168,6 +170,7 @@ export default async function HomePage() {
                   <KitchenCard
                     kitchen={kitchen}
                     priority={index < 2}
+                    imageSizes="(max-width: 640px) 320px, (max-width: 1024px) 50vw, 33vw"
                     isFavorited={false}
                     isAuthenticated={false}
                   />

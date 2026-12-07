@@ -2,7 +2,7 @@
 // Compact signed-in homepage 1-tap Reorder Banner surfacing the customer's latest delivered meal.
 import { Utensils } from "lucide-react";
 
-import { Card } from "@/components/ui";
+import { Card } from "@/components/ui/card";
 import { ReorderButton } from "@/features/orders/reorder-button";
 
 import type { LatestReorderBannerOrder } from "@/lib/domain/growth.types";

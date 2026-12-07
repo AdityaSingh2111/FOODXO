@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useState } from "react";
 
 import { CulinaryArtwork } from "@/components/patterns/culinary-artwork";
+import { isOptimizableImageSrc } from "@/lib/media/image-optimization";
 import { cn } from "@/lib/utils/cn";
 
 import type { CulinaryArtworkVariant } from "@/components/patterns/culinary-artwork";
@@ -34,8 +35,8 @@ export interface FoodImageWithFallbackProps {
 }
 
 /**
- * Renders an unoptimized fill `<Image>` inside a `relative` container and switches cleanly
- * to `<CulinaryArtwork>` if the image fails to load, resetting automatically when `src` changes.
+ * Renders a fill `<Image>` inside a `relative` container with AVIF/WebP optimization for
+ * configured media hosts and switches cleanly to `<CulinaryArtwork>` if the image fails to load.
  */
 export function FoodImageWithFallback({
   src,
@@ -52,6 +53,8 @@ export function FoodImageWithFallback({
   // Key error state to the failing URL so updating `src` retries automatically without an effect.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const imageFailed = failedSrc === src;
+  const resolvedLoading = loading ?? (priority ? "eager" : "lazy");
+  const resolvedDecoding = decoding ?? (priority ? "sync" : "async");
 
   if (imageFailed) {
     return (
@@ -70,12 +73,12 @@ export function FoodImageWithFallback({
 
   return (
     <Image
-      unoptimized
+      unoptimized={!isOptimizableImageSrc(src)}
       fill
       priority={priority}
       {...(fetchPriority ? { fetchPriority } : {})}
-      {...(loading ? { loading } : {})}
-      {...(decoding ? { decoding } : {})}
+      loading={resolvedLoading}
+      decoding={resolvedDecoding}
       src={src}
       alt={alt}
       sizes={sizes}

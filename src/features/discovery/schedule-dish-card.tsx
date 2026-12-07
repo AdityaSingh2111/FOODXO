@@ -2,17 +2,23 @@
 // Horizontal dish row with 108px photo, tap-to-inspect DishDetailSheet, and fixed 104px ADD/stepper.
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useState } from "react";
 
 import { CulinaryArtwork, DietaryMark, MoneyDisplay } from "@/components/patterns";
 import { Badge } from "@/components/ui";
 import { resolveDishPhotoUrl } from "@/config/meal-photos";
-import { DishDetailSheet } from "@/features/discovery/dish-detail-sheet";
 import { DishStepper } from "@/features/discovery/dish-stepper";
+import { isOptimizableImageSrc } from "@/lib/media/image-optimization";
 import { cn } from "@/lib/utils/cn";
 
 import type { DietaryType } from "@/lib/validation/catalog.schema";
+
+const DishDetailSheet = dynamic(
+  () => import("@/features/discovery/dish-detail-sheet").then((mod) => mod.DishDetailSheet),
+  { ssr: false, loading: () => null }
+);
 
 export interface ScheduleMenuItemView {
   readonly menuScheduleItemId: string;
@@ -42,6 +48,9 @@ export interface ScheduleDishCardProps {
   readonly slotDisabled: boolean;
   /** Increments (+1) or decrements (-1) selected quantity. */
   readonly onAdjustQuantity: (delta: number) => void;
+  /** Optional parent-hoisted detail inspector to avoid mounting one modal tree per dish card. */
+  readonly onInspectDish?:
+    ((item: ScheduleMenuItemView, resolvedPhotoUrl: string) => void) | undefined;
 }
 
 const PLACEHOLDER_GRADIENT_BY_DIET: Readonly<Record<DietaryType, string>> = {
@@ -66,9 +75,11 @@ export function ScheduleDishCard({
   quantity,
   slotDisabled,
   onAdjustQuantity,
+  onInspectDish,
 }: ScheduleDishCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [hasOpenedDetail, setHasOpenedDetail] = useState(false);
 
   const cap = Math.max(0, Math.min(item.remainingPortions, item.maxPerOrder));
   const soldOut = item.remainingPortions <= 0;
@@ -77,6 +88,15 @@ export function ScheduleDishCard({
     item.photoUrl ?? item.imageUrl,
     `${item.name}-${item.category ?? mealSlot ?? ""}`
   );
+
+  function handleOpenDetails() {
+    if (onInspectDish) {
+      onInspectDish(item, resolvedPhotoUrl);
+      return;
+    }
+    setHasOpenedDetail(true);
+    setDetailOpen(true);
+  }
 
   return (
     <>
@@ -88,7 +108,7 @@ export function ScheduleDishCard({
       >
         <button
           type="button"
-          onClick={() => setDetailOpen(true)}
+          onClick={handleOpenDetails}
           aria-label={`View details for ${item.name}`}
           className="focus-visible:outline-focus-ring min-w-0 flex-1 space-y-1.5 rounded-[var(--radius-md)] text-left focus-visible:outline-2 focus-visible:outline-offset-2"
         >
@@ -139,10 +159,10 @@ export function ScheduleDishCard({
           >
             {!imageFailed ? (
               <Image
-                unoptimized
+                unoptimized={!isOptimizableImageSrc(resolvedPhotoUrl)}
                 fill
-                loading="eager"
-                decoding="sync"
+                loading="lazy"
+                decoding="async"
                 src={resolvedPhotoUrl}
                 alt={item.name}
                 sizes="108px"
@@ -161,7 +181,7 @@ export function ScheduleDishCard({
               type="button"
               tabIndex={-1}
               aria-hidden="true"
-              onClick={() => setDetailOpen(true)}
+              onClick={handleOpenDetails}
               className="absolute inset-0 z-[1] cursor-pointer"
             />
           </div>
@@ -178,15 +198,17 @@ export function ScheduleDishCard({
         </div>
       </article>
 
-      <DishDetailSheet
-        item={item}
-        resolvedPhotoUrl={resolvedPhotoUrl}
-        open={detailOpen}
-        onOpenChange={setDetailOpen}
-        quantity={quantity}
-        slotDisabled={slotDisabled}
-        onAdjustQuantity={onAdjustQuantity}
-      />
+      {!onInspectDish && (detailOpen || hasOpenedDetail) ? (
+        <DishDetailSheet
+          item={item}
+          resolvedPhotoUrl={resolvedPhotoUrl}
+          open={detailOpen}
+          onOpenChange={setDetailOpen}
+          quantity={quantity}
+          slotDisabled={slotDisabled}
+          onAdjustQuantity={onAdjustQuantity}
+        />
+      ) : null}
     </>
   );
 }

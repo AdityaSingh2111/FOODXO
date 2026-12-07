@@ -143,7 +143,12 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
     );
 
     const img = screen.getByRole("img", { name: "Ghar Ka Thali" });
-    expect(img.getAttribute("src")).toMatch(/\/images\/meals\/veg-thali\.jpg$/);
+    const rawSrc = img.getAttribute("src") ?? "";
+    expect(rawSrc).toContain("/_next/image");
+    expect(new URL(rawSrc, "http://localhost").searchParams.get("url")).toMatch(
+      /\/images\/meals\/veg-thali\.jpg$/
+    );
+    expect(img).toHaveAttribute("sizes", "108px");
     expect(await axe(container)).toHaveNoViolations();
 
     fireEvent.error(img);

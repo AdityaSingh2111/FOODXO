@@ -3,9 +3,9 @@
 "use client";
 
 import { Clock, Lock } from "lucide-react";
-import { useEffect, useState } from "react";
 
 import { cn } from "@/lib/utils/cn";
+import { useSharedClockMs } from "@/lib/utils/shared-clock";
 import { isBeforeCutoff, minutesUntil } from "@/lib/utils/time";
 
 export interface CutoffCountdownBannerProps extends Omit<React.ComponentProps<"div">, "children"> {
@@ -50,17 +50,8 @@ export function CutoffCountdownBanner({
   className,
   ...props
 }: CutoffCountdownBannerProps) {
-  const [now, setNow] = useState<Date>(() => new Date());
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setNow(new Date());
-    }, REFRESH_INTERVAL_MS);
-
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, []);
+  const sharedNowMs = useSharedClockMs(REFRESH_INTERVAL_MS);
+  const now = sharedNowMs !== null ? new Date(sharedNowMs) : new Date();
 
   const parsedCutoff = typeof cutoffAt === "string" ? new Date(cutoffAt) : cutoffAt;
   const open = !Number.isNaN(parsedCutoff.getTime()) && isBeforeCutoff(now, parsedCutoff);

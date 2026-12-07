@@ -45,11 +45,15 @@ function isBypassedPath(pathname) {
   return false;
 }
 
+function isImmutableNextAsset(pathname) {
+  return pathname.startsWith("/_next/static/");
+}
+
 function isStaticAssetPath(pathname) {
   return (
-    pathname.startsWith("/_next/static/") ||
     pathname.startsWith("/assets/brand/") ||
     pathname.startsWith("/icons/") ||
+    pathname.startsWith("/images/meals/") ||
     pathname === "/manifest.webmanifest" ||
     pathname === "/apple-touch-icon.png" ||
     pathname === "/favicon.ico"
@@ -136,6 +140,26 @@ self.addEventListener("fetch", (event) => {
   const requestUrl = new URL(request.url);
   if (requestUrl.origin !== self.location.origin) return;
   if (isBypassedPath(requestUrl.pathname)) return;
+
+  if (isImmutableNextAsset(requestUrl.pathname)) {
+    event.respondWith(
+      caches.match(request).then((cachedResponse) => {
+        if (cachedResponse) {
+          return cachedResponse;
+        }
+        return fetch(request)
+          .then((networkResponse) => {
+            if (networkResponse && networkResponse.ok && networkResponse.type === "basic") {
+              const copy = networkResponse.clone();
+              void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            }
+            return networkResponse;
+          })
+          .catch(() => Response.error());
+      })
+    );
+    return;
+  }
 
   if (isStaticAssetPath(requestUrl.pathname)) {
     event.respondWith(

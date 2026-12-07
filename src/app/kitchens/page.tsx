@@ -5,7 +5,8 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { Button, EmptyState } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { routes } from "@/config/routes";
 import {
   AsyncDiscoveryPersonalization,

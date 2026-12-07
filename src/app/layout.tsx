@@ -4,7 +4,7 @@
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { preconnect } from "react-dom";
 
-import { Toaster } from "@/components/ui";
+import { Toaster } from "@/components/ui/toast";
 import { PUBLIC_MEDIA_CDN_ORIGIN, brandConfig, getCanonicalSiteUrl } from "@/config/brand";
 import { getClientEnv } from "@/config/env.client";
 import { appleStartupImages } from "@/config/pwa-splash-images";

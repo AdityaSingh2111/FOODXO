@@ -6,7 +6,7 @@ import { Search, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { Button } from "@/components/ui";
+import { Button } from "@/components/ui/button";
 import { routes } from "@/config/routes";
 import { cn } from "@/lib/utils/cn";
 import { usePrefersReducedMotion } from "@/lib/utils/viewport";
@@ -109,11 +109,32 @@ export function HeaderSearchBar({
     if (query.length > 0 || isFocused || prefersReducedMotion) {
       return;
     }
-    const intervalId = window.setInterval(() => {
-      setHintIndex((prev) => (prev + 1) % SEARCH_HINTS.length);
-    }, HINT_ROTATION_MS);
+
+    let intervalId: number | null = null;
+
+    const syncInterval = () => {
+      const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+      if (hidden) {
+        if (intervalId !== null) {
+          window.clearInterval(intervalId);
+          intervalId = null;
+        }
+        return;
+      }
+      if (intervalId === null) {
+        intervalId = window.setInterval(() => {
+          setHintIndex((prev) => (prev + 1) % SEARCH_HINTS.length);
+        }, HINT_ROTATION_MS);
+      }
+    };
+
+    syncInterval();
+    document.addEventListener("visibilitychange", syncInterval);
     return () => {
-      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", syncInterval);
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+      }
     };
   }, [isFocused, prefersReducedMotion, query.length]);
 

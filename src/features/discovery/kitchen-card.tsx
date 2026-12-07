@@ -5,8 +5,9 @@
 import { ShieldCheck, Star } from "lucide-react";
 import Link from "next/link";
 
-import { VerifiedChefBadge } from "@/components/patterns";
-import { Card, CardTitle, LinkPendingOverlay } from "@/components/ui";
+import { VerifiedChefBadge } from "@/components/patterns/verified-chef-badge";
+import { Card, CardTitle } from "@/components/ui/card";
+import { LinkPendingOverlay } from "@/components/ui/link-pending-indicator";
 import { resolveKitchenPhotoUrl } from "@/config/meal-photos";
 import { routes } from "@/config/routes";
 import { KitchenCardPhoto } from "@/features/discovery/kitchen-card-photo";
@@ -52,6 +53,7 @@ export interface KitchenCardProps {
   readonly kitchen: PublicKitchenCardData;
   readonly matchedDishLabel?: string | null | undefined;
   readonly priority?: boolean | undefined;
+  readonly imageSizes?: string | undefined;
   readonly isFavorited?: boolean | undefined;
   readonly isAuthenticated?: boolean | undefined;
 }
@@ -61,6 +63,7 @@ export function KitchenCard({
   kitchen,
   matchedDishLabel,
   priority = false,
+  imageSizes,
   isFavorited,
   isAuthenticated = false,
 }: KitchenCardProps) {
@@ -86,13 +89,14 @@ export function KitchenCard({
   return (
     <Card
       data-testid="kitchen-card"
-      className="bg-surface ring-border-subtle/50 relative flex flex-col overflow-hidden rounded-[var(--card-radius)] border-0 shadow-[var(--shadow-sm)] ring-1 transition-all duration-150 hover:shadow-[var(--shadow-md)] active:scale-[0.99] motion-reduce:transform-none motion-reduce:active:scale-100"
+      className="bg-surface ring-border-subtle/50 relative flex flex-col overflow-hidden rounded-[var(--card-radius)] border-0 shadow-[var(--shadow-sm)] ring-1 transition-[box-shadow,transform] duration-150 hover:shadow-[var(--shadow-md)] active:scale-[0.99] motion-reduce:transform-none motion-reduce:active:scale-100"
     >
       <KitchenCardPhoto
         kitchenId={kitchen.id}
         displayName={kitchen.displayName}
         photoUrl={resolvedPhotoUrl}
         priority={priority}
+        sizes={imageSizes}
         isPureVeg={Boolean(kitchen.isPureVeg)}
         dietaryList={dietaryList}
         lowestPerMealPaise={kitchen.lowestPerMealPaise}

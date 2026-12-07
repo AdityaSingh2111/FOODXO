@@ -1,6 +1,6 @@
 // src/app/kitchens/loading.tsx
 // Directory App Router loading boundary matching /kitchens filters and photo-first kitchen grid.
-import { Skeleton } from "@/components/ui";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   KitchenCardSkeleton,
   MarketplaceLoadingShell,

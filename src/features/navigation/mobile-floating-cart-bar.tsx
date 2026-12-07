@@ -7,7 +7,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-import { Button } from "@/components/ui";
+import { Button } from "@/components/ui/button";
 import { routes } from "@/config/routes";
 import { isDiscoveryCartRoute } from "@/features/navigation/mobile-bottom-nav";
 import { useIsBelowLgViewport, useSessionCartSummary } from "@/lib/cart/session-cart";

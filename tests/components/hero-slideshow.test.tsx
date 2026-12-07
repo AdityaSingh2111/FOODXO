@@ -193,6 +193,9 @@ describe("Prompt 34-HERO Accessible 3-Slide HeroSlideshow", () => {
     const brokenEl = img();
     expect(brokenEl).toHaveAttribute("src", broken);
     if (brokenEl) fireEvent.error(brokenEl);
-    expect(img()?.getAttribute("src")).toMatch(/\/images\/meals\/kitchen-hero-platter\.jpg$/);
+    const fallbackSrc = img()?.getAttribute("src") ?? "";
+    expect(fallbackSrc).toContain("/_next/image");
+    const decodedFallback = new URL(fallbackSrc, "http://localhost").searchParams.get("url") ?? "";
+    expect(decodedFallback).toMatch(/\/images\/meals\/kitchen-hero-platter\.jpg$/);
   });
 });

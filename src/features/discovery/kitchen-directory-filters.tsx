@@ -2,6 +2,7 @@
 // Compact two-button directory control row (Filters + Verified) synced with KitchenFiltersSheet and URL params.
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useOptimistic, useState, useTransition } from "react";
 
@@ -15,7 +16,6 @@ import {
 } from "@/features/discovery/directory-filter-url";
 import { useOptionalDiscoveryPersonalization } from "@/features/discovery/discovery-personalization-context";
 import { KitchenDirectoryFilterButtons } from "@/features/discovery/kitchen-directory-filter-buttons";
-import { KitchenFiltersSheet } from "@/features/discovery/kitchen-filters-sheet";
 import { clearDeviceLocation } from "@/lib/location/device-location";
 import { setVegMode, useSyncUrlVegMode, useVegMode } from "@/lib/preferences/veg-mode";
 
@@ -24,6 +24,11 @@ import type {
   DirectoryLocalityOption,
   KitchenFiltersDraft,
 } from "@/features/discovery/kitchen-filters-sheet";
+
+const KitchenFiltersSheet = dynamic(
+  () => import("@/features/discovery/kitchen-filters-sheet").then((mod) => mod.KitchenFiltersSheet),
+  { ssr: false, loading: () => null }
+);
 
 export interface KitchenDirectoryFiltersProps {
   readonly localities?: readonly DirectoryLocalityOption[] | undefined;
@@ -76,6 +81,7 @@ export function KitchenDirectoryFilters({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [hasOpenedSheet, setHasOpenedSheet] = useState(false);
   const vegModeStore = useVegMode(initialVegMode);
   const urlVeg = Boolean(vegOnly || dietFilter === "pure_veg");
   useSyncUrlVegMode(urlVeg);
@@ -180,20 +186,25 @@ export function KitchenDirectoryFilters({
         showClearButton={showClearButton}
         isPending={isPending}
         isClearing={isClearing}
-        onOpenSheet={() => setSheetOpen(true)}
+        onOpenSheet={() => {
+          setHasOpenedSheet(true);
+          setSheetOpen(true);
+        }}
         onToggleVerified={handleToggleVerified}
         onToggleSaved={handleToggleSaved}
         onClearAll={handleClearAll}
       />
 
-      <KitchenFiltersSheet
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
-        currentFilters={toFiltersDraft(optimisticView.filters, effectiveVeg)}
-        localities={localities}
-        hasCoordinates={typeof activeLat === "number" && typeof activeLng === "number"}
-        onApply={handleApplySheet}
-      />
+      {sheetOpen || hasOpenedSheet ? (
+        <KitchenFiltersSheet
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+          currentFilters={toFiltersDraft(optimisticView.filters, effectiveVeg)}
+          localities={localities}
+          hasCoordinates={typeof activeLat === "number" && typeof activeLng === "number"}
+          onApply={handleApplySheet}
+        />
+      ) : null}
     </div>
   );
 }

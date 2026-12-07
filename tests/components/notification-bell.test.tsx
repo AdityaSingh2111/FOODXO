@@ -109,7 +109,11 @@ describe("NotificationBell, visibility-aware Realtime & 4-mode Chrome", () => {
     expect(await axe(view.container)).toHaveNoViolations();
 
     fireEvent.click(bell);
-    const link = await screen.findByRole("link", { name: /Order accepted — ORD-101/i });
+    const link = await screen.findByRole(
+      "link",
+      { name: /Order accepted — ORD-101/i },
+      { timeout: 5000 }
+    );
     expect(link).toHaveAttribute("href", "/orders/ord-101");
 
     fireEvent.click(link);

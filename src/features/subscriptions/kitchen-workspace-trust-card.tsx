@@ -6,6 +6,7 @@ import { ShieldCheck } from "lucide-react";
 import Image from "next/image";
 
 import { VerifiedChefBadge } from "@/components/patterns";
+import { isOptimizableImageSrc } from "@/lib/media/image-optimization";
 
 export interface KitchenWorkspaceTrustCardProps {
   readonly kitchenName: string;
@@ -31,8 +32,10 @@ export function KitchenWorkspaceTrustCard({
       {kitchenPhotoUrl ? (
         <div className="bg-surface-muted relative aspect-[16/10] w-full shrink-0 sm:w-56">
           <Image
-            unoptimized
+            unoptimized={!isOptimizableImageSrc(kitchenPhotoUrl)}
             fill
+            loading="lazy"
+            decoding="async"
             src={kitchenPhotoUrl}
             alt={`${kitchenName} home kitchen workspace`}
             sizes="(max-width: 640px) 100vw, 224px"

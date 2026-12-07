@@ -7,11 +7,11 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { PendingActionLink } from "@/components/ui";
+import { PendingActionLink } from "@/components/ui/pending-action-link";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { MobileAccountTrigger } from "@/features/navigation/mobile-account-trigger";
-import { NotificationBell } from "@/features/notifications/notification-bell";
+import { LazyNotificationBell } from "@/features/notifications/lazy-notification-bell";
 import { useIsBelowLgViewport } from "@/lib/utils/viewport";
 
 import type { MarketplaceAccountRole } from "@/features/navigation/header-account-menu";
@@ -141,7 +141,7 @@ export function CompactMobileHeader({
               authSlot
             ) : (
               <>
-                {showBell && userId ? <NotificationBell userId={userId} /> : null}
+                {showBell && userId ? <LazyNotificationBell userId={userId} /> : null}
                 {showAccount ? (
                   <MobileAccountTrigger
                     open={accountOpen}

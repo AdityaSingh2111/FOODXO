@@ -1,6 +1,6 @@
 // src/app/loading.tsx
 // Homepage App Router loading boundary mirroring food-first hero, circular craving tiles, and kitchen shelf.
-import { Skeleton } from "@/components/ui";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   KitchenCardSkeleton,
   MarketplaceLoadingShell,

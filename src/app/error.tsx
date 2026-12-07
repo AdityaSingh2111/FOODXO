@@ -5,7 +5,8 @@
 import Link from "next/link";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { Button, ErrorState } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { formatDevBoundaryError, useRouteErrorRecovery } from "@/lib/pwa/chunk-recovery";

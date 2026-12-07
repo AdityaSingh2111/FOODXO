@@ -1,7 +1,8 @@
 // src/features/discovery/loading-skeletons.tsx
 // Shared layout-matched skeleton building blocks for Next.js App Router loading.tsx boundaries.
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { Card, CardHeader, Skeleton } from "@/components/ui";
+import { Card, CardHeader } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export interface MarketplaceLoadingShellProps {
   /** Accessible status label announced while the route segment streams. */

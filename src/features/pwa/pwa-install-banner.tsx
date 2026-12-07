@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { toast } from "@/components/ui";
+import { toast } from "@/components/ui/toast";
 import { brandConfig } from "@/config/brand";
 import {
   attachPwaInstallListeners,

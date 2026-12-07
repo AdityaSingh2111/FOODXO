@@ -4,7 +4,9 @@ import { UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { Button, Card, CardContent, EmptyState } from "@/components/ui";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 

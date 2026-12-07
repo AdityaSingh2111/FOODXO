@@ -1,6 +1,6 @@
 // src/features/discovery/async-discovery-personalization.tsx
 // Async Server Components streaming reorder banners, favorites, saved addresses, and waitlist state.
-import { Card } from "@/components/ui";
+import { Card } from "@/components/ui/card";
 import { DiscoveryPersonalizationHydrator } from "@/features/discovery/discovery-personalization-context";
 import { UnserviceableAreaCard } from "@/features/location/unserviceable-area-card";
 import { ReorderBanner } from "@/features/orders/reorder-banner";

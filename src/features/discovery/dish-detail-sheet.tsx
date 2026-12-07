@@ -8,6 +8,7 @@ import { useState } from "react";
 import { CulinaryArtwork, DietaryMark, MoneyDisplay } from "@/components/patterns";
 import { Badge, ResponsiveModal } from "@/components/ui";
 import { DishStepper } from "@/features/discovery/dish-stepper";
+import { isOptimizableImageSrc } from "@/lib/media/image-optimization";
 import { cn } from "@/lib/utils/cn";
 import { formatInrFromPaise } from "@/lib/utils/money";
 
@@ -84,8 +85,9 @@ export function DishDetailSheet({
         >
           {!imageFailed ? (
             <Image
-              unoptimized
+              unoptimized={!isOptimizableImageSrc(resolvedPhotoUrl)}
               fill
+              decoding="async"
               src={resolvedPhotoUrl}
               alt={item.name}
               sizes="(max-width: 640px) 100vw, 448px"

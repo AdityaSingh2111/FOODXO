@@ -5,8 +5,10 @@
 import Image from "next/image";
 import { useState } from "react";
 
-import { CulinaryArtwork, DietaryMark } from "@/components/patterns";
+import { CulinaryArtwork } from "@/components/patterns/culinary-artwork";
+import { DietaryMark } from "@/components/patterns/dietary-mark";
 import { FavoriteKitchenButton } from "@/features/discovery/favorite-kitchen-button";
+import { isOptimizableImageSrc } from "@/lib/media/image-optimization";
 import { formatInrFromPaise } from "@/lib/utils/money";
 
 import type { DietaryType } from "@/lib/validation/catalog.schema";
@@ -16,6 +18,7 @@ export interface KitchenCardPhotoProps {
   readonly displayName: string;
   readonly photoUrl: string;
   readonly priority: boolean;
+  readonly sizes?: string | undefined;
   readonly isPureVeg: boolean;
   readonly dietaryList: readonly DietaryType[];
   readonly lowestPerMealPaise?: number | null | undefined;
@@ -24,12 +27,15 @@ export interface KitchenCardPhotoProps {
   readonly isAuthenticated: boolean;
 }
 
+const DEFAULT_KITCHEN_CARD_SIZES = "(max-width: 640px) 92vw, (max-width: 1024px) 50vw, 33vw";
+
 /** Renders the responsive 16:9 kitchen card banner, fallback artwork, diet overlay, and favorite toggle. */
 export function KitchenCardPhoto({
   kitchenId,
   displayName,
   photoUrl,
   priority,
+  sizes = DEFAULT_KITCHEN_CARD_SIZES,
   isPureVeg,
   dietaryList,
   lowestPerMealPaise,
@@ -46,15 +52,15 @@ export function KitchenCardPhoto({
     >
       {!imageFailed ? (
         <Image
-          unoptimized
+          unoptimized={!isOptimizableImageSrc(photoUrl)}
           fill
           priority={priority}
           {...(priority ? { fetchPriority: "high" as const } : {})}
-          loading="eager"
-          decoding="sync"
+          loading={priority ? "eager" : "lazy"}
+          decoding={priority ? "sync" : "async"}
           src={photoUrl}
           alt={`${displayName} homestyle kitchen`}
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+          sizes={sizes}
           className="object-cover"
           onError={() => setImageFailed(true)}
         />
@@ -69,14 +75,14 @@ export function KitchenCardPhoto({
 
       {isPureVeg ? (
         <div className="relative z-[1] p-2.5">
-          <span className="bg-surface/95 text-success inline-flex items-center gap-1 rounded-[var(--badge-radius)] px-2 py-0.5 text-[11px] font-semibold shadow-xs backdrop-blur-xs">
+          <span className="bg-surface/95 text-success inline-flex items-center gap-1 rounded-[var(--badge-radius)] px-2 py-0.5 text-[11px] font-semibold shadow-xs">
             <DietaryMark dietaryType="veg" showLabel={false} size="sm" />
             <span>Pure Veg</span>
           </span>
         </div>
       ) : dietaryList.length > 0 ? (
         <div className="relative z-[1] p-2.5">
-          <span className="bg-surface/95 inline-flex items-center gap-1 rounded-[var(--badge-radius)] px-1.5 py-0.5 shadow-xs backdrop-blur-xs">
+          <span className="bg-surface/95 inline-flex items-center gap-1 rounded-[var(--badge-radius)] px-1.5 py-0.5 shadow-xs">
             {dietaryList.map((type) => (
               <DietaryMark key={type} dietaryType={type} showLabel={false} size="sm" />
             ))}

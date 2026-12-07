@@ -2,10 +2,11 @@
 // Dual-shell customer layout switching public/discovery routes to MarketplaceHeader top navigation.
 "use client";
 
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 
 import { BrandFooter } from "@/components/brand/brand-footer";
-import { OfflineGuardBanner } from "@/components/patterns";
+import { OfflineGuardBanner } from "@/components/patterns/offline-guard-banner";
 import { routes } from "@/config/routes";
 import {
   CompactMobileHeader,
@@ -13,7 +14,6 @@ import {
   resolveMobileHeaderConfig,
 } from "@/features/navigation/compact-mobile-header";
 import { MarketplaceHeader } from "@/features/navigation/marketplace-header";
-import { MarketplaceSidebarShell } from "@/features/navigation/marketplace-sidebar-shell";
 import {
   MobileBottomNav,
   isDiscoveryCartRoute,
@@ -24,6 +24,14 @@ import { ActiveOrderPill } from "@/features/orders/active-order-pill";
 import { useSessionCartSummary } from "@/lib/cart/session-cart";
 import { useHasActiveFloatingDock } from "@/lib/ui/floating-dock-store";
 import { cn } from "@/lib/utils/cn";
+
+const MarketplaceSidebarShell = dynamic(
+  () =>
+    import("@/features/navigation/marketplace-sidebar-shell").then(
+      (mod) => mod.MarketplaceSidebarShell
+    ),
+  { ssr: true, loading: () => null }
+);
 
 import type {
   MobileChromeMode,

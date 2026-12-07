@@ -58,6 +58,15 @@ function makeStickyBarProps(
   };
 }
 
+function resolveRenderedImageSource(img: Element): string {
+  const raw = img.getAttribute("src") ?? "";
+  const parsed = new URL(raw, "http://localhost");
+  if (parsed.pathname === "/_next/image") {
+    return parsed.searchParams.get("url") ?? raw;
+  }
+  return raw;
+}
+
 describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -81,9 +90,10 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Rajma Chawal Bowl" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Rajma Chawal Bowl" }).getAttribute("src")).toMatch(
-      /\/images\/meals\/rajma-chawal\.jpg$/
-    );
+    const rajmaImg = screen.getByRole("img", { name: "Rajma Chawal Bowl" });
+    expect(rajmaImg.getAttribute("src")).toContain("/_next/image");
+    expect(resolveRenderedImageSource(rajmaImg)).toMatch(/\/images\/meals\/rajma-chawal\.jpg$/);
+    expect(rajmaImg).toHaveAttribute("sizes", "108px");
     expect(screen.getByText("Only 3 portions left")).toBeInTheDocument();
     expect(screen.getByText("450g")).toBeInTheDocument();
     expect(screen.getByText("Contains Dairy")).toBeInTheDocument();
@@ -174,7 +184,9 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
       "src",
       customUrl
     );
-    expect(screen.getByRole("img", { name: "Ghar Special" }).getAttribute("src")).toMatch(
+    const gharSpecialImg = screen.getByRole("img", { name: "Ghar Special" });
+    expect(gharSpecialImg.getAttribute("src")).toContain("/_next/image");
+    expect(resolveRenderedImageSource(gharSpecialImg)).toMatch(
       /\/images\/meals\/aloo-paratha\.jpg$/
     );
     expect(await axe(container)).toHaveNoViolations();
