@@ -19,7 +19,7 @@ export interface GoogleOAuthButtonProps {
 
 /**
  * Full-width 48px OAuth button rendering the official Google G SVG mark and calling
- * `supabase.auth.signInWithOAuth({ provider: "google" })`.
+ * `supabase.auth.signInWithOAuth({ provider: "google", options: { queryParams: { prompt: "select_account" } } })`.
  */
 export function GoogleOAuthButton({ nextPath, onError }: GoogleOAuthButtonProps) {
   const [isRedirecting, setIsRedirecting] = useState(false);
@@ -38,7 +38,10 @@ export function GoogleOAuthButton({ nextPath, onError }: GoogleOAuthButtonProps)
       const supabase = createBrowserSupabaseClient();
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo },
+        options: {
+          redirectTo,
+          queryParams: { prompt: "select_account" },
+        },
       });
 
       if (error) {

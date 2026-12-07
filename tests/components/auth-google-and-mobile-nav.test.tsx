@@ -91,7 +91,10 @@ describe("Prompt 13-A Google OAuth, LoginForm Toggle & MobileBottomNav", () => {
     await waitFor(() => {
       expect(signInWithOAuthMock).toHaveBeenCalledWith({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}/auth/callback?next=%2Fcheckout` },
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?next=%2Fcheckout`,
+          queryParams: { prompt: "select_account" },
+        },
       });
     });
     expect(await axe(container)).toHaveNoViolations();
@@ -108,7 +111,10 @@ describe("Prompt 13-A Google OAuth, LoginForm Toggle & MobileBottomNav", () => {
     await waitFor(() => {
       expect(signInWithOAuthMock).toHaveBeenLastCalledWith({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}/auth/callback?next=%2F` },
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?next=%2F`,
+          queryParams: { prompt: "select_account" },
+        },
       });
     });
     expect(onError).toHaveBeenLastCalledWith(
