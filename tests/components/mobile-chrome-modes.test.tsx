@@ -75,7 +75,7 @@ describe("Prompt 25-A Four-Mode Mobile Chrome & Footer/Dock Rules", () => {
 
   afterEach(cleanup);
 
-  it("gates BrandFooter in discovery mode: desktop-only on / and completely omitted on /kitchens", async () => {
+  it("gates BrandFooter in discovery mode: desktop-only on / and /kitchens", async () => {
     pathnameRef.current = "/";
     const home = render(
       <MarketplaceShell isAuthenticated={false} chromeMode="discovery">
@@ -95,7 +95,7 @@ describe("Prompt 25-A Four-Mode Mobile Chrome & Footer/Dock Rules", () => {
         <h1>Home Kitchens</h1>
       </MarketplaceShell>
     );
-    expect(screen.queryByRole("contentinfo")).toBeNull();
+    expect(screen.getByRole("contentinfo")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Mobile navigation" })).toBeInTheDocument();
     expect(await axe(dir.container)).toHaveNoViolations();
   });

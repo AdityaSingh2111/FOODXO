@@ -8,6 +8,7 @@ import { SeoHubView } from "@/features/discovery/seo-hub-view";
 import { MarketplaceShell } from "@/features/navigation/marketplace-shell";
 import { buildLocalityHubCopy } from "@/lib/seo/locality-seo-copy";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { SEO_LIMITS } from "@/lib/seo/seo.config";
 import { buildBreadcrumbJsonLd, serializeJsonLd } from "@/lib/seo/structured-data";
 import { buildFaqPageJsonLd, buildLocalityItemListJsonLd } from "@/lib/seo/structured-data-hubs";
 import {
@@ -30,7 +31,7 @@ export async function generateStaticParams(): Promise<
   return [...(await getLocalityHubStaticParams())];
 }
 
-/** Generates canonical locality SEO metadata or `noindex` 404 metadata cleanly. */
+/** Generates canonical locality SEO metadata, enforcing `noindex` when zero live kitchens exist. */
 export async function generateMetadata({ params }: LocalityHubPageProps): Promise<Metadata> {
   const { city, slug } = await params;
   const data = await loadLocalityHubData(city, slug);
@@ -49,12 +50,15 @@ export async function generateMetadata({ params }: LocalityHubPageProps): Promis
     kitchenCount: data.kitchens.length,
     pureVegCount: data.pureVegCount,
     tiffinKitchenCount: data.tiffinKitchenCount,
+    enrichment: data.enrichment,
   });
+  const isIndexable = data.kitchens.length >= SEO_LIMITS.minLocalityHubKitchens;
 
   return buildPageMetadata({
     title: copy.metaTitle,
     description: copy.metaDescription,
     canonicalPath: routes.public.locality(data.locality.citySlug, data.locality.slug),
+    robotsMode: isIndexable ? "index" : "noindex-follow",
   });
 }
 
@@ -70,6 +74,7 @@ export default async function LocalityHubPage({ params }: LocalityHubPageProps) 
     kitchenCount: data.kitchens.length,
     pureVegCount: data.pureVegCount,
     tiffinKitchenCount: data.tiffinKitchenCount,
+    enrichment: data.enrichment,
   });
 
   const baseUrl = getCanonicalSiteUrl();
@@ -77,7 +82,11 @@ export default async function LocalityHubPage({ params }: LocalityHubPageProps) 
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
     { name: "Home", url: `${baseUrl}${routes.public.home}` },
     { name: "Kitchens", url: `${baseUrl}${routes.public.kitchens}` },
-    { name: `${data.locality.name}, ${data.locality.city}`, url: `${baseUrl}${hubPath}` },
+    {
+      name: data.locality.city,
+      url: `${baseUrl}${routes.public.localityCity(data.locality.citySlug)}`,
+    },
+    { name: data.locality.name, url: `${baseUrl}${hubPath}` },
   ]);
   const itemListJsonLd = buildLocalityItemListJsonLd({
     name: copy.h1,
@@ -99,8 +108,8 @@ export default async function LocalityHubPage({ params }: LocalityHubPageProps) 
       initialLocationLabel={data.locality.name}
       mobileHeader={{
         title: data.locality.name,
-        backHref: routes.public.kitchens,
-        backLabel: "Back to kitchens",
+        backHref: routes.public.localityCity(data.locality.citySlug),
+        backLabel: `Back to ${data.locality.city}`,
         showAccount: true,
       }}
     >
@@ -126,6 +135,7 @@ export default async function LocalityHubPage({ params }: LocalityHubPageProps) 
         highlights={copy.highlights}
         faqs={copy.faqs}
         kitchens={data.kitchens}
+        enrichment={data.enrichment}
         otherLocalities={data.otherLocalities}
       />
     </MarketplaceShell>

@@ -3,6 +3,7 @@
 import { getCanonicalSiteUrl } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { slugifyCity } from "@/lib/seo/locality-seo-copy";
+import { SEO_LIMITS } from "@/lib/seo/seo.config";
 import { getCachedSitemapEntries } from "@/server/cache/catalog-cache";
 
 import type { MetadataRoute } from "next";
@@ -20,6 +21,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     readonly slug: string;
     readonly city: string;
     readonly updatedAt: string;
+    readonly kitchenCount?: number;
+    readonly tiffinKitchenCount?: number;
   }[] = [];
   try {
     const entries = await getCachedSitemapEntries();
@@ -42,25 +45,82 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}${routes.public.foodSafety}`, changeFrequency: "monthly", priority: 0.5 },
   ];
 
+  const cityAggregates = new Map<
+    string,
+    { hasKitchens: boolean; hasTiffins: boolean; lastModified?: Date }
+  >();
+
   const localityEntries: MetadataRoute.Sitemap = localities.flatMap((locality) => {
     const parsedTime = Date.parse(locality.updatedAt);
     const lastModified = Number.isNaN(parsedTime) ? undefined : new Date(parsedTime);
     const citySlug = slugifyCity(locality.city);
-    return [
-      {
+    const hasKitchens =
+      typeof locality.kitchenCount === "number"
+        ? locality.kitchenCount >= SEO_LIMITS.minLocalityHubKitchens
+        : true;
+    const hasTiffins =
+      typeof locality.tiffinKitchenCount === "number"
+        ? locality.tiffinKitchenCount >= SEO_LIMITS.minTiffinHubKitchens
+        : true;
+
+    const existingCity = cityAggregates.get(citySlug) ?? {
+      hasKitchens: false,
+      hasTiffins: false,
+    };
+    const nextLastModified =
+      lastModified &&
+      (!existingCity.lastModified || lastModified.getTime() > existingCity.lastModified.getTime())
+        ? lastModified
+        : existingCity.lastModified;
+
+    cityAggregates.set(citySlug, {
+      hasKitchens: existingCity.hasKitchens || hasKitchens,
+      hasTiffins: existingCity.hasTiffins || hasTiffins,
+      ...(nextLastModified ? { lastModified: nextLastModified } : {}),
+    });
+
+    const entriesForLocality: MetadataRoute.Sitemap = [];
+    if (hasKitchens) {
+      entriesForLocality.push({
         url: `${baseUrl}${routes.public.locality(citySlug, locality.slug)}`,
         ...(lastModified ? { lastModified } : {}),
         changeFrequency: "daily" as const,
         priority: 0.85,
-      },
-      {
-        url: `${baseUrl}${routes.public.tiffinLocality(locality.slug)}`,
+      });
+    }
+    if (hasTiffins) {
+      entriesForLocality.push({
+        url: `${baseUrl}${routes.public.tiffinLocality(citySlug, locality.slug)}`,
         ...(lastModified ? { lastModified } : {}),
         changeFrequency: "daily" as const,
         priority: 0.85,
-      },
-    ];
+      });
+    }
+    return entriesForLocality;
   });
+
+  const cityEntries: MetadataRoute.Sitemap = [...cityAggregates.entries()].flatMap(
+    ([citySlug, agg]) => {
+      const result: MetadataRoute.Sitemap = [];
+      if (agg.hasKitchens) {
+        result.push({
+          url: `${baseUrl}${routes.public.localityCity(citySlug)}`,
+          ...(agg.lastModified ? { lastModified: agg.lastModified } : {}),
+          changeFrequency: "daily" as const,
+          priority: 0.85,
+        });
+      }
+      if (agg.hasTiffins) {
+        result.push({
+          url: `${baseUrl}${routes.public.tiffinCity(citySlug)}`,
+          ...(agg.lastModified ? { lastModified: agg.lastModified } : {}),
+          changeFrequency: "daily" as const,
+          priority: 0.85,
+        });
+      }
+      return result;
+    }
+  );
 
   const kitchenEntries: MetadataRoute.Sitemap = kitchens.map((kitchen) => {
     const parsedTime = Date.parse(kitchen.updatedAt);
@@ -72,5 +132,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     };
   });
 
-  return [...staticEntries, ...localityEntries, ...kitchenEntries];
+  return [...staticEntries, ...cityEntries, ...localityEntries, ...kitchenEntries];
 }

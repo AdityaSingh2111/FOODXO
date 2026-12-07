@@ -1,13 +1,14 @@
-// src/app/tiffins/[locality]/page.tsx
-// Cookie-free ISR SEO hub page for recurring daily homemade lunch & dinner tiffin services.
+// src/app/tiffins/[city]/[slug]/page.tsx
+// Cookie-free ISR SEO hub page for recurring daily homemade lunch & dinner tiffin services by city and locality.
 import { notFound } from "next/navigation";
 
 import { getCanonicalSiteUrl } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { SeoHubView } from "@/features/discovery/seo-hub-view";
-import { MarketplaceShell } from "@/features/navigation/marketplace-shell";
+import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { buildTiffinHubCopy } from "@/lib/seo/locality-seo-copy";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { SEO_LIMITS } from "@/lib/seo/seo.config";
 import { buildBreadcrumbJsonLd, serializeJsonLd } from "@/lib/seo/structured-data";
 import { buildFaqPageJsonLd, buildLocalityItemListJsonLd } from "@/lib/seo/structured-data-hubs";
 import {
@@ -19,24 +20,26 @@ import type { Metadata } from "next";
 
 export const revalidate = 300;
 
-interface TiffinLocalityPageProps {
-  params: Promise<{ locality: string }>;
+interface TiffinCityLocalityPageProps {
+  params: Promise<{ city: string; slug: string }>;
 }
 
-/** Pre-renders active database tiffin hubs when env vars are available at build time. */
-export async function generateStaticParams(): Promise<{ readonly locality: string }[]> {
+/** Pre-renders active database `{ city, slug }` tiffin hubs when env vars are available at build time. */
+export async function generateStaticParams(): Promise<
+  { readonly city: string; readonly slug: string }[]
+> {
   return [...(await getTiffinHubStaticParams())];
 }
 
-/** Generates canonical daily-tiffin neighbourhood SEO metadata or `noindex` 404 metadata. */
-export async function generateMetadata({ params }: TiffinLocalityPageProps): Promise<Metadata> {
-  const { locality } = await params;
-  const data = await loadTiffinLocalityHubData(locality);
+/** Generates canonical daily-tiffin neighbourhood SEO metadata, enforcing `noindex` when zero live tiffins exist. */
+export async function generateMetadata({ params }: TiffinCityLocalityPageProps): Promise<Metadata> {
+  const { city, slug } = await params;
+  const data = await loadTiffinLocalityHubData(city, slug);
   if (!data) {
     return buildPageMetadata({
       title: "Tiffin locality not found",
       description: "The requested daily tiffin neighbourhood is not currently active.",
-      canonicalPath: routes.public.kitchens,
+      canonicalPath: routes.public.tiffins,
       noIndex: true,
     });
   }
@@ -46,19 +49,22 @@ export async function generateMetadata({ params }: TiffinLocalityPageProps): Pro
     cityName: data.locality.city,
     tiffinKitchenCount: data.tiffinKitchens.length,
     lowestPerMealPaise: data.lowestPerMealPaise,
+    enrichment: data.enrichment,
   });
+  const isIndexable = data.tiffinKitchens.length >= SEO_LIMITS.minTiffinHubKitchens;
 
   return buildPageMetadata({
     title: copy.metaTitle,
     description: copy.metaDescription,
-    canonicalPath: routes.public.tiffinLocality(data.locality.slug),
+    canonicalPath: routes.public.tiffinLocality(data.locality.citySlug, data.locality.slug),
+    robotsMode: isIndexable ? "index" : "noindex-follow",
   });
 }
 
-/** Programmatic ISR neighbourhood hub for homemade daily tiffin subscriptions. */
-export default async function TiffinLocalityHubPage({ params }: TiffinLocalityPageProps) {
-  const { locality } = await params;
-  const data = await loadTiffinLocalityHubData(locality);
+/** Programmatic ISR city+neighbourhood hub for homemade daily tiffin subscriptions. */
+export default async function TiffinLocalityHubPage({ params }: TiffinCityLocalityPageProps) {
+  const { city, slug } = await params;
+  const data = await loadTiffinLocalityHubData(city, slug);
   if (!data) notFound();
 
   const copy = buildTiffinHubCopy({
@@ -66,13 +72,18 @@ export default async function TiffinLocalityHubPage({ params }: TiffinLocalityPa
     cityName: data.locality.city,
     tiffinKitchenCount: data.tiffinKitchens.length,
     lowestPerMealPaise: data.lowestPerMealPaise,
+    enrichment: data.enrichment,
   });
 
   const baseUrl = getCanonicalSiteUrl();
-  const hubPath = routes.public.tiffinLocality(data.locality.slug);
+  const hubPath = routes.public.tiffinLocality(data.locality.citySlug, data.locality.slug);
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
     { name: "Home", url: `${baseUrl}${routes.public.home}` },
-    { name: "Kitchens", url: `${baseUrl}${routes.public.kitchens}` },
+    { name: "Daily Tiffins", url: `${baseUrl}${routes.public.tiffins}` },
+    {
+      name: data.locality.city,
+      url: `${baseUrl}${routes.public.tiffinCity(data.locality.citySlug)}`,
+    },
     { name: `${data.locality.name} Daily Tiffins`, url: `${baseUrl}${hubPath}` },
   ]);
   const itemListJsonLd = buildLocalityItemListJsonLd({
@@ -87,16 +98,15 @@ export default async function TiffinLocalityHubPage({ params }: TiffinLocalityPa
   const faqJsonLd = buildFaqPageJsonLd(copy.faqs);
 
   return (
-    <MarketplaceShell
+    <AuthenticatedMarketplaceShell
+      sessionMode="static"
       chromeMode="editorial"
-      isAuthenticated={false}
       localities={data.headerLocalities}
       activeLocalitySlug={data.locality.slug}
-      initialLocationLabel={data.locality.name}
       mobileHeader={{
         title: `${data.locality.name} Tiffins`,
-        backHref: routes.public.kitchens,
-        backLabel: "Back to kitchens",
+        backHref: routes.public.tiffinCity(data.locality.citySlug),
+        backLabel: `Back to ${data.locality.city} tiffins`,
         showAccount: true,
       }}
     >
@@ -123,8 +133,9 @@ export default async function TiffinLocalityHubPage({ params }: TiffinLocalityPa
         faqs={copy.faqs}
         kitchens={data.tiffinKitchens}
         secondaryKitchens={data.fallbackKitchens}
+        enrichment={data.enrichment}
         otherLocalities={data.otherLocalities}
       />
-    </MarketplaceShell>
+    </AuthenticatedMarketplaceShell>
   );
 }

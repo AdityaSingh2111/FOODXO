@@ -1,6 +1,6 @@
 // src/features/discovery/locality-seo-links-strip.tsx
-// Accessible internal link strip connecting marketplace visitors and crawlers to local food & tiffin hubs.
-import { MapPin, Utensils } from "lucide-react";
+// Accessible internal link strip connecting marketplace visitors and crawlers to city, locality & tiffin hubs.
+import { Building2, MapPin, Utensils } from "lucide-react";
 import Link from "next/link";
 
 import { routes } from "@/config/routes";
@@ -21,7 +21,8 @@ export interface LocalitySeoLinksStripProps {
 }
 
 /**
- * Compact responsive strip of 44px+ links to `/localities/[city]/[slug]` and `/tiffins/[locality]` hubs.
+ * Compact responsive strip of 44px+ links to `/localities/[city]`,
+ * `/localities/[city]/[slug]`, and `/tiffins/[city]/[slug]` hubs.
  */
 export function LocalitySeoLinksStrip({
   localities,
@@ -29,17 +30,35 @@ export function LocalitySeoLinksStrip({
 }: LocalitySeoLinksStripProps) {
   if (localities.length === 0) return null;
 
+  const uniqueCities = Array.from(
+    new Map(localities.map((loc) => [slugifyCity(loc.city), loc.city])).entries()
+  );
+
   return (
     <section
       aria-labelledby="seo-locality-strip-heading"
       className="border-border-subtle bg-surface space-y-3 rounded-[var(--card-radius)] border p-4 shadow-[var(--shadow-sm)] sm:p-5"
     >
-      <h2
-        id="seo-locality-strip-heading"
-        className="font-display text-text-primary text-base font-bold sm:text-lg"
-      >
-        {heading}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2
+          id="seo-locality-strip-heading"
+          className="font-display text-text-primary text-base font-bold sm:text-lg"
+        >
+          {heading}
+        </h2>
+        <div className="flex flex-wrap gap-1.5">
+          {uniqueCities.map(([citySlug, cityName]) => (
+            <Link
+              key={citySlug}
+              href={routes.public.localityCity(citySlug)}
+              className="border-border-subtle bg-surface-muted text-text-secondary hover:border-primary/40 hover:text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center gap-1.5 rounded-[var(--badge-radius)] border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <Building2 aria-hidden="true" className="size-3.5 shrink-0" />
+              <span>{cityName} Hub</span>
+            </Link>
+          ))}
+        </div>
+      </div>
       <div className="flex flex-wrap gap-2">
         {localities.map((locality) => {
           const citySlug = slugifyCity(locality.city);
@@ -53,7 +72,7 @@ export function LocalitySeoLinksStrip({
                 <span>Home Food in {locality.name}</span>
               </Link>
               <Link
-                href={routes.public.tiffinLocality(locality.slug)}
+                href={routes.public.tiffinLocality(citySlug, locality.slug)}
                 className="border-primary/25 bg-primary-subtle/50 text-primary hover:bg-primary-subtle focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center gap-1.5 rounded-[var(--badge-radius)] border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:text-sm"
               >
                 <Utensils aria-hidden="true" className="size-3.5 shrink-0" />

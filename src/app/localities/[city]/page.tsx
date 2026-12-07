@@ -146,6 +146,13 @@ export default async function CityHubPage({ params }: CityHubPageProps) {
               : ""}
             .
           </p>
+          <div className="pt-1">
+            <Button asChild variant="outline" size="md">
+              <Link href={routes.public.tiffinCity(data.citySlug)}>
+                Daily Tiffins in {data.cityName}
+              </Link>
+            </Button>
+          </div>
         </header>
 
         <section aria-labelledby="city-kitchens-heading" className="space-y-4">

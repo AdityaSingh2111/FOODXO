@@ -7,6 +7,7 @@ const LEGACY_AUTH_COOKIE_NAMES = new Set(["sb-access-token", "sb-refresh-token"]
 const EXACT_PUBLIC_PROXY_ROUTES = new Set<string>([
   "/",
   "/kitchens",
+  "/tiffins",
   "/partner",
   "/support",
   "/privacy-policy",

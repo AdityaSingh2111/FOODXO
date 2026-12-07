@@ -18,7 +18,9 @@ export const routes = {
     localityCity: (citySlug: string): string => `/localities/${safeSegment(citySlug)}`,
     locality: (citySlug: string, localitySlug: string): string =>
       `/localities/${safeSegment(citySlug)}/${safeSegment(localitySlug)}`,
-    tiffinLocality: (localitySlug: string): string => `/tiffins/${safeSegment(localitySlug)}`,
+    tiffinCity: (citySlug: string): string => `/tiffins/${safeSegment(citySlug)}`,
+    tiffinLocality: (citySlug: string, localitySlug: string): string =>
+      `/tiffins/${safeSegment(citySlug)}/${safeSegment(localitySlug)}`,
     partner: "/partner",
     partnerApply: "/partner/apply",
     privacyPolicy: "/privacy-policy",

@@ -9,7 +9,7 @@ import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PendingActionLink } from "@/components/ui/pending-action-link";
-import { brandConfig } from "@/config/brand";
+import { brandConfig, getCanonicalSiteUrl } from "@/config/brand";
 import { routes } from "@/config/routes";
 import {
   AsyncDiscoveryPersonalization,
@@ -23,6 +23,7 @@ import { KitchenCard, toPublicKitchenCardData } from "@/features/discovery/kitch
 import { LandingHero } from "@/features/discovery/landing-hero";
 import { LandingTrustStrip } from "@/features/discovery/landing-trust-strip";
 import { HomeKitchenSectionSkeleton } from "@/features/discovery/loading-skeletons";
+import { LocalitySeoLinksStrip } from "@/features/discovery/locality-seo-links-strip";
 import { UnserviceableAreaCard } from "@/features/location/unserviceable-area-card";
 import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-marketplace-shell";
 import { hasSupabaseAuthCookie } from "@/lib/auth/supabase-cookies";
@@ -35,6 +36,7 @@ import {
   buildWebsiteJsonLd,
   serializeJsonLd,
 } from "@/lib/seo/structured-data";
+import { buildLocalityItemListJsonLd } from "@/lib/seo/structured-data-hubs";
 import { getCachedActiveLocalities, getCachedPublicKitchens } from "@/server/cache/catalog-cache";
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
 
@@ -181,10 +183,26 @@ export default async function HomePage() {
 
   const organizationJsonLd = buildOrganizationJsonLd();
   const websiteJsonLd = buildWebsiteJsonLd();
+  const baseUrl = getCanonicalSiteUrl();
+  const featuredListJsonLd = buildLocalityItemListJsonLd({
+    name: `Featured Home Kitchens on ${brandConfig.name}`,
+    description: brandConfig.seo.homeDescription,
+    url: `${baseUrl}${routes.public.home}`,
+    items: allKitchens.slice(0, 6).map((kitchen) => ({
+      name: kitchen.displayName,
+      url: `${baseUrl}${routes.public.kitchen(kitchen.slug)}`,
+    })),
+  });
   const headerLocalities = localities.map((loc) => ({
     id: loc.id,
     slug: loc.slug,
     name: loc.name,
+  }));
+  const stripLocalities = localities.map((loc) => ({
+    id: loc.id,
+    slug: loc.slug,
+    name: loc.name,
+    city: loc.city,
   }));
 
   return (
@@ -197,6 +215,12 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(websiteJsonLd) }}
       />
+      {featuredListJsonLd ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(featuredListJsonLd) }}
+        />
+      ) : null}
       <DiscoveryPersonalizationProvider>
         <LandingHero activeKitchenCount={allKitchens.length} />
 
@@ -212,6 +236,25 @@ export default async function HomePage() {
       </DiscoveryPersonalizationProvider>
 
       <LandingTrustStrip />
+
+      <section
+        aria-labelledby="home-editorial-band-heading"
+        className="border-border-subtle bg-surface rounded-[var(--card-radius)] border p-4 shadow-[var(--shadow-sm)] sm:p-5"
+      >
+        <h2
+          id="home-editorial-band-heading"
+          className="font-display text-text-primary text-base font-bold sm:text-lg"
+        >
+          Fresh Home-Cooked Meals &amp; Daily Tiffins Nearby
+        </h2>
+        <p className="text-text-secondary mt-1.5 text-xs leading-relaxed sm:text-sm">
+          {brandConfig.name} connects busy households with FSSAI-registered home chefs cooking
+          small-batch breakfast, lunch, and dinner fresh to order. Compare single meals and flexible
+          daily tiffin subscriptions by neighbourhood below.
+        </p>
+      </section>
+
+      <LocalitySeoLinksStrip localities={stripLocalities} />
 
       <section
         aria-labelledby="partner-callout-heading"

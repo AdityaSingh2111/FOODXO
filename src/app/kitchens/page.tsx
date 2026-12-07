@@ -248,7 +248,15 @@ export default async function KitchensDirectoryPage({ searchParams }: KitchensPa
 
   return (
     <AuthenticatedMarketplaceShell chromeMode="discovery" localities={headerLocalities}>
-      <h1 className="sr-only">Home Kitchens</h1>
+      <header className="space-y-1 pb-3">
+        <h1 className="font-display text-text-primary text-xl font-extrabold tracking-tight sm:text-2xl">
+          Home Kitchens
+        </h1>
+        <p className="text-text-secondary text-xs sm:text-sm">
+          FSSAI-verified neighbourhood chefs cooking small-batch meals and daily tiffins fresh to
+          order.
+        </p>
+      </header>
 
       <Suspense fallback={<KitchenDirectoryResultsSkeleton />}>
         <AsyncKitchenDirectoryContent

@@ -144,7 +144,9 @@ export function MarketplaceShell({
     hasStickyActionBar || Boolean(floatingSlot)
   );
   const showFooter =
-    chromeMode === "editorial" || (isDiscoveryMode && normalizedPath === routes.public.home);
+    chromeMode === "editorial" ||
+    (isDiscoveryMode &&
+      (normalizedPath === routes.public.home || normalizedPath === routes.public.kitchens));
   const showFloatingDock = chromeMode !== "transactional" || Boolean(floatingSlot);
 
   return (

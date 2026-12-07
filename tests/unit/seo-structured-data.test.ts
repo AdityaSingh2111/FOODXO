@@ -132,20 +132,49 @@ describe("Extended JSON-LD builders & localized SEO hubs", () => {
     expect(tiffinCopy.metaDescription).toContain("₹115/meal");
   });
 
-  it("emits locality, tiffin, and kitchen entries in sitemap.xml via getCachedSitemapEntries", async () => {
+  it("emits locality, tiffin, city, and kitchen entries in sitemap.xml and omits zero-supply hubs", async () => {
     getCachedSitemapEntriesMock.mockResolvedValueOnce({
       kitchens: [{ slug: "spice-hearth", updatedAt: "2026-12-03T10:00:00Z" }],
-      localities: [{ slug: "indiranagar", city: "Bengaluru", updatedAt: "2026-12-03T09:00:00Z" }],
+      localities: [
+        {
+          slug: "indiranagar",
+          city: "Bengaluru",
+          updatedAt: "2026-12-03T09:00:00Z",
+          kitchenCount: 2,
+          tiffinKitchenCount: 1,
+        },
+        {
+          slug: "whitefield",
+          city: "Bengaluru",
+          updatedAt: "2026-12-03T09:00:00Z",
+          kitchenCount: 1,
+          tiffinKitchenCount: 0,
+        },
+        {
+          slug: "banjara-hills",
+          city: "Hyderabad",
+          updatedAt: "2026-12-03T09:00:00Z",
+          kitchenCount: 0,
+          tiffinKitchenCount: 0,
+        },
+      ],
     });
 
     const entries = await sitemap();
     const urls = entries.map((e) => e.url);
+    expect(urls.some((u) => u.endsWith("/localities/bengaluru"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/tiffins/bengaluru"))).toBe(true);
     expect(urls.some((u) => u.endsWith("/localities/bengaluru/indiranagar"))).toBe(true);
-    expect(urls.some((u) => u.endsWith("/tiffins/indiranagar"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/tiffins/bengaluru/indiranagar"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/localities/bengaluru/whitefield"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/tiffins/bengaluru/whitefield"))).toBe(false);
+    expect(urls.some((u) => u.endsWith("/localities/hyderabad"))).toBe(false);
+    expect(urls.some((u) => u.endsWith("/tiffins/hyderabad"))).toBe(false);
+    expect(urls.some((u) => u.endsWith("/localities/hyderabad/banjara-hills"))).toBe(false);
     expect(urls.some((u) => u.endsWith("/kitchens/spice-hearth"))).toBe(true);
 
     const hubEntry = entries.find((e) => e.url.endsWith("/localities/bengaluru/indiranagar"));
-    const tiffinEntry = entries.find((e) => e.url.endsWith("/tiffins/indiranagar"));
+    const tiffinEntry = entries.find((e) => e.url.endsWith("/tiffins/bengaluru/indiranagar"));
     expect(hubEntry?.priority).toBe(0.85);
     expect(tiffinEntry?.priority).toBe(0.85);
   });

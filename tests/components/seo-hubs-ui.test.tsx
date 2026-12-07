@@ -104,7 +104,7 @@ describe("Programmatic SEO Hub Views & Locality Links Strip", () => {
     );
     expect(screen.getByRole("link", { name: /Koramangala Tiffins/i })).toHaveAttribute(
       "href",
-      "/tiffins/koramangala"
+      "/tiffins/bengaluru/koramangala"
     );
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -140,6 +140,7 @@ describe("Programmatic SEO Hub Views & Locality Links Strip", () => {
       })
     ).toBeVisible();
     expect(screen.getByText(/No daily tiffin plans live in Indiranagar yet/i)).toBeVisible();
+    expect(screen.getByText(/Indiranagar Tiffin Schedule & Plan Options/i)).toBeVisible();
     expect(screen.getByText(/More Verified Kitchens in Indiranagar/i)).toBeVisible();
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -151,11 +152,13 @@ describe("Programmatic SEO Hub Views & Locality Links Strip", () => {
       />
     );
 
+    const cityLink = screen.getByRole("link", { name: /New Delhi Hub/i });
     const foodLink = screen.getByRole("link", { name: /Home Food in Saket/i });
     const tiffinLink = screen.getByRole("link", { name: /Saket Tiffins/i });
+    expect(cityLink).toHaveAttribute("href", "/localities/new-delhi");
     expect(foodLink).toHaveAttribute("href", "/localities/new-delhi/saket");
     expect(foodLink.className).toContain("min-h-[var(--control-hit-size)]");
-    expect(tiffinLink).toHaveAttribute("href", "/tiffins/saket");
+    expect(tiffinLink).toHaveAttribute("href", "/tiffins/new-delhi/saket");
     expect(tiffinLink.className).toContain("min-h-[var(--control-hit-size)]");
     expect(await axe(container)).toHaveNoViolations();
   });

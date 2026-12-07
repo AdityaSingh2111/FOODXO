@@ -50,6 +50,8 @@ export interface CachedSitemapData {
     readonly slug: string;
     readonly city: string;
     readonly updatedAt: string;
+    readonly kitchenCount?: number;
+    readonly tiffinKitchenCount?: number;
   }[];
 }
 
@@ -216,12 +218,38 @@ export async function getCachedSitemapEntries(): Promise<CachedSitemapData> {
           listActiveLocalitiesRepo(db),
         ]);
 
+        const enrichments =
+          kitchens.length > 0
+            ? await batchLoadKitchenDiscoveryEnrichments(
+                db,
+                kitchens.map((k) => k.id),
+                kitchens
+              )
+            : null;
+
+        const kitchenCountByLocality = new Map<string, number>();
+        const tiffinCountByLocality = new Map<string, number>();
+        for (const k of kitchens) {
+          kitchenCountByLocality.set(
+            k.locality_id,
+            (kitchenCountByLocality.get(k.locality_id) ?? 0) + 1
+          );
+          if (enrichments?.get(k.id)?.hasTiffinPlans) {
+            tiffinCountByLocality.set(
+              k.locality_id,
+              (tiffinCountByLocality.get(k.locality_id) ?? 0) + 1
+            );
+          }
+        }
+
         return {
           kitchens: kitchens.map((k) => ({ slug: k.slug, updatedAt: k.updated_at })),
           localities: localities.map((l) => ({
             slug: l.slug,
             city: l.city,
             updatedAt: l.updated_at,
+            kitchenCount: kitchenCountByLocality.get(l.id) ?? 0,
+            tiffinKitchenCount: tiffinCountByLocality.get(l.id) ?? 0,
           })),
         };
       } catch {
