@@ -91,7 +91,9 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Rajma Chawal Bowl" })).toBeInTheDocument();
-    const rajmaImg = screen.getByRole("img", { name: "Rajma Chawal Bowl" });
+    const rajmaImg = screen.getByRole("img", {
+      name: "Rajma Chawal Bowl — vegetarian homemade dish",
+    });
     expect(rajmaImg.getAttribute("src")).toContain("/_next/image");
     expect(resolveRenderedImageSource(rajmaImg)).toMatch(/\/images\/meals\/rajma-chawal\.jpg$/);
     expect(rajmaImg).toHaveAttribute("sizes", "108px");
@@ -181,11 +183,12 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
       </main>
     );
 
-    expect(screen.getByRole("img", { name: "Rajma Chawal Bowl" })).toHaveAttribute(
-      "src",
-      customUrl
-    );
-    const gharSpecialImg = screen.getByRole("img", { name: "Ghar Special" });
+    expect(
+      screen.getByRole("img", { name: "Rajma Chawal Bowl — vegetarian homemade dish" })
+    ).toHaveAttribute("src", customUrl);
+    const gharSpecialImg = screen.getByRole("img", {
+      name: "Ghar Special — vegetarian homemade dish",
+    });
     expect(gharSpecialImg.getAttribute("src")).toContain("/_next/image");
     expect(resolveRenderedImageSource(gharSpecialImg)).toMatch(
       /\/images\/meals\/aloo-paratha\.jpg$/

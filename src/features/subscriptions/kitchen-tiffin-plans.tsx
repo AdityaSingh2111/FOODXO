@@ -62,11 +62,14 @@ export function KitchenTiffinPlans(props: KitchenTiffinPlansProps) {
 
   if (plans.length === 0) {
     return (
-      <EmptyState
-        icon={<CalendarDays className="size-5" />}
-        title="No tiffin subscription plans yet"
-        description="This kitchen currently accepts single-meal orders. Switch to the Single Meals tab to order."
-      />
+      <section aria-label="Daily tiffin plans">
+        <h2 className="sr-only">Daily tiffin plans</h2>
+        <EmptyState
+          icon={<CalendarDays className="size-5" />}
+          title="No tiffin subscription plans yet"
+          description="This kitchen currently accepts single-meal orders. Switch to the Single Meals tab to order."
+        />
+      </section>
     );
   }
 

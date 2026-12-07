@@ -12,6 +12,7 @@ vi.mock("@/server/cache/catalog-cache", () => ({
   getCachedSitemapEntries: getCachedSitemapEntriesMock,
 }));
 
+import { buildKitchenStorefrontJsonLd } from "@/app/kitchens/[slug]/kitchen-jsonld";
 import sitemap from "@/app/sitemap";
 import { brandConfig } from "@/config/brand";
 import { buildLocalityHubCopy, buildTiffinHubCopy, slugifyCity } from "@/lib/seo/locality-seo-copy";
@@ -20,6 +21,7 @@ import {
   buildFaqPageJsonLd,
   buildKitchenMenuJsonLd,
   buildLocalityItemListJsonLd,
+  buildTiffinPlansJsonLd,
 } from "@/lib/seo/structured-data-hubs";
 import { SUPPORT_FAQS } from "@/lib/seo/support-faqs";
 
@@ -146,5 +148,128 @@ describe("Extended JSON-LD builders & localized SEO hubs", () => {
     const tiffinEntry = entries.find((e) => e.url.endsWith("/tiffins/indiranagar"));
     expect(hubEntry?.priority).toBe(0.85);
     expect(tiffinEntry?.priority).toBe(0.85);
+  });
+
+  it("builds linked FoodEstablishment, Menu, 5-level BreadcrumbList, and Product tiffin JSON-LD without GPS/street leaks", () => {
+    const tiffinProducts = buildTiffinPlansJsonLd({
+      kitchenName: "Annapurna Rasoi",
+      kitchenUrl: "https://foodxo.in/kitchens/annapurna-rasoi",
+      plans: [
+        {
+          id: "plan-1",
+          name: "Mon–Sat Lunch Tiffin",
+          mealSlot: "lunch",
+          mealCredits: 24,
+          pricePaise: 288000,
+          serviceDays: "weekdays_6d",
+        },
+      ],
+    });
+    expect(tiffinProducts).toHaveLength(1);
+    expect(tiffinProducts[0]).toMatchObject({
+      "@type": "Product",
+      name: "Mon–Sat Lunch Tiffin",
+      offers: {
+        "@type": "Offer",
+        priceCurrency: "INR",
+        price: "2880.00",
+        availability: "https://schema.org/InStock",
+      },
+    });
+
+    const { itemsJsonLd } = buildKitchenStorefrontJsonLd({
+      baseUrl: "https://foodxo.in",
+      kitchenSlug: "annapurna-rasoi",
+      kitchenName: "Annapurna Rasoi",
+      description: "Homestyle North Indian lunches.",
+      localityName: "Dwarka",
+      localitySlug: "dwarka",
+      cityName: "New Delhi",
+      stateName: "Delhi",
+      fssaiNumber: "12345678901234",
+      coverImageUrl: "https://media.foodxo.in/kitchens/k1/cover.webp",
+      firstDishPhotoUrl: null,
+      avgRating: 4.8,
+      reviewCount: 24,
+      schedules: [
+        {
+          id: "sched-1",
+          serviceDate: "2026-12-08",
+          mealSlot: "lunch",
+          orderCutoffAt: "2099-12-08T04:00:00Z",
+          deliveryWindowStart: "2099-12-08T06:30:00Z",
+          deliveryWindowEnd: "2099-12-08T08:00:00Z",
+          items: [
+            {
+              menuScheduleItemId: "msi-1",
+              name: "Dal Tadka Thali",
+              description: "Dal with 3 phulkas",
+              portionDescription: "450g",
+              dietaryType: "veg",
+              allergenTags: [],
+              unitPricePaise: 15000,
+              packagingFeePaise: 0,
+              remainingPortions: 10,
+              maxPerOrder: 4,
+              photoUrl: null,
+            },
+          ],
+        },
+      ],
+      tiffinPlans: [
+        {
+          id: "plan-1",
+          kitchenId: "k1",
+          name: "Mon–Sat Lunch Tiffin",
+          planType: "monthly_24d",
+          mealSlot: "lunch",
+          dietaryType: "veg",
+          serviceDays: "weekdays_6d",
+          maxSkips: 2,
+          mealCredits: 24,
+          pricePaise: 288000,
+          cutoffTimeIst: "09:00:00",
+          weeklyMenu: {
+            mon: "Rajma Chawal",
+            tue: "Kadhi Rice",
+            wed: "Dal Tadka",
+            thu: "Chole Rice",
+            fri: "Palak Paneer",
+            sat: "Veg Pulao",
+          },
+        },
+      ],
+    });
+
+    const parsed = itemsJsonLd.map((raw) => JSON.parse(raw) as Record<string, unknown>);
+    const establishment = parsed.find((item) => item["@type"] === "FoodEstablishment");
+    const breadcrumbs = parsed.find((item) => item["@type"] === "BreadcrumbList");
+    const menu = parsed.find((item) => item["@type"] === "Menu");
+    const product = parsed.find((item) => item["@type"] === "Product");
+
+    expect(establishment).toMatchObject({
+      "@id": "https://foodxo.in/kitchens/annapurna-rasoi#kitchen",
+      priceRange: "₹120–₹150",
+      hasMenu: { "@id": "https://foodxo.in/kitchens/annapurna-rasoi#menu" },
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: "Dwarka",
+        addressRegion: "Delhi",
+        addressCountry: "IN",
+      },
+    });
+    expect(establishment?.["geo"]).toBeUndefined();
+    expect(menu?.["@id"]).toBe("https://foodxo.in/kitchens/annapurna-rasoi#menu");
+    expect(product?.["name"]).toBe("Mon–Sat Lunch Tiffin");
+    const crumbs = breadcrumbs?.["itemListElement"] as Array<{ name: string; item: string }>;
+    expect(crumbs.map((c) => c.name)).toEqual([
+      "Home",
+      "Kitchens",
+      "New Delhi",
+      "Dwarka",
+      "Annapurna Rasoi",
+    ]);
+    expect(crumbs[2]?.item).toBe("https://foodxo.in/localities/new-delhi");
+    expect(crumbs[3]?.item).toBe("https://foodxo.in/localities/new-delhi/dwarka");
   });
 });

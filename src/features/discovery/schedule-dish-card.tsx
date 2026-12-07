@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui";
 import { resolveDishPhotoUrl } from "@/config/meal-photos";
 import { DishStepper } from "@/features/discovery/dish-stepper";
 import { isOptimizableImageSrc } from "@/lib/media/image-optimization";
+import { buildDishPhotoAlt } from "@/lib/seo/alt-text";
 import { cn } from "@/lib/utils/cn";
 
 import type { DietaryType } from "@/lib/validation/catalog.schema";
@@ -42,6 +43,8 @@ export interface ScheduleDishCardProps {
   readonly item: ScheduleMenuItemView;
   /** Meal slot context (`breakfast`, `lunch`, `snacks`, `dinner`) used for photo fallback matching. */
   readonly mealSlot?: string | undefined;
+  /** Kitchen display name used for semantic dish image alt text. */
+  readonly kitchenName?: string | undefined;
   /** Currently selected portion count for this dish. */
   readonly quantity: number;
   /** Disables ordering interactions when slot cutoff passed or kitchen paused. */
@@ -72,6 +75,7 @@ const ARTWORK_BY_DIET = {
 export function ScheduleDishCard({
   item,
   mealSlot,
+  kitchenName,
   quantity,
   slotDisabled,
   onAdjustQuantity,
@@ -164,7 +168,12 @@ export function ScheduleDishCard({
                 loading="lazy"
                 decoding="async"
                 src={resolvedPhotoUrl}
-                alt={item.name}
+                alt={buildDishPhotoAlt({
+                  dishName: item.name,
+                  dietaryType: item.dietaryType,
+                  mealSlot,
+                  kitchenName,
+                })}
                 sizes="108px"
                 className="object-cover"
                 onError={() => setImageFailed(true)}

@@ -147,11 +147,14 @@ export function ScheduleCartBuilder({
 
   if (schedules.length === 0) {
     return (
-      <EmptyState
-        icon={<ShoppingBag className="size-5" />}
-        title="Menu opens soon"
-        description="Today's menu isn't live yet. Check back before the next meal slot."
-      />
+      <section aria-label="Daily meal menu">
+        <h2 className="sr-only">Daily meal menu</h2>
+        <EmptyState
+          icon={<ShoppingBag className="size-5" />}
+          title="Menu opens soon"
+          description="Today's menu isn't live yet. Check back before the next meal slot."
+        />
+      </section>
     );
   }
 
@@ -221,6 +224,7 @@ export function ScheduleCartBuilder({
                       <ScheduleSlotSection
                         key={schedule.id}
                         schedule={schedule}
+                        kitchenName={kitchenName}
                         selectedDietaryTypes={selectedDietaryTypes}
                         vegOnly={Boolean(globalVegMode)}
                         slotDisabled={!isOpen || !isAcceptingOrders}

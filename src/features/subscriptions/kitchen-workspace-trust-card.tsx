@@ -7,6 +7,7 @@ import Image from "next/image";
 
 import { VerifiedChefBadge } from "@/components/patterns";
 import { isOptimizableImageSrc } from "@/lib/media/image-optimization";
+import { buildWorkspacePhotoAlt } from "@/lib/seo/alt-text";
 
 export interface KitchenWorkspaceTrustCardProps {
   readonly kitchenName: string;
@@ -37,7 +38,7 @@ export function KitchenWorkspaceTrustCard({
             loading="lazy"
             decoding="async"
             src={kitchenPhotoUrl}
-            alt={`${kitchenName} home kitchen workspace`}
+            alt={buildWorkspacePhotoAlt(kitchenName)}
             sizes="(max-width: 640px) 100vw, 224px"
             className="object-cover"
           />

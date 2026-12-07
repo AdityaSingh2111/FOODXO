@@ -139,7 +139,7 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
       </main>
     );
 
-    const img = screen.getByRole("img", { name: "Ghar Ka Thali" });
+    const img = screen.getByRole("img", { name: "Ghar Ka Thali — vegetarian homemade dish" });
     const rawSrc = img.getAttribute("src") ?? "";
     expect(rawSrc).toContain("/_next/image");
     expect(new URL(rawSrc, "http://localhost").searchParams.get("url")).toMatch(

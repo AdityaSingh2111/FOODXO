@@ -119,10 +119,9 @@ describe("Storefront Editorial Landing & Upgraded Cards", () => {
       </main>
     );
 
-    expect(screen.getByRole("img", { name: "Rajma Chawal Bowl" })).toHaveAttribute(
-      "src",
-      "https://cdn.example.test/kitchens/k1/dishes/rajma.webp"
-    );
+    expect(
+      screen.getByRole("img", { name: "Rajma Chawal Bowl — vegetarian homemade dish" })
+    ).toHaveAttribute("src", "https://cdn.example.test/kitchens/k1/dishes/rajma.webp");
     expect(screen.getByText("Only 3 portions left")).toBeInTheDocument();
     expect(screen.getByText("Sold out")).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();

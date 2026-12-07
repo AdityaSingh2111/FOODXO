@@ -44,6 +44,21 @@ export interface TiffinHubData {
   readonly otherLocalities: readonly HubLocalitySummary[];
 }
 
+export interface CityHubData {
+  readonly cityName: string;
+  readonly citySlug: string;
+  readonly stateName: string;
+  readonly localities: readonly HubLocalitySummary[];
+  readonly headerLocalities: readonly {
+    readonly id: string;
+    readonly slug: string;
+    readonly name: string;
+  }[];
+  readonly kitchens: readonly DiscoveryKitchenSummary[];
+  readonly tiffinKitchenCount: number;
+  readonly lowestPerMealPaise: number | null;
+}
+
 function toHubLocalitySummary(row: Tables<"localities">): HubLocalitySummary {
   return {
     id: row.id,
@@ -153,5 +168,53 @@ export async function loadTiffinLocalityHubData(
     fallbackKitchens,
     lowestPerMealPaise: findLowestPerMealPaise(tiffinRaw),
     otherLocalities: localities.filter((l) => l.id !== target.id).map(toHubLocalitySummary),
+  };
+}
+
+/** Lists unique `{ city }` params for `/localities/[city]` `generateStaticParams`. */
+export async function getCityHubStaticParams(): Promise<readonly { readonly city: string }[]> {
+  try {
+    const localities = await getCachedActiveLocalities();
+    const seen = new Set<string>();
+    const params: { readonly city: string }[] = [];
+    for (const loc of localities) {
+      const citySlug = slugifyCity(loc.city);
+      if (!seen.has(citySlug)) {
+        seen.add(citySlug);
+        params.push({ city: citySlug });
+      }
+    }
+    return params;
+  } catch {
+    return [];
+  }
+}
+
+/** Loads cached approved kitchens and neighbourhoods for an active city slug, or `null` for 404. */
+export async function loadCityHubData(citySlug: string): Promise<CityHubData | null> {
+  const [localities, allKitchens] = await Promise.all([
+    getCachedActiveLocalities().catch(() => []),
+    getCachedPublicKitchens().catch(() => []),
+  ]);
+
+  const normalizedCity = citySlug.trim().toLowerCase();
+  const cityLocalities = localities.filter((loc) => slugifyCity(loc.city) === normalizedCity);
+  const firstLocality = cityLocalities[0];
+  if (!firstLocality) return null;
+
+  const cityLocalityIds = new Set(cityLocalities.map((loc) => loc.id));
+  const rawCityKitchens = allKitchens.filter((k) => cityLocalityIds.has(k.localityId));
+  const kitchens = filterAndSortDiscoveryKitchens(rawCityKitchens, { sortBy: "recommended" });
+  const tiffinRaw = rawCityKitchens.filter((k) => k.hasTiffinPlans);
+
+  return {
+    cityName: firstLocality.city,
+    citySlug: normalizedCity,
+    stateName: firstLocality.state_name,
+    localities: cityLocalities.map(toHubLocalitySummary),
+    headerLocalities: localities.map((l) => ({ id: l.id, slug: l.slug, name: l.name })),
+    kitchens,
+    tiffinKitchenCount: tiffinRaw.length,
+    lowestPerMealPaise: findLowestPerMealPaise(tiffinRaw),
   };
 }

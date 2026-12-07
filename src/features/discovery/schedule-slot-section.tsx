@@ -28,6 +28,8 @@ export interface ScheduleSlotSummary {
 export interface ScheduleSlotSectionProps {
   /** Schedule entry rendered in this section. */
   readonly schedule: ScheduleSlotSummary;
+  /** Kitchen display name forwarded to dish alt-text helpers. */
+  readonly kitchenName?: string | undefined;
   /** Currently active multi-select dietary filters (empty shows all items). */
   readonly selectedDietaryTypes: readonly DietaryType[];
   /** True when global Veg Mode locks dishes strictly to vegetarian items. */
@@ -51,6 +53,7 @@ export interface ScheduleSlotSectionProps {
  */
 export function ScheduleSlotSection({
   schedule,
+  kitchenName,
   selectedDietaryTypes,
   vegOnly = false,
   slotDisabled,
@@ -134,6 +137,7 @@ export function ScheduleSlotSection({
               key={item.menuScheduleItemId}
               item={item}
               mealSlot={schedule.mealSlot}
+              kitchenName={kitchenName}
               quantity={selectedQuantities?.[item.menuScheduleItemId] ?? 0}
               slotDisabled={slotDisabled}
               onAdjustQuantity={(delta) => onAdjustQuantity(item, delta)}

@@ -9,6 +9,7 @@ import { routes } from "@/config/routes";
 import { FavoriteKitchenButton } from "@/features/discovery/favorite-kitchen-button";
 import { KitchenCoverMetaStrip } from "@/features/discovery/kitchen-cover-meta-strip";
 import { ShareKitchenButton } from "@/features/discovery/share-kitchen-button";
+import { buildKitchenCoverAlt } from "@/lib/seo/alt-text";
 
 export interface KitchenCoverHeaderProps {
   readonly kitchenId?: string | undefined;
@@ -67,7 +68,7 @@ export function KitchenCoverHeader({
           fetchPriority="high"
           decoding="sync"
           src={coverPhotoUrl}
-          alt={`${kitchenName} homestyle kitchen`}
+          alt={buildKitchenCoverAlt({ kitchenName, localityName, isPureVeg })}
           sizes="(max-width: 1024px) 100vw, 1280px"
           fallbackVariant="kitchen-banner"
           fallbackClassName="from-primary-subtle via-surface-muted to-surface bg-gradient-to-br px-6 py-3"
@@ -143,6 +144,12 @@ export function KitchenCoverHeader({
             )}
           </span>
         </div>
+
+        {description.trim() ? (
+          <p className="text-text-secondary line-clamp-2 text-xs leading-snug sm:line-clamp-none sm:text-sm sm:leading-relaxed">
+            {description.trim()}
+          </p>
+        ) : null}
 
         <KitchenCoverMetaStrip
           kitchenName={kitchenName}

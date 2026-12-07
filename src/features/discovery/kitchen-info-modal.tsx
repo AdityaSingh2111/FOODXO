@@ -8,6 +8,7 @@ import Image from "next/image";
 import { VerifiedChefBadge } from "@/components/patterns";
 import { Badge, ResponsiveModal } from "@/components/ui";
 import { isOptimizableImageSrc } from "@/lib/media/image-optimization";
+import { buildWorkspacePhotoAlt } from "@/lib/seo/alt-text";
 
 export interface KitchenInfoModalProps {
   readonly open: boolean;
@@ -73,7 +74,7 @@ export function KitchenInfoModal({
                 loading="lazy"
                 decoding="async"
                 src={kitchenPhotoUrl}
-                alt={`${kitchenName} home kitchen workspace`}
+                alt={buildWorkspacePhotoAlt(kitchenName)}
                 sizes="(max-width: 640px) 100vw, 480px"
                 className="object-cover"
               />

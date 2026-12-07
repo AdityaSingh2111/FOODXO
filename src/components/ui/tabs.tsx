@@ -56,7 +56,7 @@ export function TabsContent({
   return (
     <TabsPrimitive.Content
       className={cn(
-        "focus-visible:outline-focus-ring mt-3 focus-visible:outline-2 focus-visible:outline-offset-2",
+        "focus-visible:outline-focus-ring mt-3 focus-visible:outline-2 focus-visible:outline-offset-2 data-[state=inactive]:hidden",
         className
       )}
       {...props}

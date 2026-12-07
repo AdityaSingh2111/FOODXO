@@ -9,6 +9,7 @@ import { CulinaryArtwork } from "@/components/patterns/culinary-artwork";
 import { DietaryMark } from "@/components/patterns/dietary-mark";
 import { FavoriteKitchenButton } from "@/features/discovery/favorite-kitchen-button";
 import { isOptimizableImageSrc } from "@/lib/media/image-optimization";
+import { buildKitchenCoverAlt } from "@/lib/seo/alt-text";
 import { formatInrFromPaise } from "@/lib/utils/money";
 
 import type { DietaryType } from "@/lib/validation/catalog.schema";
@@ -16,6 +17,7 @@ import type { DietaryType } from "@/lib/validation/catalog.schema";
 export interface KitchenCardPhotoProps {
   readonly kitchenId: string;
   readonly displayName: string;
+  readonly localityName?: string | undefined;
   readonly photoUrl: string;
   readonly priority: boolean;
   readonly sizes?: string | undefined;
@@ -33,6 +35,7 @@ const DEFAULT_KITCHEN_CARD_SIZES = "(max-width: 640px) 92vw, (max-width: 1024px)
 export function KitchenCardPhoto({
   kitchenId,
   displayName,
+  localityName,
   photoUrl,
   priority,
   sizes = DEFAULT_KITCHEN_CARD_SIZES,
@@ -59,7 +62,7 @@ export function KitchenCardPhoto({
           loading={priority ? "eager" : "lazy"}
           decoding={priority ? "sync" : "async"}
           src={photoUrl}
-          alt={`${displayName} homestyle kitchen`}
+          alt={buildKitchenCoverAlt({ kitchenName: displayName, localityName, isPureVeg })}
           sizes={sizes}
           className="object-cover"
           onError={() => setImageFailed(true)}

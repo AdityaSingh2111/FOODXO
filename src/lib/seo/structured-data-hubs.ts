@@ -1,9 +1,10 @@
 // src/lib/seo/structured-data-hubs.ts
 // Schema.org JSON-LD builders for Menu, FAQPage, and Locality ItemList rich search results.
 import { appConfig } from "@/config/app";
+import { brandConfig } from "@/config/brand";
 import { sanitizePublicHttpsImageUrl } from "@/lib/config/site-url";
 import { SEO_LIMITS } from "@/lib/seo/seo.config";
-import { assertPaise } from "@/lib/utils/money";
+import { assertPaise, formatInrFromPaise } from "@/lib/utils/money";
 
 import type { DietaryType } from "@/lib/validation/catalog.schema";
 
@@ -26,9 +27,19 @@ export interface KitchenMenuSectionInput {
 }
 
 export interface KitchenMenuJsonLdInput {
+  readonly menuId?: string | undefined;
   readonly kitchenName: string;
   readonly kitchenUrl: string;
   readonly sections: readonly KitchenMenuSectionInput[];
+}
+
+export interface TiffinPlanJsonLdInput {
+  readonly id: string;
+  readonly name: string;
+  readonly mealSlot: string;
+  readonly mealCredits: number;
+  readonly pricePaise: number;
+  readonly serviceDays?: string | undefined;
 }
 
 export interface FaqJsonLdItem {
@@ -49,6 +60,7 @@ export function buildKitchenMenuJsonLd(input: KitchenMenuJsonLdInput): Record<st
   return {
     "@context": "https://schema.org",
     "@type": "Menu",
+    ...(input.menuId ? { "@id": input.menuId } : {}),
     name: `${input.kitchenName} Menu`,
     url: input.kitchenUrl,
     inLanguage: "en-IN",
@@ -80,6 +92,7 @@ export function buildKitchenMenuJsonLd(input: KitchenMenuJsonLdInput): Record<st
 
 /** Groups storefront schedule dish views by meal slot and builds Schema.org `Menu` JSON-LD, or `null` if empty. */
 export function buildMenuJsonLdFromSchedules(input: {
+  readonly menuId?: string | undefined;
   readonly kitchenName: string;
   readonly kitchenUrl: string;
   readonly schedules: readonly {
@@ -117,10 +130,51 @@ export function buildMenuJsonLdFromSchedules(input: {
 
   if (sections.length === 0) return null;
   return buildKitchenMenuJsonLd({
+    ...(input.menuId ? { menuId: input.menuId } : {}),
     kitchenName: input.kitchenName,
     kitchenUrl: input.kitchenUrl,
     sections,
   });
+}
+
+/**
+ * Builds Schema.org `Product` + INR `Offer` JSON-LD objects matching visible tiffin plan summary items 1:1.
+ */
+export function buildTiffinPlansJsonLd(input: {
+  readonly kitchenName: string;
+  readonly kitchenUrl: string;
+  readonly imageUrl?: string | undefined;
+  readonly plans: readonly TiffinPlanJsonLdInput[];
+}): Record<string, unknown>[] {
+  const results: Record<string, unknown>[] = [];
+  for (const plan of input.plans) {
+    if (plan.pricePaise <= 0 || plan.mealCredits <= 0) {
+      continue;
+    }
+    const safePaise = assertPaise(plan.pricePaise, "pricePaise");
+    const perMealPaise = Math.round(safePaise / plan.mealCredits);
+    const cadenceLabel = plan.serviceDays === "weekdays_6d" ? "Mon–Sat" : "Everyday (Mon–Sun)";
+    results.push({
+      "@context": "https://schema.org",
+      "@type": "Product",
+      "@id": `${input.kitchenUrl}#tiffin-plan-${plan.id}`,
+      name: plan.name,
+      description: `${cadenceLabel} ${plan.mealSlot} homemade tiffin plan by ${input.kitchenName} (${plan.mealCredits} meals, ${formatInrFromPaise(perMealPaise)}/meal).`,
+      ...(input.imageUrl ? { image: input.imageUrl } : {}),
+      brand: {
+        "@type": "Brand",
+        name: brandConfig.name,
+      },
+      offers: {
+        "@type": "Offer",
+        priceCurrency: appConfig.currency,
+        price: (safePaise / 100).toFixed(2),
+        availability: "https://schema.org/InStock",
+        url: `${input.kitchenUrl}?tab=plans`,
+      },
+    });
+  }
+  return results;
 }
 
 /** Builds Schema.org `FAQPage` JSON-LD aligned 1:1 with visible FAQ questions and answers. */

@@ -40,19 +40,17 @@ describe("Prompt 24-C Sprint 3 Storefront Cover, Filters & Dish Detail Sheet", (
     expect(screen.getByRole("heading", { level: 1, name: "Tiffin Ghar" })).toBeInTheDocument();
     expect(screen.getByText(/Malviya Nagar/)).toBeInTheDocument();
     expect(screen.getByText(/2\.4 km/)).toBeInTheDocument();
-    expect(screen.getByText("FSSAI Verified")).toBeInTheDocument();
+    expect(screen.getByText("FSSAI 21524001000999")).toBeInTheDocument();
+    expect(screen.getByText("Homestyle North Indian meals.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Share kitchen" })).toHaveClass(
       "size-[var(--control-hit-size)]"
     );
-    expect(screen.queryByText(/21524001000999/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Homestyle North Indian meals/)).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
 
-    fireEvent.error(screen.getByRole("img", { name: "Tiffin Ghar homestyle kitchen" }));
+    const coverAlt = "Tiffin Ghar — Pure Veg homestyle kitchen in Malviya Nagar";
+    fireEvent.error(screen.getByRole("img", { name: coverAlt }));
     expect(screen.getByTestId("food-image-fallback")).toBeInTheDocument();
-    expect(
-      screen.queryByRole("img", { name: "Tiffin Ghar homestyle kitchen" })
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: coverAlt })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Kitchen info & FSSAI/i }));
     const dialog = await screen.findByRole("dialog");

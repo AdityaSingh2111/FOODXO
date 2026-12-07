@@ -115,6 +115,22 @@ describe("Custom Media CDN (media.foodxo.in) & R2 / CSP / Image Config", () => {
 
     const headerSets = await nextConfig.headers?.();
     const rootHeaders = headerSets?.find((entry) => entry.source === "/(.*)")?.headers ?? [];
+    for (const noindexSource of [
+      "/api/:path*",
+      "/admin/:path*",
+      "/chef/:path*",
+      "/auth/:path*",
+      "/orders/:path*",
+      "/subscriptions/:path*",
+      "/checkout/:path*",
+      "/partner/apply/:path*",
+    ]) {
+      const matchedHeaders =
+        headerSets?.find((entry) => entry.source === noindexSource)?.headers ?? [];
+      expect(matchedHeaders).toEqual(
+        expect.arrayContaining([{ key: "X-Robots-Tag", value: "noindex, nofollow" }])
+      );
+    }
     const csp = rootHeaders.find((h) => h.key === "Content-Security-Policy")?.value ?? "";
     expect(csp).toContain("https://media.foodxo.in");
     expect(csp).toContain("frame-ancestors 'none'");

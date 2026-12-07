@@ -108,6 +108,7 @@ export function KitchenCard({
       <KitchenCardPhoto
         kitchenId={kitchen.id}
         displayName={kitchen.displayName}
+        localityName={kitchen.localityName}
         photoUrl={resolvedPhotoUrl}
         priority={priority}
         sizes={imageSizes}

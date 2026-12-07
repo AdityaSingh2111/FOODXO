@@ -100,7 +100,9 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
       </main>
     );
 
-    const coverImg = screen.getByRole("img", { name: "Tiffin Ghar Kitchen homestyle kitchen" });
+    const expectedCoverAlt =
+      "Tiffin Ghar Kitchen — Pure Veg homestyle kitchen in Central Sector Demo";
+    const coverImg = screen.getByRole("img", { name: expectedCoverAlt });
     expect(coverImg).toHaveAttribute("src", "https://cdn.example.test/kitchens/k1/cover.webp");
     expect(screen.getByText("Pure Veg")).toBeInTheDocument();
     expect(screen.getByTestId("kitchen-tiffin-pill")).toHaveTextContent("Tiffins from ₹115/meal");
@@ -110,9 +112,7 @@ describe("Prompt 15-E Flagship Consumer Discovery UI & Accessibility", () => {
 
     // Photo load error falls back gracefully to local CulinaryArtwork SVG
     fireEvent.error(coverImg);
-    expect(
-      screen.queryByRole("img", { name: "Tiffin Ghar Kitchen homestyle kitchen" })
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: expectedCoverAlt })).not.toBeInTheDocument();
     expect(container.querySelector("svg circle")).not.toBeNull();
   });
 

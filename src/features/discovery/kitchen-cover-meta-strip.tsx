@@ -65,9 +65,9 @@ export function KitchenCoverMetaStrip({
           <span aria-hidden="true">·</span>
         ) : null}
         {fssaiNumber ? (
-          <span className="text-success inline-flex items-center gap-1 font-semibold">
-            <ShieldCheck aria-hidden="true" className="size-3.5" />
-            <span>FSSAI Verified</span>
+          <span className="text-success tabular-nums-currency inline-flex items-center gap-1 font-semibold">
+            <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" />
+            <span>{`FSSAI ${fssaiNumber}`}</span>
           </span>
         ) : null}
       </p>

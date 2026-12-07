@@ -79,7 +79,22 @@ export function makeKitchenStorefrontFixture() {
       updated_at: "2026-12-04T00:00:00Z",
     },
     schedules: [],
-    tiffinPlans: [],
+    tiffinPlans: [
+      {
+        id: "plan-ssr-1",
+        kitchenId: "kitchen-1",
+        name: "Weekly 6-Meal Lunch Tiffin",
+        planType: "weekly_6d" as const,
+        mealSlot: "lunch" as const,
+        dietaryType: "veg" as const,
+        serviceDays: "weekdays_6d" as const,
+        maxSkips: 2,
+        mealCredits: 6,
+        pricePaise: 72000,
+        cutoffTimeIst: "09:00:00",
+        weeklyMenu: { mon: "Rajma Chawal & Raita", tue: "Kadhi Pakora & Rice" },
+      },
+    ],
     recentReviews: [],
   };
 }

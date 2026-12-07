@@ -1,9 +1,14 @@
 // src/app/kitchens/[slug]/page.tsx
 // Cookie-free ISR kitchen storefront backed by tagged catalog cache with client-hydrated personalization.
+import { ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
-import { buildKitchenStorefrontJsonLd } from "@/app/kitchens/[slug]/kitchen-jsonld";
+import {
+  buildKitchenBreadcrumbItems,
+  buildKitchenStorefrontJsonLd,
+} from "@/app/kitchens/[slug]/kitchen-jsonld";
 import { getCanonicalSiteUrl } from "@/config/brand";
 import { runtimeFallbackDefaults } from "@/config/defaults";
 import { resolveKitchenPhotoUrl } from "@/config/meal-photos";
@@ -115,18 +120,30 @@ export default async function KitchenDetailPage({ params }: KitchenDetailPagePro
   const schedules = mapKitchenSchedulesToView(schedulesRaw);
   const firstDishPhotoUrl =
     schedules.flatMap((s) => s.items).find((item) => item.photoUrl)?.photoUrl ?? null;
+  const breadcrumbItems = buildKitchenBreadcrumbItems({
+    baseUrl,
+    kitchenSlug: kitchen.slug,
+    kitchenName: kitchen.display_name,
+    localityName: locality?.name,
+    localitySlug: locality?.slug,
+    cityName: locality?.city,
+  });
   const { itemsJsonLd } = buildKitchenStorefrontJsonLd({
     baseUrl,
     kitchenSlug: kitchen.slug,
     kitchenName: kitchen.display_name,
     description: kitchen.description,
     localityName: locality?.name,
+    localitySlug: locality?.slug,
+    cityName: locality?.city,
+    stateName: locality?.state_name,
     fssaiNumber: kitchen.fssai_number,
     coverImageUrl: kitchen.cover_image_url,
     firstDishPhotoUrl,
     avgRating: Number(kitchen.avg_rating ?? 0),
     reviewCount: Number(kitchen.review_count ?? 0),
     schedules,
+    tiffinPlans,
   });
 
   const coverPhotoUrl = resolveKitchenPhotoUrl(
@@ -162,6 +179,34 @@ export default async function KitchenDetailPage({ params }: KitchenDetailPagePro
         <ClientStorefrontPersonalization kitchenId={kitchen.id} />
 
         <div className="space-y-2.5 sm:space-y-5">
+          <nav
+            aria-label="Breadcrumb"
+            className="text-text-secondary flex scrollbar-none items-center gap-1 overflow-x-auto text-xs whitespace-nowrap sm:text-sm"
+          >
+            {breadcrumbItems.map((item, idx) => {
+              const isLast = idx === breadcrumbItems.length - 1;
+              return (
+                <span key={item.path} className="inline-flex shrink-0 items-center gap-1">
+                  {idx > 0 ? (
+                    <ChevronRight aria-hidden="true" className="size-3.5 shrink-0" />
+                  ) : null}
+                  {isLast ? (
+                    <span aria-current="page" className="text-text-primary px-1 font-semibold">
+                      {item.name}
+                    </span>
+                  ) : (
+                    <Link
+                      href={item.path}
+                      className="hover:text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] items-center px-1 font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      {item.name}
+                    </Link>
+                  )}
+                </span>
+              );
+            })}
+          </nav>
+
           <KitchenCoverHeader
             kitchenId={kitchen.id}
             isAuthenticated={false}

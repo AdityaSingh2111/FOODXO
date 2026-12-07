@@ -15,6 +15,7 @@ export const routes = {
     kitchens: "/kitchens",
     tiffins: "/tiffins",
     kitchen: (slug: string): string => `/kitchens/${safeSegment(slug)}`,
+    localityCity: (citySlug: string): string => `/localities/${safeSegment(citySlug)}`,
     locality: (citySlug: string, localitySlug: string): string =>
       `/localities/${safeSegment(citySlug)}/${safeSegment(localitySlug)}`,
     tiffinLocality: (localitySlug: string): string => `/tiffins/${safeSegment(localitySlug)}`,

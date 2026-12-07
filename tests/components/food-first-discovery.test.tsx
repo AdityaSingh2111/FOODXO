@@ -136,7 +136,9 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
       "Central Sector Demo · 1.2 km"
     );
     expect(screen.getByText("Weekly Tiffins available →")).toBeInTheDocument();
-    const fallbackImg = screen.getByRole("img", { name: "Tiffin Ghar Kitchen homestyle kitchen" });
+    const fallbackImg = screen.getByRole("img", {
+      name: "Tiffin Ghar Kitchen — Pure Veg homestyle kitchen in Central Sector Demo",
+    });
     expect(fallbackImg.getAttribute("src")).toContain("/_next/image");
     expect(resolveRenderedImageSource(fallbackImg)).toMatch(/\/images\/meals\/.+\.jpg$/);
     expect(await axe(container)).toHaveNoViolations();

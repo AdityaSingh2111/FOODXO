@@ -159,6 +159,12 @@ describe("Batch 3 Static/ISR Shells, Slim KitchenCard & Pagination", () => {
     });
     const storefrontHtml = await new Response(await renderToReadableStream(storefrontEl)).text();
     expect(storefrontHtml).toContain("Annapurna Rasoi");
+    expect(storefrontHtml).toContain("Homestyle North Indian lunches.");
+    expect(storefrontHtml).toContain("FSSAI 12345678901234");
+    expect(storefrontHtml).toContain("Weekly 6-Meal Lunch Tiffin");
+    expect(storefrontHtml).toContain("Rajma Chawal &amp; Raita");
+    expect(storefrontHtml).toContain('href="/localities/new-delhi"');
+    expect(storefrontHtml).toContain('href="/localities/new-delhi/dwarka"');
 
     expect(cookiesMock).not.toHaveBeenCalled();
     expect(getOptionalNavSessionMock).not.toHaveBeenCalled();

@@ -2,7 +2,7 @@
 // tests/components/batch3-discovery-ui.test.tsx
 // Component & vitest-axe tests for progressive reveal, Suspense skeletons, ISR header/storefront hydrators.
 
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
@@ -253,5 +253,66 @@ describe("Batch 3 Discovery & ISR Client Hydration Components", () => {
     });
     expect(await axe(container)).toHaveNoViolations();
     window.history.pushState({}, "", "/");
+  });
+
+  it("renders always-visible Daily Tiffin Plans summary strip and force-mounts tiffin plans in SSR HTML with 0 axe violations", async () => {
+    const { container } = render(
+      <main>
+        <h1>Annapurna Rasoi</h1>
+        <KitchenStorefrontTabs
+          kitchenId="11111111-1111-4111-8111-111111111111"
+          kitchenSlug="annapurna-rasoi"
+          kitchenName="Annapurna Rasoi"
+          isAcceptingOrders
+          schedules={[]}
+          minOrderPaise={9900}
+          freeDeliveryThresholdPaise={49900}
+          tiffinPlans={[
+            {
+              id: "plan-1",
+              kitchenId: "11111111-1111-4111-8111-111111111111",
+              name: "Mon–Sat Lunch Tiffin",
+              planType: "weekly_6d",
+              mealSlot: "lunch",
+              dietaryType: "veg",
+              serviceDays: "weekdays_6d",
+              maxSkips: 2,
+              mealCredits: 6,
+              pricePaise: 72000,
+              cutoffTimeIst: "09:00:00",
+              weeklyMenu: {
+                mon: "Rajma Chawal & Raita",
+                tue: "Kadhi Pakora & Rice",
+                wed: "Dal Tadka & Phulkas",
+                thu: "Chole & Steamed Rice",
+                fri: "Palak Paneer Thali",
+                sat: "Veg Pulao & Raita",
+              },
+            },
+          ]}
+          addresses={[]}
+          isAuthenticated={false}
+          defaultStartDate="2026-12-08"
+          maxStartDate="2027-02-06"
+        />
+      </main>
+    );
+
+    const summaryStrip = screen.getByTestId("kitchen-tiffin-summary-strip");
+    expect(summaryStrip).toBeVisible();
+    expect(summaryStrip).toHaveTextContent("Mon–Sat Lunch Tiffin");
+    expect(summaryStrip).toHaveTextContent("₹720");
+    expect(summaryStrip).toHaveTextContent("From ₹120/meal");
+    // forceMount keeps the rotating weekly menu in DOM/SSR HTML even while Single Meals is active.
+    expect(container.textContent).toContain("Rajma Chawal & Raita");
+    expect(await axe(container)).toHaveNoViolations();
+
+    fireEvent.click(screen.getByRole("button", { name: "View Tiffins (1)" }));
+    expect(screen.getByRole("tab", { name: "Daily Tiffins (1)" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    expect(screen.queryByRole("button", { name: "View Tiffins (1)" })).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

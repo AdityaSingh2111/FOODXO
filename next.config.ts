@@ -199,15 +199,15 @@ const NOINDEX_HEADER_SOURCES = [
   "/admin/:path*",
   "/chef/:path*",
   "/auth/:path*",
-  "/checkout",
+  "/checkout/:path*",
   "/orders/:path*",
   "/subscriptions/:path*",
-  "/wallet",
-  "/addresses",
-  "/settings",
-  "/notifications",
-  "/partner/apply",
-  "/offline",
+  "/wallet/:path*",
+  "/addresses/:path*",
+  "/settings/:path*",
+  "/notifications/:path*",
+  "/partner/apply/:path*",
+  "/offline/:path*",
 ] as const;
 
 const nextConfig: NextConfig = {

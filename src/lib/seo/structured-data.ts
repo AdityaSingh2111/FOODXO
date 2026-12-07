@@ -8,10 +8,14 @@ import { assertPaise } from "@/lib/utils/money";
 import type { DietaryType } from "@/lib/validation/catalog.schema";
 
 export interface KitchenJsonLdInput {
+  readonly id?: string | undefined;
   readonly name: string;
   readonly description: string;
   readonly url: string;
   readonly localityName?: string | undefined;
+  readonly addressRegion?: string | undefined;
+  readonly priceRange?: string | undefined;
+  readonly hasMenuId?: string | undefined;
   readonly fssaiLicenseNumber?: string | undefined;
   readonly imageUrl?: string | undefined;
   readonly servesCuisine?: readonly string[] | undefined;
@@ -52,15 +56,18 @@ export function serializeJsonLd(data: unknown): string {
 }
 
 /**
- * Builds a Schema.org `FoodEstablishment` JSON-LD object with optional FSSAI identifier.
+ * Builds a Schema.org `FoodEstablishment` JSON-LD object with optional FSSAI identifier
+ * and coarse locality-level PostalAddress (never exposing street address or home GPS coordinates).
  */
 export function buildKitchenJsonLd(input: KitchenJsonLdInput): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
     "@type": "FoodEstablishment",
+    ...(input.id ? { "@id": input.id } : {}),
     name: input.name,
     description: input.description,
     url: input.url,
+    ...(input.priceRange ? { priceRange: input.priceRange } : {}),
     ...(input.imageUrl ? { image: input.imageUrl } : {}),
     ...(input.servesCuisine && input.servesCuisine.length > 0
       ? { servesCuisine: [...input.servesCuisine] }
@@ -70,10 +77,12 @@ export function buildKitchenJsonLd(input: KitchenJsonLdInput): Record<string, un
           address: {
             "@type": "PostalAddress",
             addressLocality: input.localityName,
+            ...(input.addressRegion ? { addressRegion: input.addressRegion } : {}),
             addressCountry: "IN",
           },
         }
       : {}),
+    ...(input.hasMenuId ? { hasMenu: { "@id": input.hasMenuId } } : {}),
     ...(input.fssaiLicenseNumber
       ? {
           identifier: {
