@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 // tests/components/pwa-offline-and-splash.test.tsx
-// Component, SSR Frame-0, timing, and vitest-axe WCAG checks for OfflinePage and AppLaunchSplash.
+// Component, SSR zero-DOM, pure-CSS Frame-0 handoff timing, and vitest-axe checks for OfflinePage and AppLaunchSplash.
+
+import fs from "node:fs";
+import path from "node:path";
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
@@ -16,40 +19,22 @@ vi.mock("next/link", () => ({
 }));
 
 import OfflinePage from "@/app/offline/page";
-import { brandConfig } from "@/config/brand";
 import {
   AppLaunchSplash,
   LAUNCH_SPLASH_STORAGE_KEY,
+  SPLASH_FADE_MS,
   SPLASH_HARD_CAP_MS,
   SPLASH_HOLD_MS,
-  SPLASH_MORPH_MS,
 } from "@/features/pwa/app-launch-splash";
 import { OfflineRetryButton } from "@/features/pwa/offline-retry-button";
 import { PWA_BOOT_SPLASH_ATTR, PWA_BOOT_SPLASH_START_ATTR } from "@/lib/pwa/pwa-platform";
 
-function mockMatchMedia(opts: {
-  readonly standalone?: boolean;
-  readonly displayModeQuery?: string;
-  readonly navStandalone?: boolean;
-  readonly reducedMotion?: boolean;
-}) {
-  const {
-    standalone = false,
-    displayModeQuery = "(display-mode: standalone)",
-    navStandalone = false,
-    reducedMotion = false,
-  } = opts;
-  Object.defineProperty(window.navigator, "standalone", {
-    configurable: true,
-    value: navStandalone,
-  });
+function mockReducedMotion(reducedMotion: boolean) {
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     writable: true,
     value: vi.fn((query: string) => ({
-      matches:
-        (query === displayModeQuery && standalone) ||
-        (query === "(prefers-reduced-motion: reduce)" && reducedMotion),
+      matches: query === "(prefers-reduced-motion: reduce)" && reducedMotion,
       media: query,
       onchange: null,
       addEventListener: vi.fn(),
@@ -59,7 +44,7 @@ function mockMatchMedia(opts: {
   });
 }
 
-describe("Offline Fallback & Standalone-Only PWA Launch Splash", () => {
+describe("Offline Fallback & Pure-CSS Frame-0 PWA Launch Splash", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -85,120 +70,90 @@ describe("Offline Fallback & Standalone-Only PWA Launch Splash", () => {
     expect(standalone.getAllByRole("button", { name: /Try Again/i }).length).toBeGreaterThan(0);
   });
 
-  it("renders null on SSR and regular web browser visits with 0ms delay", () => {
+  it("renders zero DOM nodes on SSR and leaves regular web visits at 0ms delay", () => {
     const html = renderToString(<AppLaunchSplash />);
     expect(html).toBe("");
 
-    mockMatchMedia({ standalone: false, navStandalone: false, reducedMotion: false });
+    mockReducedMotion(false);
     const webVisit = render(<AppLaunchSplash />);
-    expect(screen.queryByTestId("app-launch-splash")).toBeNull();
+    expect(webVisit.container.innerHTML).toBe("");
+    expect(document.documentElement.hasAttribute(PWA_BOOT_SPLASH_ATTR)).toBe(false);
     webVisit.unmount();
   });
 
-  it("renders terracotta splash strictly for standalone PWA launches, morphs out smoothly, and passes axe", async () => {
-    mockMatchMedia({ standalone: true, reducedMotion: false });
-    vi.useFakeTimers();
-
-    const { container, unmount } = render(
-      <div>
-        <main>
-          <h1>Home</h1>
-          <button type="button">Order Fresh Meals</button>
-        </main>
-        <AppLaunchSplash />
-      </div>
-    );
-
-    const splash = screen.getByTestId("app-launch-splash");
-    expect(splash).toHaveClass("pointer-events-none");
-    expect(splash).toHaveAttribute("aria-hidden", "true");
-    expect(splash).toHaveAttribute("data-state", "visible");
-    expect(splash).toHaveAttribute("data-exit-mode", "poised");
-    expect(splash).toHaveTextContent(brandConfig.name);
-    expect(splash).toHaveTextContent(brandConfig.tagline);
-
-    vi.useRealTimers();
-    expect(await axe(container)).toHaveNoViolations();
-    unmount();
-
-    vi.useFakeTimers();
-    window.sessionStorage.clear();
-    const secondMount = render(<AppLaunchSplash />);
-
-    act(() => vi.advanceTimersByTime(300));
-    expect(screen.getByTestId("app-launch-splash")).toHaveAttribute("data-state", "visible");
-
-    act(() => vi.advanceTimersByTime(16 + SPLASH_HOLD_MS - 300 + 20));
-    const fading = screen.getByTestId("app-launch-splash");
-    expect(fading).toHaveAttribute("data-state", "fading");
-    expect(fading).toHaveClass("opacity-0", "scale-[1.05]", "pointer-events-none");
-
-    act(() => vi.advanceTimersByTime(SPLASH_MORPH_MS + 20));
-    expect(screen.queryByTestId("app-launch-splash")).toBeNull();
-    expect(window.sessionStorage.getItem(LAUNCH_SPLASH_STORAGE_KEY)).toBe("1");
-    secondMount.unmount();
-
-    // Repeat navigation/reload in the same standalone session skips the splash with 0ms delay.
-    const repeatVisit = render(<AppLaunchSplash />);
-    expect(screen.queryByTestId("app-launch-splash")).toBeNull();
-    repeatVisit.unmount();
-
-    // Auth OAuth/magic-link callbacks skip the splash even before sessionStorage is written.
-    window.sessionStorage.clear();
-    const originalLocation = window.location;
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { ...originalLocation, pathname: "/auth/callback" },
-    });
-    const authCallbackVisit = render(<AppLaunchSplash />);
-    expect(screen.queryByTestId("app-launch-splash")).toBeNull();
-    authCallbackVisit.unmount();
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: originalLocation,
-    });
+  it("defines pure-CSS Frame-0 curtain pulse, 220ms fade-out, and 2.2s failsafe in motion.css", () => {
+    const motionCss = fs.readFileSync(path.resolve("src/styles/motion.css"), "utf8");
+    expect(motionCss).toContain('html[data-pwa-splash="booting"]::before');
+    expect(motionCss).toContain('html[data-pwa-splash="booting"]::after');
+    expect(motionCss).toContain('html[data-pwa-splash="fading"]::before');
+    expect(motionCss).toContain('html[data-pwa-splash="fading"]::after');
+    expect(motionCss).toContain("splashEmblemPulse");
+    expect(motionCss).toContain("220ms");
+    expect(motionCss).toContain("splashFailsafeFade");
+    expect(motionCss).toContain("2.2s");
   });
 
-  it("supports iOS navigator.standalone, desktop/minimal-ui display modes, boot-curtain handoff, reduced motion, and 1100ms hard cap", () => {
-    mockMatchMedia({ standalone: false, navStandalone: true, reducedMotion: true });
+  it("transitions Frame-0 booting curtain to 220ms fading state, records sessionStorage, and removes attributes", () => {
+    mockReducedMotion(false);
     vi.useFakeTimers();
 
-    const iosStandalone = render(<AppLaunchSplash />);
-    expect(screen.getByTestId("app-launch-splash")).toHaveAttribute("data-state", "visible");
-    act(() => vi.advanceTimersByTime(150));
-    const fading = screen.getByTestId("app-launch-splash");
-    expect(fading).toHaveAttribute("data-state", "fading");
-    expect(fading).toHaveAttribute("data-exit-mode", "fast");
-    act(() => vi.advanceTimersByTime(250));
-    expect(screen.queryByTestId("app-launch-splash")).toBeNull();
-    iosStandalone.unmount();
-
-    // Frame-0 boot curtain attributes are cleared atomically on mount and elapsed boot time shortens remaining hold.
-    window.sessionStorage.clear();
-    mockMatchMedia({
-      standalone: true,
-      displayModeQuery: "(display-mode: window-controls-overlay)",
-      reducedMotion: false,
-    });
-    const bootNow = Date.now();
     document.documentElement.setAttribute(PWA_BOOT_SPLASH_ATTR, "booting");
-    document.documentElement.setAttribute(PWA_BOOT_SPLASH_START_ATTR, String(bootNow - 200));
+    document.documentElement.setAttribute(PWA_BOOT_SPLASH_START_ATTR, String(Date.now()));
 
-    const desktopPwa = render(<AppLaunchSplash />);
+    const { container, unmount } = render(<AppLaunchSplash />);
+    expect(container.innerHTML).toBe("");
+    expect(document.documentElement.getAttribute(PWA_BOOT_SPLASH_ATTR)).toBe("booting");
+
+    // Advances past rAF + 180ms hold to trigger data-pwa-splash="fading"
+    act(() => vi.advanceTimersByTime(16 + SPLASH_HOLD_MS + 10));
+    expect(document.documentElement.getAttribute(PWA_BOOT_SPLASH_ATTR)).toBe("fading");
+    expect(window.sessionStorage.getItem(LAUNCH_SPLASH_STORAGE_KEY)).toBe("1");
+
+    // Removes attributes cleanly after the 220ms fade-out transition
+    act(() => vi.advanceTimersByTime(SPLASH_FADE_MS + 10));
     expect(document.documentElement.hasAttribute(PWA_BOOT_SPLASH_ATTR)).toBe(false);
     expect(document.documentElement.hasAttribute(PWA_BOOT_SPLASH_START_ATTR)).toBe(false);
-    expect(screen.getByTestId("app-launch-splash")).toHaveAttribute("data-state", "visible");
-    act(() => vi.advanceTimersByTime(16 + 220 + 10));
-    expect(screen.getByTestId("app-launch-splash")).toHaveAttribute("data-state", "fading");
-    desktopPwa.unmount();
+    unmount();
+  });
 
+  it("respects elapsed boot time, prefers-reduced-motion immediate fade, and 1100ms hard cap", () => {
+    mockReducedMotion(false);
+    vi.useFakeTimers();
+
+    // When hydration took >= SPLASH_HOLD_MS, fade starts immediately on the first rAF without extra hold.
+    document.documentElement.setAttribute(PWA_BOOT_SPLASH_ATTR, "booting");
+    document.documentElement.setAttribute(
+      PWA_BOOT_SPLASH_START_ATTR,
+      String(Date.now() - SPLASH_HOLD_MS - 50)
+    );
+    const warmedLaunch = render(<AppLaunchSplash />);
+    act(() => vi.advanceTimersByTime(20));
+    expect(document.documentElement.getAttribute(PWA_BOOT_SPLASH_ATTR)).toBe("fading");
+    act(() => vi.advanceTimersByTime(SPLASH_FADE_MS + 10));
+    expect(document.documentElement.hasAttribute(PWA_BOOT_SPLASH_ATTR)).toBe(false);
+    warmedLaunch.unmount();
+
+    // Reduced-motion launches skip hold delay and fade immediately.
     window.sessionStorage.clear();
-    mockMatchMedia({ standalone: false, navStandalone: true, reducedMotion: true });
+    mockReducedMotion(true);
+    document.documentElement.setAttribute(PWA_BOOT_SPLASH_ATTR, "booting");
+    document.documentElement.setAttribute(PWA_BOOT_SPLASH_START_ATTR, String(Date.now()));
+    const reducedLaunch = render(<AppLaunchSplash />);
+    act(() => vi.advanceTimersByTime(20));
+    expect(document.documentElement.getAttribute(PWA_BOOT_SPLASH_ATTR)).toBe("fading");
+    act(() => vi.advanceTimersByTime(SPLASH_FADE_MS + 10));
+    expect(document.documentElement.hasAttribute(PWA_BOOT_SPLASH_ATTR)).toBe(false);
+    reducedLaunch.unmount();
+
+    // Stalled rAF still clears attributes cleanly at SPLASH_HARD_CAP_MS.
+    window.sessionStorage.clear();
     vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 1);
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+    document.documentElement.setAttribute(PWA_BOOT_SPLASH_ATTR, "booting");
+    document.documentElement.setAttribute(PWA_BOOT_SPLASH_START_ATTR, String(Date.now()));
     const stalledVisit = render(<AppLaunchSplash />);
     act(() => vi.advanceTimersByTime(SPLASH_HARD_CAP_MS + 10));
-    expect(screen.queryByTestId("app-launch-splash")).toBeNull();
+    expect(document.documentElement.hasAttribute(PWA_BOOT_SPLASH_ATTR)).toBe(false);
     expect(window.sessionStorage.getItem(LAUNCH_SPLASH_STORAGE_KEY)).toBe("1");
     stalledVisit.unmount();
   });
