@@ -2,11 +2,9 @@
 // Root layout — framework-required Next.js App Router entry point.
 // Loads Plus Jakarta Sans (--font-display) and Inter (--font-sans) and wires central brand metadata & PWA chrome.
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
-import { preconnect } from "react-dom";
 
 import { Toaster } from "@/components/ui/toast";
-import { PUBLIC_MEDIA_CDN_ORIGIN, brandConfig, getCanonicalSiteUrl } from "@/config/brand";
-import { getClientEnv } from "@/config/env.client";
+import { brandConfig, getCanonicalSiteUrl } from "@/config/brand";
 import { appleStartupImages } from "@/config/pwa-splash-images";
 import { AppLaunchSplash } from "@/features/pwa/app-launch-splash";
 import { ChunkErrorRecovery } from "@/features/pwa/chunk-error-recovery";
@@ -104,19 +102,6 @@ interface RootLayoutProps {
  * Root HTML shell attaching font variables, PWA lifecycle hooks, and base surface typography.
  */
 export default function RootLayout({ children }: RootLayoutProps) {
-  preconnect(PUBLIC_MEDIA_CDN_ORIGIN);
-  try {
-    const supabaseUrl = getClientEnv().NEXT_PUBLIC_SUPABASE_URL;
-    if (supabaseUrl) {
-      const supabaseOrigin = new URL(supabaseUrl).origin;
-      if (supabaseOrigin) {
-        preconnect(supabaseOrigin);
-      }
-    }
-  } catch {
-    // Skip Supabase origin preconnect if client env is unconfigured during isolated static builds.
-  }
-
   const pwaSplashBootScript = buildPwaSplashBootScript();
 
   return (
