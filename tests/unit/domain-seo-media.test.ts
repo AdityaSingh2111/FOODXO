@@ -153,7 +153,7 @@ describe("SEO Metadata, 1200x630 OpenGraph Asset, robots.ts & sitemap.ts", () =>
     const { generateMetadata } = await import("@/app/layout");
     const rootMeta = generateMetadata();
     expect(rootMeta.metadataBase?.toString()).toBe("https://foodxo.in/");
-    expect(rootMeta.alternates?.canonical).toBe("/");
+    expect(rootMeta.alternates?.canonical).toBeUndefined();
     expect(rootMeta.openGraph?.url).toBe("https://foodxo.in");
     expect(rootMeta.twitter).toMatchObject({ card: "summary_large_image" });
 
@@ -186,20 +186,24 @@ describe("SEO Metadata, 1200x630 OpenGraph Asset, robots.ts & sitemap.ts", () =>
     const rules = Array.isArray(result.rules) ? result.rules[0] : result.rules;
     expect(rules?.disallow).toEqual(
       expect.arrayContaining([
+        "/api/",
         "/admin",
         "/chef",
-        "/api",
         "/checkout",
-        "/orders",
-        "/subscriptions",
+        "/wallet",
         "/addresses",
-        "/auth",
+        "/settings",
+        "/notifications",
         "/partner/apply",
+        "/offline",
       ])
     );
+    expect(rules?.disallow).not.toContain("/orders");
+    expect(rules?.disallow).not.toContain("/subscriptions");
+    expect(rules?.disallow).not.toContain("/auth");
   });
 
-  it("emits https://foodxo.in URLs from sitemap.ts and degrades gracefully if DB lookup fails", async () => {
+  it("emits https://foodxo.in URLs from sitemap.ts including /tiffins and degrades gracefully if DB lookup fails", async () => {
     const sitemapMock = vi.fn().mockResolvedValue({
       kitchens: [{ slug: "spice-hearth", updatedAt: "2026-12-01T10:00:00.000Z" }],
       localities: [],
@@ -214,6 +218,7 @@ describe("SEO Metadata, 1200x630 OpenGraph Asset, robots.ts & sitemap.ts", () =>
 
     expect(urls).toContain("https://foodxo.in/");
     expect(urls).toContain("https://foodxo.in/kitchens");
+    expect(urls).toContain("https://foodxo.in/tiffins");
     expect(urls).toContain("https://foodxo.in/kitchens/spice-hearth");
     expect(urls.every((u) => u.startsWith("https://foodxo.in/"))).toBe(true);
 

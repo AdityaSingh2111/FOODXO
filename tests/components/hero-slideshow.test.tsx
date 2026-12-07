@@ -110,7 +110,7 @@ describe("Prompt 34-HERO Accessible 3-Slide HeroSlideshow", () => {
     expect(slides[0]).toHaveAttribute("aria-hidden", "false");
     expect(slides[1]).toHaveAttribute("aria-hidden", "true");
     hasLink("Explore Kitchens", "/kitchens");
-    hasLink("Daily Tiffins", "/kitchens?tab=tiffins");
+    hasLink("Daily Tiffins", "/tiffins");
     expect(link("Explore Kitchens")).toHaveAttribute("tabindex", "0");
 
     fireEvent.click(dot(2));
@@ -121,13 +121,13 @@ describe("Prompt 34-HERO Accessible 3-Slide HeroSlideshow", () => {
     expect(screen.queryByRole("link", { name: "Explore Kitchens" })).toBeNull();
     expect(slides[0]?.querySelector('a[href="/kitchens"]')).toHaveAttribute("tabindex", "-1");
     expect(link("View Tiffin Plans")).toHaveAttribute("tabindex", "0");
-    hasLink("View Tiffin Plans", "/kitchens?tab=tiffins");
+    hasLink("View Tiffin Plans", "/tiffins");
     hasLink("How It Works", "/support");
 
     fireEvent.click(dot(3));
     expect(slides[2]).toHaveAttribute("aria-hidden", "false");
     hasLink("Browse Verified Chefs", "/kitchens?verified=1");
-    hasLink("Cook With Us", "/partner/apply");
+    hasLink("Cook With Us", "/partner");
 
     fireEvent.click(pauseBtn);
     expect(ctrl("Play slideshow")).toHaveAttribute("aria-pressed", "true");
@@ -176,7 +176,7 @@ describe("Prompt 34-HERO Accessible 3-Slide HeroSlideshow", () => {
 
   it("sanitizes custom hero WebP overrides and falls back cleanly on unsafe URLs or image load error", () => {
     const fb = "/images/meals/veg-thali.jpg";
-    const ok = "https://cdn.example.test/hero/slide-1.webp";
+    const ok = `${PUBLIC_MEDIA_CDN_ORIGIN}/hero/slide-1.webp`;
     const broken = "https://cdn.example.test/hero/broken.webp";
     expect(resolveSafeHeroImageUrl("javascript:alert(1)", fb)).toBe(fb);
     expect(resolveSafeHeroImageUrl("https://cdn.example.test/kyc/secret.webp", fb)).toBe(fb);
@@ -185,9 +185,12 @@ describe("Prompt 34-HERO Accessible 3-Slide HeroSlideshow", () => {
     const custom = getDefaultHeroSlides([ok, "http://insecure.example.test/slide-2.webp"]);
     expect(custom[0]?.imageSrc).toBe(ok);
     expect(custom[1]?.imageSrc).toBe(fb);
-    const cdn = (n: string) => `${PUBLIC_MEDIA_CDN_ORIGIN}/hero/hero-${n}.webp`;
     const srcs = getDefaultHeroSlides().map((s) => s.imageSrc);
-    expect(srcs).toEqual(["thali", "tiffin", "chef"].map(cdn));
+    expect(srcs).toEqual([
+      "/images/meals/kitchen-hero-platter.jpg",
+      "/images/meals/veg-thali.jpg",
+      "/images/meals/dal-tadka-roti.jpg",
+    ]);
     const { container } = renderHero({ slideImageOverrides: [broken] });
     const img = () => container.querySelector('[aria-roledescription="slide"] img');
     const brokenEl = img();

@@ -2,6 +2,7 @@
 // Authoritative single source of truth for platform brand identity, assets, SEO, PWA, and comms.
 // Client-safe configuration only; colour values match src/styles/tokens.css semantic palette.
 import { getClientEnv } from "@/config/env.client";
+import { CURATED_LOCAL_MEAL_PHOTOS } from "@/config/meal-photos";
 import { normalizeCanonicalSiteUrl } from "@/lib/config/site-url";
 
 export interface BrandLogoAssets {
@@ -63,6 +64,8 @@ export interface BrandConfig {
     readonly defaultTitle: string;
     readonly titleTemplate: string;
     readonly defaultDescription: string;
+    readonly homeTitle: string;
+    readonly homeDescription: string;
     readonly openGraph: {
       readonly type: "website";
       readonly locale: string;
@@ -175,10 +178,11 @@ export const brandConfig: BrandConfig = {
   },
   media: {
     cdnOrigin: DEFAULT_MEDIA_CDN_URL,
+    // Guaranteed-reachable local meal photography for initial SSR hero paint (overrideable via props).
     heroImages: [
-      `${DEFAULT_MEDIA_CDN_URL}/hero/hero-thali.webp`,
-      `${DEFAULT_MEDIA_CDN_URL}/hero/hero-tiffin.webp`,
-      `${DEFAULT_MEDIA_CDN_URL}/hero/hero-chef.webp`,
+      CURATED_LOCAL_MEAL_PHOTOS.kitchenHeroPlatter,
+      CURATED_LOCAL_MEAL_PHOTOS.vegThali,
+      CURATED_LOCAL_MEAL_PHOTOS.dalTadkaRoti,
     ],
   },
   theme: {
@@ -198,6 +202,9 @@ export const brandConfig: BrandConfig = {
     defaultTitle: `${brandName} — ${brandTagline}`,
     titleTemplate: `%s | ${brandName}`,
     defaultDescription: DEFAULT_DESCRIPTION,
+    homeTitle: `${brandName} — Homemade Food & Daily Tiffins Near You`,
+    homeDescription:
+      "Order fresh ghar ka khana & daily tiffin subscriptions from FSSAI-verified home chefs near you. Small-batch meals from ₹115/meal.",
     openGraph: {
       type: "website",
       locale: "en_IN",

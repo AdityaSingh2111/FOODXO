@@ -52,7 +52,7 @@ export function getDefaultHeroSlides(
       subtitle:
         "Order wholesome lunches and dinners cooked in small batches by verified neighbourhood home chefs—zero cloud-kitchen shortcuts.",
       primaryCta: { label: "Explore Kitchens", href: routes.public.kitchens },
-      secondaryCta: { label: "Daily Tiffins", href: `${routes.public.kitchens}?tab=tiffins` },
+      secondaryCta: { label: "Daily Tiffins", href: routes.public.tiffins },
       imageSrc: pick(0, CURATED_LOCAL_MEAL_PHOTOS.kitchenHeroPlatter),
       fallbackImageSrc: CURATED_LOCAL_MEAL_PHOTOS.kitchenHeroPlatter,
       imageAlt: "Overhead spread of warm Indian home-cooked dishes, dal, paneer, and phulkas",
@@ -63,7 +63,7 @@ export function getDefaultHeroSlides(
       title: "Hassle-Free Daily Tiffins for Office & Students",
       subtitle:
         "Subscribe to home-style lunch or dinner plans with easy meal-skip cutoffs, transparent pricing, and reliable doorstep delivery.",
-      primaryCta: { label: "View Tiffin Plans", href: `${routes.public.kitchens}?tab=tiffins` },
+      primaryCta: { label: "View Tiffin Plans", href: routes.public.tiffins },
       secondaryCta: { label: "How It Works", href: routes.public.support },
       imageSrc: pick(1, CURATED_LOCAL_MEAL_PHOTOS.vegThali),
       fallbackImageSrc: CURATED_LOCAL_MEAL_PHOTOS.vegThali,
@@ -76,7 +76,7 @@ export function getDefaultHeroSlides(
       subtitle:
         "Every partner kitchen passes identity, address, and FSSAI checks before serving a single plate—backed by verified buyer ratings.",
       primaryCta: { label: "Browse Verified Chefs", href: `${routes.public.kitchens}?verified=1` },
-      secondaryCta: { label: "Cook With Us", href: routes.public.partnerApply },
+      secondaryCta: { label: "Cook With Us", href: routes.public.partner },
       imageSrc: pick(2, CURATED_LOCAL_MEAL_PHOTOS.dalTadkaRoti),
       fallbackImageSrc: CURATED_LOCAL_MEAL_PHOTOS.dalTadkaRoti,
       imageAlt: "Freshly tempered dal tadka and whole-wheat rotis from a verified home kitchen",

@@ -60,12 +60,18 @@ import { metadata as chefLayoutMetadata } from "@/app/chef/layout";
 import { generateMetadata as generateKitchenMetadata } from "@/app/kitchens/[slug]/page";
 import robots from "@/app/robots";
 import { brandConfig } from "@/config/brand";
-import { buildPageMetadata } from "@/lib/seo/metadata";
+import {
+  buildDishPhotoAlt,
+  buildKitchenCoverAlt,
+  buildWorkspacePhotoAlt,
+} from "@/lib/seo/alt-text";
+import { buildKitchensDirectoryMetadata, buildPageMetadata } from "@/lib/seo/metadata";
 import {
   buildBreadcrumbJsonLd,
   buildKitchenJsonLd,
   buildMealJsonLd,
   buildOrganizationJsonLd,
+  buildWebsiteJsonLd,
   serializeJsonLd,
 } from "@/lib/seo/structured-data";
 
@@ -104,9 +110,29 @@ describe("Central SEO metadata and robots", () => {
     });
 
     expect(privateMeta.robots).toEqual({ index: false, follow: false });
+
+    const longTitleMeta = buildPageMetadata({
+      title: "Home-Cooked Food in Greater Kailash Part 2, New Delhi",
+      description:
+        "Order fresh homemade meals and daily tiffins from verified home kitchens with flexible skip credits, clean packaging, and fast neighbourhood delivery every single day.",
+      canonicalPath: "/localities/new-delhi/greater-kailash-2",
+    });
+    expect(String(longTitleMeta.title).length).toBeLessThanOrEqual(60);
+    expect(String(longTitleMeta.description).length).toBeLessThanOrEqual(155);
+
+    const cleanDir = buildKitchensDirectoryMetadata({});
+    expect(cleanDir.robots).toBeUndefined();
+    expect(cleanDir.alternates?.canonical).toBe("https://example.homefood.test/kitchens");
+
+    const filterDir = buildKitchensDirectoryMetadata({ tiffin: "1", show: "30" });
+    expect(filterDir.robots).toEqual({ index: false, follow: true });
+    expect(filterDir.alternates?.canonical).toBe("https://example.homefood.test/kitchens");
+
+    const searchDir = buildKitchensDirectoryMetadata({ q: "dal" });
+    expect(searchDir.robots).toEqual({ index: false, follow: false });
   });
 
-  it("generates robots.txt disallowing private routes and pointing sitemap and host to configured origin", () => {
+  it("generates robots.txt blocking internal paths while keeping linked noindex routes crawlable", () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://example.homefood.test");
     const config = robots();
 
@@ -115,20 +141,20 @@ describe("Central SEO metadata and robots", () => {
     const rules = Array.isArray(config.rules) ? config.rules[0] : config.rules;
     expect(rules?.allow).toBe("/");
     expect(rules?.disallow).toEqual([
+      "/api/",
       "/admin",
       "/chef",
-      "/api",
       "/checkout",
-      "/orders",
-      "/subscriptions",
-      "/addresses",
       "/wallet",
+      "/addresses",
       "/settings",
       "/notifications",
-      "/auth",
       "/partner/apply",
       "/offline",
     ]);
+    expect(rules?.disallow).not.toContain("/auth");
+    expect(rules?.disallow).not.toContain("/orders");
+    expect(rules?.disallow).not.toContain("/subscriptions");
   });
 
   describe("JSON-LD structured data & XSS safety", () => {
@@ -174,8 +200,39 @@ describe("Central SEO metadata and robots", () => {
 
       const organization = buildOrganizationJsonLd({ siteUrl: "https://example.homefood.test" });
       expect(organization["@type"]).toBe("Organization");
+      expect(organization["@id"]).toBe("https://example.homefood.test/#organization");
       expect(organization["name"]).toBe(brandConfig.name);
       expect(organization["url"]).toBe("https://example.homefood.test/");
+      expect(organization["logo"]).toEqual({
+        "@type": "ImageObject",
+        url: "https://example.homefood.test/icons/icon-512.png",
+        width: 512,
+        height: 512,
+      });
+
+      const website = buildWebsiteJsonLd({ siteUrl: "https://example.homefood.test" });
+      expect(website["@type"]).toBe("WebSite");
+      expect(website["@id"]).toBe("https://example.homefood.test/#website");
+      expect(website["publisher"]).toEqual({
+        "@id": "https://example.homefood.test/#organization",
+      });
+
+      expect(
+        buildKitchenCoverAlt({
+          kitchenName: "Annapurna",
+          localityName: "Indiranagar",
+          isPureVeg: true,
+        })
+      ).toBe("Annapurna — Pure Veg homestyle kitchen in Indiranagar");
+      expect(
+        buildDishPhotoAlt({
+          dishName: "Dal Tadka",
+          dietaryType: "veg",
+          mealSlot: "lunch",
+          kitchenName: "Annapurna",
+        })
+      ).toBe("Dal Tadka — vegetarian lunch dish by Annapurna");
+      expect(buildWorkspacePhotoAlt("Annapurna")).toBe("Annapurna verified home kitchen workspace");
     });
 
     it("escapes <, >, and & inside JSON-LD serialization to block script-tag XSS", () => {

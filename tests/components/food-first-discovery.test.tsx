@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/location/device-location", () => ({ clearDeviceLocation: vi.fn() }));
 
-import { PUBLIC_MEDIA_CDN_ORIGIN, brandConfig } from "@/config/brand";
+import { brandConfig } from "@/config/brand";
 import { resolveKitchenPhotoUrl } from "@/config/meal-photos";
 import { CravingChipsRail } from "@/features/discovery/craving-chips-rail";
 import { KitchenCard } from "@/features/discovery/kitchen-card";
@@ -218,19 +218,14 @@ describe("Prompt 19-B Food-First Discovery, Craving Chips & Tappable KitchenCard
       "href",
       "/kitchens"
     );
-    expect(screen.getByRole("link", { name: "Daily Tiffins" })).toHaveAttribute(
-      "href",
-      "/kitchens?tab=tiffins"
-    );
+    expect(screen.getByRole("link", { name: "Daily Tiffins" })).toHaveAttribute("href", "/tiffins");
     expect(screen.queryByRole("link", { name: "Partner as a Home Chef" })).toBeNull();
     expect(screen.queryByText("Today's Meal Slots")).toBeNull();
     const heroImg = screen.getByRole("img", {
       name: "Overhead spread of warm Indian home-cooked dishes, dal, paneer, and phulkas",
     });
     expect(heroImg.getAttribute("src")).toContain("/_next/image");
-    expect(resolveRenderedImageSource(heroImg)).toBe(
-      `${PUBLIC_MEDIA_CDN_ORIGIN}/hero/hero-thali.webp`
-    );
+    expect(resolveRenderedImageSource(heroImg)).toBe("/images/meals/kitchen-hero-platter.jpg");
     expect(await axe(container)).toHaveNoViolations();
 
     rerender(

@@ -30,7 +30,11 @@ import { resolveDiscoveryKitchensFromCache } from "@/lib/domain/kitchen-discover
 import { buildWaitlistAreaKey } from "@/lib/location/location-cookie";
 import { VEG_MODE_COOKIE_NAME, parseVegModeCookie } from "@/lib/preferences/veg-mode-cookie";
 import { buildPageMetadata } from "@/lib/seo/metadata";
-import { buildOrganizationJsonLd, serializeJsonLd } from "@/lib/seo/structured-data";
+import {
+  buildOrganizationJsonLd,
+  buildWebsiteJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo/structured-data";
 import { getCachedActiveLocalities, getCachedPublicKitchens } from "@/server/cache/catalog-cache";
 import { resolveDiscoveryLocation } from "@/server/domains/location/request-location";
 
@@ -42,8 +46,8 @@ type CachedLocality = Awaited<ReturnType<typeof getCachedActiveLocalities>>[numb
 /** Builds canonical landing metadata from `brandConfig.seo`. */
 export function generateMetadata(): Metadata {
   return buildPageMetadata({
-    title: brandConfig.seo.defaultTitle,
-    description: brandConfig.seo.defaultDescription,
+    title: brandConfig.seo.homeTitle,
+    description: brandConfig.seo.homeDescription,
     canonicalPath: routes.public.home,
   });
 }
@@ -176,6 +180,7 @@ export default async function HomePage() {
   ]);
 
   const organizationJsonLd = buildOrganizationJsonLd();
+  const websiteJsonLd = buildWebsiteJsonLd();
   const headerLocalities = localities.map((loc) => ({
     id: loc.id,
     slug: loc.slug,
@@ -187,6 +192,10 @@ export default async function HomePage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(websiteJsonLd) }}
       />
       <DiscoveryPersonalizationProvider>
         <LandingHero activeKitchenCount={allKitchens.length} />

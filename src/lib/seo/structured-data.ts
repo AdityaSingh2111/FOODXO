@@ -2,6 +2,7 @@
 // Pure Schema.org JSON-LD builders and XSS-safe JSON script serialiser.
 import { appConfig } from "@/config/app";
 import { brandConfig } from "@/config/brand";
+import { getConfiguredBrandSameAs, getOrganizationRasterLogoPath } from "@/lib/seo/seo.config";
 import { assertPaise } from "@/lib/utils/money";
 
 import type { DietaryType } from "@/lib/validation/catalog.schema";
@@ -144,34 +145,59 @@ export function buildBreadcrumbJsonLd(
 }
 
 /**
- * Builds Schema.org `Organization` JSON-LD for the marketplace platform using `brandConfig`.
+ * Builds Schema.org `Organization` JSON-LD for the marketplace platform using `brandConfig`
+ * and a 512x512 raster PNG logo compliant with Google Search rich-result requirements.
  */
 export function buildOrganizationJsonLd(options?: {
   readonly siteUrl?: string | undefined;
 }): Record<string, unknown> {
   const baseUrl = (options?.siteUrl ?? brandConfig.urls.siteUrl).replace(/\/+$/, "");
-  const logoUrl = new URL(brandConfig.identity.logo.primary, `${baseUrl}/`).toString();
-  const sameAs = Object.values(brandConfig.urls.socials).filter(
-    (value): value is string => typeof value === "string" && value.trim().length > 0
-  );
-  const supportEmail = brandConfig.communications.supportEmail;
+  const logoUrl = new URL(getOrganizationRasterLogoPath(), `${baseUrl}/`).toString();
+  const sameAs = getConfiguredBrandSameAs();
+  const supportEmail = brandConfig.communications.supportEmail ?? brandConfig.contact.supportEmail;
 
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
+    "@id": `${baseUrl}/#organization`,
     name: brandConfig.name,
+    ...(brandConfig.shortName !== brandConfig.name ? { alternateName: brandConfig.shortName } : {}),
     description: brandConfig.positioning,
     url: `${baseUrl}/`,
-    logo: logoUrl,
+    logo: {
+      "@type": "ImageObject",
+      url: logoUrl,
+      width: 512,
+      height: 512,
+    },
     ...(sameAs.length > 0 ? { sameAs } : {}),
-    ...(supportEmail
-      ? {
-          contactPoint: {
-            "@type": "ContactPoint",
-            contactType: "customer support",
-            email: supportEmail,
-          },
-        }
-      : {}),
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "customer support",
+      email: supportEmail,
+      areaServed: "IN",
+      availableLanguage: ["en", "hi"],
+    },
+  };
+}
+
+/**
+ * Builds Schema.org `WebSite` JSON-LD linked via `@id` to the marketplace `Organization` entity.
+ */
+export function buildWebsiteJsonLd(options?: {
+  readonly siteUrl?: string | undefined;
+}): Record<string, unknown> {
+  const baseUrl = (options?.siteUrl ?? brandConfig.urls.siteUrl).replace(/\/+$/, "");
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": `${baseUrl}/#website`,
+    name: brandConfig.name,
+    url: `${baseUrl}/`,
+    inLanguage: "en-IN",
+    publisher: {
+      "@id": `${baseUrl}/#organization`,
+    },
   };
 }

@@ -72,10 +72,7 @@ describe("Prompt 12-B Landing, Directory Filters, Artwork & UPI QR", () => {
       "href",
       "/kitchens"
     );
-    expect(screen.getByRole("link", { name: "Daily Tiffins" })).toHaveAttribute(
-      "href",
-      "/kitchens?tab=tiffins"
-    );
+    expect(screen.getByRole("link", { name: "Daily Tiffins" })).toHaveAttribute("href", "/tiffins");
     expect(screen.queryByRole("link", { name: "Partner as a Home Chef" })).toBeNull();
     expect(screen.getByText("4 home kitchens cooking")).toBeInTheDocument();
     expect(screen.queryByText(/Neighborhood Live/i)).toBeNull();

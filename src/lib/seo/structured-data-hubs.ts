@@ -2,6 +2,7 @@
 // Schema.org JSON-LD builders for Menu, FAQPage, and Locality ItemList rich search results.
 import { appConfig } from "@/config/app";
 import { sanitizePublicHttpsImageUrl } from "@/lib/config/site-url";
+import { SEO_LIMITS } from "@/lib/seo/seo.config";
 import { assertPaise } from "@/lib/utils/money";
 
 import type { DietaryType } from "@/lib/validation/catalog.schema";
@@ -138,10 +139,15 @@ export function buildFaqPageJsonLd(faqs: readonly FaqJsonLdItem[]): Record<strin
   };
 }
 
-/** Builds Schema.org `ItemList` JSON-LD for programmatic locality and daily tiffin hubs. */
+/**
+ * Builds Schema.org `ItemList` JSON-LD for hubs when at least 2 items exist (`null` otherwise).
+ */
 export function buildLocalityItemListJsonLd(
   input: LocalityItemListJsonLdInput
-): Record<string, unknown> {
+): Record<string, unknown> | null {
+  if (input.items.length < SEO_LIMITS.minItemListItems) {
+    return null;
+  }
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",

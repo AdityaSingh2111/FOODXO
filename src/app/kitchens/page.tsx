@@ -32,7 +32,7 @@ import { AuthenticatedMarketplaceShell } from "@/features/navigation/with-market
 import { hasSupabaseAuthCookie } from "@/lib/auth/supabase-cookies";
 import { buildWaitlistAreaKey } from "@/lib/location/location-cookie";
 import { VEG_MODE_COOKIE_NAME, parseVegModeCookie } from "@/lib/preferences/veg-mode-cookie";
-import { buildPageMetadata } from "@/lib/seo/metadata";
+import { buildKitchensDirectoryMetadata } from "@/lib/seo/metadata";
 import { getOptionalSessionUser } from "@/server/auth/session";
 import { getCachedActiveLocalities, getCachedPublicKitchens } from "@/server/cache/catalog-cache";
 import { listOptionalUserFavoriteKitchenIds } from "@/server/domains/engagement/favorites.service";
@@ -45,14 +45,16 @@ import type { Metadata } from "next";
 
 type CachedLocality = Awaited<ReturnType<typeof getCachedActiveLocalities>>[number];
 
-export const metadata: Metadata = buildPageMetadata({
-  title: "Home Kitchens",
-  description: "Fresh home-cooked meals and daily tiffins from verified kitchens near you.",
-  canonicalPath: routes.public.kitchens,
-});
-
 interface KitchensPageProps {
   searchParams: Promise<RawKitchensSearchParams>;
+}
+
+/**
+ * Generates self-canonical directory metadata on `/kitchens` while setting `noindex`
+ * on filtered, searched, paginated, or coordinate-parameterized URLs.
+ */
+export async function generateMetadata({ searchParams }: KitchensPageProps): Promise<Metadata> {
+  return buildKitchensDirectoryMetadata(await searchParams);
 }
 
 const EAGER_VIEWPORT_CARDS = 6;

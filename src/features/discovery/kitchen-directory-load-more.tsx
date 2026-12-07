@@ -1,12 +1,9 @@
 // src/features/discovery/kitchen-directory-load-more.tsx
-// Accessible 44px+ progressive reveal trigger loading subsequent /kitchens Server Component batches.
-"use client";
-
-import { ChevronDown, Loader2 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+// Accessible, crawler-friendly progressive reveal link loading subsequent /kitchens batches.
+import { ChevronDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { PendingActionLink } from "@/components/ui/pending-action-link";
 
 export interface KitchenDirectoryLoadMoreProps {
   readonly shownCount: number;
@@ -16,7 +13,8 @@ export interface KitchenDirectoryLoadMoreProps {
 }
 
 /**
- * Progressively expands capped initial `/kitchens` SSR batches without resetting scroll position.
+ * Progressively expands capped initial `/kitchens` SSR batches via a real `<Link>`
+ * so both users and search crawlers can traverse beyond the initial batch without scroll jumps.
  */
 export function KitchenDirectoryLoadMore({
   shownCount,
@@ -24,21 +22,12 @@ export function KitchenDirectoryLoadMore({
   batchSize,
   nextUrl,
 }: KitchenDirectoryLoadMoreProps) {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
   const remaining = Math.max(0, totalCount - shownCount);
   if (remaining <= 0) {
     return null;
   }
 
   const nextBatch = Math.min(batchSize, remaining);
-
-  function handleShowMore(): void {
-    if (isPending) return;
-    startTransition(() => {
-      router.replace(nextUrl, { scroll: false });
-    });
-  }
 
   return (
     <div
@@ -49,24 +38,17 @@ export function KitchenDirectoryLoadMore({
         Showing {shownCount} of {totalCount} home kitchens
       </p>
       <Button
-        type="button"
+        asChild
         variant="outline"
         size="lg"
-        disabled={isPending}
-        aria-busy={isPending || undefined}
-        onClick={handleShowMore}
         className="min-h-[var(--control-hit-size)] min-w-[220px] gap-2"
       >
-        {isPending ? (
-          <Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
-        ) : (
+        <PendingActionLink href={nextUrl} replace scroll={false} spinnerPlacement="end">
           <ChevronDown aria-hidden="true" className="size-4" />
-        )}
-        <span>
-          {isPending
-            ? "Loading kitchens…"
-            : `Show ${nextBatch} more kitchens (${remaining} remaining)`}
-        </span>
+          <span>
+            Show {nextBatch} more kitchens ({remaining} remaining)
+          </span>
+        </PendingActionLink>
       </Button>
     </div>
   );

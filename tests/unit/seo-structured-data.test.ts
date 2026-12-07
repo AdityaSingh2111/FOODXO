@@ -92,8 +92,17 @@ describe("Extended JSON-LD builders & localized SEO hubs", () => {
         { name: "Maa Ki Rasoi", url: "https://foodxo.in/kitchens/maa-ki-rasoi" },
       ],
     });
-    expect(listLd["@type"]).toBe("ItemList");
-    expect(listLd["numberOfItems"]).toBe(2);
+    expect(listLd).not.toBeNull();
+    expect(listLd?.["@type"]).toBe("ItemList");
+    expect(listLd?.["numberOfItems"]).toBe(2);
+
+    const singleListLd = buildLocalityItemListJsonLd({
+      name: "Single Kitchen",
+      description: "Only one kitchen",
+      url: "https://foodxo.in/localities/bengaluru/indiranagar",
+      items: [{ name: "Spice Hearth", url: "https://foodxo.in/kitchens/spice-hearth" }],
+    });
+    expect(singleListLd).toBeNull();
   });
 
   it("slugifies cities cleanly and generates locality & tiffin SEO copy using central brandConfig", () => {

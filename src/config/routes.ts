@@ -13,6 +13,7 @@ export const routes = {
   public: {
     home: "/",
     kitchens: "/kitchens",
+    tiffins: "/tiffins",
     kitchen: (slug: string): string => `/kitchens/${safeSegment(slug)}`,
     locality: (citySlug: string, localitySlug: string): string =>
       `/localities/${safeSegment(citySlug)}/${safeSegment(localitySlug)}`,

@@ -187,6 +187,29 @@ const securityHeaders = [
     : []),
 ];
 
+const noIndexHeaders = [
+  {
+    key: "X-Robots-Tag",
+    value: "noindex, nofollow",
+  },
+];
+
+const NOINDEX_HEADER_SOURCES = [
+  "/api/:path*",
+  "/admin/:path*",
+  "/chef/:path*",
+  "/auth/:path*",
+  "/checkout",
+  "/orders/:path*",
+  "/subscriptions/:path*",
+  "/wallet",
+  "/addresses",
+  "/settings",
+  "/notifications",
+  "/partner/apply",
+  "/offline",
+] as const;
+
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
@@ -214,6 +237,10 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: securityHeaders,
       },
+      ...NOINDEX_HEADER_SOURCES.map((source) => ({
+        source,
+        headers: noIndexHeaders,
+      })),
       {
         // Service Worker must never be cached aggressively and allows root scope.
         source: "/sw.js",

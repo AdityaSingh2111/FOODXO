@@ -240,11 +240,9 @@ describe("Prompt 19-A Flagship Consumer Shell Polish", () => {
 
     const links = [
       ["Home Kitchens", "/kitchens"],
-      ["Daily Tiffins", "/subscriptions"],
-      ["Track Orders", "/orders"],
+      ["Daily Tiffins", "/tiffins"],
       ["Help & Support", "/support"],
       [`Cook with ${brandConfig.name}`, "/partner"],
-      ["Chef Login", "/chef"],
       ["Terms", "/terms"],
       ["Privacy Policy", "/privacy-policy"],
       ["Refund Policy", "/refund-policy"],
@@ -253,6 +251,8 @@ describe("Prompt 19-A Flagship Consumer Shell Polish", () => {
     for (const [label, href] of links) {
       expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", href);
     }
+    expect(screen.queryByRole("link", { name: "Track Orders" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Chef Login" })).toBeNull();
 
     expect(screen.getByRole("button", { name: "Install App" })).toBeVisible();
     expect(screen.getByText(brandConfig.description)).toBeVisible();

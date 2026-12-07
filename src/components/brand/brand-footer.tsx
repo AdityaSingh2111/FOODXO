@@ -23,14 +23,12 @@ const FOOTER_LINK_CLASS =
 
 const ORDER_LINKS = [
   { label: "Home Kitchens", href: routes.public.kitchens },
-  { label: "Daily Tiffins", href: routes.customer.subscriptions },
-  { label: "Track Orders", href: routes.customer.orders },
+  { label: "Daily Tiffins", href: routes.public.tiffins },
 ] as const;
 
 const HELP_LEGAL_LINKS = [
   { label: "Help & Support", href: routes.public.support },
   { label: `Cook with ${brandConfig.name}`, href: routes.public.partner },
-  { label: "Chef Login", href: routes.chef.dashboard },
   { label: "Terms", href: routes.public.terms },
   { label: "Privacy Policy", href: routes.public.privacyPolicy },
   { label: "Refund Policy", href: routes.public.refundPolicy },
@@ -123,11 +121,7 @@ export function BrandFooter({ compact = false, hasBottomNav = true, className }:
                         {item.label}
                       </PendingActionLink>
                     ) : (
-                      <Link
-                        href={item.href}
-                        {...(item.href === routes.chef.dashboard ? { prefetch: false } : {})}
-                        className={FOOTER_LINK_CLASS}
-                      >
+                      <Link href={item.href} className={FOOTER_LINK_CLASS}>
                         {item.label}
                       </Link>
                     )}

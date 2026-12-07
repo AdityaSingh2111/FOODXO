@@ -2,7 +2,7 @@
 // tests/components/batch3-discovery-ui.test.tsx
 // Component & vitest-axe tests for progressive reveal, Suspense skeletons, ISR header/storefront hydrators.
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
@@ -17,8 +17,15 @@ vi.mock("next/link", () => ({
     children,
     href,
     prefetch: _prefetch,
+    replace: _replace,
+    scroll: _scroll,
     ...props
-  }: React.ComponentProps<"a"> & { href: string; prefetch?: boolean | undefined }) => (
+  }: React.ComponentProps<"a"> & {
+    href: string;
+    prefetch?: boolean | undefined;
+    replace?: boolean | undefined;
+    scroll?: boolean | undefined;
+  }) => (
     <a href={href} {...props}>
       {children}
     </a>
@@ -88,7 +95,7 @@ describe("Batch 3 Discovery & ISR Client Hydration Components", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders accessible KitchenDirectoryLoadMore CTA and navigates with scroll=false", async () => {
+  it("renders accessible KitchenDirectoryLoadMore crawlable link with scroll=false", async () => {
     const { container, rerender } = render(
       <main>
         <h1>Home Kitchens</h1>
@@ -102,12 +109,10 @@ describe("Batch 3 Discovery & ISR Client Hydration Components", () => {
     );
 
     expect(screen.getByText("Showing 15 of 32 home kitchens")).toBeVisible();
-    const button = screen.getByRole("button", { name: "Show 15 more kitchens (17 remaining)" });
-    expect(button.className).toContain("min-h-[var(--control-hit-size)]");
+    const link = screen.getByRole("link", { name: "Show 15 more kitchens (17 remaining)" });
+    expect(link).toHaveAttribute("href", "/kitchens?verified=1&show=30");
+    expect(link.className).toContain("min-h-[var(--control-hit-size)]");
     expect(await axe(container)).toHaveNoViolations();
-
-    fireEvent.click(button);
-    expect(replaceMock).toHaveBeenCalledWith("/kitchens?verified=1&show=30", { scroll: false });
 
     rerender(
       <main>

@@ -1,5 +1,6 @@
 // src/app/robots.ts
-// Generates /robots.txt allowing public discovery pages while blocking private/transactional routes.
+// Generates /robots.txt allowing public discovery while keeping linked noindex routes crawlable
+// so search engines read their noindex directives cleanly, and blocking internal/private paths.
 import { getCanonicalSiteUrl } from "@/config/brand";
 import { routes } from "@/config/routes";
 
@@ -17,17 +18,14 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: "*",
         allow: routes.public.home,
         disallow: [
+          "/api/",
           routes.admin.dashboard,
           routes.chef.dashboard,
-          "/api",
           routes.customer.checkout,
-          routes.customer.orders,
-          routes.customer.subscriptions,
-          routes.customer.addresses,
           routes.customer.wallet,
+          routes.customer.addresses,
           routes.customer.settings,
           routes.customer.notifications,
-          "/auth",
           routes.public.partnerApply,
           routes.public.offline,
         ],

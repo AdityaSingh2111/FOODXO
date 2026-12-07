@@ -16,13 +16,21 @@ export interface HeaderDesktopNavProps {
 const DISCOVERY_LINKS = [
   { id: "home", label: "Home", href: routes.public.home },
   { id: "kitchens", label: "Kitchens", href: routes.public.kitchens },
-  { id: "subscriptions", label: "Tiffins", href: routes.customer.subscriptions },
+  { id: "tiffins", label: "Tiffins", href: routes.public.tiffins },
   { id: "orders", label: "Orders", href: routes.customer.orders },
 ] as const;
 
 function isRouteActive(pathname: string, href: string): boolean {
   if (href === routes.public.home) {
     return pathname === routes.public.home;
+  }
+  if (href === routes.public.tiffins) {
+    return (
+      pathname === routes.public.tiffins ||
+      pathname.startsWith(`${routes.public.tiffins}/`) ||
+      pathname === routes.customer.subscriptions ||
+      pathname.startsWith(`${routes.customer.subscriptions}/`)
+    );
   }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
