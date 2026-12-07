@@ -14,7 +14,7 @@ import {
   withServerIdempotency,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
-import { getAuthorizedOrderDetail } from "@/server/domains/orders/orders.service";
+import { resolveAuthorizedOrderForRead } from "@/server/domains/orders/orders.service";
 import {
   notifyManualUpiVerified,
   notifyManualUtrSubmitted,
@@ -23,6 +23,7 @@ import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
 import type { Tables } from "@/server/data/database.types";
 import type {
+  OrderWithItems,
   PendingManualUpiPaymentWithOrder,
   SubmitManualUpiUtrResult,
   VerifyManualUpiPaymentResult,
@@ -123,9 +124,9 @@ export async function verifyManualUpiPaymentAsAdmin(
  */
 export async function getAuthorizedOrderPayment(
   orderId: string,
-  client?: TypedSupabaseClient
+  client?: TypedSupabaseClient,
+  authorizedOrder?: OrderWithItems
 ): Promise<Tables<"payments"> | null> {
-  const db = client ?? (await createServerSupabaseClient());
-  const order = await getAuthorizedOrderDetail(orderId, db);
+  const { db, order } = await resolveAuthorizedOrderForRead(orderId, client, authorizedOrder);
   return getPaymentByOrderId(db, order.id);
 }

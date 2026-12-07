@@ -162,36 +162,46 @@ describe("Prompt 31-AUDIT regressions: promo precheck, Zod surfacing & SSR guard
     const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     const mockDb = {
       from: (table: string) => {
-        const makeChain = (res: unknown) => ({
-          select: () => ({
-            eq: () => ({
-              in: async () => res,
-              then: (resolve: (v: unknown) => void) => resolve(res),
-            }),
-            in: async () => res,
-            then: (resolve: (v: unknown) => void) => resolve(res),
-          }),
+        const makeFilterChain = (filters: Record<string, string>) => ({
+          eq: (col: string, val: string) => makeFilterChain({ ...filters, [col]: val }),
+          in: async () =>
+            table === "webhook_events"
+              ? {
+                  count: null,
+                  error: { code: "42703", message: "column status does not exist" },
+                }
+              : { count: 3, error: null },
+          then: (resolve: (v: unknown) => void) => {
+            if (table === "webhook_events") {
+              resolve({
+                count: null,
+                error: { code: "42703", message: "column status does not exist" },
+              });
+              return;
+            }
+            if (table === "subscription_meal_days") {
+              const mealCounts: Record<string, number> = {
+                scheduled: 2,
+                delivered: 1,
+                skipped: 0,
+              };
+              resolve({ count: mealCounts[filters.status ?? ""] ?? 0, error: null });
+              return;
+            }
+            resolve({ count: 3, error: null });
+          },
         });
-        if (table === "webhook_events") {
-          return makeChain({
-            count: null,
-            error: { code: "42703", message: "column status does not exist" },
-          });
-        }
-        if (table === "subscription_meal_days") {
-          return makeChain({
-            data: [{ status: "scheduled" }, { status: "delivered" }],
-            error: null,
-          });
-        }
-        return makeChain({ count: 3, error: null });
+        return {
+          select: () => makeFilterChain({}),
+        };
       },
     } as unknown as TypedSupabaseClient;
 
     const summary = await getAdminDailyOpsSummary(mockDb, "2026-12-03");
     expect(summary.activeSubscriptions).toBe(3);
-    expect(summary.todayMealsScheduled).toBe(1);
+    expect(summary.todayMealsScheduled).toBe(2);
     expect(summary.todayMealsDelivered).toBe(1);
+    expect(summary.todayMealsSkipped).toBe(0);
     expect(summary.failedWebhookCount).toBe(0);
     expect(stderrSpy).toHaveBeenCalled();
     stderrSpy.mockRestore();

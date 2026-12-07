@@ -177,15 +177,18 @@ function createAdminAlertMockDb(
         }),
       };
     }
+    interface DefaultQueryChain {
+      eq: () => DefaultQueryChain;
+      in: () => Promise<{ data: unknown[]; count: number; error: null }>;
+      then: (resolve: (v: { count: number; error: null }) => void) => void;
+    }
+    const makeDefaultChain = (): DefaultQueryChain => ({
+      eq: () => makeDefaultChain(),
+      in: async () => ({ data: [], count: 0, error: null }),
+      then: (resolve) => resolve({ count: 0, error: null }),
+    });
     return {
-      select: () => ({
-        eq: () => ({
-          in: async () => ({ data: [], count: 0, error: null }),
-          then: (resolve: (v: { count: number; error: null }) => void) =>
-            resolve({ count: 0, error: null }),
-        }),
-        in: async () => ({ data: [], count: 0, error: null }),
-      }),
+      select: () => makeDefaultChain(),
     };
   });
 

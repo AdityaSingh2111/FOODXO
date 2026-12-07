@@ -23,13 +23,14 @@ import {
   manageManualRefund,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
-import { getAuthorizedOrderDetail } from "@/server/domains/orders/orders.service";
+import { resolveAuthorizedOrderForRead } from "@/server/domains/orders/orders.service";
 import { notifyRefundTransition } from "@/server/domains/payments/payment-notifications";
 import { computeNetCombinedRefundCeilingPaise } from "@/server/domains/payments/refund-capacity.helper";
 
 import type { Tables } from "@/server/data/database.types";
 import type {
   ManageManualRefundResult,
+  OrderWithItems,
   PendingManualRefundWithOrder,
 } from "@/server/data/repositories";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
@@ -207,9 +208,9 @@ export async function rejectManualRefundAsAdmin(
  */
 export async function listAuthorizedOrderRefunds(
   orderId: string,
-  client?: TypedSupabaseClient
+  client?: TypedSupabaseClient,
+  authorizedOrder?: OrderWithItems
 ): Promise<Tables<"refunds">[]> {
-  const db = client ?? (await createServerSupabaseClient());
-  const order = await getAuthorizedOrderDetail(orderId, db);
+  const { db, order } = await resolveAuthorizedOrderForRead(orderId, client, authorizedOrder);
   return listRefundsByOrderId(db, order.id);
 }

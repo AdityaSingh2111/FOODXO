@@ -2,6 +2,7 @@
 // Manages authorised order reads, state transitions, and customer cancellation policy checks.
 import "server-only";
 
+import { cache } from "react";
 import { z } from "zod";
 
 import { evaluateCustomerCancellation } from "@/lib/domain/policy.engine";
@@ -33,6 +34,7 @@ import { runOrderLifecycleGrowthEffects } from "@/server/domains/orders/order-gr
 import { notifyOrderTransition } from "@/server/domains/orders/order-notifications";
 import { assertOrderTransitionEligible } from "@/server/domains/orders/order-transition-policy";
 
+import type { AuthorizedActor } from "@/server/auth/authorize";
 import type { Tables } from "@/server/data/database.types";
 import type {
   CustomerOrderSummaryRow,
@@ -77,10 +79,10 @@ export async function listCustomerOrderSummaries(
 /** Lists chronological append-only status transitions after verifying order ownership/role access. */
 export async function listAuthorizedOrderHistory(
   orderId: string,
-  client?: TypedSupabaseClient
+  client?: TypedSupabaseClient,
+  authorizedOrder?: OrderWithItems
 ): Promise<Tables<"order_status_history">[]> {
-  const db = client ?? (await createServerSupabaseClient());
-  const order = await getAuthorizedOrderDetail(orderId, db);
+  const { db, order } = await resolveAuthorizedOrderForRead(orderId, client, authorizedOrder);
   return listOrderStatusHistoryRepo(db, order.id);
 }
 
@@ -104,24 +106,68 @@ export async function listChefOrderSummaries(client?: TypedSupabaseClient): Prom
   return { kitchenName: kitchen.display_name, orders };
 }
 
+async function assertActorCanAccessOrder(
+  actor: AuthorizedActor,
+  db: TypedSupabaseClient,
+  order: OrderWithItems
+): Promise<void> {
+  if (order.customer_id === actor.userId) return;
+  if (actor.roles.includes("admin") && actor.aal === "aal2") return;
+  if (actor.roles.includes("chef")) {
+    const kitchen = await getKitchenByOwnerId(db, actor.userId);
+    if (kitchen && kitchen.id === order.kitchen_id) return;
+  }
+  throw new AppError("FORBIDDEN", "You do not have permission to access this order.");
+}
+
+// Per-request React.cache deduplicates getAuthorizedOrderDetail across parallel RSC helpers.
+const loadRequestAuthorizedOrder = cache(async (validatedId: string): Promise<OrderWithItems> => {
+  const db = await createServerSupabaseClient();
+  const actor = await authorize({ client: db });
+  const order = await getOrderByIdWithItems(db, validatedId);
+  if (!order) throw new AppError("NOT_FOUND", "Order not found.");
+  await assertActorCanAccessOrder(actor, db, order);
+  return order;
+});
+
+/** Resolves `{ db, order }` once, reusing a preauthorized order after re-validating ID & actor rights. */
+export async function resolveAuthorizedOrderForRead(
+  orderId: string,
+  client?: TypedSupabaseClient,
+  authorizedOrder?: OrderWithItems
+): Promise<{ readonly db: TypedSupabaseClient; readonly order: OrderWithItems }> {
+  if (authorizedOrder) {
+    const db = client ?? (await createServerSupabaseClient());
+    const actor = await authorize({ client: db });
+    const validatedId = uuidSchema.parse(orderId);
+    if (authorizedOrder.id !== validatedId) {
+      throw new AppError("FORBIDDEN", "You do not have permission to access this order.");
+    }
+    await assertActorCanAccessOrder(actor, db, authorizedOrder);
+    return { db, order: authorizedOrder };
+  }
+  const db = client ?? (await createServerSupabaseClient());
+  const order = await getAuthorizedOrderDetail(orderId, client);
+  return { db, order };
+}
+
 /** Fetches an order + items after verifying customer ownership, chef kitchen ownership, or `aal2` admin. */
 export async function getAuthorizedOrderDetail(
   orderId: string,
   client?: TypedSupabaseClient
 ): Promise<OrderWithItems> {
-  const db = client ?? (await createServerSupabaseClient());
-  const actor = await authorize({ client: db });
+  if (!client) {
+    await authorize();
+    const validatedId = uuidSchema.parse(orderId);
+    return loadRequestAuthorizedOrder(validatedId);
+  }
+  const actor = await authorize({ client });
   const validatedId = uuidSchema.parse(orderId);
 
-  const order = await getOrderByIdWithItems(db, validatedId);
+  const order = await getOrderByIdWithItems(client, validatedId);
   if (!order) throw new AppError("NOT_FOUND", "Order not found.");
-  if (order.customer_id === actor.userId) return order;
-  if (actor.roles.includes("admin") && actor.aal === "aal2") return order;
-  if (actor.roles.includes("chef")) {
-    const kitchen = await getKitchenByOwnerId(db, actor.userId);
-    if (kitchen && kitchen.id === order.kitchen_id) return order;
-  }
-  throw new AppError("FORBIDDEN", "You do not have permission to access this order.");
+  await assertActorCanAccessOrder(actor, client, order);
+  return order;
 }
 
 /** Validates actor role & order state-machine transition before executing the atomic transition RPC. */

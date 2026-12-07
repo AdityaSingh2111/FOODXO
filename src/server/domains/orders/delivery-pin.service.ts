@@ -163,11 +163,15 @@ export async function syncOrderDeliveryTransition(input: {
 /** Reads the plaintext 4-digit handover PIN strictly for the owning customer while `out_for_delivery`. */
 export async function getAuthorizedOrderDeliveryPin(
   orderId: string,
-  client?: TypedSupabaseClient
+  client?: TypedSupabaseClient,
+  authorizedOrder?: { readonly id: string; readonly customer_id: string; readonly status: string }
 ): Promise<string | null> {
   const db = client ?? (await createServerSupabaseClient());
   const actor = await authorize({ client: db });
-  const order = await getOrderByIdWithItems(db, orderId);
+  if (authorizedOrder && authorizedOrder.id !== orderId) {
+    return null;
+  }
+  const order = authorizedOrder ?? (await getOrderByIdWithItems(db, orderId));
   if (!order || order.customer_id !== actor.userId || order.status !== "out_for_delivery") {
     return null;
   }

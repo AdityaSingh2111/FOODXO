@@ -2,7 +2,7 @@
 // tests/components/storefront-menu-rows.test.tsx
 // Component interaction and vitest-axe WCAG tests for Prompt 19-C storefront dish rows, sticky subheader, and terracotta bar.
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 
@@ -75,6 +75,7 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     cleanup();
   });
 
@@ -192,8 +193,30 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("reveals single 52px KitchenStickySubheader at top-0 lg:top-16 when scrollY exceeds 180px and passes axe", async () => {
-    const { container, rerender } = render(
+  it("reveals single 52px KitchenStickySubheader at top-0 lg:top-16 via IntersectionObserver sentinel and passes axe", async () => {
+    let observerCallback: IntersectionObserverCallback | null = null;
+    const observeMock = vi.fn();
+    const disconnectMock = vi.fn();
+
+    class MockIntersectionObserver implements IntersectionObserver {
+      readonly root = null;
+      readonly rootMargin = "0px";
+      readonly scrollMargin = "0px";
+      readonly thresholds = [0];
+
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallback = cb;
+      }
+
+      observe = observeMock;
+      unobserve = vi.fn();
+      disconnect = disconnectMock;
+      takeRecords = () => [];
+    }
+
+    vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
+
+    const { container, rerender, unmount } = render(
       <KitchenStickySubheader
         kitchenName="Annapurna Home Kitchen"
         kitchenSlug="annapurna-home-kitchen"
@@ -201,6 +224,9 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
         isAcceptingOrders
       />
     );
+
+    const sentinel = screen.getByTestId("kitchen-sticky-sentinel");
+    expect(observeMock).toHaveBeenCalledWith(sentinel);
 
     const hiddenRegion = screen.getByRole("region", { hidden: true });
     expect(hiddenRegion).toHaveAttribute("aria-hidden", "true");
@@ -214,8 +240,13 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
     );
     expect(await axe(container)).toHaveNoViolations();
 
-    Object.defineProperty(window, "scrollY", { configurable: true, writable: true, value: 240 });
-    fireEvent.scroll(window);
+    act(() => {
+      // Safe test stub: KitchenStickySubheader only inspects `entry.isIntersecting`.
+      observerCallback?.(
+        [{ isIntersecting: false } as IntersectionObserverEntry],
+        {} as IntersectionObserver
+      );
+    });
 
     const visibleRegion = screen.getByRole("region", {
       name: "Annapurna Home Kitchen quick navigation",
@@ -236,6 +267,9 @@ describe("Prompt 19-C Storefront Menu Rows & Sticky Controls", () => {
       <KitchenStickySubheader kitchenName="Annapurna Home Kitchen" isAcceptingOrders={false} />
     );
     expect(screen.getByText("Paused")).toBeInTheDocument();
+
+    unmount();
+    expect(disconnectMock).toHaveBeenCalledTimes(1);
   });
 
   it("renders terracotta ScheduleStickyBar with cart bump animation, View Bag CTA, and zero axe violations", async () => {

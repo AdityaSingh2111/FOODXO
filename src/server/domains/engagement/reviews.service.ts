@@ -42,12 +42,16 @@ import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 /** Loads the caller's review for `orderId` after verifying order ownership, or `null`. */
 export async function getCustomerOrderReview(
   orderId: string,
-  client?: TypedSupabaseClient
+  client?: TypedSupabaseClient,
+  authorizedOrder?: { readonly id: string; readonly customer_id: string }
 ): Promise<Tables<"kitchen_reviews"> | null> {
   const db = client ?? (await createServerSupabaseClient());
   const actor = await authorize({ client: db });
   const validOrderId = uuidSchema.parse(orderId);
-  const order = await getOrderByIdWithItems(db, validOrderId);
+  if (authorizedOrder && authorizedOrder.id !== validOrderId) {
+    return null;
+  }
+  const order = authorizedOrder ?? (await getOrderByIdWithItems(db, validOrderId));
   if (!order || order.customer_id !== actor.userId) return null;
   return getKitchenReviewByOrderIdRepo(db, validOrderId);
 }

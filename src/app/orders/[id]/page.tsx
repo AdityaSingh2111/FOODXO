@@ -77,15 +77,15 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
     deliveryHandoverPin,
     existingReview,
   ] = await Promise.all([
-    listAuthorizedOrderHistory(order.id).catch((err) => {
+    listAuthorizedOrderHistory(order.id, undefined, order).catch((err) => {
       logSafeSsrWarning("order.detail.history", err);
       return [];
     }),
-    getAuthorizedOrderPayment(order.id).catch((err) => {
+    getAuthorizedOrderPayment(order.id, undefined, order).catch((err) => {
       logSafeSsrWarning("order.detail.payment", err);
       return null;
     }),
-    listAuthorizedOrderRefunds(order.id).catch((err) => {
+    listAuthorizedOrderRefunds(order.id, undefined, order).catch((err) => {
       logSafeSsrWarning("order.detail.refunds", err);
       return [];
     }),
@@ -102,10 +102,10 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
       keyId: null,
     })),
     order.status === "out_for_delivery"
-      ? getAuthorizedOrderDeliveryPin(order.id).catch(() => null)
+      ? getAuthorizedOrderDeliveryPin(order.id, undefined, order).catch(() => null)
       : Promise.resolve(null),
     order.status === "delivered" || order.status === "completed"
-      ? getCustomerOrderReview(order.id).catch(() => null)
+      ? getCustomerOrderReview(order.id, undefined, order).catch(() => null)
       : Promise.resolve(null),
   ]);
 

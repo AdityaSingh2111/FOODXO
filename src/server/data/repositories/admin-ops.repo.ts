@@ -56,9 +56,19 @@ export async function getAdminDailyOpsSummary(
       .eq("status", "active"),
     client
       .from("subscription_meal_days")
-      .select("status")
+      .select("id", { count: "exact", head: true })
       .eq("service_date", todayIst)
-      .in("status", ["scheduled", "delivered", "skipped"]),
+      .eq("status", "scheduled"),
+    client
+      .from("subscription_meal_days")
+      .select("id", { count: "exact", head: true })
+      .eq("service_date", todayIst)
+      .eq("status", "delivered"),
+    client
+      .from("subscription_meal_days")
+      .select("id", { count: "exact", head: true })
+      .eq("service_date", todayIst)
+      .eq("status", "skipped"),
     client
       .from("orders")
       .select("id, menu_schedules!inner(service_date)", { count: "exact", head: true })
@@ -97,7 +107,9 @@ export async function getAdminDailyOpsSummary(
 
   const [
     activeSubsRes,
-    mealDaysRes,
+    scheduledMealsRes,
+    deliveredMealsRes,
+    skippedMealsRes,
     singleOrdersRes,
     pendingOrderUtrsRes,
     pendingSubUtrsRes,
@@ -108,24 +120,11 @@ export async function getAdminDailyOpsSummary(
     failedWebhooksRes,
   ] = results;
 
-  let scheduled = 0;
-  let delivered = 0;
-  let skipped = 0;
-  if (mealDaysRes.error) {
-    process.stderr.write(`[admin-ops] metric=meal_days code=${mealDaysRes.error.code ?? "ERR"}\n`);
-  } else {
-    for (const row of mealDaysRes.data ?? []) {
-      if (row.status === "scheduled") scheduled += 1;
-      else if (row.status === "delivered") delivered += 1;
-      else if (row.status === "skipped") skipped += 1;
-    }
-  }
-
   return {
     activeSubscriptions: readMetricOrZero("active_subs", activeSubsRes),
-    todayMealsScheduled: scheduled,
-    todayMealsDelivered: delivered,
-    todayMealsSkipped: skipped,
+    todayMealsScheduled: readMetricOrZero("meal_days_scheduled", scheduledMealsRes),
+    todayMealsDelivered: readMetricOrZero("meal_days_delivered", deliveredMealsRes),
+    todayMealsSkipped: readMetricOrZero("meal_days_skipped", skippedMealsRes),
     todaySingleOrders: readMetricOrZero("today_orders", singleOrdersRes),
     pendingOrderUtrs: readMetricOrZero("pending_order_utrs", pendingOrderUtrsRes),
     pendingSubscriptionUtrs: readMetricOrZero("pending_sub_utrs", pendingSubUtrsRes),

@@ -27,8 +27,9 @@ describe("Branded Resend & Telegram notification templates", () => {
 
     expect(baseEmail.subject).toBe(`[${brandConfig.name}] Order ORD-2026-0042 Expired`);
     expect(baseEmail.html).toContain(brandConfig.name);
-    expect(baseEmail.html).toContain(`src="https://foodxo.in${brandConfig.identity.icons.pwa192}"`);
-    expect(baseEmail.html).toContain(`alt="${brandConfig.name}"`);
+    expect(baseEmail.html).toContain(`>${brandConfig.name}</p>`);
+    expect(baseEmail.html).not.toContain("<img");
+    expect(baseEmail.html).toContain(`href="https://foodxo.in/kitchens"`);
     expect(baseEmail.html).toContain(brandConfig.tagline);
     expect(baseEmail.html).toContain(brandConfig.supportingMessage);
     expect(baseEmail.html).toContain(brandConfig.communications.supportLabel);
@@ -40,9 +41,7 @@ describe("Branded Resend & Telegram notification templates", () => {
     const rejectedEmail = buildEmailContent("customer_manual_upi_rejected", {
       order_number: "ORD-2026-0043",
     });
-    expect(rejectedEmail.html).toContain(
-      `src="https://foodxo.example.test${brandConfig.identity.icons.pwa192}"`
-    );
+    expect(rejectedEmail.html).toContain(`href="https://foodxo.example.test/orders"`);
     expect(rejectedEmail.html).toContain("mailto:help@example.test");
     expect(rejectedEmail.text).toContain("help@example.test");
   });
