@@ -101,11 +101,12 @@ export async function AsyncStorefrontPersonalization({
   }[] = [];
 
   try {
-    const [sessionUser, favoriteIds] = await Promise.all([
+    const [sessionUser, favoriteIds, addressesCandidate] = await Promise.all([
       getOptionalSessionUser().catch(() => null),
       listOptionalUserFavoriteKitchenIds().catch((): string[] => []),
+      listCurrentUserAddresses().catch(() => []),
     ]);
-    const rawAddresses = sessionUser ? await listCurrentUserAddresses().catch(() => []) : [];
+    const rawAddresses = sessionUser ? addressesCandidate : [];
     isAuthenticated = sessionUser !== null;
     favoriteKitchenIds = favoriteIds.includes(kitchenId) ? [kitchenId] : [];
     canChefReply = Boolean(sessionUser && sessionUser.userId === ownerProfileId);

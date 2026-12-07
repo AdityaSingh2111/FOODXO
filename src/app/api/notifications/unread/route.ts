@@ -76,7 +76,9 @@ export async function GET() {
       );
     }
 
-    const summary = await timer.measure("db", () => getAuthorizedNotificationInbox({ limit: 15 }));
+    const summary = await timer.measure("db", () =>
+      getAuthorizedNotificationInbox({ limit: 15 }, undefined, actor)
+    );
     return timer.apply(
       NextResponse.json(summary, {
         status: 200,
@@ -111,14 +113,14 @@ export async function PATCH(request: Request) {
     const parsed = markReadPatchSchema.parse(body);
 
     if (parsed.action === "mark_read") {
-      const updated = await markAuthorizedNotificationRead(parsed.notificationId);
+      const updated = await markAuthorizedNotificationRead(parsed.notificationId, undefined, actor);
       return NextResponse.json(
         { ok: true, notification: updated },
         { status: 200, headers: { "Cache-Control": "no-store", ...rateHeaders } }
       );
     }
 
-    const updatedCount = await markAllAuthorizedNotificationsRead();
+    const updatedCount = await markAllAuthorizedNotificationsRead(undefined, actor);
     return NextResponse.json(
       { ok: true, updatedCount },
       { status: 200, headers: { "Cache-Control": "no-store", ...rateHeaders } }

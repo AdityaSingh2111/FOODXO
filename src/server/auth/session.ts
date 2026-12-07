@@ -12,6 +12,7 @@ import {
   normalizeDisplayName,
   resolveOAuthDisplayName,
 } from "@/server/auth/oauth-profile";
+import { getRequestVerifiedAuthUser } from "@/server/auth/verified-user";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 
 import type { UserRole } from "@/server/auth/authorize";
@@ -93,11 +94,8 @@ const getOptionalClaimsAndClient = cache(
 const getVerifiedRequestUser = cache(async (): Promise<SessionUserSummary | null> => {
   try {
     const supabase = await getRequestServerClient();
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
-    if (error || !user) {
+    const { user, failed } = await getRequestVerifiedAuthUser(supabase);
+    if (failed || !user) {
       return null;
     }
     return {
@@ -166,19 +164,17 @@ export async function hasVerifiedSessionUser(): Promise<boolean> {
  */
 export async function getServerMfaStatus(): Promise<ServerMfaStatus> {
   const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
+  const { user, failed } = await getRequestVerifiedAuthUser(supabase);
 
-  if (userError || !user) {
+  if (failed || !user) {
     return { authenticated: false };
   }
 
-  const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const [{ data: aalData }, { data: factorsData }] = await Promise.all([
+    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+    supabase.auth.mfa.listFactors(),
+  ]);
   const isAlreadyAal2 = aalData?.currentLevel === "aal2";
-
-  const { data: factorsData } = await supabase.auth.mfa.listFactors();
   const verifiedTotp =
     factorsData?.totp.find((factor) => factor.status === "verified") ??
     factorsData?.all.find(

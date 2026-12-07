@@ -3,7 +3,7 @@
 import "server-only";
 
 import { mapPostgresError } from "@/server/data/pg-error";
-import { createServiceRoleClient } from "@/server/data/supabase/service";
+import { lookupAuthUserEmailsByIdsRepo } from "@/server/data/repositories/auth-emails.repo";
 
 import type { Tables } from "@/server/data/database.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
@@ -150,29 +150,15 @@ export async function listAdminChefApplications(
   const rows = data ?? [];
   const userIds = [...new Set(rows.map((r) => r.user_id))];
   const namesById = new Map<string, string>();
-  const emailsById = new Map<string, string>();
+  let emailsById = new Map<string, string>();
 
   if (userIds.length > 0) {
-    const { data: profiles } = await client
-      .from("profiles")
-      .select("id, full_name")
-      .in("id", userIds);
-    for (const p of profiles ?? []) namesById.set(p.id, p.full_name);
-
-    try {
-      const svc = createServiceRoleClient();
-      const emailLookups = await Promise.all(
-        userIds.map(async (uid) => {
-          const { data: authData } = await svc.auth.admin.getUserById(uid);
-          return { uid, email: authData.user?.email ?? null };
-        })
-      );
-      for (const entry of emailLookups) {
-        if (entry.email) emailsById.set(entry.uid, entry.email);
-      }
-    } catch {
-      // Service-role auth lookup skipped gracefully when offline/mocked.
-    }
+    const [profilesRes, resolvedEmails] = await Promise.all([
+      client.from("profiles").select("id, full_name").in("id", userIds),
+      lookupAuthUserEmailsByIdsRepo(userIds),
+    ]);
+    for (const p of profilesRes.data ?? []) namesById.set(p.id, p.full_name);
+    emailsById = resolvedEmails;
   }
 
   return rows

@@ -2,6 +2,8 @@
 // Cookie-free public catalog cache via Next.js unstable_cache with surgical revalidateTag busting.
 import "server-only";
 
+import { cache } from "react";
+
 import { mapTiffinPlanRow } from "@/lib/domain/tiffin-plan";
 import { slugSchema } from "@/lib/validation";
 import { runCached, safeRevalidateTag } from "@/server/cache/cache-helpers";
@@ -65,21 +67,24 @@ export function revalidateLocalitiesCache(): void {
   safeRevalidateTag(CACHE_TAGS.publicSitemap);
 }
 
-/** Reads active service localities via stateless public RLS client (`revalidate = 3600`). */
-export async function getCachedActiveLocalities(): Promise<readonly Tables<"localities">[]> {
-  return runCached(
+const loadCachedActiveLocalities = cache((): Promise<readonly Tables<"localities">[]> =>
+  runCached(
     async () => {
       const db = createPublicSupabaseClient();
       return db ? listActiveLocalitiesRepo(db) : [];
     },
     ["active-localities"],
     { revalidate: 3600, tags: [CACHE_TAGS.activeLocalities, CACHE_TAGS.publicSitemap] }
-  );
+  )
+);
+
+/** Reads active service localities via stateless public RLS client (`revalidate = 3600`), memoized per request. */
+export async function getCachedActiveLocalities(): Promise<readonly Tables<"localities">[]> {
+  return loadCachedActiveLocalities();
 }
 
-/** Reads approved public kitchens with slot cutoffs, tiffin pricing, and dish search tags (`revalidate = 300`). */
-export async function getCachedPublicKitchens(): Promise<readonly CachedPublicKitchen[]> {
-  return runCached(
+const loadCachedPublicKitchens = cache((): Promise<readonly CachedPublicKitchen[]> =>
+  runCached(
     async () => {
       const db = createPublicSupabaseClient();
       if (!db) return [];
@@ -148,44 +153,54 @@ export async function getCachedPublicKitchens(): Promise<readonly CachedPublicKi
       revalidate: 300,
       tags: [CACHE_TAGS.publicKitchens, CACHE_TAGS.activeLocalities, CACHE_TAGS.publicSitemap],
     }
-  );
+  )
+);
+
+/** Reads approved public kitchens with slot cutoffs, tiffin pricing, and dish search tags (`revalidate = 300`), memoized per request. */
+export async function getCachedPublicKitchens(): Promise<readonly CachedPublicKitchen[]> {
+  return loadCachedPublicKitchens();
 }
 
-/** Reads an approved public kitchen, published schedules, and tiffin plans via stateless RLS (`revalidate = 300`). */
+const loadCachedKitchenStorefrontBySlug = cache(
+  (validSlug: string, istDate: string): Promise<CachedKitchenStorefront | null> =>
+    runCached(
+      async () => {
+        const db = createPublicSupabaseClient();
+        if (!db) return null;
+
+        const kitchen = await getKitchenBySlug(db, validSlug);
+        if (!kitchen || kitchen.status !== "approved") return null;
+
+        const [schedules, tiffinRows, rawReviews] = await Promise.all([
+          listPublishedSchedulesWithItemsByKitchen(db, kitchen.id),
+          listActiveTiffinPlansByKitchen(db, kitchen.id),
+          Promise.resolve()
+            .then(() => listVisibleKitchenReviewsRepo(db, kitchen.id, 12))
+            .catch(() => []),
+        ]);
+
+        return {
+          kitchen,
+          schedules,
+          tiffinPlans: tiffinRows.map(mapTiffinPlanRow),
+          recentReviews: rawReviews.map(toPublicKitchenReviewView),
+        };
+      },
+      ["kitchen-storefront", validSlug, istDate],
+      {
+        revalidate: 300,
+        tags: [CACHE_TAGS.kitchen(validSlug), CACHE_TAGS.publicKitchens],
+      }
+    )
+);
+
+/** Reads an approved public kitchen, published schedules, and tiffin plans via stateless RLS (`revalidate = 300`), memoized per request. */
 export async function getCachedKitchenStorefrontBySlug(
   slug: string,
   istDate: string
 ): Promise<CachedKitchenStorefront | null> {
   const validSlug = slugSchema.parse(slug);
-  return runCached(
-    async () => {
-      const db = createPublicSupabaseClient();
-      if (!db) return null;
-
-      const kitchen = await getKitchenBySlug(db, validSlug);
-      if (!kitchen || kitchen.status !== "approved") return null;
-
-      const [schedules, tiffinRows, rawReviews] = await Promise.all([
-        listPublishedSchedulesWithItemsByKitchen(db, kitchen.id),
-        listActiveTiffinPlansByKitchen(db, kitchen.id),
-        Promise.resolve()
-          .then(() => listVisibleKitchenReviewsRepo(db, kitchen.id, 12))
-          .catch(() => []),
-      ]);
-
-      return {
-        kitchen,
-        schedules,
-        tiffinPlans: tiffinRows.map(mapTiffinPlanRow),
-        recentReviews: rawReviews.map(toPublicKitchenReviewView),
-      };
-    },
-    ["kitchen-storefront", validSlug, istDate],
-    {
-      revalidate: 300,
-      tags: [CACHE_TAGS.kitchen(validSlug), CACHE_TAGS.publicKitchens],
-    }
-  );
+  return loadCachedKitchenStorefrontBySlug(validSlug, istDate);
 }
 
 /** Reads cookie-free approved kitchen slugs and active localities for `/sitemap.xml` (`revalidate = 300`). */

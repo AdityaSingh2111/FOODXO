@@ -34,6 +34,7 @@ import type {
   NotificationInboxSummary,
   NotificationItemView,
 } from "@/lib/domain/notifications.types";
+import type { AuthorizedActor } from "@/server/auth/authorize";
 import type { Json } from "@/server/data/database.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
@@ -258,10 +259,11 @@ export async function tryDispatchAdminAlert(
 /** Loads authenticated user's notification list and unread count using session RLS. */
 export async function getAuthorizedNotificationInbox(
   options?: { readonly limit?: number | undefined; readonly unreadOnly?: boolean | undefined },
-  client?: TypedSupabaseClient
+  client?: TypedSupabaseClient,
+  verifiedActor?: AuthorizedActor
 ): Promise<NotificationInboxSummary> {
   const db = client ?? (await createServerSupabaseClient());
-  const actor = await authorize({ client: db });
+  const actor = verifiedActor ?? (await authorize({ client: db }));
   const [rows, unreadCount] = await Promise.all([
     listUserNotifications(db, actor.userId, options),
     countUserUnreadNotifications(db, actor.userId),
@@ -272,19 +274,25 @@ export async function getAuthorizedNotificationInbox(
 /** Marks a single owned notification read after verifying live session ownership. */
 export async function markAuthorizedNotificationRead(
   notificationId: string,
-  client?: TypedSupabaseClient
+  client?: TypedSupabaseClient,
+  verifiedActor?: AuthorizedActor
 ): Promise<NotificationItemView> {
   const db = client ?? (await createServerSupabaseClient());
-  await authorize({ client: db });
+  if (!verifiedActor) {
+    await authorize({ client: db });
+  }
   const row = await markNotificationReadRpc(db, uuidSchema.parse(notificationId));
   return mapNotificationRow(row);
 }
 
 /** Marks all unread notifications belonging to the authenticated caller as read. */
 export async function markAllAuthorizedNotificationsRead(
-  client?: TypedSupabaseClient
+  client?: TypedSupabaseClient,
+  verifiedActor?: AuthorizedActor
 ): Promise<number> {
   const db = client ?? (await createServerSupabaseClient());
-  await authorize({ client: db });
+  if (!verifiedActor) {
+    await authorize({ client: db });
+  }
   return markAllNotificationsReadRpc(db);
 }

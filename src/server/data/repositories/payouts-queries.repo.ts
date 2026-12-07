@@ -21,6 +21,156 @@ export type {
   UnsettledSubscriptionCandidate,
 };
 
+const IN_CLAUSE_CHUNK_SIZE = 150;
+
+interface AdjustmentRow {
+  readonly id: string;
+  readonly reason: string;
+  readonly amount_paise: number;
+  readonly payout_id: string | null;
+}
+
+interface OrderRefundRow {
+  readonly id: string;
+  readonly order_id: string | null;
+  readonly amount_paise: number;
+}
+
+interface SubRefundRow {
+  readonly id: string;
+  readonly subscription_id: string | null;
+  readonly amount_paise: number;
+}
+
+async function fetchInChunks<Row>(
+  ids: readonly string[],
+  fallbackMessage: string,
+  queryChunk: (
+    chunk: readonly string[]
+  ) => PromiseLike<{ readonly data: Row[] | null; readonly error: unknown }>
+): Promise<Row[]> {
+  if (ids.length === 0) return [];
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += IN_CLAUSE_CHUNK_SIZE) {
+    chunks.push(ids.slice(i, i + IN_CLAUSE_CHUNK_SIZE));
+  }
+  const responses = await Promise.all(chunks.map((chunk) => queryChunk(chunk)));
+  const rows: Row[] = [];
+  for (const res of responses) {
+    if (res.error) throw mapPostgresError(res.error, fallbackMessage);
+    for (const row of res.data ?? []) {
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+
+function groupByKitchen<T extends { readonly kitchen_id: string }>(
+  rows: readonly T[]
+): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const row of rows) {
+    const list = map.get(row.kitchen_id) ?? [];
+    list.push(row);
+    map.set(row.kitchen_id, list);
+  }
+  return map;
+}
+
+async function fetchPayoutRelationsForIds(
+  svc: TypedSupabaseClient,
+  orderIds: readonly string[],
+  subIds: readonly string[]
+) {
+  const [verifiedOrdRows, verifiedSubRows, settledOrdRows, settledSubRows, ordRefRows, subRefRows] =
+    await Promise.all([
+      fetchInChunks<{ readonly order_id: string | null }>(
+        orderIds,
+        "Unable to load verified order payments.",
+        (chunk) =>
+          svc.from("payments").select("order_id").in("order_id", chunk).eq("status", "verified")
+      ),
+      fetchInChunks<{ readonly subscription_id: string | null }>(
+        subIds,
+        "Unable to load verified subscription payments.",
+        (chunk) =>
+          svc
+            .from("payments")
+            .select("subscription_id")
+            .in("subscription_id", chunk)
+            .eq("status", "verified")
+      ),
+      fetchInChunks<{ readonly order_id: string; readonly kitchen_net_paise: number }>(
+        orderIds,
+        "Unable to load settled order links.",
+        (chunk) =>
+          svc
+            .from("kitchen_payout_orders")
+            .select("order_id, kitchen_net_paise")
+            .in("order_id", chunk)
+      ),
+      fetchInChunks<{ readonly subscription_id: string; readonly kitchen_net_paise: number }>(
+        subIds,
+        "Unable to load settled subscription links.",
+        (chunk) =>
+          svc
+            .from("kitchen_payout_subscriptions")
+            .select("subscription_id, kitchen_net_paise")
+            .in("subscription_id", chunk)
+      ),
+      fetchInChunks<OrderRefundRow>(orderIds, "Unable to load order refund clawbacks.", (chunk) =>
+        svc
+          .from("refunds")
+          .select("id, order_id, amount_paise")
+          .in("order_id", chunk)
+          .in("status", ["approved", "processed"])
+      ),
+      fetchInChunks<SubRefundRow>(
+        subIds,
+        "Unable to load subscription refund clawbacks.",
+        (chunk) =>
+          svc
+            .from("refunds")
+            .select("id, subscription_id, amount_paise")
+            .in("subscription_id", chunk)
+            .in("status", ["approved", "processed"])
+      ),
+    ]);
+
+  const verifiedOrderIds = new Set(
+    verifiedOrdRows.flatMap((p) => (p.order_id ? [p.order_id] : []))
+  );
+  const verifiedSubIds = new Set(
+    verifiedSubRows.flatMap((p) => (p.subscription_id ? [p.subscription_id] : []))
+  );
+  const settledOrdMap = new Map<string, number>();
+  for (const so of settledOrdRows) {
+    settledOrdMap.set(so.order_id, so.kitchen_net_paise);
+  }
+  const settledSubMap = new Map<string, number>();
+  for (const ss of settledSubRows) {
+    settledSubMap.set(ss.subscription_id, ss.kitchen_net_paise);
+  }
+
+  return {
+    verifiedOrderIds,
+    verifiedSubIds,
+    settledOrdMap,
+    settledSubMap,
+    ordRefRows,
+    subRefRows,
+  };
+}
+
+function collectAbsorbedRefundTags(adjustments: readonly AdjustmentRow[]): Set<string> {
+  const tags = new Set<string>();
+  for (const adj of adjustments) {
+    const match = /refund:([0-9a-f-]+)/i.exec(adj.reason);
+    if (match?.[1]) tags.add(match[1]);
+  }
+  return tags;
+}
+
 /** Computes exact unsettled earnings, clawbacks, and historical batches for one kitchen. */
 export async function fetchKitchenPayoutStateRepo(
   svc: TypedSupabaseClient,
@@ -39,14 +189,14 @@ export async function fetchKitchenPayoutStateRepo(
     svc
       .from("orders")
       .select(
-        "id, order_number, subtotal_paise, packaging_fee_paise, platform_fee_paise, kitchen_net_paise, grand_total_paise, created_at"
+        "id, kitchen_id, order_number, subtotal_paise, packaging_fee_paise, platform_fee_paise, kitchen_net_paise, grand_total_paise, created_at"
       )
       .eq("kitchen_id", kitchen.id)
       .in("status", ["delivered", "completed"])
       .order("created_at", { ascending: true }),
     svc
       .from("tiffin_subscriptions")
-      .select("id, subscription_number, total_paise, start_date, status")
+      .select("id, kitchen_id, subscription_number, total_paise, start_date, status")
       .eq("kitchen_id", kitchen.id)
       .in("status", ["active", "completed", "cancelled"])
       .order("created_at", { ascending: true }),
@@ -59,7 +209,7 @@ export async function fetchKitchenPayoutStateRepo(
       .limit(50),
     svc
       .from("kitchen_payout_adjustments")
-      .select("id, reason, amount_paise, payout_id")
+      .select("id, kitchen_id, reason, amount_paise, payout_id")
       .eq("kitchen_id", kitchen.id),
   ]);
 
@@ -70,106 +220,140 @@ export async function fetchKitchenPayoutStateRepo(
 
   const candidateOrders = ordersRes.data ?? [];
   const candidateSubs = subsRes.data ?? [];
-  const orderIds = candidateOrders.map((o) => o.id);
-  const subIds = candidateSubs.map((s) => s.id);
-
-  const [paidOrdPayRes, paidSubPayRes, settledOrdRes, settledSubRes, ordRefRes, subRefRes] =
-    await Promise.all([
-      orderIds.length > 0
-        ? svc.from("payments").select("order_id").in("order_id", orderIds).eq("status", "verified")
-        : Promise.resolve({ data: [], error: null }),
-      subIds.length > 0
-        ? svc
-            .from("payments")
-            .select("subscription_id")
-            .in("subscription_id", subIds)
-            .eq("status", "verified")
-        : Promise.resolve({ data: [], error: null }),
-      orderIds.length > 0
-        ? svc
-            .from("kitchen_payout_orders")
-            .select("order_id, kitchen_net_paise")
-            .in("order_id", orderIds)
-        : Promise.resolve({ data: [], error: null }),
-      subIds.length > 0
-        ? svc
-            .from("kitchen_payout_subscriptions")
-            .select("subscription_id, kitchen_net_paise")
-            .in("subscription_id", subIds)
-        : Promise.resolve({ data: [], error: null }),
-      orderIds.length > 0
-        ? svc
-            .from("refunds")
-            .select("id, order_id, amount_paise")
-            .in("order_id", orderIds)
-            .in("status", ["approved", "processed"])
-        : Promise.resolve({ data: [], error: null }),
-      subIds.length > 0
-        ? svc
-            .from("refunds")
-            .select("id, subscription_id, amount_paise")
-            .in("subscription_id", subIds)
-            .in("status", ["approved", "processed"])
-        : Promise.resolve({ data: [], error: null }),
-    ]);
-
-  const verifiedOrderIds = new Set(
-    (paidOrdPayRes.data ?? []).flatMap((p) => (p.order_id ? [p.order_id] : []))
+  const relations = await fetchPayoutRelationsForIds(
+    svc,
+    candidateOrders.map((o) => o.id),
+    candidateSubs.map((s) => s.id)
   );
-  const verifiedSubIds = new Set(
-    (paidSubPayRes.data ?? []).flatMap((p) => (p.subscription_id ? [p.subscription_id] : []))
-  );
-
-  const settledOrdMap = new Map<string, number>();
-  for (const so of settledOrdRes.data ?? []) {
-    settledOrdMap.set(so.order_id, so.kitchen_net_paise);
-  }
-  const settledSubMap = new Map<string, number>();
-  for (const ss of settledSubRes.data ?? []) {
-    settledSubMap.set(ss.subscription_id, ss.kitchen_net_paise);
-  }
-
-  const absorbedRefundTags = new Set<string>();
-  for (const adj of adjRes.data ?? []) {
-    const match = /refund:([0-9a-f-]+)/i.exec(adj.reason);
-    if (match?.[1]) absorbedRefundTags.add(match[1]);
-  }
 
   return buildKitchenPayoutComputedState({
     kitchen,
     candidateOrders,
     candidateSubs,
-    verifiedOrderIds,
-    verifiedSubIds,
-    settledOrdMap,
-    settledSubMap,
-    absorbedRefundTags,
-    orderRefunds: ordRefRes.data ?? [],
-    subRefunds: subRefRes.data ?? [],
+    verifiedOrderIds: relations.verifiedOrderIds,
+    verifiedSubIds: relations.verifiedSubIds,
+    settledOrdMap: relations.settledOrdMap,
+    settledSubMap: relations.settledSubMap,
+    absorbedRefundTags: collectAbsorbedRefundTags(adjRes.data ?? []),
+    orderRefunds: relations.ordRefRows,
+    subRefunds: relations.subRefRows,
     batches: batchesRes.data ?? [],
     periodWindow,
   });
 }
 
-/** Lists payout settlement states across all approved kitchens + recent batches for admin ops. */
+/**
+ * Lists payout settlement states across all approved kitchens + recent batches using bulk
+ * multi-kitchen queries instead of N+1 per-kitchen fan-outs.
+ */
 export async function listAllKitchenPayoutStatesRepo(svc: TypedSupabaseClient): Promise<{
   readonly states: KitchenPayoutComputedState[];
   readonly recentBatches: (Tables<"kitchen_payouts"> & { readonly kitchenName: string })[];
 }> {
   const { data: kitchens, error } = await svc
     .from("kitchens")
-    .select("id, display_name")
+    .select("id, display_name, owner_profile_id, commission_bps")
     .eq("status", "approved")
     .order("display_name", { ascending: true })
     .limit(50);
 
   if (error) throw mapPostgresError(error, "Unable to list kitchens for payout calculation.");
   const kitchenList = kitchens ?? [];
-  const states = (
-    await Promise.all(kitchenList.map((k) => fetchKitchenPayoutStateRepo(svc, k.id)))
-  ).filter((s): s is KitchenPayoutComputedState => s !== null);
+  if (kitchenList.length === 0) {
+    return { states: [], recentBatches: [] };
+  }
 
-  const nameById = new Map(kitchenList.map((k) => [k.id, k.display_name]));
+  const kitchenIds = kitchenList.map((k) => k.id);
+
+  // Batch all approved kitchens' base financial tables in one parallel wave.
+  const [ordersRes, subsRes, batchesRes, adjRes] = await Promise.all([
+    svc
+      .from("orders")
+      .select(
+        "id, kitchen_id, order_number, subtotal_paise, packaging_fee_paise, platform_fee_paise, kitchen_net_paise, grand_total_paise, created_at"
+      )
+      .in("kitchen_id", kitchenIds)
+      .in("status", ["delivered", "completed"])
+      .order("created_at", { ascending: true }),
+    svc
+      .from("tiffin_subscriptions")
+      .select("id, kitchen_id, subscription_number, total_paise, start_date, status")
+      .in("kitchen_id", kitchenIds)
+      .in("status", ["active", "completed", "cancelled"])
+      .order("created_at", { ascending: true }),
+    svc
+      .from("kitchen_payouts")
+      .select("*")
+      .in("kitchen_id", kitchenIds)
+      .order("period_end", { ascending: false })
+      .order("created_at", { ascending: false }),
+    svc
+      .from("kitchen_payout_adjustments")
+      .select("id, kitchen_id, reason, amount_paise, payout_id")
+      .in("kitchen_id", kitchenIds),
+  ]);
+
+  if (ordersRes.error) throw mapPostgresError(ordersRes.error, "Unable to load kitchen orders.");
+  if (subsRes.error) throw mapPostgresError(subsRes.error, "Unable to load kitchen subscriptions.");
+  if (batchesRes.error) throw mapPostgresError(batchesRes.error, "Unable to load payout batches.");
+  if (adjRes.error) throw mapPostgresError(adjRes.error, "Unable to load payout adjustments.");
+
+  const allOrders = ordersRes.data ?? [];
+  const allSubs = subsRes.data ?? [];
+  const allBatches = batchesRes.data ?? [];
+  const allAdjustments = adjRes.data ?? [];
+
+  const relations = await fetchPayoutRelationsForIds(
+    svc,
+    allOrders.map((o) => o.id),
+    allSubs.map((s) => s.id)
+  );
+
+  const ordersByKitchen = groupByKitchen(allOrders);
+  const subsByKitchen = groupByKitchen(allSubs);
+  const batchesByKitchen = groupByKitchen(allBatches);
+  const adjByKitchen = groupByKitchen(allAdjustments);
+
+  const orderKitchenById = new Map(allOrders.map((o) => [o.id, o.kitchen_id] as const));
+  const subKitchenById = new Map(allSubs.map((s) => [s.id, s.kitchen_id] as const));
+
+  const ordRefByKitchen = new Map<string, OrderRefundRow[]>();
+  for (const r of relations.ordRefRows) {
+    if (!r.order_id) continue;
+    const kId = orderKitchenById.get(r.order_id);
+    if (!kId) continue;
+    const list = ordRefByKitchen.get(kId) ?? [];
+    list.push(r);
+    ordRefByKitchen.set(kId, list);
+  }
+
+  const subRefByKitchen = new Map<string, SubRefundRow[]>();
+  for (const r of relations.subRefRows) {
+    if (!r.subscription_id) continue;
+    const kId = subKitchenById.get(r.subscription_id);
+    if (!kId) continue;
+    const list = subRefByKitchen.get(kId) ?? [];
+    list.push(r);
+    subRefByKitchen.set(kId, list);
+  }
+
+  const states: KitchenPayoutComputedState[] = kitchenList.map((kitchen) =>
+    buildKitchenPayoutComputedState({
+      kitchen,
+      candidateOrders: ordersByKitchen.get(kitchen.id) ?? [],
+      candidateSubs: subsByKitchen.get(kitchen.id) ?? [],
+      verifiedOrderIds: relations.verifiedOrderIds,
+      verifiedSubIds: relations.verifiedSubIds,
+      settledOrdMap: relations.settledOrdMap,
+      settledSubMap: relations.settledSubMap,
+      absorbedRefundTags: collectAbsorbedRefundTags(adjByKitchen.get(kitchen.id) ?? []),
+      orderRefunds: ordRefByKitchen.get(kitchen.id) ?? [],
+      subRefunds: subRefByKitchen.get(kitchen.id) ?? [],
+      batches: (batchesByKitchen.get(kitchen.id) ?? []).slice(0, 50),
+    })
+  );
+
+  const nameById = new Map(kitchenList.map((k) => [k.id, k.display_name] as const));
   const recentBatches = states
     .flatMap((s) =>
       s.batches.map((b) => ({ ...b, kitchenName: nameById.get(b.kitchen_id) ?? s.kitchenName }))

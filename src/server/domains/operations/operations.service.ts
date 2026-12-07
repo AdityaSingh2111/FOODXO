@@ -112,8 +112,7 @@ export interface PublicManualUpiInstructions {
 export async function getPublicManualUpiInstructions(
   client?: TypedSupabaseClient
 ): Promise<PublicManualUpiInstructions> {
-  const db = client ?? (await createServerSupabaseClient());
-  const rows = await getPublicRuntimeConfigs(db);
+  const rows = await loadPublicRuntimeConfigRows(client);
 
   return {
     merchantVpa: readPublicStringConfig(rows, ["upi.merchantVpa", "merchantUpiVpa"]),

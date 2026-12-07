@@ -4,6 +4,7 @@ import "server-only";
 
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 
 import { getClientEnv } from "@/config/env.client";
 import { AppError } from "@/lib/errors/app-error";
@@ -11,11 +12,7 @@ import { AppError } from "@/lib/errors/app-error";
 import type { Database } from "@/server/data/database.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
-/**
- * Creates a request-scoped, cookie-backed Supabase client enforcing Row Level Security.
- * Safe in Server Components, Server Actions, and Route Handlers.
- */
-export async function createServerSupabaseClient(): Promise<TypedSupabaseClient> {
+const getRequestScopedServerSupabaseClient = cache(async (): Promise<TypedSupabaseClient> => {
   const { NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY } = getClientEnv();
   if (!NEXT_PUBLIC_SUPABASE_URL || !NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     throw new AppError(
@@ -42,4 +39,12 @@ export async function createServerSupabaseClient(): Promise<TypedSupabaseClient>
       },
     },
   });
+});
+
+/**
+ * Creates a request-scoped, cookie-backed Supabase client enforcing Row Level Security.
+ * Memoized via `React.cache()` so all domain services and `authorize()` in one request reuse one client.
+ */
+export async function createServerSupabaseClient(): Promise<TypedSupabaseClient> {
+  return getRequestScopedServerSupabaseClient();
 }

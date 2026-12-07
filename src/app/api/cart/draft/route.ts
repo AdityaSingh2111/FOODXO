@@ -78,7 +78,7 @@ export async function PUT(request: Request): Promise<NextResponse> {
     }
 
     const body: unknown = await request.json().catch(() => null);
-    const draft = await saveCallerCartDraft(body);
+    const draft = await saveCallerCartDraft(body, undefined, actor);
     return NextResponse.json(
       { draft },
       { status: 200, headers: { "Cache-Control": "no-store", ...rateHeaders } }

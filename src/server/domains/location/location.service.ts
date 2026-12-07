@@ -8,6 +8,7 @@ import { routes } from "@/config/routes";
 import { AppError } from "@/lib/errors/app-error";
 import { coordinatesSchema, submitLocationWaitlistSchema } from "@/lib/validation/location.schema";
 import { authorize } from "@/server/auth/authorize";
+import { getRequestVerifiedAuthUser } from "@/server/auth/verified-user";
 import {
   countDemandWaitlistForArea,
   hasLocationDemandWaitlistRequest,
@@ -55,8 +56,8 @@ export async function submitLocationDemandWaitlist(
   try {
     const actor = await authorize({ client: db });
     userId = actor.userId;
-    const { data: userData } = await db.auth.getUser();
-    sessionEmail = userData.user?.email ?? null;
+    const verified = await getRequestVerifiedAuthUser(db);
+    sessionEmail = verified.user?.email ?? null;
   } catch (error: unknown) {
     if (error instanceof AppError && error.code === "UNAUTHORIZED") {
       userId = null;

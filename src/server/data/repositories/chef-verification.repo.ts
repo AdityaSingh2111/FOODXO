@@ -5,7 +5,7 @@ import "server-only";
 import { z } from "zod";
 
 import { mapPostgresError } from "@/server/data/pg-error";
-import { createServiceRoleClient } from "@/server/data/supabase/service";
+import { lookupAuthUserEmailsByIdsRepo } from "@/server/data/repositories/auth-emails.repo";
 
 import type { Tables, TablesInsert } from "@/server/data/database.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
@@ -175,12 +175,13 @@ export async function listPendingAdminVerificationRequests(
 
   const kitchenIds = [...new Set(rows.map((r) => r.kitchen_id))];
   const userIds = [...new Set(rows.map((r) => r.user_id))];
-  const [kitchensRes, profilesRes] = await Promise.all([
+  const [kitchensRes, profilesRes, emailByUserId] = await Promise.all([
     client
       .from("kitchens")
       .select("id, display_name, slug, is_verified_chef, cover_image_url")
       .in("id", kitchenIds),
     client.from("chef_private_profiles").select("*").in("user_id", userIds),
+    lookupAuthUserEmailsByIdsRepo(userIds),
   ]);
   if (kitchensRes.error) throw mapPostgresError(kitchensRes.error, "Unable to load kitchens.");
   if (profilesRes.error) {
@@ -189,21 +190,6 @@ export async function listPendingAdminVerificationRequests(
 
   const kitchenById = new Map((kitchensRes.data ?? []).map((k) => [k.id, k] as const));
   const profileByUserId = new Map((profilesRes.data ?? []).map((p) => [p.user_id, p] as const));
-  const emailByUserId = new Map<string, string>();
-  try {
-    const svc = createServiceRoleClient();
-    const lookups = await Promise.all(
-      userIds.map(async (uid) => {
-        const { data } = await svc.auth.admin.getUserById(uid);
-        return { uid, email: data.user?.email ?? null };
-      })
-    );
-    for (const item of lookups) {
-      if (item.email) emailByUserId.set(item.uid, item.email);
-    }
-  } catch {
-    // Skipped gracefully when service-role env is unavailable in mocked unit tests.
-  }
 
   return rows.map((request) => {
     const kitchen = kitchenById.get(request.kitchen_id);

@@ -70,12 +70,19 @@ export async function buildVerifiedReorderCart(
 
   const now = new Date();
   const openSchedules = schedules.filter((s) => isBeforeCutoff(now, new Date(s.order_cutoff_at)));
+  const uniqueDates = [...new Set(openSchedules.map((s) => s.service_date))];
+  const vacationChecks = await Promise.all(
+    uniqueDates.map(async (serviceDate) => {
+      const onLeave = await isKitchenOnVacationDateRepo(db, kitchen.id, serviceDate).catch(
+        () => false
+      );
+      return [serviceDate, onLeave] as const;
+    })
+  );
+  const vacationByDate = new Map(vacationChecks);
 
   for (const candidate of openSchedules) {
-    const onLeave = await isKitchenOnVacationDateRepo(db, kitchen.id, candidate.service_date).catch(
-      () => false
-    );
-    if (onLeave) continue;
+    if (vacationByDate.get(candidate.service_date)) continue;
 
     const byMenuItemId = new Map(
       candidate.menu_schedule_items.map((entry) => [entry.menu_item_id, entry] as const)

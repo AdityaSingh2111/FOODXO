@@ -48,10 +48,11 @@ export async function getCallerCartDraft(
 /** Saves or updates the caller's persistent OAuth-safe cart draft inside `cart_drafts`. */
 export async function saveCallerCartDraft(
   input: unknown,
-  client?: TypedSupabaseClient
+  client?: TypedSupabaseClient,
+  verifiedActor?: { readonly userId: string }
 ): Promise<CartDraftSnapshot> {
   const db = client ?? (await createServerSupabaseClient());
-  const actor = await authorize({ client: db });
+  const actor = verifiedActor ?? (await authorize({ client: db }));
   await enforceActionRateLimit(
     { key: `cart:draft:user:${actor.userId}`, limit: 60, windowSeconds: 60 },
     "Too many cart updates. Please wait a moment."
