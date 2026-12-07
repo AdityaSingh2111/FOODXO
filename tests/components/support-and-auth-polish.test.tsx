@@ -158,7 +158,7 @@ describe("Prompt 17-C Support Hub, Navigation Links & AuthBackButton", () => {
       screen.getByText(new RegExp(`${GOVERNANCE_POLICY_CONSTANTS.defaultMaxSkips} skip rollovers`))
     ).toBeVisible();
 
-    const upiBtn = screen.getByRole("button", { name: /UPI payment verification and refunds/i });
+    const upiBtn = screen.getByRole("button", { name: /payments and refunds/i });
     fireEvent.click(upiBtn);
     expect(screen.getByText(GOVERNANCE_POLICY_CONSTANTS.upiRefundSlaBusinessDays)).toBeVisible();
 

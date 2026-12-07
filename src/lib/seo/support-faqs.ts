@@ -28,8 +28,8 @@ export const SUPPORT_FAQS: readonly SupportFaqEntry[] = [
   },
   {
     id: "upi-refunds",
-    question: "How long do UPI payment verification and refunds take?",
-    answerText: `Submit your 12-digit UTR on your order detail page; our operations team verifies it manually before batch prep begins. Approved UPI or bank refunds are disbursed within ${GOVERNANCE_POLICY_CONSTANTS.upiRefundSlaBusinessDays}. Pre-start tiffin cancellations deduct ${GOVERNANCE_POLICY_CONSTANTS.preStartFeeRuleLabel}, while kitchen cancellations carry zero penalty. Read full examples in our Refund Policy.`,
+    question: "How do payments and refunds work?",
+    answerText: `Pay securely via Razorpay Standard Checkout (verified automatically) or Manual UPI fallback (submit your 12-digit UTR for admin verification before batch prep begins). Approved refunds are settled instantly to your ${brandConfig.name} Credits Wallet (never expires) or back to your original payment source / UPI within ${GOVERNANCE_POLICY_CONSTANTS.upiRefundSlaBusinessDays}. Pre-start tiffin cancellations deduct ${GOVERNANCE_POLICY_CONSTANTS.preStartFeeRuleLabel}, while kitchen cancellations carry zero penalty. Read full examples in our Refund Policy.`,
   },
   {
     id: "rider-wait",

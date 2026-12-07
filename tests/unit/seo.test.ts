@@ -122,93 +122,97 @@ describe("Central SEO metadata and robots", () => {
       "/orders",
       "/subscriptions",
       "/addresses",
+      "/wallet",
+      "/settings",
+      "/notifications",
       "/auth",
       "/partner/apply",
+      "/offline",
     ]);
   });
-});
 
-describe("JSON-LD structured data & XSS safety", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it("builds FoodEstablishment, MenuItem with INR price from paise, and BreadcrumbList", () => {
-    const kitchen = buildKitchenJsonLd({
-      name: "Annapurna Home Kitchen",
-      description: "Fresh vegetarian lunch thalis.",
-      url: "https://example.homefood.test/kitchens/annapurna",
-      fssaiLicenseNumber: "12345678901234",
-    });
-    expect(kitchen["@type"]).toBe("FoodEstablishment");
-    expect(kitchen["identifier"]).toEqual({
-      "@type": "PropertyValue",
-      propertyID: "FSSAI",
-      value: "12345678901234",
+  describe("JSON-LD structured data & XSS safety", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
     });
 
-    const meal = buildMealJsonLd({
-      name: "Dal Tadka Thali",
-      description: "Homestyle yellow dal with rice and 3 rotis.",
-      url: "https://example.homefood.test/meals/dal-tadka",
-      pricePaise: 18050,
-      isAvailable: true,
-      dietaryType: "veg",
+    it("builds FoodEstablishment, MenuItem with INR price from paise, and BreadcrumbList", () => {
+      const kitchen = buildKitchenJsonLd({
+        name: "Annapurna Home Kitchen",
+        description: "Fresh vegetarian lunch thalis.",
+        url: "https://example.homefood.test/kitchens/annapurna",
+        fssaiLicenseNumber: "12345678901234",
+      });
+      expect(kitchen["@type"]).toBe("FoodEstablishment");
+      expect(kitchen["identifier"]).toEqual({
+        "@type": "PropertyValue",
+        propertyID: "FSSAI",
+        value: "12345678901234",
+      });
+
+      const meal = buildMealJsonLd({
+        name: "Dal Tadka Thali",
+        description: "Homestyle yellow dal with rice and 3 rotis.",
+        url: "https://example.homefood.test/meals/dal-tadka",
+        pricePaise: 18050,
+        isAvailable: true,
+        dietaryType: "veg",
+      });
+      expect(meal["@type"]).toBe("MenuItem");
+      expect(meal["offers"]).toEqual({
+        "@type": "Offer",
+        priceCurrency: "INR",
+        price: "180.50",
+        availability: "https://schema.org/InStock",
+      });
+
+      const breadcrumbs = buildBreadcrumbJsonLd([
+        { name: "Home", url: "https://example.homefood.test/" },
+        { name: "Kitchens", url: "https://example.homefood.test/kitchens" },
+      ]);
+      expect(breadcrumbs["@type"]).toBe("BreadcrumbList");
+
+      const organization = buildOrganizationJsonLd({ siteUrl: "https://example.homefood.test" });
+      expect(organization["@type"]).toBe("Organization");
+      expect(organization["name"]).toBe(brandConfig.name);
+      expect(organization["url"]).toBe("https://example.homefood.test/");
     });
-    expect(meal["@type"]).toBe("MenuItem");
-    expect(meal["offers"]).toEqual({
-      "@type": "Offer",
-      priceCurrency: "INR",
-      price: "180.50",
-      availability: "https://schema.org/InStock",
+
+    it("escapes <, >, and & inside JSON-LD serialization to block script-tag XSS", () => {
+      const malicious = buildKitchenJsonLd({
+        name: 'Evil Kitchen </script><script>alert("xss")</script>',
+        description: "Test & verify <img src=x onerror=alert(1)>",
+        url: "https://example.homefood.test/kitchens/test",
+      });
+
+      const serialized = serializeJsonLd(malicious);
+      expect(serialized).not.toContain("</script>");
+      expect(serialized).not.toContain("<script>");
+      expect(serialized).toContain("\\u003c/script\\u003e");
+      expect(serialized).toContain("\\u0026");
+
+      // Escaped output remains valid parseable JSON.
+      const reparsed = JSON.parse(serialized) as { name: string };
+      expect(reparsed.name).toContain("</script>");
     });
 
-    const breadcrumbs = buildBreadcrumbJsonLd([
-      { name: "Home", url: "https://example.homefood.test/" },
-      { name: "Kitchens", url: "https://example.homefood.test/kitchens" },
-    ]);
-    expect(breadcrumbs["@type"]).toBe("BreadcrumbList");
+    it("sets canonical, OG/Twitter images (blocking /kyc/ paths), and layout noindex on portals", async () => {
+      vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
+      vi.stubEnv("NEXT_PUBLIC_APP_URL", "");
 
-    const organization = buildOrganizationJsonLd({ siteUrl: "https://example.homefood.test" });
-    expect(organization["@type"]).toBe("Organization");
-    expect(organization["name"]).toBe(brandConfig.name);
-    expect(organization["url"]).toBe("https://example.homefood.test/");
-  });
+      const meta = await generateKitchenMetadata({
+        params: Promise.resolve({ slug: "spice-hearth" }),
+      });
+      expect(meta.alternates?.canonical).toBe("https://foodxo.in/kitchens/spice-hearth");
+      expect(meta.description).toContain("Pure Veg");
+      expect(meta.description).toContain("Indiranagar");
+      expect(meta.openGraph?.images).toEqual([
+        expect.objectContaining({ url: "https://media.foodxo.in/kitchens/k-1/cover/cover.jpg" }),
+      ]);
 
-  it("escapes <, >, and & inside JSON-LD serialization to block script-tag XSS", () => {
-    const malicious = buildKitchenJsonLd({
-      name: 'Evil Kitchen </script><script>alert("xss")</script>',
-      description: "Test & verify <img src=x onerror=alert(1)>",
-      url: "https://example.homefood.test/kitchens/test",
+      expect(authLayoutMetadata.robots).toEqual({ index: false, follow: false });
+      expect(chefLayoutMetadata.robots).toEqual({ index: false, follow: false });
+      expect(adminLayoutMetadata.robots).toEqual({ index: false, follow: false });
     });
-
-    const serialized = serializeJsonLd(malicious);
-    expect(serialized).not.toContain("</script>");
-    expect(serialized).not.toContain("<script>");
-    expect(serialized).toContain("\\u003c/script\\u003e");
-    expect(serialized).toContain("\\u0026");
-
-    // Escaped output remains valid parseable JSON.
-    const reparsed = JSON.parse(serialized) as { name: string };
-    expect(reparsed.name).toContain("</script>");
-  });
-
-  it("sets canonical, OG/Twitter images (blocking /kyc/ paths), and layout noindex on portals", async () => {
-    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
-    vi.stubEnv("NEXT_PUBLIC_APP_URL", "");
-
-    const meta = await generateKitchenMetadata({
-      params: Promise.resolve({ slug: "spice-hearth" }),
-    });
-    expect(meta.alternates?.canonical).toBe("https://foodxo.in/kitchens/spice-hearth");
-    expect(meta.description).toContain("Pure Veg");
-    expect(meta.description).toContain("Indiranagar");
-    expect(meta.openGraph?.images).toEqual([
-      expect.objectContaining({ url: "https://media.foodxo.in/kitchens/k-1/cover/cover.jpg" }),
-    ]);
-
-    expect(authLayoutMetadata.robots).toEqual({ index: false, follow: false });
-    expect(chefLayoutMetadata.robots).toEqual({ index: false, follow: false });
-    expect(adminLayoutMetadata.robots).toEqual({ index: false, follow: false });
   });
 });

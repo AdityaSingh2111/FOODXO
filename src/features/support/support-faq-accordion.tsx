@@ -56,8 +56,10 @@ function renderFaqAnswerById(id: string): React.ReactNode {
     case "upi-refunds":
       return (
         <p>
-          Submit your 12-digit UTR on your order detail page; our operations team verifies it
-          manually before batch prep begins. Approved UPI or bank refunds are disbursed within{" "}
+          Pay securely via Razorpay Standard Checkout (verified automatically) or Manual UPI
+          fallback (submit your 12-digit UTR for admin verification before batch prep begins).
+          Approved refunds are settled instantly to your {brandConfig.name} Credits Wallet (never
+          expires) or back to your original payment source / UPI within{" "}
           <strong>{GOVERNANCE_POLICY_CONSTANTS.upiRefundSlaBusinessDays}</strong>. Pre-start tiffin
           cancellations deduct {GOVERNANCE_POLICY_CONSTANTS.preStartFeeRuleLabel}, while kitchen
           cancellations carry zero penalty. Read full examples in our{" "}
