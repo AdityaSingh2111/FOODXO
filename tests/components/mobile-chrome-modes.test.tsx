@@ -140,6 +140,23 @@ describe("Prompt 25-A Four-Mode Mobile Chrome & Footer/Dock Rules", () => {
     expect(screen.queryByTestId("mobile-floating-cart-bar")).toBeNull();
     expect(screen.getByRole("complementary", { name: "Active order tracker" })).toBeVisible();
     expect(await axe(subs.container)).toHaveNoViolations();
+    subs.unmount();
+
+    pathnameRef.current = "/wallet";
+    const wallet = render(
+      <MarketplaceShell
+        isAuthenticated
+        chromeMode="consumer-tab"
+        mobileHeader={{ title: "FOODXO Credits", showAccount: true }}
+        activeOrder={ACTIVE_ORDER}
+      >
+        <h1>FOODXO Credits</h1>
+      </MarketplaceShell>
+    );
+    expect(screen.queryByRole("contentinfo")).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Mobile navigation" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Wallet" })).toHaveAttribute("aria-current", "page");
+    expect(await axe(wallet.container)).toHaveNoViolations();
   });
 
   it("suppresses header/footer/docks cleanly in transactional mode across checkout, order detail, and storefront", async () => {

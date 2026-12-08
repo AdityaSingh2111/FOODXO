@@ -82,7 +82,7 @@ describe("Prompt 19-A Flagship Consumer Shell Polish", () => {
   });
 
   it("enforces route-aware MobileBottomNav visibility on top-level tabs only with 0 axe violations", async () => {
-    for (const r of ["/", "/kitchens", "/orders", "/subscriptions"]) {
+    for (const r of ["/", "/kitchens", "/orders", "/subscriptions", "/wallet"]) {
       expect(isTopLevelMobileNavRoute(r)).toBe(true);
     }
     for (const r of [

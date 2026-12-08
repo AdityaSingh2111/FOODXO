@@ -35,14 +35,12 @@ export default async function WalletPage() {
 
   const mobileHeader = {
     title: `${brandConfig.name} Credits`,
-    backHref: routes.public.home,
-    backLabel: "Back to home",
     showAccount: true,
   } as const;
 
   if (!result.ok) {
     return (
-      <AuthenticatedMarketplaceShell chromeMode="editorial" mobileHeader={mobileHeader}>
+      <AuthenticatedMarketplaceShell chromeMode="consumer-tab" mobileHeader={mobileHeader}>
         <SsrLoadFallback
           kind={result.kind}
           title={
@@ -57,7 +55,7 @@ export default async function WalletPage() {
   }
 
   return (
-    <AuthenticatedMarketplaceShell chromeMode="editorial" mobileHeader={mobileHeader}>
+    <AuthenticatedMarketplaceShell chromeMode="consumer-tab" mobileHeader={mobileHeader}>
       <WalletPassbookView initialData={result.data} />
     </AuthenticatedMarketplaceShell>
   );

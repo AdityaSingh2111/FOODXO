@@ -44,6 +44,20 @@ test.describe("Prompt 19-A & 19-B Flagship Consumer Shell & Food-First Discovery
     const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
     if (isMobile) {
       await expect(mobileNav).toBeVisible();
+      const navLinks = mobileNav.getByRole("link");
+      await expect(navLinks).toHaveCount(5);
+      for (const [label, href] of [
+        ["Home", "/"],
+        ["Kitchens", "/kitchens"],
+        ["Tiffins", "/subscriptions"],
+        ["Orders", "/orders"],
+        ["Wallet", "/wallet"],
+      ] as const) {
+        const link = mobileNav.getByRole("link", { name: label });
+        await expect(link).toHaveAttribute("href", href);
+        expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      await expect(mobileNav).toHaveAttribute("data-compact", "false");
       await page.evaluate(() => {
         document.body.style.minHeight = "2000px";
         window.scrollTo(0, 0);
@@ -66,6 +80,7 @@ test.describe("Prompt 19-A & 19-B Flagship Consumer Shell & Food-First Discovery
       }
       await page.waitForTimeout(250);
       await expect(page.getByTestId("header-row-1")).toHaveAttribute("data-collapsed", "true");
+      await expect(mobileNav).toHaveAttribute("data-compact", "true");
       const scrollStats = await page.evaluate(() => {
         const win = window as unknown as {
           __headerCollapseTransitions?: string[];
@@ -82,6 +97,8 @@ test.describe("Prompt 19-A & 19-B Flagship Consumer Shell & Food-First Discovery
 
       await page.evaluate(() => window.scrollTo(0, 80));
       await expect(page.getByTestId("header-row-1")).toHaveAttribute("data-collapsed", "false");
+      await page.evaluate(() => window.scrollTo(0, 20));
+      await expect(mobileNav).toHaveAttribute("data-compact", "false");
     } else {
       await expect(mobileNav).toBeHidden();
       for (const label of ["Home", "Kitchens", "Tiffins", "Orders"]) {

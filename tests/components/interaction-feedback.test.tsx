@@ -237,7 +237,7 @@ describe("Prompt 22-A Double-Click Lock, SubmitButton & useLinkStatus Feedback",
 
     expect(screen.getAllByRole("status", { name: "Navigating" }).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByTestId("link-pending-overlay")).toHaveLength(2);
-    expect(screen.getAllByTestId("link-pending-pulse")).toHaveLength(4);
+    expect(screen.getAllByTestId("link-pending-pulse")).toHaveLength(5);
     expect(await axe(container)).toHaveNoViolations();
   });
 });

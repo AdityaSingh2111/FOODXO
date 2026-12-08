@@ -216,6 +216,8 @@
 
   --color-focus-ring: var(--primitive-orange-400);
   --color-focus-ring-offset: var(--primitive-neutral-950);
+
+  --shadow-lg: 0 14px 32px -6px rgb(0 0 0 / 0.55), 0 4px 10px -4px rgb(0 0 0 / 0.35);
 }
 
 /* === LAYER 3: COMPONENT TOKENS (Scoped component defaults referencing Layer 2) === */
@@ -259,6 +261,19 @@
   --sheet-z: var(--z-drawer);
   --sheet-radius-top: var(--radius-2xl);
   --sheet-bg: var(--color-surface-overlay);
+
+  /* Floating mobile bottom navigation capsule tokens (light & dark via Layer-2 aliases) */
+  --mobile-nav-bg: var(--color-surface);
+  --mobile-nav-border: var(--color-border-subtle);
+  --mobile-nav-shadow: var(--shadow-lg);
+  --mobile-nav-fg: var(--color-text-secondary);
+  --mobile-nav-fg-hover: var(--color-text-primary);
+  --mobile-nav-active-fg: var(--color-primary);
+  --mobile-nav-active-pill: var(--color-primary-subtle);
+}
+
+[data-theme="dark"] {
+  --mobile-nav-shadow: var(--shadow-lg), inset 0 1px 0 0 rgb(255 255 255 / 0.06);
 }
 
 @media (prefers-reduced-motion: reduce) {

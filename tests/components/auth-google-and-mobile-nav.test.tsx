@@ -149,13 +149,14 @@ describe("Prompt 13-A Google OAuth, LoginForm Toggle & MobileBottomNav", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("renders aligned 4-tab MobileBottomNav and borderless MobileAccountSheet with zero axe violations", async () => {
+  it("renders aligned 5-tab MobileBottomNav and borderless MobileAccountSheet with zero axe violations", async () => {
     const { baseElement } = render(<MobileBottomNav />);
 
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Kitchens" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Tiffins" })).toHaveAttribute("href", "/subscriptions");
     expect(screen.getByRole("link", { name: "Orders" })).toHaveAttribute("href", "/orders");
+    expect(screen.getByRole("link", { name: "Wallet" })).toHaveAttribute("href", "/wallet");
     expect(screen.queryByRole("link", { name: "Account" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Account" })).toBeNull();
     expect(await axe(baseElement)).toHaveNoViolations();

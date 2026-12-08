@@ -197,7 +197,7 @@ export function MarketplaceShell({
           className={cn(
             "pointer-events-none fixed inset-x-3 z-[var(--z-sticky)] flex flex-col gap-2 lg:inset-x-auto lg:right-6 lg:bottom-6 lg:w-full lg:max-w-sm",
             showMobileBottomNav
-              ? "bottom-[calc(4.5rem+env(safe-area-inset-bottom))]"
+              ? "bottom-[calc(4.875rem+env(safe-area-inset-bottom))]"
               : "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]"
           )}
         >

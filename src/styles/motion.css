@@ -191,3 +191,57 @@ html[data-pwa-splash="fading"]::after {
     animation: splashReducedFadeOut 220ms ease-out forwards;
   }
 }
+
+/* Floating mobile bottom navigation — GPU-composited transform & opacity only (zero layout animation). */
+.mobile-nav-pill {
+  transform: translate3d(0, 0, 0);
+  transition: transform var(--duration-base) var(--ease-standard);
+}
+
+.mobile-nav-pill[data-compact="true"] {
+  transform: translate3d(0, 2px, 0);
+}
+
+.mobile-nav-backdrop {
+  transform-origin: bottom center;
+  transform: scaleY(1);
+  transition: transform var(--duration-base) var(--ease-standard);
+}
+
+.mobile-nav-pill[data-compact="true"] .mobile-nav-backdrop {
+  transform: scaleY(0.7667);
+}
+
+.mobile-nav-icon-slot {
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform var(--duration-base) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.mobile-nav-pill[data-compact="true"] .mobile-nav-icon-slot {
+  transform: translate3d(0, 14px, 0);
+}
+
+.mobile-nav-label {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    opacity var(--duration-fast) var(--ease-standard),
+    transform var(--duration-base) var(--ease-standard);
+}
+
+.mobile-nav-pill[data-compact="true"] .mobile-nav-label {
+  opacity: 0;
+  transform: translate3d(0, 4px, 0) scale(0.9);
+}
+
+@media (prefers-reduced-motion: reduce), (update: slow) {
+  .mobile-nav-pill,
+  .mobile-nav-backdrop,
+  .mobile-nav-icon-slot,
+  .mobile-nav-label {
+    transition: none !important;
+  }
+}

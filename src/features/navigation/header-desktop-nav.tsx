@@ -5,34 +5,12 @@
 import Link from "next/link";
 
 import { LinkPendingSpinner } from "@/components/ui/link-pending-indicator";
-import { routes } from "@/config/routes";
+import { DESKTOP_DISCOVERY_LINKS, isNavPrefixActive } from "@/config/navigation";
 import { cn } from "@/lib/utils/cn";
 
 export interface HeaderDesktopNavProps {
   /** Current normalized pathname used to highlight the active top-level destination. */
   readonly pathname: string;
-}
-
-const DISCOVERY_LINKS = [
-  { id: "home", label: "Home", href: routes.public.home },
-  { id: "kitchens", label: "Kitchens", href: routes.public.kitchens },
-  { id: "tiffins", label: "Tiffins", href: routes.public.tiffins },
-  { id: "orders", label: "Orders", href: routes.customer.orders },
-] as const;
-
-function isRouteActive(pathname: string, href: string): boolean {
-  if (href === routes.public.home) {
-    return pathname === routes.public.home;
-  }
-  if (href === routes.public.tiffins) {
-    return (
-      pathname === routes.public.tiffins ||
-      pathname.startsWith(`${routes.public.tiffins}/`) ||
-      pathname === routes.customer.subscriptions ||
-      pathname.startsWith(`${routes.customer.subscriptions}/`)
-    );
-  }
-  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 /**
@@ -44,8 +22,8 @@ export function HeaderDesktopNav({ pathname }: HeaderDesktopNavProps) {
       aria-label="Primary discovery navigation"
       className="hidden items-center gap-0.5 lg:order-4 lg:flex xl:gap-1"
     >
-      {DISCOVERY_LINKS.map((item) => {
-        const active = isRouteActive(pathname, item.href);
+      {DESKTOP_DISCOVERY_LINKS.map((item) => {
+        const active = isNavPrefixActive(pathname, item.matchPrefixes);
         return (
           <Link
             key={item.id}
