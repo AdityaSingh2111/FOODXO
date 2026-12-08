@@ -42,9 +42,7 @@ import { brandConfig } from "@/config/brand";
 import { HeaderSearchBar } from "@/features/navigation/header-search-bar";
 import { MarketplaceHeader } from "@/features/navigation/marketplace-header";
 import { MobileBottomNav, isTopLevelMobileNavRoute } from "@/features/navigation/mobile-bottom-nav";
-import { clearSessionCart, syncSessionCart } from "@/lib/cart/session-cart";
-
-import { KITCHEN_ID, LUNCH_ID, VEG_ID } from "./helpers/storefront-cart-fixtures";
+import { clearSessionCart } from "@/lib/cart/session-cart";
 
 function installEnvMocks(belowLg = true, reducedMotion = false): void {
   Object.defineProperty(window, "matchMedia", {
@@ -129,7 +127,7 @@ describe("Prompt 19-A Flagship Consumer Shell Polish", () => {
       "lg:hidden"
     );
     expect(screen.getByTestId("mobile-account-trigger")).toBeInTheDocument();
-    expect(screen.getByTestId("header-location-pill")).toHaveTextContent("Select area");
+    expect(screen.getByTestId("header-location-pill")).toHaveTextContent("Select your location");
     expect(screen.getByRole("button", { name: "Tap" })).toHaveClass("active:scale-[0.97]");
 
     const row1 = screen.getByTestId("header-row-1");
@@ -190,9 +188,7 @@ describe("Prompt 19-A Flagship Consumer Shell Polish", () => {
       }
     }
 
-    act(() => syncSessionCart(KITCHEN_ID, LUNCH_ID, { [VEG_ID]: 1 }));
-    act(() => syncSessionCart(KITCHEN_ID, LUNCH_ID, { [VEG_ID]: 2 }));
-    expect(screen.getByTestId("header-cart-badge")).toHaveClass("cart-badge-bump");
+    expect(screen.queryByTestId("header-cart-button")).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
 
     cleanup();

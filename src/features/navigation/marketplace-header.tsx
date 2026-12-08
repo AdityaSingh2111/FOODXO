@@ -1,5 +1,5 @@
 // src/features/navigation/marketplace-header.tsx
-// Frosted-glass sticky header with borderless location trigger, mobile scroll-collapsing Row 1, search, Veg toggle, and cart drawer.
+// Frosted-glass sticky header with borderless location trigger, mobile scroll-collapsing Row 1, search, and Veg toggle.
 "use client";
 
 import dynamic from "next/dynamic";
@@ -13,18 +13,12 @@ import { HeaderRightControls } from "@/features/navigation/header-right-controls
 import { HeaderSearchBar } from "@/features/navigation/header-search-bar";
 import { VegModeToggle } from "@/features/navigation/veg-mode-toggle";
 import { useOAuthCartDraftSync } from "@/lib/cart/local-cart-sync";
-import { useSessionCartSummary } from "@/lib/cart/session-cart";
 import { useDeviceLocation } from "@/lib/location/device-location";
 import { cn } from "@/lib/utils/cn";
 import { useScrollDirection } from "@/lib/utils/use-scroll-direction";
 import { useIsBelowLgViewport } from "@/lib/utils/viewport";
 
 import type { MarketplaceAccountRole } from "@/features/navigation/header-account-menu";
-
-const GlobalCartDrawer = dynamic(
-  () => import("@/features/cart/global-cart-drawer").then((mod) => mod.GlobalCartDrawer),
-  { ssr: false, loading: () => null }
-);
 
 const LocationPickerSheet = dynamic(
   () => import("@/features/location/location-picker-sheet").then((mod) => mod.LocationPickerSheet),
@@ -60,9 +54,8 @@ export interface MarketplaceHeaderProps {
   readonly userEmail?: string | null | undefined;
   /** Active roles unlocking Chef and Admin quick portal switchers. */
   readonly roles?: readonly MarketplaceAccountRole[] | undefined;
-  /** Optional explicit cart badge count override (defaults to synced sessionStorage cart count). */
+  /** Deprecated optional cart props kept for backwards signature compatibility. */
   readonly cartCount?: number | undefined;
-  /** Optional explicit checkout URL fallback when `cartCount` override is used. */
   readonly cartHref?: string | undefined;
   /** Optional SSR-resolved Pure Veg Mode boolean preventing initial switch flash. */
   readonly initialVegMode?: boolean | undefined;
@@ -73,8 +66,8 @@ export interface MarketplaceHeaderProps {
 }
 
 /**
- * Sticky frosted-glass top navigation header collapsing Row 1 (Logo + Location + Cart) on downward
- * mobile scroll while keeping Search + Veg Mode pinned and desktop 1-row links always visible.
+ * Sticky frosted-glass top navigation header collapsing Row 1 (Logo + Location + Profile) on downward
+ * mobile scroll while keeping Search + Bell + Veg Mode pinned and desktop 1-row links spaciously aligned.
  */
 export function MarketplaceHeader(props: MarketplaceHeaderProps) {
   const {
@@ -89,8 +82,6 @@ export function MarketplaceHeader(props: MarketplaceHeaderProps) {
     userName,
     userEmail,
     roles = [],
-    cartCount,
-    cartHref,
     initialVegMode = false,
     desktopOnly = false,
     headerAuthSlot,
@@ -98,7 +89,6 @@ export function MarketplaceHeader(props: MarketplaceHeaderProps) {
   const pathname = usePathname() ?? routes.public.home;
   const router = useRouter();
   useOAuthCartDraftSync(!headerAuthSlot && isAuthenticated);
-  const sessionCart = useSessionCartSummary();
   const deviceLocation = useDeviceLocation();
   const { isHeaderCollapsed } = useScrollDirection();
   const isBelowLg = useIsBelowLgViewport();
@@ -106,25 +96,15 @@ export function MarketplaceHeader(props: MarketplaceHeaderProps) {
   const [selectedLocality, setSelectedLocality] = useState(activeLocalitySlug ?? "all");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [hasOpenedPicker, setHasOpenedPicker] = useState(false);
-  const [cartOpen, setCartOpen] = useState(false);
-  const [hasOpenedCart, setHasOpenedCart] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
 
   const effectiveLocality = activeLocalitySlug ?? selectedLocality;
   const activeLocalityName = localities.find((loc) => loc.slug === effectiveLocality)?.name;
+  const defaultLocationLabel = isBelowLg ? "Select your location" : "Select Area";
   const locationPillLabel =
-    activeLocalityName ?? deviceLocation?.label ?? initialLocationLabel ?? "Select area";
-  const effectiveCartCount = sessionCart.itemCount > 0 ? sessionCart.itemCount : (cartCount ?? 0);
+    activeLocalityName ?? deviceLocation?.label ?? initialLocationLabel ?? defaultLocationLabel;
 
-  const [prevCartCount, setPrevCartCount] = useState(effectiveCartCount);
-  const [cartBumpKey, setCartBumpKey] = useState(0);
-
-  if (effectiveCartCount !== prevCartCount) {
-    setPrevCartCount(effectiveCartCount);
-    if (effectiveCartCount > prevCartCount) setCartBumpKey((prev) => prev + 1);
-  }
-  const shouldCollapseRow1 =
-    isBelowLg && isHeaderCollapsed && !pickerOpen && !cartOpen && !accountOpen;
+  const shouldCollapseRow1 = isBelowLg && isHeaderCollapsed && !pickerOpen && !accountOpen;
   if (desktopOnly && isBelowLg) return null;
 
   function handleLocalitySelection(nextSlug: string) {
@@ -155,19 +135,19 @@ export function MarketplaceHeader(props: MarketplaceHeaderProps) {
             : "fixed inset-x-0 top-0 z-[var(--z-sticky)] pt-[env(safe-area-inset-top)] lg:sticky"
         )}
       >
-        <div className="mx-auto flex w-full max-w-7xl flex-col px-3 py-2 sm:px-6 lg:h-16 lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between lg:gap-2.5 lg:px-8 lg:py-0 xl:gap-3">
+        <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto_auto] items-center px-3 py-2 sm:px-6 lg:flex lg:h-16 lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between lg:gap-3 lg:px-8 lg:py-0 xl:gap-4">
           <div
             data-testid="header-row-1"
             data-collapsed={shouldCollapseRow1 ? "true" : "false"}
             aria-hidden={shouldCollapseRow1 || undefined}
             className={cn(
-              "grid transition-[grid-template-rows,opacity,margin] duration-[var(--duration-base)] ease-[var(--ease-standard)] motion-reduce:transition-none lg:contents",
+              "col-start-1 col-end-3 row-start-1 grid min-w-0 transition-[grid-template-rows,opacity,margin] duration-[var(--duration-base)] ease-[var(--ease-standard)] motion-reduce:transition-none lg:contents",
               shouldCollapseRow1
                 ? "pointer-events-none mb-0 grid-rows-[0fr] opacity-0 lg:pointer-events-auto lg:opacity-100"
                 : "mb-1.5 grid-rows-[1fr] opacity-100 lg:mb-0"
             )}
           >
-            <div className="flex min-h-0 items-center justify-between gap-2 overflow-hidden lg:contents">
+            <div className="flex min-h-0 min-w-0 items-center gap-1.5 overflow-hidden lg:contents">
               <HeaderLogoAndLocation
                 locationPillLabel={locationPillLabel}
                 pickerOpen={pickerOpen}
@@ -177,39 +157,30 @@ export function MarketplaceHeader(props: MarketplaceHeaderProps) {
                   setPickerOpen(true);
                 }}
               />
-
-              <HeaderRightControls
-                isAuthenticated={isAuthenticated}
-                userId={userId}
-                userName={userName}
-                userEmail={userEmail}
-                roles={roles}
-                showNotifications={showNotifications}
-                accountOpen={accountOpen}
-                onAccountOpenChange={setAccountOpen}
-                cartOpen={cartOpen}
-                onOpenCart={() => {
-                  setHasOpenedCart(true);
-                  setCartOpen(true);
-                }}
-                cartCount={effectiveCartCount}
-                cartBumpKey={cartBumpKey}
-                collapsed={shouldCollapseRow1}
-                headerAuthSlot={headerAuthSlot}
-              />
             </div>
           </div>
 
-          <div className="flex min-w-0 items-center gap-2 lg:contents">
-            <HeaderSearchBar
-              initialQuery={initialSearchQuery}
-              activeLocalitySlug={effectiveLocality !== "all" ? effectiveLocality : undefined}
-              className="min-w-0 flex-1 lg:order-3 lg:max-w-xs xl:max-w-sm"
-            />
+          <HeaderRightControls
+            isAuthenticated={isAuthenticated}
+            userId={userId}
+            userName={userName}
+            userEmail={userEmail}
+            roles={roles}
+            showNotifications={showNotifications}
+            accountOpen={accountOpen}
+            onAccountOpenChange={setAccountOpen}
+            collapsed={shouldCollapseRow1}
+            headerAuthSlot={headerAuthSlot}
+          />
 
-            <div className="shrink-0 lg:order-5">
-              <VegModeToggle initialVegMode={initialVegMode} />
-            </div>
+          <HeaderSearchBar
+            initialQuery={initialSearchQuery}
+            activeLocalitySlug={effectiveLocality !== "all" ? effectiveLocality : undefined}
+            className="col-start-1 row-start-2 min-w-0 lg:order-3 lg:max-w-sm lg:flex-1"
+          />
+
+          <div className="col-start-3 row-start-2 ml-2 shrink-0 justify-self-end lg:order-5 lg:ml-0">
+            <VegModeToggle initialVegMode={initialVegMode} />
           </div>
 
           <HeaderDesktopNav pathname={pathname} />
@@ -222,15 +193,6 @@ export function MarketplaceHeader(props: MarketplaceHeaderProps) {
             localities={localities}
             activeLocalitySlug={effectiveLocality}
             onLocalityChange={handleLocalitySelection}
-          />
-        ) : null}
-
-        {cartOpen || hasOpenedCart ? (
-          <GlobalCartDrawer
-            open={cartOpen}
-            onOpenChange={setCartOpen}
-            fallbackCount={cartCount}
-            fallbackCheckoutHref={cartHref}
           />
         ) : null}
       </header>

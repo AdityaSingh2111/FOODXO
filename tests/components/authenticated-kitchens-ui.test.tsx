@@ -220,11 +220,7 @@ describe("Authenticated /kitchens UI Responsiveness & Personalization Regression
     ).toBeVisible();
     fireEvent.keyDown(document, { key: "Escape" });
 
-    fireEvent.click(screen.getByTestId("header-cart-button"));
-    expect(
-      await screen.findByRole("heading", { name: "Your Tiffin Box" }, { timeout: 5000 })
-    ).toBeVisible();
-    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("header-cart-button")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     expect(

@@ -101,12 +101,7 @@ describe("Prompt 12-A / 17-A MarketplaceHeader & Dual Shell", () => {
     expect(screen.queryByRole("link", { name: "Search" })).not.toBeInTheDocument();
     expect(screen.getByRole("search", { name: "Search dishes or kitchens" })).toBeInTheDocument();
 
-    clickBtn("Cart (2 items)");
-    expect(await screen.findByRole("link", { name: "Proceed to Checkout" })).toHaveAttribute(
-      "href",
-      "/checkout?kitchenId=k1"
-    );
-    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("header-cart-button")).toBeNull();
 
     const locationPill = screen.getByTestId("header-location-pill");
     expect(locationPill).toHaveTextContent("Indiranagar");
@@ -134,7 +129,7 @@ describe("Prompt 12-A / 17-A MarketplaceHeader & Dual Shell", () => {
         <h1>Discover Kitchens</h1>
       </MarketplaceShell>
     );
-    expect(getBtn("Cart (empty)")).toBeInTheDocument();
+    expect(screen.queryByTestId("header-cart-button")).toBeNull();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/auth/login");
 
     act(() =>
@@ -157,7 +152,7 @@ describe("Prompt 12-A / 17-A MarketplaceHeader & Dual Shell", () => {
         }
       )
     );
-    clickBtn("Cart (3 items)");
+    fireEvent.click(screen.getByRole("button", { name: "View Cart" }));
     expect(await screen.findByRole("link", { name: "Proceed to Checkout" })).toHaveAttribute(
       "href",
       `/checkout?kitchenId=${KITCHEN_ID}&scheduleId=${LUNCH_ID}&items=${encodeURIComponent(`${VEG_ID}:3`)}`

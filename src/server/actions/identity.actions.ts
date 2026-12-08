@@ -23,6 +23,7 @@ export async function updateProfileAction(input: unknown): Promise<AppResult<Tab
   return runServerAction(async () => {
     const updated = await updateCurrentUserProfile(input);
     revalidatePath(routes.customer.settings);
+    revalidatePath("/", "layout");
     return updated;
   });
 }

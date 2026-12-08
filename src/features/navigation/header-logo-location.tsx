@@ -30,7 +30,7 @@ export function HeaderLogoAndLocation({
         href={routes.public.home}
         aria-label={brandConfig.name}
         tabIndex={collapsed ? -1 : undefined}
-        className="text-text-primary focus-visible:outline-focus-ring hidden min-h-[var(--control-hit-size)] shrink-0 items-center gap-1.5 rounded-[var(--radius-md)] pr-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 lg:order-1 lg:inline-flex"
+        className="text-text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] shrink-0 items-center gap-1.5 rounded-[var(--radius-md)] pr-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 lg:order-1"
       >
         <BrandLogo variant="full" size="sm" decorative />
         <LinkPendingSpinner />

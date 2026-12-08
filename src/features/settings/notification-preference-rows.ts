@@ -14,13 +14,13 @@ export const PREFERENCE_ROWS: readonly PreferenceRowDescriptor[] = [
     key: "inAppEnabled",
     id: "pref-in-app",
     label: "In-App Bell Alerts",
-    description: "Real-time notifications inside your header inbox and order trackers.",
+    description: "Live notifications inside your notification bell and order tracker.",
   },
   {
     key: "emailEnabled",
     id: "pref-email",
     label: "Email Notifications",
-    description: "Order confirmations, UPI verification receipts, and refund updates via email.",
+    description: "Order confirmations, payment receipts, and refund updates by email.",
   },
   {
     key: "orderUpdates",
@@ -37,7 +37,7 @@ export const PREFERENCE_ROWS: readonly PreferenceRowDescriptor[] = [
   {
     key: "marketingOptIn",
     id: "pref-marketing",
-    label: "Offers & Announcements (Marketing Opt-In)",
-    description: "Occasional neighborhood menu launches and locality announcements.",
+    label: "Offers & Announcements",
+    description: "Occasional neighborhood menu launches and area updates.",
   },
 ];

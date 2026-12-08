@@ -272,10 +272,7 @@ describe("Logged-in MarketplaceShell Clicks, Navigation Transitions & Error Boun
     expect(screen.getByRole("link", { name: "Chef Portal" })).toHaveAttribute("href", "/chef");
     fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
 
-    fireEvent.click(screen.getByTestId("header-cart-button"));
-    expect(await screen.findByTestId("global-cart-drawer")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^Close\s+(dialog|sheet)$/i }));
-    await waitFor(() => expect(screen.queryByTestId("global-cart-drawer")).toBeNull());
+    expect(screen.queryByTestId("header-cart-button")).toBeNull();
 
     fireEvent.click(screen.getByTestId("veg-mode-toggle"));
     fireEvent.click(screen.getByRole("button", { name: "Dismiss active order tracker" }));

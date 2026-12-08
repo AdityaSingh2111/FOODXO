@@ -144,7 +144,7 @@ export function PushOptInCard({
         <div className="flex items-center gap-2.5">
           <BellRing aria-hidden="true" className="text-primary size-5 shrink-0" />
           <h2 className="font-display text-text-primary text-lg leading-snug font-semibold tracking-tight">
-            Native Device Push Alerts
+            Device Push Alerts
           </h2>
         </div>
         <Badge variant={pushEnabled && deviceCount > 0 ? "success" : "neutral"}>
@@ -169,12 +169,10 @@ export function PushOptInCard({
             </Button>
           </div>
         ) : !vapidPublicKey ? (
-          <p className="text-text-tertiary text-xs">
-            Push alerts will activate once server VAPID keys are configured.
-          </p>
+          <p className="text-text-tertiary text-xs">Push alerts are currently unavailable.</p>
         ) : !support.supported ? (
           <p className="text-text-tertiary text-xs">
-            This browser does not support Web Push notifications.
+            Push notifications are not supported on this browser.
           </p>
         ) : effectivePermission === "denied" ? (
           <p className="text-error text-sm font-medium">
@@ -193,7 +191,7 @@ export function PushOptInCard({
               <BellRing aria-hidden="true" className="size-4" />
               <span>
                 {effectivePermission === "granted" && deviceCount > 0
-                  ? "Refresh Device Subscription"
+                  ? "Refresh Notifications"
                   : "Enable Push Notifications"}
               </span>
             </Button>

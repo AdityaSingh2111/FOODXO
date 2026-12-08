@@ -58,10 +58,10 @@ export function MobileAccountTrigger({
         aria-label={isAuthenticated ? "Open mobile account menu" : "Sign in or open account"}
         data-testid="mobile-account-trigger"
         className={cn(
-          "focus-visible:outline-focus-ring inline-flex size-[var(--control-hit-size)] shrink-0 items-center justify-center rounded-full border text-sm font-bold shadow-xs transition-transform duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.96] motion-reduce:transform-none lg:hidden",
+          "focus-visible:outline-focus-ring inline-flex size-[var(--control-hit-size)] shrink-0 items-center justify-center rounded-full border text-xs font-bold tracking-wide transition-transform duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.96] motion-reduce:transform-none lg:hidden",
           isAuthenticated
-            ? "border-primary/25 bg-primary-subtle text-primary hover:bg-primary-subtle/80"
-            : "border-border-subtle bg-surface-muted text-text-primary hover:bg-surface-muted/80"
+            ? "from-primary to-primary-hover text-primary-fg border-primary/20 ring-primary/20 bg-gradient-to-br shadow-sm ring-2"
+            : "border-border bg-surface text-text-primary hover:bg-surface-muted/80 shadow-xs"
         )}
       >
         {initials ? <span>{initials}</span> : <User aria-hidden="true" className="size-4" />}

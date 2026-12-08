@@ -1,32 +1,23 @@
 #!/usr/bin/env node
 // scripts/generate-pwa-splash.mjs
-// Zero-dependency Node PNG generator producing Bold Terracotta (#B8391E) iOS startup images
-// with a centered anti-aliased white emblem into public/splash/.
+// Generates Bold Terracotta (#B8391E) iOS PWA startup images with the centered white FOODXO cloche emblem.
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import zlib from "node:zlib";
 
-const DEFAULT_THEME_RGB = [184, 57, 30];
-const WHITE_RGB = [255, 255, 255];
+import sharp from "sharp";
 
-function resolveBrandThemeRgb(projectRoot) {
+const DEFAULT_THEME_HEX = "#B8391E";
+
+function resolveBrandThemeHex(projectRoot) {
   const brandPath = path.join(projectRoot, "src", "config", "brand.ts");
   if (!fs.existsSync(brandPath)) {
-    return DEFAULT_THEME_RGB;
+    return DEFAULT_THEME_HEX;
   }
   const source = fs.readFileSync(brandPath, "utf8");
-  const match = /themeColor:\s*"#([0-9a-fA-F]{6})"/.exec(source);
-  if (!match) {
-    return DEFAULT_THEME_RGB;
-  }
-  const hex = match[1];
-  return [
-    Number.parseInt(hex.slice(0, 2), 16),
-    Number.parseInt(hex.slice(2, 4), 16),
-    Number.parseInt(hex.slice(4, 6), 16),
-  ];
+  const match = /themeColor:\s*"(#[0-9a-fA-F]{6})"/.exec(source);
+  return match ? match[1] : DEFAULT_THEME_HEX;
 }
 
 function loadSplashDimensions(projectRoot) {
@@ -38,164 +29,68 @@ function loadSplashDimensions(projectRoot) {
   ]);
 }
 
-const CRC_TABLE = (() => {
-  const table = new Uint32Array(256);
-  for (let n = 0; n < 256; n += 1) {
-    let c = n;
-    for (let k = 0; k < 8; k += 1) {
-      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    }
-    table[n] = c >>> 0;
-  }
-  return table;
-})();
+function buildSplashMarkSvg(sizePx, dpr, themeHex) {
+  const ringStroke = (1.5 * dpr).toFixed(2);
+  const cx = sizePx / 2;
+  const r = sizePx / 2 - 2 * dpr;
+  const markSize = 64 * dpr;
+  const offset = (sizePx - markSize) / 2;
+  const scale = markSize / 64;
 
-function crc32(buffer) {
-  let c = 0xffffffff;
-  for (let i = 0; i < buffer.length; i += 1) {
-    c = CRC_TABLE[(c ^ buffer[i]) & 0xff] ^ (c >>> 8);
-  }
-  return (c ^ 0xffffffff) >>> 0;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sizePx}" height="${sizePx}" viewBox="0 0 ${sizePx} ${sizePx}" fill="none">
+    <rect width="${sizePx}" height="${sizePx}" fill="${themeHex}" />
+    <circle cx="${cx}" cy="${cx}" r="${r}" fill="#FFFFFF" fill-opacity="0.11" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="${ringStroke}" />
+    <g transform="translate(${offset}, ${offset}) scale(${scale})">
+      <defs>
+        <mask id="splash-cloche-cut">
+          <rect width="64" height="64" fill="#FFFFFF" />
+          <path d="M21.5 34.5 C22.5 27.5 26.8 24 32 23.2" stroke="#000000" stroke-width="2.4" stroke-linecap="round" fill="none" />
+        </mask>
+      </defs>
+      <rect x="46.5" y="10.5" width="3.2" height="9" rx="1.6" fill="#FFFFFF" transform="rotate(24 48.1 15)" />
+      <rect x="52" y="17" width="3.2" height="8.5" rx="1.6" fill="#FFFFFF" transform="rotate(56 53.6 21.25)" />
+      <circle cx="32" cy="16" r="2.75" fill="#FFFFFF" />
+      <path d="M16.5 37.5 C17.5 25.5 23.8 19.5 32 19.5 C40.2 19.5 46.5 25.5 47.5 37.5 Z" fill="#FFFFFF" mask="url(#splash-cloche-cut)" />
+      <path d="M11 40 Q32 36.2 53 40 Q54.5 42 51.5 42.8 Q32 39.4 12.5 42.8 Q9.5 42 11 40 Z" fill="#FFFFFF" />
+      <path d="M16.5 47.5 C25 53.5 39 53.5 47.5 47.5 C49 46.5 50 48.2 48.3 49.5 C39 56.5 25 56.5 15.7 49.5 C14 48.2 15 46.5 16.5 47.5 Z" fill="#FFFFFF" />
+    </g>
+  </svg>`;
 }
 
-function makePngChunk(type, data) {
-  const typeBytes = Buffer.from(type, "ascii");
-  const lenBytes = Buffer.alloc(4);
-  lenBytes.writeUInt32BE(data.length, 0);
-  const crcInput = Buffer.concat([typeBytes, data]);
-  const crcBytes = Buffer.alloc(4);
-  crcBytes.writeUInt32BE(crc32(crcInput), 0);
-  return Buffer.concat([lenBytes, crcInput, crcBytes]);
-}
+async function main() {
+  const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+  const projectRoot = path.resolve(scriptDir, "..");
+  const splashDir = path.join(projectRoot, "public", "splash");
+  fs.mkdirSync(splashDir, { recursive: true });
 
-function clamp01(value) {
-  return value <= 0 ? 0 : value >= 1 ? 1 : value;
-}
+  const themeHex = resolveBrandThemeHex(projectRoot);
+  const specs = loadSplashDimensions(projectRoot);
 
-function sdRoundedBox(px, py, cx, cy, halfW, halfH, radius) {
-  const qx = Math.abs(px - cx) - (halfW - radius);
-  const qy = Math.abs(py - cy) - (halfH - radius);
-  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - radius;
-}
+  for (const { width, height, dpr } of specs) {
+    const fileName = `apple-splash-${width}x${height}.png`;
+    const filePath = path.join(splashDir, fileName);
+    const badgeSize = Math.round(116 * dpr);
+    const markBuffer = await sharp(Buffer.from(buildSplashMarkSvg(badgeSize, dpr, themeHex)))
+      .png()
+      .toBuffer();
 
-function sdEmblemBowl(ux, uy) {
-  // Coordinates mirror public/assets/brand/icon.svg (64x64 viewBox), centered around (32, 33.25).
-  const y = uy + 1.25;
-  const steam1 = sdRoundedBox(ux, y, 26.75, 21, 1.75, 5, 1.75);
-  const steam2 = sdRoundedBox(ux, y, 32, 19, 1.75, 6, 1.75);
-  const steam3 = sdRoundedBox(ux, y, 37.25, 21, 1.75, 5, 1.75);
-  const rim = sdRoundedBox(ux, y, 32, 32, 18, 2, 2);
-  const base = sdRoundedBox(ux, y, 32, 51.75, 8, 1.75, 1.75);
-
-  // Lower semi-ellipse matching M18 34 h28 c0 9.941-6.268 15-14 15 s-14-5.059-14-15Z.
-  const ex = Math.abs(ux - 32) / 14;
-  const ey = (y - 34) / 15;
-  const ellipseDist = (Math.hypot(ex, Math.max(ey, 0)) - 1) * 14.5;
-  const bowl = Math.max(34 - y, ellipseDist);
-
-  return Math.min(steam1, steam2, steam3, rim, bowl, base);
-}
-
-function renderSplashPng(width, height, dpr, themeRgb) {
-  const [bgR, bgG, bgB] = themeRgb;
-  const [fgR, fgG, fgB] = WHITE_RGB;
-
-  const stride = width * 3 + 1;
-  const raw = Buffer.alloc(stride * height);
-
-  // Precompute a solid terracotta Sub-filtered scanline ([1, bgR, bgG, bgB, 0, 0, ...]).
-  const solidRow = Buffer.alloc(stride);
-  solidRow[0] = 1;
-  solidRow[1] = bgR;
-  solidRow[2] = bgG;
-  solidRow[3] = bgB;
-
-  const markDiameter = 64 * dpr;
-  const haloRadius = 56 * dpr;
-  const scale = markDiameter / 64;
-  const cx = width / 2;
-  const cy = height / 2;
-
-  const minX = Math.max(0, Math.floor(cx - haloRadius - 3));
-  const maxX = Math.min(width - 1, Math.ceil(cx + haloRadius + 3));
-  const minY = Math.max(0, Math.floor(cy - haloRadius - 3));
-  const maxY = Math.min(height - 1, Math.ceil(cy + haloRadius + 3));
-
-  for (let y = 0; y < height; y += 1) {
-    const rowOffset = y * stride;
-    if (y < minY || y > maxY) {
-      solidRow.copy(raw, rowOffset);
-      continue;
-    }
-
-    // Use PNG filter type 0 (None) on emblem rows for clean per-pixel blending.
-    raw[rowOffset] = 0;
-    for (let x = 0; x < width; x += 1) {
-      const idx = rowOffset + 1 + x * 3;
-      if (x < minX || x > maxX) {
-        raw[idx] = bgR;
-        raw[idx + 1] = bgG;
-        raw[idx + 2] = bgB;
-        continue;
-      }
-
-      const dx = x + 0.5 - cx;
-      const dy = y + 0.5 - cy;
-      const radialDist = Math.hypot(dx, dy);
-
-      // Subtle translucent white circular badge + crisp ring matching web splash aesthetics.
-      const haloFillAlpha = clamp01(0.5 - (radialDist - haloRadius)) * 0.11;
-      const ringDist = Math.abs(radialDist - haloRadius);
-      const ringAlpha = clamp01(0.5 - (ringDist - 0.75 * dpr)) * 0.22;
-
-      const ux = dx / scale + 32;
-      const uy = dy / scale + 32;
-      const emblemDistPx = sdEmblemBowl(ux, uy) * scale;
-      const emblemAlpha = clamp01(0.5 - emblemDistPx);
-
-      const alpha = 1 - (1 - Math.max(haloFillAlpha, ringAlpha)) * (1 - emblemAlpha);
-      raw[idx] = Math.round(bgR + (fgR - bgR) * alpha);
-      raw[idx + 1] = Math.round(bgG + (fgG - bgG) * alpha);
-      raw[idx + 2] = Math.round(bgB + (fgB - bgB) * alpha);
-    }
+    await sharp({
+      create: {
+        width,
+        height,
+        channels: 3,
+        background: themeHex,
+      },
+    })
+      .composite([{ input: markBuffer, gravity: "center" }])
+      .png({ compressionLevel: 9 })
+      .toFile(filePath);
   }
 
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0);
-  ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8; // 8-bit depth
-  ihdr[9] = 2; // RGB color type
-  ihdr[10] = 0;
-  ihdr[11] = 0;
-  ihdr[12] = 0;
-
-  const compressed = zlib.deflateSync(raw, { level: 9 });
-  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-
-  return Buffer.concat([
-    signature,
-    makePngChunk("IHDR", ihdr),
-    makePngChunk("IDAT", compressed),
-    makePngChunk("IEND", Buffer.alloc(0)),
-  ]);
+  process.stdout.write(`Generated ${specs.length} PWA splash screens in ${splashDir}.\n`);
 }
 
-function main() {
-  const __filename = fileURLToPath(import.meta.url);
-  const projectRoot = path.resolve(path.dirname(__filename), "..");
-  const outDir = path.join(projectRoot, "public", "splash");
-  fs.mkdirSync(outDir, { recursive: true });
-
-  const themeRgb = resolveBrandThemeRgb(projectRoot);
-  const splashDimensions = loadSplashDimensions(projectRoot);
-
-  for (const spec of splashDimensions) {
-    const fileName = `apple-splash-${spec.width}x${spec.height}.png`;
-    const filePath = path.join(outDir, fileName);
-    const pngBuffer = renderSplashPng(spec.width, spec.height, spec.dpr, themeRgb);
-    fs.writeFileSync(filePath, pngBuffer);
-    process.stdout.write(`Generated ${fileName} (${pngBuffer.length} bytes)\n`);
-  }
-}
-
-main();
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

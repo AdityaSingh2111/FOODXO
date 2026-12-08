@@ -230,9 +230,7 @@ describe("GlobalCartDrawer, HeaderSearchBar, and Sliding VegModeToggle", () => {
     expect(screen.getByTestId("veg-mode-feedback")).toHaveTextContent(
       "Veg Mode OFF · Showing all dishes"
     );
-    expect(await axe(baseElement)).toHaveNoViolations();
-    fireEvent.click(screen.getByTestId("header-cart-button"));
-    expect(await screen.findByText("Rajma Chawal Bowl")).toBeVisible();
+    expect(screen.queryByTestId("header-cart-button")).toBeNull();
     expect(await axe(baseElement)).toHaveNoViolations();
   });
 });

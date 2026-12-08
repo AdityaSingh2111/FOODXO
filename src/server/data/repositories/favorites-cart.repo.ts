@@ -4,6 +4,7 @@ import "server-only";
 
 import { mapPostgresError } from "@/server/data/pg-error";
 
+import type { FavoriteKitchenSummary } from "@/lib/domain/engagement.types";
 import type { Json, Tables } from "@/server/data/database.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
@@ -22,6 +23,60 @@ export async function listUserFavoriteKitchenIdsRepo(
     throw mapPostgresError(error, "Unable to load favorite kitchens.");
   }
   return (data ?? []).map((row) => row.kitchen_id);
+}
+
+interface FavoriteKitchenJoinRow {
+  readonly kitchen_id: string;
+  readonly kitchens: {
+    readonly id: string;
+    readonly slug: string;
+    readonly display_name: string;
+    readonly cover_image_url: string | null;
+    readonly is_pure_veg: boolean;
+    readonly is_verified_chef: boolean;
+    readonly is_accepting_orders: boolean;
+    readonly avg_rating: number | null;
+    readonly review_count: number;
+    readonly status: string;
+  } | null;
+}
+
+/** Lists approved saved kitchen summaries for `userId`, ordered most recently saved first. */
+export async function listUserFavoriteKitchensRepo(
+  client: TypedSupabaseClient,
+  userId: string
+): Promise<FavoriteKitchenSummary[]> {
+  const { data, error } = await client
+    .from("favorite_kitchens")
+    .select(
+      "kitchen_id, kitchens!inner(id, slug, display_name, cover_image_url, is_pure_veg, is_verified_chef, is_accepting_orders, avg_rating, review_count, status)"
+    )
+    .eq("user_id", userId)
+    .eq("kitchens.status", "approved")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to load saved kitchens.");
+  }
+
+  const rows = (data ?? []) as unknown as FavoriteKitchenJoinRow[];
+  return rows.flatMap((row) => {
+    const k = row.kitchens;
+    if (!k) return [];
+    return [
+      {
+        id: k.id,
+        slug: k.slug,
+        displayName: k.display_name,
+        coverImageUrl: k.cover_image_url,
+        isPureVeg: k.is_pure_veg,
+        isVerifiedChef: k.is_verified_chef,
+        isAcceptingOrders: k.is_accepting_orders,
+        avgRating: k.avg_rating,
+        reviewCount: k.review_count,
+      },
+    ];
+  });
 }
 
 /** Toggles `kitchenId` in `favorite_kitchens` for `userId`, returning new active boolean state. */

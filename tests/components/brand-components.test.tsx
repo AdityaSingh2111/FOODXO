@@ -54,11 +54,12 @@ describe("BrandLogo, BrandFooter, Portals & System States", () => {
 
     expect(screen.getAllByText(brandConfig.name).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(brandConfig.tagline).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByRole("img", { name: brandConfig.name }).length).toBeGreaterThanOrEqual(4);
     const images = container.querySelectorAll("img");
-    expect(images.length).toBeGreaterThanOrEqual(4);
+    expect(images.length).toBeGreaterThanOrEqual(3);
     expect(images[0]).toHaveAttribute("src", brandConfig.identity.logo.icon);
-    expect(images[2]).toHaveAttribute("src", brandConfig.identity.logo.light);
-    expect(images[3]).toHaveAttribute("src", brandConfig.identity.logo.dark);
+    expect(images[1]).toHaveAttribute("src", brandConfig.identity.logo.light);
+    expect(images[2]).toHaveAttribute("src", brandConfig.identity.logo.dark);
 
     expect(await axe(container)).toHaveNoViolations();
   });

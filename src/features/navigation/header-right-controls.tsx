@@ -1,14 +1,14 @@
 // src/features/navigation/header-right-controls.tsx
-// Right-hand header control cluster grouping NotificationBell, MobileAccountTrigger, Cart, and Account menu.
+// Right-hand header control cluster grouping NotificationBell, MobileAccountTrigger, and Account menu.
 "use client";
 
 import { useMemo } from "react";
 
 import { HeaderAccountMenu } from "@/features/navigation/header-account-menu";
-import { HeaderCartButton } from "@/features/navigation/header-cart-button";
 import { HeaderUiProvider } from "@/features/navigation/header-ui-context";
 import { MobileAccountTrigger } from "@/features/navigation/mobile-account-trigger";
 import { LazyNotificationBell } from "@/features/notifications/lazy-notification-bell";
+import { cn } from "@/lib/utils/cn";
 
 import type { MarketplaceAccountRole } from "@/features/navigation/header-account-menu";
 
@@ -21,10 +21,6 @@ export interface HeaderRightControlsProps {
   readonly showNotifications: boolean;
   readonly accountOpen: boolean;
   readonly onAccountOpenChange: (open: boolean) => void;
-  readonly cartOpen: boolean;
-  readonly onOpenCart: () => void;
-  readonly cartCount: number;
-  readonly cartBumpKey: number;
   readonly collapsed: boolean;
   readonly headerAuthSlot?: React.ReactNode | undefined;
 }
@@ -39,10 +35,6 @@ export function HeaderRightControls({
   showNotifications,
   accountOpen,
   onAccountOpenChange,
-  cartOpen,
-  onOpenCart,
-  cartCount,
-  cartBumpKey,
   collapsed,
   headerAuthSlot,
 }: HeaderRightControlsProps) {
@@ -54,47 +46,42 @@ export function HeaderRightControls({
   if (headerAuthSlot !== undefined) {
     return (
       <HeaderUiProvider value={headerUiValue}>
-        <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 lg:order-6">
+        <div className="contents lg:order-6 lg:flex lg:shrink-0 lg:items-center lg:justify-end lg:gap-2.5">
           {headerAuthSlot}
-          <div className="order-3">
-            <HeaderCartButton
-              count={cartCount}
-              bumpKey={cartBumpKey}
-              open={cartOpen}
-              collapsed={collapsed}
-              onClick={onOpenCart}
-            />
-          </div>
         </div>
       </HeaderUiProvider>
     );
   }
 
   return (
-    <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 lg:order-6">
+    <div className="contents lg:order-6 lg:flex lg:shrink-0 lg:items-center lg:justify-end lg:gap-2.5">
       {isAuthenticated && userId && showNotifications ? (
-        <LazyNotificationBell userId={userId} collapsed={collapsed} />
+        <div className="col-start-2 row-start-2 ml-2 shrink-0 justify-self-end lg:order-1 lg:ml-0">
+          <LazyNotificationBell userId={userId} collapsed={false} />
+        </div>
       ) : null}
 
-      <MobileAccountTrigger
-        open={accountOpen}
-        onOpenChange={onAccountOpenChange}
-        isAuthenticated={isAuthenticated}
-        userName={userName}
-        userEmail={userEmail}
-        roles={roles}
-        collapsed={collapsed}
-      />
+      <div
+        aria-hidden={collapsed || undefined}
+        className={cn(
+          "col-start-3 row-start-1 ml-2 shrink-0 justify-self-end transition-[max-height,opacity,margin] duration-[var(--duration-base)] ease-[var(--ease-standard)] motion-reduce:transition-none lg:hidden",
+          collapsed
+            ? "pointer-events-none mb-0 max-h-0 overflow-hidden opacity-0"
+            : "mb-1.5 max-h-12 opacity-100"
+        )}
+      >
+        <MobileAccountTrigger
+          open={accountOpen}
+          onOpenChange={onAccountOpenChange}
+          isAuthenticated={isAuthenticated}
+          userName={userName}
+          userEmail={userEmail}
+          roles={roles}
+          collapsed={collapsed}
+        />
+      </div>
 
-      <HeaderCartButton
-        count={cartCount}
-        bumpKey={cartBumpKey}
-        open={cartOpen}
-        collapsed={collapsed}
-        onClick={onOpenCart}
-      />
-
-      <div className="hidden lg:block">
+      <div className="hidden lg:order-4 lg:block">
         <HeaderAccountMenu
           isAuthenticated={isAuthenticated}
           userName={userName}

@@ -81,14 +81,14 @@ export function DpdpPrivacyCard({ deletionRequestedAt: initialRequestedAt }: Dpd
       <CardHeader className="flex flex-row items-center gap-2.5">
         <ShieldAlert aria-hidden="true" className="text-primary size-5 shrink-0" />
         <h2 className="font-display text-text-primary text-lg leading-snug font-semibold tracking-tight">
-          Privacy &amp; Data Rights (DPDP Act 2023)
+          Privacy &amp; Data Rights
         </h2>
       </CardHeader>
 
       <CardContent className="space-y-4">
         <p className="text-text-secondary text-sm leading-relaxed">
-          Download a portable JSON archive of your profile, delivery addresses, orders, tiffin
-          subscriptions, and notifications, or submit an account deletion request.
+          Download a copy of your profile, delivery addresses, orders, daily tiffins, and
+          notifications, or submit an account deletion request.
         </p>
 
         {requestedAt ? (
@@ -113,7 +113,7 @@ export function DpdpPrivacyCard({ deletionRequestedAt: initialRequestedAt }: Dpd
           <Button asChild variant="outline" size="md">
             <a href={routes.api.accountExport} download="account-data-export.json">
               <Download aria-hidden="true" className="size-4" />
-              <span>Download My Data (JSON)</span>
+              <span>Download My Data</span>
             </a>
           </Button>
 

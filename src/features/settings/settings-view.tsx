@@ -11,6 +11,7 @@ import { brandConfig } from "@/config/brand";
 import { routes } from "@/config/routes";
 import { DpdpPrivacyCard } from "@/features/settings/dpdp-privacy-card";
 import { PREFERENCE_ROWS } from "@/features/settings/notification-preference-rows";
+import { ProfileDetailsCard } from "@/features/settings/profile-details-card";
 import { PushOptInCard } from "@/features/settings/push-opt-in-card";
 import { setVegMode, useVegMode } from "@/lib/preferences/veg-mode";
 import { updateNotificationPreferencesAction } from "@/server/actions/settings.actions";
@@ -19,11 +20,12 @@ import type { SettingsSnapshotView } from "@/lib/domain/notifications.types";
 
 export interface SettingsViewProps {
   readonly snapshot: SettingsSnapshotView;
+  readonly favoriteKitchensSlot?: React.ReactNode | undefined;
   readonly referralSlot?: React.ReactNode | undefined;
 }
 
-/** Renders `/settings` with a single `<h1>`, Push opt-in, channel preferences, referrals, MFA, and DPDP tools. */
-export function SettingsView({ snapshot, referralSlot }: SettingsViewProps) {
+/** Renders `/settings` with saved kitchens, notification alerts, dining & security, referrals, and privacy tools. */
+export function SettingsView({ snapshot, favoriteKitchensSlot, referralSlot }: SettingsViewProps) {
   const [prefs, setPrefs] = useState(snapshot.preferences);
   const [isSaving, setIsSaving] = useState(false);
   const pureVegEnabled = useVegMode(false);
@@ -63,6 +65,14 @@ export function SettingsView({ snapshot, referralSlot }: SettingsViewProps) {
             "Account preferences, push notifications, and data privacy."}
         </p>
       </div>
+
+      <ProfileDetailsCard
+        initialFullName={snapshot.fullName}
+        initialPhoneE164={snapshot.phoneE164 ?? null}
+        email={snapshot.email}
+      />
+
+      {favoriteKitchensSlot}
 
       <PushOptInCard
         vapidPublicKey={snapshot.vapidPublicKey}
@@ -147,17 +157,17 @@ export function SettingsView({ snapshot, referralSlot }: SettingsViewProps) {
 
           <div className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div>
-              <p className="text-text-primary text-sm font-medium">Two-Factor Security (MFA)</p>
+              <p className="text-text-primary text-sm font-medium">Two-Step Verification</p>
               <p className="text-text-secondary text-xs">
-                Protect your account with an authenticator TOTP code.
+                Protect your account with an extra code from an authenticator app.
               </p>
             </div>
             <div className="flex items-center gap-2">
               <Badge variant={snapshot.mfaEnrolled ? "success" : "neutral"}>
-                {snapshot.mfaEnrolled ? "Enabled" : "Not enrolled"}
+                {snapshot.mfaEnrolled ? "Enabled" : "Not set up"}
               </Badge>
               <Button asChild variant="outline" size="md">
-                <Link href={routes.auth.mfaChallenge}>Manage MFA</Link>
+                <Link href={routes.auth.mfaChallenge}>Manage</Link>
               </Button>
             </div>
           </div>
@@ -166,10 +176,10 @@ export function SettingsView({ snapshot, referralSlot }: SettingsViewProps) {
             <div>
               <p className="text-text-primary flex items-center gap-1.5 text-sm font-medium">
                 <Wallet aria-hidden="true" className="text-primary size-4" />
-                <span>Wallet &amp; Credits Passbook</span>
+                <span>Wallet &amp; Credits</span>
               </p>
               <p className="text-text-secondary text-xs">
-                View your non-expiring refund credits and promotional {brandConfig.name} Credits.
+                View your refund credits and promotional {brandConfig.name} Credits.
               </p>
             </div>
             <Button asChild variant="outline" size="md" className="min-h-[44px]">
@@ -183,9 +193,7 @@ export function SettingsView({ snapshot, referralSlot }: SettingsViewProps) {
                 <MapPin aria-hidden="true" className="text-text-secondary size-4" />
                 <span>Saved Delivery Addresses</span>
               </p>
-              <p className="text-text-secondary text-xs">
-                Add or update neighborhood drop-off pins.
-              </p>
+              <p className="text-text-secondary text-xs">Add or update your delivery addresses.</p>
             </div>
             <Button asChild variant="outline" size="md">
               <Link href={routes.customer.addresses}>Open Addresses</Link>
@@ -197,10 +205,10 @@ export function SettingsView({ snapshot, referralSlot }: SettingsViewProps) {
               <div>
                 <p className="text-text-primary flex items-center gap-1.5 text-sm font-medium">
                   <ChefHat aria-hidden="true" className="text-primary size-4" />
-                  <span>Chef Kitchen &amp; KYC Profile</span>
+                  <span>Chef Kitchen &amp; Verification</span>
                 </p>
                 <p className="text-text-secondary text-xs">
-                  Manage workspace photo, FSSAI details, and chef verification docs.
+                  Manage your kitchen photo, FSSAI details, and verification documents.
                 </p>
               </div>
               <Button asChild variant="outline" size="md">

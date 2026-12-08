@@ -104,23 +104,26 @@ export function HeaderAccountMenu({
 
   return (
     <div ref={containerRef} className="relative">
-      <Button
+      <button
         type="button"
-        variant="outline"
-        size="md"
         aria-expanded={open}
         aria-controls={menuPanelId}
         aria-label="Open account menu"
         onClick={() => setOpen((prev) => !prev)}
-        className="gap-2 rounded-[var(--badge-radius)] pr-2.5 pl-1.5"
+        className={cn(
+          "bg-surface text-text-primary focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] shrink-0 items-center gap-2 rounded-full border py-1 pr-3 pl-1.5 shadow-xs transition-[background-color,border-color,box-shadow,transform] duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98] motion-reduce:transform-none",
+          open
+            ? "border-primary/45 ring-primary/15 ring-2"
+            : "border-border hover:border-border-control hover:bg-surface-muted/60"
+        )}
       >
         <span
           aria-hidden="true"
-          className="bg-primary-subtle text-primary inline-flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+          className="from-primary to-primary-hover text-primary-fg ring-primary/15 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-xs font-bold tracking-wide shadow-xs ring-2"
         >
           {initials ?? <User className="size-3.5" />}
         </span>
-        <span className="max-w-24 truncate text-sm font-semibold">{firstName}</span>
+        <span className="max-w-28 truncate text-sm font-semibold">{firstName}</span>
         {isAdmin || isChef ? (
           <Badge variant="accent" className="hidden px-1.5 py-0 text-[10px] xl:inline-flex">
             {isAdmin ? "Admin" : "Chef"}
@@ -129,11 +132,11 @@ export function HeaderAccountMenu({
         <ChevronDown
           aria-hidden="true"
           className={cn(
-            "text-text-secondary size-3.5 transition-transform duration-[var(--duration-fast)]",
+            "text-text-tertiary size-3.5 transition-transform duration-[var(--duration-fast)]",
             open && "rotate-180"
           )}
         />
-      </Button>
+      </button>
 
       {menuPresence.shouldRender ? (
         <div
@@ -147,12 +150,28 @@ export function HeaderAccountMenu({
           className="dropdown-enter dropdown-motion border-border bg-surface-overlay absolute right-0 z-[var(--z-dropdown)] mt-2 w-64 rounded-[var(--card-radius)] border p-2 shadow-lg"
         >
           {primaryIdentity ? (
-            <div className="border-border-subtle mb-1.5 border-b px-3 py-2">
-              <p className="text-text-tertiary text-xs">Signed in as</p>
-              <p className="text-text-primary truncate text-sm font-semibold">{primaryIdentity}</p>
-              {trimmedName && trimmedEmail ? (
-                <p className="text-text-secondary truncate text-xs">{trimmedEmail}</p>
-              ) : null}
+            <div className="border-border-subtle mb-1.5 flex items-center gap-2.5 border-b px-2.5 py-2">
+              <span
+                aria-hidden="true"
+                className="from-primary to-primary-hover text-primary-fg inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-xs font-bold shadow-xs"
+              >
+                {initials ?? <User className="size-4" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-text-primary truncate text-sm font-semibold">
+                  {primaryIdentity}
+                </p>
+                {trimmedName && trimmedEmail ? (
+                  <p className="text-text-secondary truncate text-xs">{trimmedEmail}</p>
+                ) : null}
+                <Link
+                  href={routes.customer.settings}
+                  onClick={() => setOpen(false)}
+                  className="text-text-link mt-0.5 inline-block text-xs font-medium hover:underline"
+                >
+                  Edit profile
+                </Link>
+              </div>
             </div>
           ) : null}
 

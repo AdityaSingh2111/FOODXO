@@ -20,7 +20,7 @@ test.describe("Prompt 19-A & 19-B Flagship Consumer Shell & Food-First Discovery
 
     const locationTrigger = page.getByTestId("header-location-pill");
     await expect(locationTrigger).toBeVisible();
-    await expect(locationTrigger).toContainText(/Select area/i);
+    await expect(locationTrigger).toContainText(/Select (your location|Area)/i);
     expect((await locationTrigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 
     const searchInput = page.getByRole("searchbox", { name: "Search dishes or kitchens" });

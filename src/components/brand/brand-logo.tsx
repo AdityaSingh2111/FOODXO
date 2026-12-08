@@ -1,7 +1,8 @@
 // src/components/brand/brand-logo.tsx
-// Shared platform brand mark and wordmark driven strictly by brandConfig and semantic tokens.
+// Shared platform brand mark and vector logo driven strictly by brandConfig and semantic tokens.
 import Image from "next/image";
 
+import { BrandLogoSvg } from "@/components/brand/brand-logo-svg";
 import { brandConfig } from "@/config/brand";
 import { cn } from "@/lib/utils/cn";
 
@@ -10,15 +11,15 @@ export type BrandLogoSize = "sm" | "md" | "lg";
 export type BrandLogoTone = "auto" | "light" | "dark";
 
 export interface BrandLogoProps {
-  /** Controls whether icon badge, wordmark text, or full horizontal lockup renders. */
+  /** Controls whether icon badge, wordmark text, or full vector logo renders. */
   readonly variant?: BrandLogoVariant | undefined;
-  /** Appends `brandConfig.tagline` beneath the wordmark when `variant !== "icon"`. */
+  /** Appends `brandConfig.tagline` beneath the logo/wordmark when `variant !== "icon"`. */
   readonly showTagline?: boolean | undefined;
   /** Responsive visual scale preset. */
   readonly size?: BrandLogoSize | undefined;
   /** Optional explicit surface polarity; `"auto"` adapts dynamically to light/dark themes. */
   readonly tone?: BrandLogoTone | undefined;
-  /** Marks the icon image decorative when wrapped by an outer `aria-label` link. */
+  /** Marks the logo image decorative when wrapped by an outer `aria-label` link. */
   readonly decorative?: boolean | undefined;
   /** Optional wrapper class overrides. */
   readonly className?: string | undefined;
@@ -31,9 +32,9 @@ const SIZE_STYLES: Record<
     readonly iconClass: string;
     readonly wordmarkClass: string;
     readonly taglineClass: string;
-    readonly gapClass: string;
     readonly svgWidth: number;
     readonly svgHeight: number;
+    readonly logoClass: string;
   }
 > = {
   sm: {
@@ -41,29 +42,35 @@ const SIZE_STYLES: Record<
     iconClass: "size-7",
     wordmarkClass: "text-base",
     taglineClass: "text-xs",
-    gapClass: "gap-2",
-    svgWidth: 132,
-    svgHeight: 28,
+    svgWidth: 102,
+    svgHeight: 36,
+    logoClass: "h-8 w-auto sm:h-9",
   },
   md: {
     iconPx: 36,
     iconClass: "size-8 sm:size-9",
     wordmarkClass: "text-lg sm:text-xl",
     taglineClass: "text-xs",
-    gapClass: "gap-2.5",
-    svgWidth: 165,
-    svgHeight: 36,
+    svgWidth: 135,
+    svgHeight: 48,
+    logoClass: "h-10 w-auto sm:h-11",
   },
   lg: {
     iconPx: 44,
     iconClass: "size-11",
     wordmarkClass: "text-xl sm:text-2xl",
     taglineClass: "text-sm",
-    gapClass: "gap-3",
-    svgWidth: 200,
-    svgHeight: 44,
+    svgWidth: 168,
+    svgHeight: 60,
+    logoClass: "h-12 w-auto sm:h-14",
   },
 };
+
+function resolveFullLogoSrc(tone: BrandLogoTone): string {
+  if (tone === "dark") return brandConfig.identity.logo.dark;
+  if (tone === "light") return brandConfig.identity.logo.light;
+  return brandConfig.identity.logo.primary;
+}
 
 /**
  * Renders the centralised platform brand mark via `brandConfig` consistently across
@@ -95,55 +102,55 @@ export function BrandLogo({
     );
   }
 
-  if (variant === "full" && tone !== "auto" && !showTagline) {
-    const assetPath =
-      tone === "dark" ? brandConfig.identity.logo.dark : brandConfig.identity.logo.light;
+  if (variant === "full") {
     return (
-      <span className={cn("inline-flex shrink-0 items-center", className)}>
-        <Image
-          unoptimized
-          src={assetPath}
-          alt={decorative ? "" : brandConfig.name}
-          aria-hidden={decorative ? true : undefined}
-          width={styles.svgWidth}
-          height={styles.svgHeight}
-          className="h-auto w-auto shrink-0"
-        />
-      </span>
-    );
-  }
-
-  return (
-    <span className={cn("inline-flex min-w-0 items-center", styles.gapClass, className)}>
-      {variant === "full" ? (
-        <Image
-          unoptimized
-          src={brandConfig.identity.logo.icon}
-          alt=""
-          aria-hidden="true"
-          width={styles.iconPx}
-          height={styles.iconPx}
-          className={cn("shrink-0 rounded-[var(--radius-md)] shadow-xs", styles.iconClass)}
-        />
-      ) : null}
-
-      <span className="flex min-w-0 flex-col">
-        <span
-          className={cn(
-            "font-display text-text-primary truncate leading-none font-extrabold tracking-tight",
-            styles.wordmarkClass
-          )}
-        >
-          {brandConfig.name}
-        </span>
+      <span className={cn("inline-flex min-w-0 flex-col items-start", className)}>
+        {tone === "auto" ? (
+          <BrandLogoSvg
+            width={styles.svgWidth}
+            height={styles.svgHeight}
+            decorative={decorative}
+            className={cn("object-contain", styles.logoClass)}
+          />
+        ) : (
+          <Image
+            unoptimized
+            src={resolveFullLogoSrc(tone)}
+            alt={decorative ? "" : brandConfig.name}
+            aria-hidden={decorative ? true : undefined}
+            width={styles.svgWidth}
+            height={styles.svgHeight}
+            className={cn("shrink-0 object-contain", styles.logoClass)}
+          />
+        )}
         {showTagline ? (
           <span
-            className={cn("text-text-secondary mt-0.5 truncate leading-tight", styles.taglineClass)}
+            className={cn("text-text-secondary mt-1 truncate leading-tight", styles.taglineClass)}
           >
             {brandConfig.tagline}
           </span>
         ) : null}
       </span>
+    );
+  }
+
+  return (
+    <span className={cn("inline-flex min-w-0 flex-col", className)}>
+      <span
+        className={cn(
+          "font-display text-text-primary truncate leading-none font-extrabold tracking-tight",
+          styles.wordmarkClass
+        )}
+      >
+        {brandConfig.name}
+      </span>
+      {showTagline ? (
+        <span
+          className={cn("text-text-secondary mt-0.5 truncate leading-tight", styles.taglineClass)}
+        >
+          {brandConfig.tagline}
+        </span>
+      ) : null}
     </span>
   );
 }

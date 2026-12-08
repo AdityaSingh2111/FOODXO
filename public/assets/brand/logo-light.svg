@@ -1,20 +1,112 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48" fill="none" role="img" aria-label="FOODXO">
-  <rect x="2" y="2" width="44" height="44" rx="11" fill="#B8391E" />
-  <rect x="18.25" y="11" width="2.5" height="7.5" rx="1.25" fill="#FDF3F1" />
-  <rect x="22.75" y="9" width="2.5" height="9" rx="1.25" fill="#FDF3F1" />
-  <rect x="27.25" y="11" width="2.5" height="7.5" rx="1.25" fill="#FDF3F1" />
-  <rect x="11.5" y="21.5" width="25" height="3" rx="1.5" fill="#FDF3F1" />
-  <path d="M14.25 24.5h19.5c0 7-4.365 10.75-9.75 10.75s-9.75-3.75-9.75-10.75Z" fill="#FDF3F1" />
-  <rect x="18.5" y="36" width="11" height="2.75" rx="1.375" fill="#FDF3F1" />
-  <text
-    x="58"
-    y="32"
-    fill="#18181B"
-    font-family="'Plus Jakarta Sans', Inter, system-ui, -apple-system, sans-serif"
-    font-size="24"
-    font-weight="800"
-    letter-spacing="-0.03em"
-  >
-    FOOD<tspan fill="#B8391E">XO</tspan>
-  </text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 128" fill="none" role="img" aria-label="FOODXO">
+  <defs>
+    <mask id="fx-spoon-cut-light">
+      <rect width="360" height="128" fill="#FFFFFF" />
+      <g transform="translate(103 71) rotate(24)">
+        <ellipse cx="0" cy="-7" rx="6.4" ry="9.8" fill="#000000" />
+        <path d="M-2.2 1.5 L-2.9 28 L2.9 28 L2.2 1.5 Z" fill="#000000" />
+      </g>
+    </mask>
+    <mask id="fx-fork-cut-light">
+      <rect width="360" height="128" fill="#FFFFFF" />
+      <g fill="#000000">
+        <rect x="148.5" y="53" width="2.4" height="13" rx="1.2" />
+        <rect x="152.7" y="52.5" width="2.4" height="13.5" rx="1.2" />
+        <rect x="156.9" y="52.5" width="2.4" height="13.5" rx="1.2" />
+        <rect x="161.1" y="53" width="2.4" height="13" rx="1.2" />
+        <path d="M148.5 64 C148.5 69.5 153 71.5 154.2 72.5 L154.2 98 L157.8 98 L157.8 72.5 C159 71.5 163.5 69.5 163.5 64 Z" />
+      </g>
+    </mask>
+    <mask id="fx-cloche-cut-light">
+      <rect width="360" height="128" fill="#FFFFFF" />
+      <path
+        d="M291 37 C292.2 29.8 297.2 25.5 304.2 24.4"
+        stroke="#000000"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        fill="none"
+      />
+    </mask>
+  </defs>
+
+  <!-- Chef hat tilted over F -->
+  <g transform="translate(42 36) rotate(-19)">
+    <path
+      fill="#FFFFFF"
+      stroke="#1C1917"
+      stroke-width="2.8"
+      stroke-linejoin="round"
+      d="M-16 3 C-25 1 -27 -11 -18 -15 C-15 -23 -3 -25 2 -20 C 9 -25 21 -21 21 -11 C28 -7 25 3 16 3 Z"
+    />
+    <path
+      fill="#FFFFFF"
+      stroke="#1C1917"
+      stroke-width="2.8"
+      stroke-linejoin="round"
+      d="M-15 3 Q0 -1 15 3 L12 13 Q0 10 -12 13 Z"
+    />
+    <path
+      stroke="#1C1917"
+      stroke-width="2.2"
+      stroke-linecap="round"
+      fill="none"
+      d="M-9 -12 C-8 -8 -7 -5 -6 -2 M8 -12 C7 -8 6 -5 5 -2"
+    />
+  </g>
+
+  <path
+    fill="#1C1917"
+    d="M36 51 C36 48.8 37.8 47 40 47 L72 47 C74.2 47 76 48.8 76 51 L76 56 C76 58.2 74.2 60 72 60 L51 60 L51 66 L67 66 C69.2 66 71 67.8 71 70 L71 75 C71 77.2 69.2 79 67 79 L51 79 L51 91 C51 93.2 49.2 95 47 95 L40 95 C37.8 95 36 93.2 36 91 Z"
+  />
+  <ellipse fill="#1C1917" cx="103" cy="71" rx="25" ry="24.5" mask="url(#fx-spoon-cut-light)" />
+  <ellipse fill="#1C1917" cx="156" cy="71" rx="25" ry="24.5" mask="url(#fx-fork-cut-light)" />
+  <path
+    fill="#1C1917"
+    fill-rule="evenodd"
+    d="M186 51 C186 48.8 187.8 47 190 47 L206 47 C221.5 47 232 57.5 232 71 C232 84.5 221.5 95 206 95 L190 95 C187.8 95 186 93.2 186 91 Z M200 60 L200 82 L205.5 82 C213 82 218 77.2 218 71 C218 64.8 213 60 205.5 60 Z"
+  />
+
+  <path
+    fill="#B8391E"
+    d="M232.5 49.5 C231.5 48 232.5 47 234.5 47 L245.5 47 C247 47 248.2 47.8 249 49 L257 61.5 L265 49 C265.8 47.8 267 47 268.5 47 L279.5 47 C281.5 47 282.5 48 281.5 49.5 L266 70.8 L282.2 92.5 C283.2 94 282.2 95 280.2 95 L269 95 C267.5 95 266.2 94.2 265.4 93 L257 80 L248.6 93 C247.8 94.2 246.5 95 245 95 L233.8 95 C231.8 95 230.8 94 231.8 92.5 L248 70.8 Z"
+  />
+  <path
+    fill="#B8391E"
+    fill-rule="evenodd"
+    d="M310 46.5 C324.4 46.5 335.5 57.2 335.5 71 C335.5 84.8 324.4 95.5 310 95.5 C295.6 95.5 284.5 84.8 284.5 71 C284.5 57.2 295.6 46.5 310 46.5 Z M310 59.5 C303.4 59.5 298.5 64.5 298.5 71 C298.5 77.5 303.4 82.5 310 82.5 C316.6 82.5 321.5 77.5 321.5 71 C321.5 64.5 316.6 59.5 310 59.5 Z"
+  />
+
+  <circle fill="#B8391E" cx="310" cy="17.5" r="3" />
+  <path
+    fill="#B8391E"
+    mask="url(#fx-cloche-cut-light)"
+    d="M287 40.5 C288 27 297.5 20.5 310 20.5 C322.5 20.5 332 27 333 40.5 Z"
+  />
+  <path
+    fill="#B8391E"
+    d="M278 43 Q310 38.5 342 43 Q344 45 339.5 46 Q310 42 280.5 46 Q276 45 278 43 Z"
+  />
+  <rect
+    fill="#B8391E"
+    x="333"
+    y="11.5"
+    width="4.2"
+    height="13.5"
+    rx="2.1"
+    transform="rotate(24 335.1 18.25)"
+  />
+  <rect
+    fill="#B8391E"
+    x="342"
+    y="19.5"
+    width="4.2"
+    height="13.5"
+    rx="2.1"
+    transform="rotate(56 344.1 26.25)"
+  />
+
+  <path
+    fill="#B8391E"
+    d="M104 99.5 C144 114.5 206 114.5 245 97.5 C247.5 96.5 248.5 98.5 246 100.5 C206 121.5 142 120.5 102.5 102 C100.5 101 101.5 98.5 104 99.5 Z"
+  />
 </svg>

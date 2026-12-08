@@ -73,7 +73,13 @@ export function BrandFooter({ compact = false, hasBottomNav = true, className }:
       <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between lg:gap-12">
           <div className="flex max-w-sm flex-col gap-3">
-            <BrandLogo variant="wordmark" size="md" showTagline />
+            <Link
+              href={routes.public.home}
+              aria-label={`${brandConfig.name} home`}
+              className="focus-visible:outline-focus-ring inline-flex w-fit flex-col rounded-[var(--radius-md)] focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <BrandLogo variant="full" size="md" showTagline decorative />
+            </Link>
             <p className="text-text-secondary text-sm leading-relaxed">{brandConfig.description}</p>
             <BrandSocialLinks className="pt-1" />
           </div>
@@ -136,8 +142,11 @@ export function BrandFooter({ compact = false, hasBottomNav = true, className }:
         </div>
 
         <div className="border-border-subtle mt-8 flex flex-col gap-2 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-text-tertiary text-xs">
-            © {new Date().getFullYear()} {brandConfig.name} · {brandConfig.supportingMessage}
+          <p className="text-text-tertiary flex flex-wrap items-center gap-x-1.5 text-xs">
+            <span>© {new Date().getFullYear()}</span>
+            <span>{brandConfig.name}</span>
+            <span aria-hidden="true">·</span>
+            <span>{brandConfig.supportingMessage}</span>
           </p>
 
           <div className="text-text-tertiary flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">

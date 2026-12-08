@@ -15,6 +15,7 @@ import { ActiveOrderPill } from "@/features/orders/active-order-pill";
 import { hasDocumentSupabaseAuthCookie } from "@/lib/auth/supabase-cookies";
 import { useOAuthCartDraftSync } from "@/lib/cart/local-cart-sync";
 import { useSessionCartSummary } from "@/lib/cart/session-cart";
+import { cn } from "@/lib/utils/cn";
 
 import type { MarketplaceAccountRole } from "@/features/navigation/header-account-menu";
 import type { ActiveOrderPillData } from "@/features/orders/active-order-pill";
@@ -81,12 +82,20 @@ export function HeaderAuthCluster({
   return (
     <>
       {isAuthenticated && userId && showNotifications ? (
-        <div className="order-1">
-          <LazyNotificationBell userId={userId} collapsed={collapsed} />
+        <div className="col-start-2 row-start-2 ml-2 shrink-0 justify-self-end lg:order-1 lg:ml-0">
+          <LazyNotificationBell userId={userId} collapsed={false} />
         </div>
       ) : null}
 
-      <div className="order-2 lg:hidden">
+      <div
+        aria-hidden={collapsed || undefined}
+        className={cn(
+          "col-start-3 row-start-1 ml-2 shrink-0 justify-self-end transition-[max-height,opacity,margin] duration-[var(--duration-base)] ease-[var(--ease-standard)] motion-reduce:transition-none lg:hidden",
+          collapsed
+            ? "pointer-events-none mb-0 max-h-0 overflow-hidden opacity-0"
+            : "mb-1.5 max-h-12 opacity-100"
+        )}
+      >
         <MobileAccountTrigger
           open={accountOpen}
           onOpenChange={onAccountOpenChange}

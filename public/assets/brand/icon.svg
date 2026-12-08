@@ -1,9 +1,45 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="FOODXO mark">
-  <rect width="64" height="64" rx="16" fill="#B8391E" />
-  <rect x="25" y="16" width="3.5" height="10" rx="1.75" fill="#FDF3F1" />
-  <rect x="30.25" y="13" width="3.5" height="12" rx="1.75" fill="#FDF3F1" />
-  <rect x="35.5" y="16" width="3.5" height="10" rx="1.75" fill="#FDF3F1" />
-  <rect x="14" y="30" width="36" height="4" rx="2" fill="#FDF3F1" />
-  <path d="M18 34h28c0 9.941-6.268 15-14 15s-14-5.059-14-15Z" fill="#FDF3F1" />
-  <rect x="24" y="50" width="16" height="3.5" rx="1.75" fill="#FDF3F1" />
+  <defs>
+    <linearGradient id="fx-badge-grad" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CC4325" />
+      <stop offset="55%" stop-color="#B8391E" />
+      <stop offset="100%" stop-color="#962B14" />
+    </linearGradient>
+    <mask id="fx-icon-cloche-cut">
+      <rect width="64" height="64" fill="#FFFFFF" />
+      <path
+        d="M21.5 34.5 C22.5 27.5 26.8 24 32 23.2"
+        stroke="#000000"
+        stroke-width="2.4"
+        stroke-linecap="round"
+        fill="none"
+      />
+    </mask>
+  </defs>
+
+  <!-- Brand terracotta squircle badge -->
+  <rect width="64" height="64" rx="16" fill="url(#fx-badge-grad)" />
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5" />
+
+  <!-- Two signature sparkle rays -->
+  <rect x="46.5" y="10.5" width="3.2" height="9" rx="1.6" fill="#FDF3F1" transform="rotate(24 48.1 15)" />
+  <rect x="52" y="17" width="3.2" height="8.5" rx="1.6" fill="#FDF3F1" transform="rotate(56 53.6 21.25)" />
+
+  <!-- Serving cloche dome + knob + rim -->
+  <circle cx="32" cy="16" r="2.75" fill="#FDF3F1" />
+  <path
+    d="M16.5 37.5 C17.5 25.5 23.8 19.5 32 19.5 C40.2 19.5 46.5 25.5 47.5 37.5 Z"
+    fill="#FDF3F1"
+    mask="url(#fx-icon-cloche-cut)"
+  />
+  <path
+    d="M11 40 Q32 36.2 53 40 Q54.5 42 51.5 42.8 Q32 39.4 12.5 42.8 Q9.5 42 11 40 Z"
+    fill="#FDF3F1"
+  />
+
+  <!-- Signature smile swoosh underneath -->
+  <path
+    d="M16.5 47.5 C25 53.5 39 53.5 47.5 47.5 C49 46.5 50 48.2 48.3 49.5 C39 56.5 25 56.5 15.7 49.5 C14 48.2 15 46.5 16.5 47.5 Z"
+    fill="#FDF3F1"
+  />
 </svg>

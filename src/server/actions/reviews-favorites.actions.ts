@@ -62,6 +62,7 @@ export async function toggleFavoriteKitchenAction(
     const res = await toggleFavoriteKitchen(input);
     revalidatePath(routes.public.kitchens);
     revalidatePath(routes.public.home);
+    revalidatePath(routes.customer.settings);
     return res;
   });
 }

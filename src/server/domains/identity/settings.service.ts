@@ -92,7 +92,8 @@ export async function getSettingsSnapshot(
   return {
     userId: actor.userId,
     email: userRes.data.user?.email ?? null,
-    fullName: actor.fullName,
+    fullName: profile?.full_name ?? actor.fullName,
+    phoneE164: profile?.phone_e164 ?? null,
     isChef: actor.roles.includes("chef"),
     isAal2: actor.aal === "aal2",
     mfaEnrolled,

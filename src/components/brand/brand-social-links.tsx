@@ -80,10 +80,10 @@ const SOCIAL_ITEMS: readonly SocialItem[] = [
     label: "X",
     renderIcon: () => (
       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5">
-        <circle cx="12" cy="12" r="11" fill="#0F1419" />
         <path
-          fill="#ffffff"
-          d="M15.88 6.5h2.11l-4.61 5.27 5.42 7.17h-4.24l-3.32-4.35-3.8 4.35H5.33l4.93-5.64L5.06 6.5h4.35l3 3.97 3.47-3.97Zm-.74 11.17h1.17L8.77 7.7H7.51l7.63 9.97Z"
+          fill="currentColor"
+          fillRule="evenodd"
+          d="M12 1 A11 11 0 1 0 12 23 A11 11 0 1 0 12 1 Z M15.88 6.5h2.11l-4.61 5.27 5.42 7.17h-4.24l-3.32-4.35-3.8 4.35H5.33l4.93-5.64L5.06 6.5h4.35l3 3.97 3.47-3.97Zm-.74 11.17h1.17L8.77 7.7H7.51l7.63 9.97Z"
         />
       </svg>
     ),
@@ -120,7 +120,7 @@ export function BrandSocialLinks({ label = "Follow us", className }: BrandSocial
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`Follow ${brandConfig.name} on ${item.label}`}
-              className="hover:bg-surface-muted focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] min-w-[var(--control-hit-size)] items-center justify-center rounded-[var(--radius-md)] transition-transform duration-[var(--duration-fast)] hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transform-none"
+              className="text-text-primary hover:bg-surface-muted focus-visible:outline-focus-ring inline-flex min-h-[var(--control-hit-size)] min-w-[var(--control-hit-size)] items-center justify-center rounded-[var(--radius-md)] transition-transform duration-[var(--duration-fast)] hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transform-none"
             >
               {item.renderIcon(igGradientId)}
             </a>

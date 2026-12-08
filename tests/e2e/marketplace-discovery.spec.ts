@@ -36,23 +36,7 @@ test.describe("Marketplace public discovery, GlobalCartDrawer, mobile nav & auth
     }
 
     const cartBtn = page.getByTestId("header-cart-button");
-    if (!isMobile) {
-      await expect(cartBtn).toBeVisible();
-      await cartBtn.click();
-      const emptyDrawer = page.getByTestId("global-cart-drawer");
-      await expect(emptyDrawer).toBeVisible();
-      await expect(
-        emptyDrawer.getByText(
-          "Your tiffin box is empty — pick fresh homestyle meals or a daily tiffin plan"
-        )
-      ).toBeVisible();
-      await expect(emptyDrawer.getByRole("link", { name: "Browse Kitchens" })).toHaveAttribute(
-        "href",
-        "/kitchens"
-      );
-      await page.keyboard.press("Escape");
-      await expect(emptyDrawer).toHaveCount(0);
-    }
+    await expect(cartBtn).toHaveCount(0);
     await assertNoHorizontalOverflow(page);
 
     // Slim borderless trust strip

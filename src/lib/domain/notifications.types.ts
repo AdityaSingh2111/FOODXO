@@ -116,6 +116,7 @@ export interface SettingsSnapshotView {
   readonly userId: string;
   readonly email: string | null;
   readonly fullName: string | null;
+  readonly phoneE164?: string | null | undefined;
   readonly isChef: boolean;
   readonly isAal2: boolean;
   readonly mfaEnrolled: boolean;

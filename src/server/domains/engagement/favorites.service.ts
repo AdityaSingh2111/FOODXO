@@ -11,11 +11,13 @@ import { getOptionalSessionUser } from "@/server/auth/session";
 import {
   getApprovedKitchenById,
   listUserFavoriteKitchenIdsRepo,
+  listUserFavoriteKitchensRepo,
   toggleFavoriteKitchenRepo,
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
+import type { FavoriteKitchenSummary } from "@/lib/domain/engagement.types";
 import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 
 const loadOptionalFavoriteKitchenIds = cache(async (): Promise<string[]> => {
@@ -43,6 +45,15 @@ export async function listOptionalUserFavoriteKitchenIds(
   } catch {
     return [];
   }
+}
+
+/** Returns the authenticated caller's saved approved kitchens ordered most recently saved first. */
+export async function listCallerFavoriteKitchens(
+  client?: TypedSupabaseClient
+): Promise<FavoriteKitchenSummary[]> {
+  const db = client ?? (await createServerSupabaseClient());
+  const actor = await authorize({ client: db });
+  return listUserFavoriteKitchensRepo(db, actor.userId);
 }
 
 /** Toggles saved favorite state for an approved kitchen on behalf of the authenticated caller. */

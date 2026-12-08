@@ -68,7 +68,7 @@ export async function updateCurrentUserProfile(
 
   return updateOwnProfile(db, actor.userId, {
     fullName: parsed.fullName,
-    phoneE164: parsed.phone,
+    phoneE164: parsed.phone && parsed.phone.length > 0 ? parsed.phone : null,
   });
 }
 

@@ -52,8 +52,8 @@ export function MobileFloatingCartBar({ enabled, docked = false }: MobileFloatin
           data-testid="mobile-floating-cart-bar"
           className={
             docked
-              ? "pointer-events-auto w-full lg:hidden"
-              : "fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] lg:hidden"
+              ? "pointer-events-auto w-full"
+              : "fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] lg:inset-x-auto lg:right-6 lg:bottom-6 lg:w-full lg:max-w-sm"
           }
         >
           <div className="bg-primary text-primary-fg border-primary-hover/30 flex items-center justify-between gap-3 rounded-[var(--card-radius)] border px-4 py-2.5 shadow-lg">
