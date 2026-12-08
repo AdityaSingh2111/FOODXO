@@ -70,6 +70,15 @@ describe("mapPostgresError()", () => {
     });
     expect(mfaRequired.code).toBe("MFA_REQUIRED");
 
+    const invalidKycKey = mapPostgresError({
+      code: "42501",
+      message: "Invalid or unauthorized KYC document key",
+    });
+    expect(invalidKycKey.code).toBe("FORBIDDEN");
+    expect(invalidKycKey.message).toBe(
+      "One or more uploaded KYC document references are invalid or belong to another account."
+    );
+
     const forbidden = mapPostgresError({
       code: "42501",
       message: "new row violates row-level security policy for table orders",

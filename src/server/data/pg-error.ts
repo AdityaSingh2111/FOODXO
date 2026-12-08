@@ -96,6 +96,12 @@ export function mapPostgresError(
         "Multi-factor authentication (aal2) verification is required for this operation."
       );
     }
+    if (/invalid or unauthorized kyc document key/i.test(combinedText)) {
+      return new AppError(
+        "FORBIDDEN",
+        "One or more uploaded KYC document references are invalid or belong to another account."
+      );
+    }
     return new AppError("FORBIDDEN", "You do not have permission to perform this action.");
   }
 
