@@ -3,15 +3,11 @@
 "use client";
 
 import {
-  Bell,
-  CalendarDays,
   ChefHat,
   ChevronRight,
   LifeBuoy,
   LogIn,
   LogOut,
-  MapPin,
-  Receipt,
   Settings,
   ShieldCheck,
   Wallet,
@@ -53,11 +49,7 @@ export interface MobileAccountSheetProps {
 }
 
 const SIGNED_IN_LINKS = [
-  { label: "Your orders", href: routes.customer.orders, icon: Receipt },
-  { label: "My Tiffins", href: routes.customer.subscriptions, icon: CalendarDays },
   { label: "Wallet & Credits", href: routes.customer.wallet, icon: Wallet },
-  { label: "Notifications", href: routes.customer.notifications, icon: Bell },
-  { label: "Saved addresses", href: routes.customer.addresses, icon: MapPin },
   { label: "Settings", href: routes.customer.settings, icon: Settings },
   { label: "Help & Support", href: routes.public.support, icon: LifeBuoy },
 ] as const;
@@ -97,7 +89,7 @@ export function MobileAccountSheet({
             {isAuthenticated
               ? trimmedName && trimmedEmail
                 ? trimmedEmail
-                : "Manage orders, tiffins, and saved addresses."
+                : "Manage wallet, profile, and account settings."
               : "Sign in to track orders, save addresses, and manage daily tiffins."}
           </BottomSheetDescription>
         </BottomSheetHeader>

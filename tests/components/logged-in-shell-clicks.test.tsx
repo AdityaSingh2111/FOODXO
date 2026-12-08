@@ -280,8 +280,9 @@ describe("Logged-in MarketplaceShell Clicks, Navigation Transitions & Error Boun
 
     const mobileTriggers = screen.getAllByRole("button", { name: "Open mobile account menu" });
     fireEvent.click(mobileTriggers[0]!);
-    expect(await screen.findByTestId("mobile-account-sheet")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "Your orders" }));
+    const sheet = await screen.findByTestId("mobile-account-sheet");
+    expect(sheet).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "Wallet & Credits" }));
 
     // Transition through consumer-tab & transactional chrome modes as an authenticated user.
     pathnameRef.current = "/orders";

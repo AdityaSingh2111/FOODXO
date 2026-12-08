@@ -173,10 +173,14 @@ describe("Prompt 13-A Google OAuth, LoginForm Toggle & MobileBottomNav", () => {
 
     expect(signedInSheet.getByRole("heading", { name: "Meera Nair" })).toBeInTheDocument();
     expect(signedInSheet.getByText("chef.admin@homefood.test")).toBeInTheDocument();
-    expect(signedInSheet.getByRole("link", { name: "Saved addresses" })).toHaveAttribute(
+    expect(signedInSheet.getByRole("link", { name: "Settings" })).toHaveAttribute(
       "href",
-      "/addresses"
+      "/settings"
     );
+    expect(signedInSheet.queryByRole("link", { name: "Your orders" })).toBeNull();
+    expect(signedInSheet.queryByRole("link", { name: "My Tiffins" })).toBeNull();
+    expect(signedInSheet.queryByRole("link", { name: "Notifications" })).toBeNull();
+    expect(signedInSheet.queryByRole("link", { name: "Saved addresses" })).toBeNull();
     expect(signedInSheet.getByRole("link", { name: /Chef Portal/i })).toHaveAttribute(
       "href",
       "/chef"
