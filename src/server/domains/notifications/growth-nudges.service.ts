@@ -114,7 +114,7 @@ export async function runOptInGrowthNudges(options?: {
           },
           { serviceClient: db }
         );
-        if (res.inAppWritten) dispatched += 1;
+        if (res.inAppWritten || res.pushScheduled === true) dispatched += 1;
         else skipped += 1;
       }
       continue;
@@ -145,7 +145,7 @@ export async function runOptInGrowthNudges(options?: {
         },
         { serviceClient: db }
       );
-      if (res.inAppWritten) dispatched += 1;
+      if (res.inAppWritten || res.pushScheduled === true) dispatched += 1;
       else skipped += 1;
     }
   }

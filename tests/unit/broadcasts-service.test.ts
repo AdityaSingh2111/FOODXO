@@ -1,12 +1,28 @@
 // tests/unit/broadcasts-service.test.ts
 // Unit tests for AAL2 Admin broadcast authorization, marketing_opt_in filtering, cooldown caps, and audits.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { authorizeMock } = vi.hoisted(() => ({ authorizeMock: vi.fn() }));
+const { afterCallbacks, authorizeMock, deliverPushMock } = vi.hoisted(() => ({
+  afterCallbacks: [] as Array<() => Promise<void> | void>,
+  authorizeMock: vi.fn(),
+  deliverPushMock: vi.fn().mockResolvedValue({ sentCount: 1, deactivatedCount: 0 }),
+}));
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/server", async () => {
+  const actual = await vi.importActual("next/server");
+  return {
+    ...actual,
+    after: vi.fn((cb: () => Promise<void> | void) => {
+      afterCallbacks.push(cb);
+    }),
+  };
+});
 vi.mock("@/server/auth/authorize", () => ({ authorize: authorizeMock }));
+vi.mock("@/server/domains/notifications/push-dispatch.service", () => ({
+  deliverWebPushForNotification: deliverPushMock,
+}));
 
 import { AppError } from "@/lib/errors/app-error";
 import {
@@ -23,18 +39,19 @@ const NON_OPTED_ID = "33333333-3333-4333-8333-333333333333";
 const CHEF_ID = "44444444-4444-4444-8444-444444444444";
 const LOC_ID = "55555555-5555-4555-8555-555555555555";
 
-function createBroadcastMockClient() {
+function createBroadcastMockClient(opts: { optedPushEnabled?: boolean } = {}) {
   const notifInserts: Array<Record<string, unknown>> = [];
   const campaigns: Array<Record<string, unknown>> = [];
   const campaignFinals: Array<Record<string, unknown>> = [];
   const audits: Array<Record<string, unknown>> = [];
+  const seenPushKeys = new Set<string>();
 
   const prefsRows = [
     {
       user_id: OPTED_ID,
       marketing_opt_in: true,
       in_app_enabled: true,
-      push_enabled: false,
+      push_enabled: opts.optedPushEnabled ?? false,
       order_updates: true,
       subscription_updates: true,
       email_enabled: false,
@@ -130,6 +147,23 @@ function createBroadcastMockClient() {
         },
       };
     }
+    if (table === "push_dispatch_dedupes") {
+      return {
+        upsert: (row: Record<string, unknown>, cfg?: { ignoreDuplicates?: boolean }) => {
+          const composite = `${String(row.user_id)}|${String(row.dedupe_key)}`;
+          const isDup = cfg?.ignoreDuplicates === true && seenPushKeys.has(composite);
+          seenPushKeys.add(composite);
+          return {
+            select: () => ({
+              maybeSingle: async () => ({
+                data: isDup ? null : { dedupe_key: row.dedupe_key },
+                error: null,
+              }),
+            }),
+          };
+        },
+      };
+    }
     if (table === "audit_logs") {
       return {
         insert: (row: Record<string, unknown>) => {
@@ -153,8 +187,13 @@ function createBroadcastMockClient() {
 describe("AAL2 Manual Admin Broadcasts", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    afterCallbacks.length = 0;
     resetInMemoryRateLimitStore();
     authorizeMock.mockResolvedValue({ userId: ADMIN_ID, roles: ["admin"], aal: "aal2" });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it("enforces AAL2 admin gate and relative-path actionUrl guard", async () => {
@@ -235,5 +274,29 @@ describe("AAL2 Manual Admin Broadcasts", () => {
     expect(res.sentCount).toBe(1);
     expect(db.notifInserts[0]?.user_id).toBe(CHEF_ID);
     expect(db.notifInserts[0]?.category).toBe("partner");
+  });
+
+  it("delivers exactly one Web Push per push-enabled broadcast recipient (no double-send)", async () => {
+    vi.stubEnv("VAPID_PUBLIC_KEY", "test-public-key");
+    vi.stubEnv("VAPID_PRIVATE_KEY", "test-private-key");
+
+    const db = createBroadcastMockClient({ optedPushEnabled: true });
+    const res = await sendManualAdminBroadcast(
+      {
+        audienceSegment: "single_user",
+        singleUserTarget: OPTED_ID,
+        title: "Fresh Dinner Menu",
+        body: "Dinner slots are now live.",
+        actionUrl: "/kitchens",
+        confirmMassSend: false,
+      },
+      { client: db.client, serviceClient: db.client }
+    );
+
+    expect(res).toEqual({ campaignId: "camp-1", targetCount: 1, sentCount: 1 });
+    for (const cb of afterCallbacks) {
+      await cb();
+    }
+    expect(deliverPushMock).toHaveBeenCalledTimes(1);
   });
 });

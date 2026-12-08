@@ -113,6 +113,24 @@ describe("Opt-in IST growth nudges & persistent /api/cart/draft API", () => {
     );
   });
 
+  it("counts push-only growth nudge deliveries once and skips repeat ticks cleanly", async () => {
+    repoMocks.listMarketingOptedInActiveUserIdsRepo.mockResolvedValue(["user-b"]);
+    repoMocks.listUserIdsWithOrdersSinceRepo.mockResolvedValue(new Set());
+    repoMocks.listFavoriteNudgeTargetsRepo.mockResolvedValue(
+      new Map([["user-b", { kitchenName: "Sunita Rasoi", kitchenSlug: "sunita-rasoi" }]])
+    );
+
+    dispatchNotifMock
+      .mockResolvedValueOnce({ inAppWritten: false, emailQueued: false, pushScheduled: true })
+      .mockResolvedValueOnce({ inAppWritten: false, emailQueued: false });
+
+    const first = await runOptInGrowthNudges({ now: new Date("2026-12-03T05:00:00Z") });
+    const second = await runOptInGrowthNudges({ now: new Date("2026-12-03T05:30:00Z") });
+
+    expect(first).toMatchObject({ dispatched: 1, skipped: 0 });
+    expect(second).toMatchObject({ dispatched: 0, skipped: 1 });
+  });
+
   it("enforces cron authorization and no-store cache headers on /api/cron/growth-nudges", async () => {
     assertCronAuthorizedMock.mockImplementationOnce(() => {
       throw new AppError("UNAUTHORIZED", "Unauthorized");

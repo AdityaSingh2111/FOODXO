@@ -2766,6 +2766,25 @@ export type Database = {
         };
         Relationships: [];
       };
+      push_dispatch_dedupes: {
+        Row: {
+          created_at: string;
+          dedupe_key: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          dedupe_key: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          dedupe_key?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       push_subscriptions: {
         Row: {
           auth: string;

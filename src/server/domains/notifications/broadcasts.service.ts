@@ -15,7 +15,6 @@ import {
 } from "@/server/data/repositories";
 import { createServerSupabaseClient } from "@/server/data/supabase/server";
 import { createServiceRoleClient } from "@/server/data/supabase/service";
-import { scheduleAfterTask } from "@/server/domains/notifications/after-flush";
 import {
   broadcastPreviewSchema,
   resolveBroadcastCategory,
@@ -23,7 +22,6 @@ import {
   validateBroadcastTarget,
 } from "@/server/domains/notifications/broadcasts.validation";
 import { tryDispatchNotification } from "@/server/domains/notifications/notification-bus.service";
-import { deliverWebPushForNotification } from "@/server/domains/notifications/push-dispatch.service";
 import { enforceActionRateLimit } from "@/server/security/rate-limit";
 
 import type { BroadcastCampaignView, NotificationCategory } from "@/lib/domain/notifications.types";
@@ -184,32 +182,11 @@ export async function sendManualAdminBroadcast(
             },
             { serviceClient: svc }
           );
-          return res.inAppWritten ? 1 : 0;
+          return res.inAppWritten || res.pushScheduled === true ? 1 : 0;
         })
       );
       for (const n of batchResults) sentCount += n;
     }
-
-    scheduleAfterTask(async () => {
-      for (let i = 0; i < recipientIds.length; i += 25) {
-        const batch = recipientIds.slice(i, i + 25);
-        await Promise.allSettled(
-          batch.map((uid) =>
-            deliverWebPushForNotification(
-              {
-                userId: uid,
-                category,
-                title: parsed.title,
-                body: parsed.body,
-                actionUrl: safeActionUrl,
-                tag: `broadcast-${campaignId.slice(0, 12)}`,
-              },
-              { serviceClient: svc }
-            )
-          )
-        );
-      }
-    });
 
     await finalizeBroadcastCampaignRow(svc, campaignId, {
       status: sentCount > 0 ? "sent" : "failed",

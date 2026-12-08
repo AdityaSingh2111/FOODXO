@@ -88,6 +88,28 @@ export async function upsertInAppNotification(
   return data;
 }
 
+/** Atomically claims a `(user_id, dedupe_key)` Web Push dispatch slot once; returns `false` on duplicate. */
+export async function claimPushDispatchDedupe(
+  client: TypedSupabaseClient,
+  userId: string,
+  dedupeKey: string
+): Promise<boolean> {
+  const { data, error } = await client
+    .from("push_dispatch_dedupes")
+    .upsert(
+      { user_id: userId, dedupe_key: dedupeKey },
+      { onConflict: "user_id,dedupe_key", ignoreDuplicates: true }
+    )
+    .select("dedupe_key")
+    .maybeSingle();
+
+  if (error) {
+    throw mapPostgresError(error, "Unable to claim Web Push deduplication slot.");
+  }
+
+  return data !== null;
+}
+
 /** Enqueues an idempotent transactional email job into `notification_outbox`. */
 export async function enqueueEmailOutboxJob(
   client: TypedSupabaseClient,

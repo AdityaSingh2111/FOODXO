@@ -58,6 +58,7 @@ export {
 export type { InsertLocationWaitlistInput, NearbyActiveKitchenRow } from "./location.repo";
 
 export {
+  claimPushDispatchDedupe,
   countUserUnreadNotifications,
   enqueueEmailOutboxJob,
   getNotificationPreferencesByUserId,

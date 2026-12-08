@@ -103,7 +103,7 @@ export async function runOpsAlertsAndDigestCron(options?: {
     const utrTail = sub.upi_utr ? sub.upi_utr.slice(-4) : "pending";
     const count = await dispatchToActiveAdmins(
       {
-        category: "subscription",
+        category: "payment",
         severity: "action_required",
         title: `Tiffin UTR aging > ${String(flags.utrVerificationSlaMinutes)}m — ${sub.subscription_number}`,
         body: `Subscription ${sub.subscription_number} UTR ending ${utrTail} is awaiting verification.`,

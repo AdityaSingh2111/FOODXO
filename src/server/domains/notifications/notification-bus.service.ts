@@ -7,8 +7,10 @@ import { sanitizeInternalActionUrl } from "@/lib/domain/notifications.types";
 import { uuidSchema } from "@/lib/validation";
 import { sendTelegramMessage } from "@/server/adapters/notifications/telegram.adapter";
 import { buildTelegramMessage } from "@/server/adapters/notifications/templates";
+import { isVapidPushConfigured } from "@/server/adapters/notifications/web-push.adapter";
 import { authorize } from "@/server/auth/authorize";
 import {
+  claimPushDispatchDedupe,
   countUserUnreadNotifications,
   enqueueEmailOutboxJob,
   getNotificationPreferencesByUserId,
@@ -41,6 +43,7 @@ import type { TypedSupabaseClient } from "@/server/data/supabase/types";
 export interface DispatchNotificationResult {
   readonly inAppWritten: boolean;
   readonly emailQueued: boolean;
+  readonly pushScheduled?: boolean | undefined;
   readonly skippedReason?: string;
 }
 
@@ -92,23 +95,35 @@ export async function dispatchNotification(
     inAppWritten = inserted !== null;
   }
 
-  if (allowPush) {
-    scheduleAfterTask(async () => {
-      const { deliverWebPushForNotification } =
-        await import("@/server/domains/notifications/push-dispatch.service");
-      await deliverWebPushForNotification(
-        {
-          userId: input.userId,
-          category: input.category,
-          title: safeTitle,
-          body: safeBody,
-          actionUrl: safeActionUrl,
-          tag: normalizedDedupe ?? undefined,
-          bypassPreferenceGate: true,
-        },
-        { serviceClient: db }
-      );
-    });
+  let pushScheduled = false;
+  const shouldEvaluatePush =
+    allowPush &&
+    normalizedDedupe !== null &&
+    isVapidPushConfigured() &&
+    (!allowInApp || inAppWritten);
+
+  if (shouldEvaluatePush) {
+    // Claim atomically before scheduling after() so overlapping cron/webhook runs never double-push.
+    const claimedPush = await claimPushDispatchDedupe(db, input.userId, normalizedDedupe);
+    if (claimedPush) {
+      pushScheduled = true;
+      scheduleAfterTask(async () => {
+        const { deliverWebPushForNotification } =
+          await import("@/server/domains/notifications/push-dispatch.service");
+        await deliverWebPushForNotification(
+          {
+            userId: input.userId,
+            category: input.category,
+            title: safeTitle,
+            body: safeBody,
+            actionUrl: safeActionUrl,
+            tag: normalizedDedupe,
+            bypassPreferenceGate: true,
+          },
+          { serviceClient: db }
+        );
+      });
+    }
   }
 
   let emailQueued = false;
@@ -130,7 +145,11 @@ export async function dispatchNotification(
     }
   }
 
-  return { inAppWritten, emailQueued };
+  return {
+    inAppWritten,
+    emailQueued,
+    ...(pushScheduled ? { pushScheduled: true } : {}),
+  };
 }
 
 /** Best-effort non-blocking wrapper guaranteeing notification issues never break domain transactions. */
@@ -205,6 +224,7 @@ export async function dispatchToActiveAdmins(
     const adminIds = await listActiveAdminUserIds(db);
     if (adminIds.length === 0) return 0;
 
+    let deliveredAdmins = 0;
     let anyQueuedEmail = false;
     for (const adminId of adminIds) {
       const mergedMeta: Readonly<Record<string, unknown>> = {
@@ -232,13 +252,16 @@ export async function dispatchToActiveAdmins(
         },
         { serviceClient: db }
       );
+      if (res.inAppWritten || res.pushScheduled === true) {
+        deliveredAdmins += 1;
+      }
       if (res.emailQueued) anyQueuedEmail = true;
     }
 
     if (anyQueuedEmail && !input.skipOutboxFlush) {
       scheduleOutboxFlush(db);
     }
-    return adminIds.length;
+    return deliveredAdmins;
   } catch {
     return 0;
   }

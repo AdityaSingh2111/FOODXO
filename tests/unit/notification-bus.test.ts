@@ -3,12 +3,16 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { afterCallbacks, afterThrowsRef } = vi.hoisted(() => ({
+const { afterCallbacks, afterThrowsRef, deliverPushMock } = vi.hoisted(() => ({
   afterCallbacks: [] as Array<() => Promise<void> | void>,
   afterThrowsRef: { current: false },
+  deliverPushMock: vi.fn().mockResolvedValue({ sentCount: 1, deactivatedCount: 0 }),
 }));
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/server/domains/notifications/push-dispatch.service", () => ({
+  deliverWebPushForNotification: deliverPushMock,
+}));
 vi.mock("next/server", async () => {
   const actual = await vi.importActual("next/server");
   return {
@@ -41,7 +45,10 @@ function createBusMockClient(
   } = {}
 ) {
   const notifUpserts: Array<{ row: Record<string, unknown>; conflict?: string | undefined }> = [];
+  const pushDedupeClaims: Array<Record<string, unknown>> = [];
   const outboxUpserts: Array<Record<string, unknown>> = [];
+  const seenNotifKeys = new Set<string>();
+  const seenPushKeys = new Set<string>();
 
   const from = vi.fn((table: string) => {
     if (table === "notification_preferences") {
@@ -58,17 +65,48 @@ function createBusMockClient(
     }
     if (table === "notifications") {
       return {
-        upsert: (row: Record<string, unknown>, cfg?: { onConflict?: string }) => {
+        upsert: (
+          row: Record<string, unknown>,
+          cfg?: { onConflict?: string; ignoreDuplicates?: boolean }
+        ) => {
           notifUpserts.push({ row, conflict: cfg?.onConflict });
+          const dedupe = typeof row.dedupe_key === "string" ? row.dedupe_key : null;
+          const composite = dedupe ? `${String(row.user_id)}|${dedupe}` : null;
+          const isDup =
+            composite !== null && cfg?.ignoreDuplicates === true && seenNotifKeys.has(composite);
+          if (composite !== null) seenNotifKeys.add(composite);
           return {
             select: () => ({
               maybeSingle: async () => ({
-                data: {
-                  id: "notif-1",
-                  read_at: null,
-                  created_at: new Date().toISOString(),
-                  ...row,
-                },
+                data: isDup
+                  ? null
+                  : {
+                      id: "notif-1",
+                      read_at: null,
+                      created_at: new Date().toISOString(),
+                      ...row,
+                    },
+                error: null,
+              }),
+            }),
+          };
+        },
+      };
+    }
+    if (table === "push_dispatch_dedupes") {
+      return {
+        upsert: (
+          row: Record<string, unknown>,
+          cfg?: { onConflict?: string; ignoreDuplicates?: boolean }
+        ) => {
+          pushDedupeClaims.push(row);
+          const composite = `${String(row.user_id)}|${String(row.dedupe_key)}`;
+          const isDup = cfg?.ignoreDuplicates === true && seenPushKeys.has(composite);
+          seenPushKeys.add(composite);
+          return {
+            select: () => ({
+              maybeSingle: async () => ({
+                data: isDup ? null : { dedupe_key: row.dedupe_key },
                 error: null,
               }),
             }),
@@ -114,6 +152,7 @@ function createBusMockClient(
   return {
     client: { from, rpc: vi.fn() } as unknown as TypedSupabaseClient,
     notifUpserts,
+    pushDedupeClaims,
     outboxUpserts,
   };
 }
@@ -258,5 +297,100 @@ describe("Notification domain & event bus", () => {
     expect(count).toBe(1);
     expect(notifUpserts[0]?.row.user_id).toBe(ADMIN_ID);
     expect(notifUpserts[0]?.row.action_url).toBe("/admin/payments");
+  });
+
+  it("deduplicates Web Push when in_app_enabled is true and skips push_dispatch_dedupes on duplicate", async () => {
+    vi.stubEnv("VAPID_PUBLIC_KEY", "test-public-key");
+    vi.stubEnv("VAPID_PRIVATE_KEY", "test-private-key");
+
+    const { client, pushDedupeClaims } = createBusMockClient({
+      prefs: {
+        in_app_enabled: true,
+        email_enabled: false,
+        push_enabled: true,
+        order_updates: true,
+        subscription_updates: true,
+        marketing_opt_in: false,
+      },
+    });
+
+    const first = await dispatchNotification(
+      {
+        userId: USER_ID,
+        category: "admin",
+        title: "Daily IST Ops Digest — 2026-12-08",
+        body: "Summary",
+        dedupeKey: "ops-digest:admin:2026-12-08",
+      },
+      { serviceClient: client }
+    );
+    expect(first).toEqual({ inAppWritten: true, emailQueued: false, pushScheduled: true });
+    expect(pushDedupeClaims).toHaveLength(1);
+
+    const second = await dispatchNotification(
+      {
+        userId: USER_ID,
+        category: "admin",
+        title: "Daily IST Ops Digest — 2026-12-08",
+        body: "Summary",
+        dedupeKey: "ops-digest:admin:2026-12-08",
+      },
+      { serviceClient: client }
+    );
+    expect(second).toEqual({ inAppWritten: false, emailQueued: false });
+    expect(pushDedupeClaims).toHaveLength(1);
+
+    for (const cb of afterCallbacks) {
+      await cb();
+    }
+    expect(deliverPushMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("deduplicates Web Push atomically via push_dispatch_dedupes when in_app_enabled is false", async () => {
+    vi.stubEnv("VAPID_PUBLIC_KEY", "test-public-key");
+    vi.stubEnv("VAPID_PRIVATE_KEY", "test-private-key");
+
+    const { client, notifUpserts, pushDedupeClaims } = createBusMockClient({
+      prefs: {
+        in_app_enabled: false,
+        email_enabled: false,
+        push_enabled: true,
+        order_updates: true,
+        subscription_updates: true,
+        marketing_opt_in: true,
+      },
+    });
+
+    const first = await dispatchNotification(
+      {
+        userId: USER_ID,
+        category: "marketing",
+        title: "Lunch cutoff soon",
+        body: "Reserve now",
+        dedupeKey: "nudge:lunch_cutoff:2026-12-08:u1",
+      },
+      { serviceClient: client }
+    );
+    expect(first).toEqual({ inAppWritten: false, emailQueued: false, pushScheduled: true });
+    expect(notifUpserts).toHaveLength(0);
+    expect(pushDedupeClaims).toHaveLength(1);
+
+    const second = await dispatchNotification(
+      {
+        userId: USER_ID,
+        category: "marketing",
+        title: "Lunch cutoff soon",
+        body: "Reserve now",
+        dedupeKey: "nudge:lunch_cutoff:2026-12-08:u1",
+      },
+      { serviceClient: client }
+    );
+    expect(second).toEqual({ inAppWritten: false, emailQueued: false });
+    expect(pushDedupeClaims).toHaveLength(2);
+
+    for (const cb of afterCallbacks) {
+      await cb();
+    }
+    expect(deliverPushMock).toHaveBeenCalledTimes(1);
   });
 });

@@ -3,11 +3,15 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { afterCallbacks } = vi.hoisted(() => ({
+const { afterCallbacks, deliverPushMock } = vi.hoisted(() => ({
   afterCallbacks: [] as Array<() => Promise<void> | void>,
+  deliverPushMock: vi.fn().mockResolvedValue({ sentCount: 1, deactivatedCount: 0 }),
 }));
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/server/domains/notifications/push-dispatch.service", () => ({
+  deliverWebPushForNotification: deliverPushMock,
+}));
 vi.mock("next/server", async () => {
   const actual = await vi.importActual("next/server");
   return {
@@ -34,6 +38,7 @@ const ADMIN_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 function createAdminAlertMockDb(
   opts: {
     adminIds?: readonly string[];
+    pushEnabled?: boolean;
     overdueTickets?: readonly Record<string, unknown>[];
     stalePayments?: readonly Record<string, unknown>[];
     staleSubs?: readonly Record<string, unknown>[];
@@ -41,6 +46,9 @@ function createAdminAlertMockDb(
 ) {
   const notifUpserts: Array<Record<string, unknown>> = [];
   const outboxUpserts: Array<Record<string, unknown>> = [];
+  const seenNotifKeys = new Set<string>();
+  const seenOutboxKeys = new Set<string>();
+  const seenPushKeys = new Set<string>();
 
   const from = vi.fn((table: string) => {
     if (table === "user_roles") {
@@ -83,7 +91,7 @@ function createAdminAlertMockDb(
                 user_id: ADMIN_ID,
                 in_app_enabled: true,
                 email_enabled: true,
-                push_enabled: false,
+                push_enabled: opts.pushEnabled ?? false,
                 order_updates: false,
                 subscription_updates: false,
                 marketing_opt_in: false,
@@ -96,17 +104,39 @@ function createAdminAlertMockDb(
     }
     if (table === "notifications") {
       return {
-        upsert: (row: Record<string, unknown>) => {
-          notifUpserts.push(row);
+        upsert: (row: Record<string, unknown>, cfg?: { ignoreDuplicates?: boolean }) => {
+          const composite = `${String(row.user_id)}|${String(row.dedupe_key)}`;
+          const isDup = cfg?.ignoreDuplicates === true && seenNotifKeys.has(composite);
+          seenNotifKeys.add(composite);
+          if (!isDup) notifUpserts.push(row);
           return {
             select: () => ({
               maybeSingle: async () => ({
-                data: {
-                  id: `n-${notifUpserts.length}`,
-                  read_at: null,
-                  created_at: "2026-12-06T00:00:00Z",
-                  ...row,
-                },
+                data: isDup
+                  ? null
+                  : {
+                      id: `n-${notifUpserts.length}`,
+                      read_at: null,
+                      created_at: "2026-12-06T00:00:00Z",
+                      ...row,
+                    },
+                error: null,
+              }),
+            }),
+          };
+        },
+      };
+    }
+    if (table === "push_dispatch_dedupes") {
+      return {
+        upsert: (row: Record<string, unknown>, cfg?: { ignoreDuplicates?: boolean }) => {
+          const composite = `${String(row.user_id)}|${String(row.dedupe_key)}`;
+          const isDup = cfg?.ignoreDuplicates === true && seenPushKeys.has(composite);
+          seenPushKeys.add(composite);
+          return {
+            select: () => ({
+              maybeSingle: async () => ({
+                data: isDup ? null : { dedupe_key: row.dedupe_key },
                 error: null,
               }),
             }),
@@ -116,8 +146,11 @@ function createAdminAlertMockDb(
     }
     if (table === "notification_outbox") {
       return {
-        upsert: async (row: Record<string, unknown>) => {
-          outboxUpserts.push(row);
+        upsert: async (row: Record<string, unknown>, cfg?: { ignoreDuplicates?: boolean }) => {
+          const idem = String(row.idempotency_key);
+          const isDup = cfg?.ignoreDuplicates === true && seenOutboxKeys.has(idem);
+          seenOutboxKeys.add(idem);
+          if (!isDup) outboxUpserts.push(row);
           return { data: null, error: null };
         },
         select: () => ({
@@ -378,5 +411,31 @@ describe("Admin ops alert routing, templates, DLQ, and SLA/digest cron", () => {
     expect(mock.notifUpserts.some((n) => String(n.title).includes("Daily IST Ops Digest"))).toBe(
       true
     );
+  });
+
+  it("sends only 1 Daily IST Ops Digest push, email, and in-app alert across repeated cron ticks in 21:00-21:30 IST", async () => {
+    vi.stubEnv("VAPID_PUBLIC_KEY", "test-public-key");
+    vi.stubEnv("VAPID_PRIVATE_KEY", "test-private-key");
+
+    const mock = createAdminAlertMockDb({ pushEnabled: true });
+    // 21:00 IST and 21:02 IST (15:30 UTC and 15:32 UTC)
+    const run1 = await runOpsAlertsAndDigestCron({
+      now: new Date("2026-12-08T15:30:00.000Z"),
+      serviceClient: mock.client,
+    });
+    const run2 = await runOpsAlertsAndDigestCron({
+      now: new Date("2026-12-08T15:32:00.000Z"),
+      serviceClient: mock.client,
+    });
+
+    expect(run1.dailyDigestSent).toBe(true);
+    expect(run2.dailyDigestSent).toBe(false);
+    expect(mock.notifUpserts).toHaveLength(1);
+    expect(mock.outboxUpserts).toHaveLength(1);
+
+    for (const cb of afterCallbacks) {
+      await cb();
+    }
+    expect(deliverPushMock).toHaveBeenCalledTimes(1);
   });
 });
