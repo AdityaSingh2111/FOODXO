@@ -68,7 +68,7 @@ export function PartnerKycCard({ item, isSubmitting, onDecision }: PartnerKycCar
             <Badge variant="success" className="gap-1">
               <CheckCircle2 aria-hidden="true" className="size-3" />
               <span>
-                5/5 Guidelines Signed Off
+                5/5 Guidelines checked
                 {item.guidelinesAcceptedAt
                   ? ` (${formatIstDateTime(item.guidelinesAcceptedAt)})`
                   : ""}
