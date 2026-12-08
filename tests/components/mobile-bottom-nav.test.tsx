@@ -2,7 +2,7 @@
 // tests/components/mobile-bottom-nav.test.tsx
 // Comprehensive unit, rAF scroll-hysteresis, zero-rerender, dark-mode, and vitest-axe tests for 5-tab MobileBottomNav.
 
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Profiler } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
@@ -12,7 +12,12 @@ const { pathnameRef } = vi.hoisted(() => ({
 }));
 
 vi.mock("next/link", () => ({
-  default: ({ children, href, ...props }: React.ComponentProps<"a"> & { href: string }) => (
+  default: ({
+    children,
+    href,
+    prefetch: _prefetch,
+    ...props
+  }: React.ComponentProps<"a"> & { href: string; prefetch?: boolean | undefined }) => (
     <a href={href} {...props}>
       {children}
     </a>
@@ -22,6 +27,7 @@ vi.mock("next/link", () => ({
 vi.mock("next/navigation", () => ({
   usePathname: () => pathnameRef.current,
 }));
+vi.mock("@/server/actions/auth.actions", () => ({ signOutAction: vi.fn() }));
 
 import {
   DESKTOP_DISCOVERY_LINKS,
@@ -32,6 +38,7 @@ import {
   normalizeNavPath,
 } from "@/config/navigation";
 import { MobileBottomNav } from "@/features/navigation/mobile-bottom-nav";
+import { PortalShell } from "@/features/navigation/portal-shell";
 
 function installViewportEnv({
   isMobile = true,
@@ -260,5 +267,105 @@ describe("MobileBottomNav 5-tab floating navigation & adaptive scroll", () => {
     render(<MobileBottomNav />);
     const scrollCalls = addSpy.mock.calls.filter(([eventName]) => eventName === "scroll");
     expect(scrollCalls).toHaveLength(0);
+  });
+
+  it("applies identical floating capsule behavior, rAF scroll compaction, overflow active state, and zero axe violations to Chef & Admin PortalShell", async () => {
+    const rafCallbacks: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
+    const chefNav = [
+      { id: "chef-overview", label: "Overview", href: "/chef", iconKey: "overview" as const },
+      { id: "chef-prep", label: "Daily Prep", href: "/chef/prep", iconKey: "prep" as const },
+      { id: "chef-menu", label: "Menu", href: "/chef/menu", iconKey: "menu" as const },
+      {
+        id: "chef-schedules",
+        label: "Schedules",
+        href: "/chef/schedules",
+        iconKey: "schedules" as const,
+      },
+      { id: "chef-orders", label: "Orders", href: "/chef/orders", iconKey: "orders" as const },
+      { id: "chef-settings", label: "Settings", href: "/settings", iconKey: "config" as const },
+    ];
+
+    pathnameRef.current = "/chef/orders";
+    const { container, rerender } = render(
+      <PortalShell
+        portalTitle="Chef Portal"
+        mobileRoleLabel="Chef"
+        homeHref="/chef"
+        navItems={chefNav}
+        navAriaLabel="Chef navigation"
+      >
+        <h1>Chef Orders</h1>
+      </PortalShell>
+    );
+
+    const chefBar = screen.getByRole("navigation", { name: "Chef navigation bottom bar" });
+    expect(chefBar).toHaveAttribute("data-compact", "false");
+
+    // Overflow active state highlights the More button when active route is inside overflow sheet.
+    const moreBtn = screen.getByRole("button", { name: "More" });
+    expect(moreBtn.className).toContain("text-[var(--mobile-nav-active-fg)]");
+
+    act(() => {
+      window.scrollY = 120;
+      window.dispatchEvent(new Event("scroll"));
+      while (rafCallbacks.length > 0) {
+        rafCallbacks.shift()?.(16);
+      }
+    });
+    expect(chefBar).toHaveAttribute("data-compact", "true");
+
+    // Switching route resets adaptive scroll compaction back to expanded.
+    pathnameRef.current = "/chef/prep";
+    rerender(
+      <PortalShell
+        portalTitle="Chef Portal"
+        mobileRoleLabel="Chef"
+        homeHref="/chef"
+        navItems={chefNav}
+        navAriaLabel="Chef navigation"
+      >
+        <h1>Chef Prep</h1>
+      </PortalShell>
+    );
+    expect(chefBar).toHaveAttribute("data-compact", "false");
+    expect(await axe(container)).toHaveNoViolations();
+
+    // Admin portal with dark theme + More sheet open passes axe cleanly.
+    document.documentElement.setAttribute("data-theme", "dark");
+    pathnameRef.current = "/admin/config";
+    const adminNav = [
+      { id: "admin-ov", label: "Overview", href: "/admin", iconKey: "overview" as const },
+      { id: "admin-pay", label: "Payments", href: "/admin/payments", iconKey: "payments" as const },
+      { id: "admin-par", label: "Partners", href: "/admin/partners", iconKey: "partners" as const },
+      { id: "admin-ref", label: "Refunds", href: "/admin/refunds", iconKey: "refunds" as const },
+      { id: "admin-payo", label: "Payouts", href: "/admin/payouts", iconKey: "payouts" as const },
+      { id: "admin-cfg", label: "Config", href: "/admin/config", iconKey: "config" as const },
+    ];
+    rerender(
+      <PortalShell
+        portalTitle="Operations Admin"
+        mobileRoleLabel="Admin"
+        showAal2Badge
+        homeHref="/admin"
+        navItems={adminNav}
+        navAriaLabel="Admin navigation"
+      >
+        <h1>Admin Config</h1>
+      </PortalShell>
+    );
+
+    const adminBar = screen.getByRole("navigation", { name: "Admin navigation bottom bar" });
+    expect(adminBar).toHaveAttribute("data-compact", "false");
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(
+      await screen.findByRole("navigation", { name: "Admin navigation overflow" })
+    ).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

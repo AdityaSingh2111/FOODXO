@@ -76,6 +76,16 @@ const SOCIAL_ITEMS: readonly SocialItem[] = [
     ),
   },
   {
+    key: "youtube",
+    label: "YouTube",
+    renderIcon: () => (
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5">
+        <rect width="22" height="16" x="1" y="4" rx="4.5" fill="#FF0000" />
+        <path fill="#ffffff" d="M10 8.5v7l6-3.5-6-3.5Z" />
+      </svg>
+    ),
+  },
+  {
     key: "x",
     label: "X",
     renderIcon: () => (

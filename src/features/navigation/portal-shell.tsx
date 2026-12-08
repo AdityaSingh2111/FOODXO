@@ -79,22 +79,22 @@ export interface PortalShellProps {
 }
 
 const PORTAL_ICONS: Record<PortalIconKey, React.ReactNode> = {
-  overview: <LayoutDashboard className="size-4" />,
-  prep: <ClipboardList className="size-4" />,
-  menu: <Utensils className="size-4" />,
-  schedules: <CalendarClock className="size-4" />,
-  orders: <ShoppingBag className="size-4" />,
-  payments: <CreditCard className="size-4" />,
-  partners: <Users className="size-4" />,
-  demand: <MapPin className="size-4" />,
-  localities: <MapPinned className="size-4" />,
-  broadcasts: <Megaphone className="size-4" />,
-  refunds: <RotateCcw className="size-4" />,
-  payouts: <IndianRupee className="size-4" />,
-  promos: <Tag className="size-4" />,
-  support: <LifeBuoy className="size-4" />,
-  config: <Settings className="size-4" />,
-  chef: <ChefHat className="size-4" />,
+  overview: <LayoutDashboard strokeWidth={1.9} className="size-[19px]" />,
+  prep: <ClipboardList strokeWidth={1.9} className="size-[19px]" />,
+  menu: <Utensils strokeWidth={1.9} className="size-[19px]" />,
+  schedules: <CalendarClock strokeWidth={1.9} className="size-[19px]" />,
+  orders: <ShoppingBag strokeWidth={1.9} className="size-[19px]" />,
+  payments: <CreditCard strokeWidth={1.9} className="size-[19px]" />,
+  partners: <Users strokeWidth={1.9} className="size-[19px]" />,
+  demand: <MapPin strokeWidth={1.9} className="size-[19px]" />,
+  localities: <MapPinned strokeWidth={1.9} className="size-[19px]" />,
+  broadcasts: <Megaphone strokeWidth={1.9} className="size-[19px]" />,
+  refunds: <RotateCcw strokeWidth={1.9} className="size-[19px]" />,
+  payouts: <IndianRupee strokeWidth={1.9} className="size-[19px]" />,
+  promos: <Tag strokeWidth={1.9} className="size-[19px]" />,
+  support: <LifeBuoy strokeWidth={1.9} className="size-[19px]" />,
+  config: <Settings strokeWidth={1.9} className="size-[19px]" />,
+  chef: <ChefHat strokeWidth={1.9} className="size-[19px]" />,
 };
 
 function isPortalRouteActive(pathname: string, href: string, homeHref: string): boolean {
@@ -173,7 +173,12 @@ export function PortalShell({
   );
 
   return (
-    <NavigationShell navItems={items} headerSlot={headerSlot} navAriaLabel={navAriaLabel}>
+    <NavigationShell
+      navItems={items}
+      headerSlot={headerSlot}
+      navAriaLabel={navAriaLabel}
+      activeRouteKey={pathname}
+    >
       <div className="mx-auto w-full max-w-7xl space-y-4 px-4 pt-3 pb-6 sm:space-y-6 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
         <OfflineGuardBanner />
         {children}

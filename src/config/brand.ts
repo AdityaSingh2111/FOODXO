@@ -25,6 +25,7 @@ export interface BrandSocialLinks {
   readonly x?: string | undefined;
   readonly facebook?: string | undefined;
   readonly pinterest?: string | undefined;
+  readonly youtube?: string | undefined;
 }
 
 export interface BrandOpenGraphImage {
@@ -201,6 +202,7 @@ export const brandConfig: BrandConfig = {
       instagram: process.env.NEXT_PUBLIC_SOCIAL_INSTAGRAM_URL?.trim() || undefined,
       facebook: process.env.NEXT_PUBLIC_SOCIAL_FACEBOOK_URL?.trim() || undefined,
       pinterest: process.env.NEXT_PUBLIC_SOCIAL_PINTEREST_URL?.trim() || undefined,
+      youtube: process.env.NEXT_PUBLIC_SOCIAL_YOUTUBE_URL?.trim() || undefined,
       x: process.env.NEXT_PUBLIC_SOCIAL_X_URL?.trim() || undefined,
     },
   },

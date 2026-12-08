@@ -263,9 +263,9 @@
   --sheet-bg: var(--color-surface-overlay);
 
   /* Floating mobile bottom navigation capsule tokens (light & dark via Layer-2 aliases) */
-  --mobile-nav-bg: var(--color-surface);
-  --mobile-nav-border: var(--color-border-subtle);
-  --mobile-nav-shadow: var(--shadow-lg);
+  --mobile-nav-bg: var(--color-surface-muted);
+  --mobile-nav-border: var(--color-border-control);
+  --mobile-nav-shadow: 0 12px 28px -6px rgb(28 25 23 / 0.2), 0 4px 12px -2px rgb(28 25 23 / 0.12);
   --mobile-nav-fg: var(--color-text-secondary);
   --mobile-nav-fg-hover: var(--color-text-primary);
   --mobile-nav-active-fg: var(--color-primary);
@@ -273,7 +273,11 @@
 }
 
 [data-theme="dark"] {
-  --mobile-nav-shadow: var(--shadow-lg), inset 0 1px 0 0 rgb(255 255 255 / 0.06);
+  --mobile-nav-bg: var(--color-surface-overlay);
+  --mobile-nav-border: var(--color-border-control);
+  --mobile-nav-shadow:
+    0 14px 32px -6px rgb(0 0 0 / 0.72), 0 4px 12px -2px rgb(0 0 0 / 0.48),
+    inset 0 1px 0 0 rgb(255 255 255 / 0.08);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -5,7 +5,7 @@
 import { CalendarDays, Home, Receipt, UtensilsCrossed, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 
 import { LinkPendingPulse } from "@/components/ui/link-pending-indicator";
 import {
@@ -15,17 +15,13 @@ import {
   isTopLevelMobileNavRoute,
 } from "@/config/navigation";
 import { routes } from "@/config/routes";
+import { useFloatingNavScroll } from "@/lib/ui/use-floating-nav-scroll";
 import { cn } from "@/lib/utils/cn";
 
 import type { MobileNavIconKey } from "@/config/navigation";
 import type { LucideIcon } from "lucide-react";
 
 export { isDiscoveryCartRoute, isTopLevelMobileNavRoute };
-
-const COMPACT_MIN_SCROLL_Y = 56;
-const DOWNWARD_COMPACT_DELTA_PX = 14;
-const UPWARD_EXPAND_DELTA_PX = 18;
-const MOBILE_VIEWPORT_MEDIA_QUERY = "(max-width: 1023px)";
 
 const MOBILE_NAV_ICONS: Record<MobileNavIconKey, LucideIcon> = {
   home: Home,
@@ -34,23 +30,6 @@ const MOBILE_NAV_ICONS: Record<MobileNavIconKey, LucideIcon> = {
   orders: Receipt,
   wallet: Wallet,
 };
-
-function readClampedScrollY(): number {
-  if (typeof window === "undefined") {
-    return 0;
-  }
-  const rawY = Math.max(0, window.scrollY || 0);
-  if (rawY < COMPACT_MIN_SCROLL_Y) {
-    return rawY;
-  }
-  const docEl = document.documentElement;
-  // Clamp to scrollable document height so mobile bottom rubber-band bounce does not look like upward scroll.
-  if (!docEl || docEl.scrollHeight <= 0 || window.innerHeight <= 0) {
-    return rawY;
-  }
-  const maxScrollY = Math.max(0, docEl.scrollHeight - window.innerHeight);
-  return Math.min(rawY, maxScrollY);
-}
 
 export interface MobileBottomNavProps {
   /** Shell-level gate ensuring non-discovery/non-tab chrome modes suppress bottom tabs. */
@@ -66,124 +45,7 @@ export function MobileBottomNav({ enabled = true }: MobileBottomNavProps = {}) {
   const shouldShow = enabled && isTopLevelMobileNavRoute(pathname);
   const navRef = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    const navEl = navRef.current;
-    if (!shouldShow || !navEl || typeof window === "undefined") {
-      return;
-    }
-
-    let isCompact = false;
-    let prevScrollY = readClampedScrollY();
-    let downAnchorY = prevScrollY;
-    let upAnchorY = prevScrollY;
-    let rafId: number | null = null;
-    let attached = false;
-
-    const applyCompactState = (nextCompact: boolean) => {
-      if (isCompact === nextCompact) {
-        return;
-      }
-      isCompact = nextCompact;
-      // Mutate DOM attribute directly so scroll transitions incur zero React re-renders.
-      navEl.dataset.compact = nextCompact ? "true" : "false";
-    };
-
-    const resetScrollState = () => {
-      const initialY = readClampedScrollY();
-      prevScrollY = initialY;
-      downAnchorY = initialY;
-      upAnchorY = initialY;
-      isCompact = false;
-      navEl.dataset.compact = "false";
-    };
-
-    const flushScrollFrame = () => {
-      rafId = null;
-      const currentY = readClampedScrollY();
-
-      if (currentY < COMPACT_MIN_SCROLL_Y) {
-        prevScrollY = currentY;
-        downAnchorY = currentY;
-        upAnchorY = currentY;
-        applyCompactState(false);
-        return;
-      }
-
-      if (currentY < prevScrollY) {
-        prevScrollY = currentY;
-        downAnchorY = currentY;
-        if (isCompact && upAnchorY - currentY >= UPWARD_EXPAND_DELTA_PX) {
-          applyCompactState(false);
-        }
-        return;
-      }
-
-      if (currentY > prevScrollY) {
-        prevScrollY = currentY;
-        upAnchorY = currentY;
-        if (!isCompact && currentY - downAnchorY >= DOWNWARD_COMPACT_DELTA_PX) {
-          applyCompactState(true);
-        }
-      }
-    };
-
-    const handleScroll = () => {
-      if (rafId !== null) {
-        return;
-      }
-      rafId = window.requestAnimationFrame(flushScrollFrame);
-    };
-
-    const handleRouteRestore = () => {
-      resetScrollState();
-    };
-
-    const attachListeners = () => {
-      if (attached) return;
-      attached = true;
-      resetScrollState();
-      window.addEventListener("scroll", handleScroll, { passive: true });
-      window.addEventListener("popstate", handleRouteRestore);
-      window.addEventListener("pageshow", handleRouteRestore);
-    };
-
-    const detachListeners = () => {
-      if (!attached) return;
-      attached = false;
-      window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("popstate", handleRouteRestore);
-      window.removeEventListener("pageshow", handleRouteRestore);
-      if (rafId !== null) {
-        window.cancelAnimationFrame(rafId);
-        rafId = null;
-      }
-      applyCompactState(false);
-    };
-
-    const hasMatchMedia = typeof window.matchMedia === "function";
-    const mobileMediaQuery = hasMatchMedia ? window.matchMedia(MOBILE_VIEWPORT_MEDIA_QUERY) : null;
-
-    if (!mobileMediaQuery || mobileMediaQuery.matches) {
-      attachListeners();
-    } else {
-      resetScrollState();
-    }
-
-    const handleViewportChange = (event: MediaQueryListEvent) => {
-      if (event.matches) {
-        attachListeners();
-      } else {
-        detachListeners();
-      }
-    };
-
-    mobileMediaQuery?.addEventListener("change", handleViewportChange);
-
-    return () => {
-      mobileMediaQuery?.removeEventListener("change", handleViewportChange);
-      detachListeners();
-    };
-  }, [shouldShow, pathname]);
+  useFloatingNavScroll(navRef, { enabled: shouldShow, resetKey: pathname });
 
   if (!shouldShow) {
     return null;
@@ -200,7 +62,7 @@ export function MobileBottomNav({ enabled = true }: MobileBottomNavProps = {}) {
       >
         <span
           aria-hidden="true"
-          className="mobile-nav-backdrop pointer-events-none absolute inset-0 rounded-[26px] border border-[var(--mobile-nav-border)] bg-[var(--mobile-nav-bg)] shadow-[var(--mobile-nav-shadow)]"
+          className="mobile-nav-backdrop pointer-events-none absolute inset-0 rounded-[26px] border-[1.5px] border-[var(--mobile-nav-border)] bg-[var(--mobile-nav-bg)] shadow-[var(--mobile-nav-shadow)]"
         />
 
         <ul className="relative z-[1] grid h-full grid-cols-5 items-center px-1.5">
@@ -227,8 +89,8 @@ export function MobileBottomNav({ enabled = true }: MobileBottomNavProps = {}) {
                     className={cn(
                       "mobile-nav-icon-slot relative flex h-7 w-11 items-center justify-center rounded-full sm:w-12",
                       active
-                        ? "bg-[var(--mobile-nav-active-pill)] text-[var(--mobile-nav-active-fg)]"
-                        : "group-hover:bg-surface-muted/75"
+                        ? "ring-primary/30 bg-[var(--mobile-nav-active-pill)] text-[var(--mobile-nav-active-fg)] shadow-xs ring-1"
+                        : "group-hover:bg-surface/70"
                     )}
                   >
                     <LinkPendingPulse className="top-0.5 right-1.5" />

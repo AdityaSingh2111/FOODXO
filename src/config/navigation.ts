@@ -25,7 +25,7 @@ export interface DesktopDiscoveryLink {
 }
 
 /**
- * Five-item primary mobile navigation destinations matching FOODXO's core consumer workflows.
+ * Five-item primary mobile navigation destinations matching core consumer workflows.
  */
 export const MOBILE_BOTTOM_NAV_ITEMS: readonly MobileNavTab[] = [
   {

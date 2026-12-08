@@ -105,7 +105,7 @@ describe("Centralized FOODXO brandConfig & appConfig delegation", () => {
     expect(appConfig.description).toBe(brandConfig.description);
   });
 
-  it("resolves NEXT_PUBLIC_SITE_URL and support channels cleanly from env", () => {
+  it("resolves NEXT_PUBLIC_SITE_URL and support channels cleanly from env", async () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://foodxo.example.test/");
     vi.stubEnv("NEXT_PUBLIC_SUPPORT_EMAIL", "care@example.test");
     vi.stubEnv("NEXT_PUBLIC_SUPPORT_PHONE", "+91 98765 43210");
@@ -116,6 +116,11 @@ describe("Centralized FOODXO brandConfig & appConfig delegation", () => {
     expect(brandConfig.communications.supportEmail).toBe("care@example.test");
     expect(brandConfig.communications.supportPhone).toBe("+91 98765 43210");
     expect(brandConfig.communications.whatsappUrl).toBe("https://wa.me/919876543210");
+
+    vi.stubEnv("NEXT_PUBLIC_SOCIAL_YOUTUBE_URL", "https://www.youtube.com/@foodxodotin");
+    vi.resetModules();
+    const { brandConfig: reloadedBrandConfig } = await import("@/config/brand");
+    expect(reloadedBrandConfig.urls.socials.youtube).toBe("https://www.youtube.com/@foodxodotin");
 
     expect(() =>
       parseClientEnv({

@@ -4,7 +4,7 @@
 
 import { MoreHorizontal } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   BottomSheet,
@@ -13,6 +13,7 @@ import {
   BottomSheetHeader,
   BottomSheetTitle,
 } from "@/components/ui/bottom-sheet";
+import { useFloatingNavScroll } from "@/lib/ui/use-floating-nav-scroll";
 import { cn } from "@/lib/utils/cn";
 
 export interface NavigationItem {
@@ -41,6 +42,8 @@ export interface NavigationShellProps {
   floatingSlot?: React.ReactNode | undefined;
   /** Accessible landmark label prefix for navigation regions. */
   navAriaLabel?: string | undefined;
+  /** Route key resetting mobile adaptive scroll compaction on portal route changes. */
+  activeRouteKey?: string | undefined;
   /** Main page content. */
   children: React.ReactNode;
   /** Optional class override on the outer layout wrapper. */
@@ -57,14 +60,22 @@ export function NavigationShell({
   footerSlot,
   floatingSlot,
   navAriaLabel = "Primary navigation",
+  activeRouteKey,
   children,
   className,
 }: NavigationShellProps) {
   const [moreOpen, setMoreOpen] = useState(false);
+  const navRef = useRef<HTMLElement | null>(null);
   const hasOverflow = navItems.length > 5;
   const mobilePrimaryItems = hasOverflow ? navItems.slice(0, 4) : navItems;
   const mobileOverflowItems = hasOverflow ? navItems.slice(4) : [];
   const isOverflowActive = mobileOverflowItems.some((item) => item.isActive);
+  const resolvedResetKey = activeRouteKey ?? navItems.find((item) => item.isActive)?.href ?? "";
+
+  useFloatingNavScroll(navRef, {
+    enabled: navItems.length > 0,
+    resetKey: resolvedResetKey,
+  });
 
   return (
     <div
@@ -125,61 +136,98 @@ export function NavigationShell({
         {footerSlot}
 
         {floatingSlot ? (
-          <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] px-4 lg:static lg:px-0">
+          <div className="fixed inset-x-0 bottom-[calc(4.875rem+env(safe-area-inset-bottom))] z-[var(--z-sticky)] px-4 lg:static lg:px-0">
             {floatingSlot}
           </div>
         ) : null}
       </div>
 
-      {/* Mobile bottom navigation bar (< 1024px) */}
-      <nav
-        aria-label={`${navAriaLabel} bottom bar`}
-        className="border-border-subtle bg-bg fixed inset-x-0 bottom-0 z-[var(--z-sticky)] border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
-      >
-        <ul className="flex items-stretch justify-around px-1">
-          {mobilePrimaryItems.map((item) => (
-            <li key={item.id} className="flex min-w-0 flex-1">
-              <Link
-                href={item.href}
-                aria-current={item.isActive ? "page" : undefined}
-                className={cn(
-                  "relative flex min-h-[var(--control-hit-size)] w-full min-w-[var(--control-hit-size)] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 font-sans text-xs font-medium",
-                  "focus-visible:outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2",
-                  item.isActive ? "text-primary" : "text-text-secondary hover:text-text-primary"
-                )}
-              >
-                <span aria-hidden="true" className="relative flex items-center justify-center">
-                  {item.icon}
-                  {item.badgeCount !== undefined && item.badgeCount > 0 ? (
-                    <span className="bg-primary text-primary-fg absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-4 font-bold tabular-nums">
-                      {item.badgeCount}
-                    </span>
-                  ) : null}
-                </span>
-                <span className="max-w-full truncate">{item.label}</span>
-              </Link>
-            </li>
-          ))}
+      {/* Floating mobile bottom navigation bar (< 1024px) */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[var(--z-sticky)] px-2.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:px-4 lg:hidden">
+        <nav
+          ref={navRef}
+          aria-label={`${navAriaLabel} bottom bar`}
+          data-compact="false"
+          className="mobile-nav-pill pointer-events-auto relative mx-auto h-[60px] w-full max-w-md"
+        >
+          <span
+            aria-hidden="true"
+            className="mobile-nav-backdrop pointer-events-none absolute inset-0 rounded-[26px] border-[1.5px] border-[var(--mobile-nav-border)] bg-[var(--mobile-nav-bg)] shadow-[var(--mobile-nav-shadow)]"
+          />
 
-          {hasOverflow ? (
-            <li className="flex min-w-0 flex-1">
-              <button
-                type="button"
-                aria-expanded={moreOpen}
-                onClick={() => setMoreOpen(true)}
-                className={cn(
-                  "relative flex min-h-[var(--control-hit-size)] w-full min-w-[var(--control-hit-size)] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 font-sans text-xs font-medium",
-                  "focus-visible:outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2",
-                  isOverflowActive ? "text-primary" : "text-text-secondary hover:text-text-primary"
-                )}
-              >
-                <MoreHorizontal aria-hidden="true" className="size-4" />
-                <span className="max-w-full truncate">More</span>
-              </button>
-            </li>
-          ) : null}
-        </ul>
-      </nav>
+          <ul className="relative z-[1] flex h-full items-center px-1.5">
+            {mobilePrimaryItems.map((item) => (
+              <li key={item.id} className="flex h-full min-w-0 flex-1 items-center justify-center">
+                <Link
+                  href={item.href}
+                  aria-current={item.isActive ? "page" : undefined}
+                  className={cn(
+                    "group focus-visible:outline-focus-ring relative flex h-full min-h-[var(--control-hit-size)] w-full min-w-[var(--control-hit-size)] flex-col items-center justify-center gap-[3px] rounded-[18px] px-0.5 font-sans text-[11px] leading-none transition-transform duration-[var(--duration-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] active:scale-[0.94] motion-reduce:transform-none motion-reduce:transition-none motion-reduce:active:scale-100",
+                    item.isActive
+                      ? "font-semibold text-[var(--mobile-nav-active-fg)]"
+                      : "font-medium text-[var(--mobile-nav-fg)] hover:text-[var(--mobile-nav-fg-hover)]"
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "mobile-nav-icon-slot relative flex h-7 w-11 items-center justify-center rounded-full sm:w-12",
+                      item.isActive
+                        ? "ring-primary/30 bg-[var(--mobile-nav-active-pill)] text-[var(--mobile-nav-active-fg)] shadow-xs ring-1"
+                        : "group-hover:bg-surface/70"
+                    )}
+                  >
+                    {item.icon}
+                    {item.badgeCount !== undefined && item.badgeCount > 0 ? (
+                      <span className="bg-primary text-primary-fg absolute -top-1 -right-1 inline-flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-4 font-bold tabular-nums">
+                        {item.badgeCount}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="mobile-nav-label max-w-full truncate whitespace-nowrap">
+                    {item.label}
+                  </span>
+                </Link>
+              </li>
+            ))}
+
+            {hasOverflow ? (
+              <li className="flex h-full min-w-0 flex-1 items-center justify-center">
+                <button
+                  type="button"
+                  aria-expanded={moreOpen}
+                  onClick={() => setMoreOpen(true)}
+                  className={cn(
+                    "group focus-visible:outline-focus-ring relative flex h-full min-h-[var(--control-hit-size)] w-full min-w-[var(--control-hit-size)] flex-col items-center justify-center gap-[3px] rounded-[18px] px-0.5 font-sans text-[11px] leading-none transition-transform duration-[var(--duration-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] active:scale-[0.94] motion-reduce:transform-none motion-reduce:transition-none motion-reduce:active:scale-100",
+                    isOverflowActive
+                      ? "font-semibold text-[var(--mobile-nav-active-fg)]"
+                      : "font-medium text-[var(--mobile-nav-fg)] hover:text-[var(--mobile-nav-fg-hover)]"
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "mobile-nav-icon-slot relative flex h-7 w-11 items-center justify-center rounded-full sm:w-12",
+                      isOverflowActive
+                        ? "ring-primary/30 bg-[var(--mobile-nav-active-pill)] text-[var(--mobile-nav-active-fg)] shadow-xs ring-1"
+                        : "group-hover:bg-surface/70"
+                    )}
+                  >
+                    <MoreHorizontal
+                      aria-hidden="true"
+                      strokeWidth={1.9}
+                      className="size-[19px] shrink-0"
+                    />
+                  </span>
+                  <span className="mobile-nav-label max-w-full truncate whitespace-nowrap">
+                    More
+                  </span>
+                </button>
+              </li>
+            ) : null}
+          </ul>
+        </nav>
+      </div>
 
       {hasOverflow ? (
         <BottomSheet open={moreOpen} onOpenChange={setMoreOpen}>
