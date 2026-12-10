@@ -52,6 +52,8 @@ describe("Centralized FOODXO brandConfig & appConfig delegation", () => {
     expect(brandConfig.positioning).toBe(
       "A modern food marketplace connecting customers with independent home chefs and small cloud kitchens."
     );
+    expect(brandConfig.mission).toContain("ghar ka khana");
+    expect(brandConfig.vision).toContain("daily meal network");
 
     expect(brandConfig.identity.logo).toEqual({
       primary: "/assets/brand/logo.svg",
@@ -91,6 +93,8 @@ describe("Centralized FOODXO brandConfig & appConfig delegation", () => {
     expect(brandConfig.contact.supportEmail).toBe("support@foodxo.in");
     expect(brandConfig.contact.noReplyEmail).toBe("no-reply@foodxo.in");
     expect(brandConfig.contact.grievanceLocation).toBe("Delhi, India");
+    expect(brandConfig.contact.legalEntityName).toBeNull();
+    expect(brandConfig.contact.registeredAddress).toBeNull();
     expect(brandConfig.communications.supportPhone).toBeNull();
     expect(brandConfig.communications.whatsappUrl).toBeNull();
     expect(brandConfig.communications.supportHours).toBe("7:00 AM – 10:00 PM IST, Everyday");
@@ -110,12 +114,16 @@ describe("Centralized FOODXO brandConfig & appConfig delegation", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPPORT_EMAIL", "care@example.test");
     vi.stubEnv("NEXT_PUBLIC_SUPPORT_PHONE", "+91 98765 43210");
     vi.stubEnv("NEXT_PUBLIC_SUPPORT_WHATSAPP", "+91 98765-43210");
+    vi.stubEnv("NEXT_PUBLIC_LEGAL_ENTITY_NAME", "Foodxo Foods Private Limited");
+    vi.stubEnv("NEXT_PUBLIC_REGISTERED_ADDRESS", "Sector 12, Dwarka, New Delhi 110078");
 
     expect(brandConfig.urls.siteUrl).toBe("https://foodxo.example.test");
     expect(brandConfig.urls.canonicalUrl).toBe("https://foodxo.example.test");
     expect(brandConfig.communications.supportEmail).toBe("care@example.test");
     expect(brandConfig.communications.supportPhone).toBe("+91 98765 43210");
     expect(brandConfig.communications.whatsappUrl).toBe("https://wa.me/919876543210");
+    expect(brandConfig.contact.legalEntityName).toBe("Foodxo Foods Private Limited");
+    expect(brandConfig.contact.registeredAddress).toBe("Sector 12, Dwarka, New Delhi 110078");
 
     vi.stubEnv("NEXT_PUBLIC_SOCIAL_YOUTUBE_URL", "https://www.youtube.com/@foodxodotin");
     vi.resetModules();

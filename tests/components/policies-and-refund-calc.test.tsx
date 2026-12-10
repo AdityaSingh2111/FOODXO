@@ -40,6 +40,7 @@ import { SubscriptionRefundCalculator } from "@/features/admin/subscription-refu
 import { FoodSafetyView } from "@/features/policies/food-safety-view";
 import { PrivacyPolicyView } from "@/features/policies/privacy-policy-view";
 import { RefundPolicyView } from "@/features/policies/refund-policy-view";
+import { ShippingPolicyView } from "@/features/policies/shipping-policy-view";
 import { TermsPolicyView } from "@/features/policies/terms-view";
 
 import type { AdminCancellableSubscriptionView } from "@/features/admin/admin-ops.types";
@@ -106,10 +107,28 @@ describe("Governance Policy Views, BrandFooter & SubscriptionRefundCalculator", 
     const policyNav = screen.getByRole("navigation", { name: "Governance policy pages" });
     expect(policyNav).toHaveClass("whitespace-nowrap", "overflow-x-auto");
     expect(await axe(safetyRender.container)).toHaveNoViolations();
+    safetyRender.unmount();
+
+    const shippingRender = render(<ShippingPolicyView />);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Delivery & Shipping Policy" })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Delivery Policy" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    expect(screen.getByText("10 minutes")).toBeInTheDocument();
+    expect(await axe(shippingRender.container)).toHaveNoViolations();
   }, 15000);
 
-  it("renders BrandFooter links to /terms, /privacy-policy, /refund-policy, and /food-safety cleanly", async () => {
+  it("renders BrandFooter links including About, Contact, Service Areas, and Delivery Policy cleanly", async () => {
     const { container } = render(<BrandFooter />);
+    expect(screen.getByRole("link", { name: "Service Areas" })).toHaveAttribute(
+      "href",
+      "/localities"
+    );
+    expect(screen.getByRole("link", { name: "About Us" })).toHaveAttribute("href", "/about");
+    expect(screen.getByRole("link", { name: "Contact Us" })).toHaveAttribute("href", "/contact");
     expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
     expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute(
       "href",
@@ -119,10 +138,19 @@ describe("Governance Policy Views, BrandFooter & SubscriptionRefundCalculator", 
       "href",
       "/refund-policy"
     );
+    expect(screen.getByRole("link", { name: "Delivery Policy" })).toHaveAttribute(
+      "href",
+      "/shipping-policy"
+    );
     expect(screen.getByRole("link", { name: "Food Safety" })).toHaveAttribute(
       "href",
       "/food-safety"
     );
+    for (const link of screen.getAllByRole("link")) {
+      if (link.textContent === "Service Areas" || link.textContent === "Delivery Policy") {
+        expect(link).toHaveClass("min-h-[var(--control-hit-size)]");
+      }
+    }
     expect(await axe(container)).toHaveNoViolations();
   });
 

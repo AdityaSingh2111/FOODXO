@@ -59,6 +59,9 @@ import KitchensDirectoryPage from "@/app/kitchens/page";
 import LocalityHubPage, {
   generateMetadata as generateLocalityMetadata,
 } from "@/app/localities/[city]/[slug]/page";
+import LocalitiesDirectoryPage, {
+  generateMetadata as generateLocalitiesDirectoryMetadata,
+} from "@/app/localities/page";
 import HomePage from "@/app/page";
 import TiffinLocalityHubPage, {
   generateMetadata as generateTiffinLocalityMetadata,
@@ -305,5 +308,34 @@ describe("Batch SEO-3 hyperlocal enrichment, indexing parity, and tiffin route c
     expect(kitchensHtml).not.toContain('class="sr-only">Home Kitchens</h1>');
     expect(kitchensHtml).toContain('href="/localities/new-delhi/dwarka"');
     expect(kitchensHtml).toContain('href="/tiffins/new-delhi/dwarka"');
+  });
+
+  it("gates /localities with noindex-follow when empty, avoids cookies(), and gates ItemList at >= 2", async () => {
+    cookiesMock.mockClear();
+    getCachedActiveLocalitiesMock.mockResolvedValueOnce([]);
+    const emptyMeta = await generateLocalitiesDirectoryMetadata();
+    expect(emptyMeta.robots).toMatchObject({ index: false, follow: true });
+    expect(emptyMeta.alternates?.canonical).toBe("https://foodxo.in/localities");
+
+    getCachedActiveLocalitiesMock.mockResolvedValueOnce([STREAMING_SAMPLE_LOCALITY]);
+    const seededMeta = await generateLocalitiesDirectoryMetadata();
+    expect(seededMeta.robots).toBeUndefined();
+
+    getCachedActiveLocalitiesMock.mockResolvedValueOnce([STREAMING_SAMPLE_LOCALITY]);
+    getCachedPublicKitchensMock.mockResolvedValueOnce([STREAMING_SAMPLE_KITCHEN]);
+    const oneLocHtml = await streamToString(await LocalitiesDirectoryPage());
+    expect(oneLocHtml).toContain("Active Service Areas &amp; Neighbourhoods");
+    expect(oneLocHtml).not.toContain('"@type":"ItemList"');
+    expect(cookiesMock).not.toHaveBeenCalled();
+
+    getCachedActiveLocalitiesMock.mockResolvedValueOnce([
+      STREAMING_SAMPLE_LOCALITY,
+      { ...STREAMING_SAMPLE_LOCALITY, id: "loc-2", slug: "rohini", name: "Rohini" },
+    ]);
+    getCachedPublicKitchensMock.mockResolvedValueOnce([STREAMING_SAMPLE_KITCHEN]);
+    const twoLocHtml = await streamToString(await LocalitiesDirectoryPage());
+    expect(twoLocHtml).toContain('"@type":"ItemList"');
+    expect(twoLocHtml).toContain('href="/localities/new-delhi/rohini"');
+    expect(cookiesMock).not.toHaveBeenCalled();
   });
 });

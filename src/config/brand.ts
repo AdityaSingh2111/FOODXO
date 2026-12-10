@@ -47,6 +47,8 @@ export interface BrandConfig {
   readonly supportingMessage: string;
   readonly description: string;
   readonly positioning: string;
+  readonly mission: string;
+  readonly vision: string;
   readonly identity: {
     readonly logo: BrandLogoAssets;
     readonly icons: BrandIconAssets;
@@ -94,6 +96,8 @@ export interface BrandConfig {
     readonly grievanceOfficerTitle: string;
     readonly grievanceLocation: string;
     readonly grievanceResponseSla: string;
+    readonly legalEntityName: string | null;
+    readonly registeredAddress: string | null;
   };
 }
 
@@ -107,6 +111,10 @@ const DEFAULT_SUPPORTING_MESSAGE = "Freshly cooked in verified neighborhood kitc
 const DEFAULT_DESCRIPTION = "Discover homemade food from independent home chefs and kitchens.";
 const DEFAULT_POSITIONING =
   "A modern food marketplace connecting customers with independent home chefs and small cloud kitchens.";
+const DEFAULT_MISSION =
+  "To bring the warmth, purity, and care of real ghar ka khana to every dining table by replacing opaque cloud kitchens with an FSSAI-verified hyperlocal network—empowering neighbourhood home chefs to run predictable, small-batch daily tiffin businesses from home.";
+const DEFAULT_VISION =
+  "To become India’s most trusted daily meal network across every urban pin code, where living away from home or working long hours never means settling for mass-produced takeaway because a verified neighbour’s kitchen is always around the corner.";
 const DEFAULT_SUPPORT_HOURS = "7:00 AM – 10:00 PM IST, Everyday";
 
 function resolveBrandName(): string {
@@ -149,6 +157,14 @@ function resolveWhatsappUrl(): string | null {
   return digits ? `https://wa.me/${digits}` : null;
 }
 
+function resolveLegalEntityName(): string | null {
+  return getClientEnv().NEXT_PUBLIC_LEGAL_ENTITY_NAME?.trim() || null;
+}
+
+function resolveRegisteredAddress(): string | null {
+  return getClientEnv().NEXT_PUBLIC_REGISTERED_ADDRESS?.trim() || null;
+}
+
 const brandName = resolveBrandName();
 const brandShortName = resolveBrandShortName(brandName);
 const brandTagline = resolveBrandTagline();
@@ -163,6 +179,8 @@ export const brandConfig: BrandConfig = {
   supportingMessage: DEFAULT_SUPPORTING_MESSAGE,
   description: DEFAULT_DESCRIPTION,
   positioning: DEFAULT_POSITIONING,
+  mission: DEFAULT_MISSION,
+  vision: DEFAULT_VISION,
   identity: {
     logo: {
       primary: "/assets/brand/logo.svg",
@@ -254,5 +272,11 @@ export const brandConfig: BrandConfig = {
     grievanceOfficerTitle: "Grievance Officer & Customer Support",
     grievanceLocation: "Delhi, India",
     grievanceResponseSla: "within 24–48 hours",
+    get legalEntityName(): string | null {
+      return resolveLegalEntityName();
+    },
+    get registeredAddress(): string | null {
+      return resolveRegisteredAddress();
+    },
   },
 };

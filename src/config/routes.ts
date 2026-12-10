@@ -12,7 +12,10 @@ function safeSegment(value: string): string {
 export const routes = {
   public: {
     home: "/",
+    about: "/about",
+    contact: "/contact",
     kitchens: "/kitchens",
+    localities: "/localities",
     tiffins: "/tiffins",
     kitchen: (slug: string): string => `/kitchens/${safeSegment(slug)}`,
     localityCity: (citySlug: string): string => `/localities/${safeSegment(citySlug)}`,
@@ -26,6 +29,7 @@ export const routes = {
     privacyPolicy: "/privacy-policy",
     terms: "/terms",
     refundPolicy: "/refund-policy",
+    shippingPolicy: "/shipping-policy",
     foodSafety: "/food-safety",
     support: "/support",
     sitemap: "/sitemap.xml",

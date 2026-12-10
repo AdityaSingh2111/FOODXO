@@ -2,6 +2,7 @@
 // Pure Schema.org JSON-LD builders and XSS-safe JSON script serialiser.
 import { appConfig } from "@/config/app";
 import { brandConfig } from "@/config/brand";
+import { routes } from "@/config/routes";
 import { getConfiguredBrandSameAs, getOrganizationRasterLogoPath } from "@/lib/seo/seo.config";
 import { assertPaise } from "@/lib/utils/money";
 
@@ -207,6 +208,66 @@ export function buildWebsiteJsonLd(options?: {
     inLanguage: "en-IN",
     publisher: {
       "@id": `${baseUrl}/#organization`,
+    },
+  };
+}
+
+/**
+ * Builds Schema.org `AboutPage` JSON-LD linked via `@id` to the platform `Organization` entity.
+ */
+export function buildAboutPageJsonLd(options?: {
+  readonly siteUrl?: string | undefined;
+  readonly path?: string | undefined;
+}): Record<string, unknown> {
+  const baseUrl = (options?.siteUrl ?? brandConfig.urls.siteUrl).replace(/\/+$/, "");
+  const pageUrl = `${baseUrl}${options?.path ?? routes.public.about}`;
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "AboutPage",
+    "@id": `${pageUrl}#webpage`,
+    url: pageUrl,
+    name: `About ${brandConfig.name}`,
+    description: brandConfig.mission,
+    inLanguage: "en-IN",
+    isPartOf: { "@id": `${baseUrl}/#website` },
+    about: { "@id": `${baseUrl}/#organization` },
+  };
+}
+
+/**
+ * Builds Schema.org `ContactPage` JSON-LD linked to the platform `Organization` and support `ContactPoint`.
+ */
+export function buildContactPageJsonLd(options?: {
+  readonly siteUrl?: string | undefined;
+  readonly path?: string | undefined;
+}): Record<string, unknown> {
+  const baseUrl = (options?.siteUrl ?? brandConfig.urls.siteUrl).replace(/\/+$/, "");
+  const pageUrl = `${baseUrl}${options?.path ?? routes.public.contact}`;
+  const supportEmail = brandConfig.communications.supportEmail ?? brandConfig.contact.supportEmail;
+  const supportPhone = brandConfig.communications.supportPhone;
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "ContactPage",
+    "@id": `${pageUrl}#webpage`,
+    url: pageUrl,
+    name: `Contact ${brandConfig.name}`,
+    description: `Reach ${brandConfig.communications.supportLabel} and ${brandConfig.contact.grievanceOfficerTitle}.`,
+    inLanguage: "en-IN",
+    isPartOf: { "@id": `${baseUrl}/#website` },
+    mainEntity: {
+      "@type": "Organization",
+      "@id": `${baseUrl}/#organization`,
+      name: brandConfig.contact.legalEntityName ?? brandConfig.name,
+      contactPoint: {
+        "@type": "ContactPoint",
+        contactType: "customer support",
+        email: supportEmail,
+        ...(supportPhone ? { telephone: supportPhone } : {}),
+        areaServed: "IN",
+        availableLanguage: ["en", "hi"],
+      },
     },
   };
 }

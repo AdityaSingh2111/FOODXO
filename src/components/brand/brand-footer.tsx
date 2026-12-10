@@ -25,15 +25,22 @@ const FOOTER_LINK_CLASS =
 const ORDER_LINKS = [
   { label: "Home Kitchens", href: routes.public.kitchens },
   { label: "Daily Tiffins", href: routes.public.tiffins },
+  { label: "Service Areas", href: routes.public.localities },
+] as const;
+
+const COMPANY_LINKS = [
+  { label: "About Us", href: routes.public.about },
+  { label: `Cook with ${brandConfig.name}`, href: routes.public.partner },
+  { label: "Food Safety", href: routes.public.foodSafety },
+  { label: "Contact Us", href: routes.public.contact },
 ] as const;
 
 const HELP_LEGAL_LINKS = [
   { label: "Help & Support", href: routes.public.support },
-  { label: `Cook with ${brandConfig.name}`, href: routes.public.partner },
   { label: "Terms", href: routes.public.terms },
   { label: "Privacy Policy", href: routes.public.privacyPolicy },
   { label: "Refund Policy", href: routes.public.refundPolicy },
-  { label: "Food Safety", href: routes.public.foodSafety },
+  { label: "Delivery Policy", href: routes.public.shippingPolicy },
 ] as const;
 
 /**
@@ -86,7 +93,7 @@ export function BrandFooter({ compact = false, hasBottomNav = true, className }:
 
           <nav
             aria-label="Footer navigation"
-            className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:flex lg:gap-12"
+            className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:flex lg:gap-12"
           >
             <div>
               <p
@@ -109,18 +116,15 @@ export function BrandFooter({ compact = false, hasBottomNav = true, className }:
               </ul>
             </div>
 
-            <div className="sm:col-span-2 lg:col-span-1">
+            <div>
               <p
-                id="footer-help-heading"
+                id="footer-company-heading"
                 className="font-display text-text-tertiary text-xs font-bold tracking-widest uppercase"
               >
-                Help &amp; Legal
+                Company
               </p>
-              <ul
-                aria-labelledby="footer-help-heading"
-                className="mt-2.5 flex flex-col text-sm sm:grid sm:grid-cols-2 sm:gap-x-8"
-              >
-                {HELP_LEGAL_LINKS.map((item) => (
+              <ul aria-labelledby="footer-company-heading" className="mt-2.5 flex flex-col text-sm">
+                {COMPANY_LINKS.map((item) => (
                   <li key={item.href}>
                     {item.href === routes.public.partner ? (
                       <PendingActionLink
@@ -134,6 +138,27 @@ export function BrandFooter({ compact = false, hasBottomNav = true, className }:
                         {item.label}
                       </Link>
                     )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="col-span-2 sm:col-span-1">
+              <p
+                id="footer-help-heading"
+                className="font-display text-text-tertiary text-xs font-bold tracking-widest uppercase"
+              >
+                Help &amp; Legal
+              </p>
+              <ul
+                aria-labelledby="footer-help-heading"
+                className="mt-2.5 grid grid-cols-2 gap-x-4 text-sm sm:flex sm:flex-col"
+              >
+                {HELP_LEGAL_LINKS.map((item) => (
+                  <li key={item.href}>
+                    <Link href={item.href} className={FOOTER_LINK_CLASS}>
+                      {item.label}
+                    </Link>
                   </li>
                 ))}
               </ul>

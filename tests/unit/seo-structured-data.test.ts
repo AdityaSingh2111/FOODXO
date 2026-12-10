@@ -16,7 +16,11 @@ import { buildKitchenStorefrontJsonLd } from "@/app/kitchens/[slug]/kitchen-json
 import sitemap from "@/app/sitemap";
 import { brandConfig } from "@/config/brand";
 import { buildLocalityHubCopy, buildTiffinHubCopy, slugifyCity } from "@/lib/seo/locality-seo-copy";
-import { serializeJsonLd } from "@/lib/seo/structured-data";
+import {
+  buildAboutPageJsonLd,
+  buildContactPageJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo/structured-data";
 import {
   buildFaqPageJsonLd,
   buildKitchenMenuJsonLd,
@@ -162,6 +166,10 @@ describe("Extended JSON-LD builders & localized SEO hubs", () => {
 
     const entries = await sitemap();
     const urls = entries.map((e) => e.url);
+    expect(urls.some((u) => u.endsWith("/localities"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/about"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/contact"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/shipping-policy"))).toBe(true);
     expect(urls.some((u) => u.endsWith("/localities/bengaluru"))).toBe(true);
     expect(urls.some((u) => u.endsWith("/tiffins/bengaluru"))).toBe(true);
     expect(urls.some((u) => u.endsWith("/localities/bengaluru/indiranagar"))).toBe(true);
@@ -177,6 +185,36 @@ describe("Extended JSON-LD builders & localized SEO hubs", () => {
     const tiffinEntry = entries.find((e) => e.url.endsWith("/tiffins/bengaluru/indiranagar"));
     expect(hubEntry?.priority).toBe(0.85);
     expect(tiffinEntry?.priority).toBe(0.85);
+
+    getCachedSitemapEntriesMock.mockResolvedValueOnce({
+      kitchens: [],
+      localities: [],
+    });
+    const emptyEntries = await sitemap();
+    const emptyUrls = emptyEntries.map((e) => e.url);
+    expect(emptyUrls.some((u) => u.endsWith("/localities"))).toBe(false);
+    expect(emptyUrls.some((u) => u.endsWith("/about"))).toBe(true);
+    expect(emptyUrls.some((u) => u.endsWith("/contact"))).toBe(true);
+    expect(emptyUrls.some((u) => u.endsWith("/shipping-policy"))).toBe(true);
+  });
+
+  it("builds AboutPage and ContactPage JSON-LD linked to #organization", () => {
+    const aboutLd = buildAboutPageJsonLd({ siteUrl: "https://foodxo.in" });
+    expect(aboutLd).toMatchObject({
+      "@type": "AboutPage",
+      url: "https://foodxo.in/about",
+      about: { "@id": "https://foodxo.in/#organization" },
+    });
+
+    const contactLd = buildContactPageJsonLd({ siteUrl: "https://foodxo.in" });
+    expect(contactLd).toMatchObject({
+      "@type": "ContactPage",
+      url: "https://foodxo.in/contact",
+      mainEntity: {
+        "@type": "Organization",
+        "@id": "https://foodxo.in/#organization",
+      },
+    });
   });
 
   it("builds linked FoodEstablishment, Menu, 5-level BreadcrumbList, and Product tiffin JSON-LD without GPS/street leaks", () => {

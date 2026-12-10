@@ -237,11 +237,15 @@ describe("Prompt 19-A Flagship Consumer Shell Polish", () => {
     const links = [
       ["Home Kitchens", "/kitchens"],
       ["Daily Tiffins", "/tiffins"],
+      ["Service Areas", "/localities"],
+      ["About Us", "/about"],
+      ["Contact Us", "/contact"],
       ["Help & Support", "/support"],
       [`Cook with ${brandConfig.name}`, "/partner"],
       ["Terms", "/terms"],
       ["Privacy Policy", "/privacy-policy"],
       ["Refund Policy", "/refund-policy"],
+      ["Delivery Policy", "/shipping-policy"],
       ["Food Safety", "/food-safety"],
     ] as const;
     for (const [label, href] of links) {
